@@ -2,16 +2,16 @@
 
 작은 음원 제작사를 운영하며 아티스트를 영입·육성하고 음악을 완성하는 싱글플레이 기반 경영 시뮬레이션.
 
-**핵심 차별점** · ✅ 인공지능(AI, Artificial Intelligence) 음원의 세션별 성장 체감 · ✅ 유저 발매 로그 기반 역방향 트렌드 · ✅ 경매·차트·페스티벌을 통한 공유 음악 시장
+**핵심 차별점** · ✅ 인공지능(AI, Artificial Intelligence) 음원의 세션별 성장 체감 · ⏸ 유저 발매 로그 기반 역방향 트렌드(보류) · ✅ 경매·차트를 통한 공유 음악 시장
 
 ## 핵심 게임 루프
 
 ```mermaid
 flowchart LR
     A["아티스트 영입"] --> B["육성·시설 투자"] --> C["장르·세션 구성"] --> D["음원 발매"] --> E["수익 획득"] --> A
-    D --> F["완성 음원·장르별 엔딩"]
-    D --> G["일일 트렌드"] --> C
-    D --> H["차트·페스티벌"]
+    D --> F["완성 음원 해금·진엔딩"]
+    D -.-> G["일일 트렌드 (보류)"] -.-> C
+    D --> H["빌보드 차트"]
     I["스토브리그 경매"] --> A
 ```
 
@@ -19,15 +19,15 @@ flowchart LR
 
 | 이번 범위 | 이번 범위 제외 |
 | --- | --- |
-| 기획사 경영, AI 음원, 장르별 엔딩, 트렌드, 서버 공급 경매, 빌보드 차트, 페스티벌, 운영툴 | 유저 아티스트 판매, 공동 음반, 임대, 외부 제작 의뢰 등 미채택 제안 |
+| 기획사 경영, AI 음원, 완성 음원 해금·진엔딩, 서버 공급 경매, 빌보드 차트, 운영툴 | 트렌드·페스티벌(보류), 유저 아티스트 판매, 공동 음반, 임대, 외부 제작 의뢰 등 미채택 제안 |
 
 ## 기능 요구사항
 
-상태: ✅ 확정 / 🟡 제안 / ⬜ TBD · 우선순위(MoSCoW: Must/Should/Could/Won't)는 **제안**이며 최종 승인 전이다.
+상태: ✅ 확정 / 🟡 제안 / ⬜ TBD / ⏸ 보류 · 우선순위(MoSCoW: Must/Should/Could/Won't)는 **제안**이며 최종 승인 전이다.
 
 | FR ID | 기능 | 우선순위 | 상태 | 상세 링크 |
 | --- | --- | --- | --- | --- |
-| FR-001 | 계정 및 진행 데이터 관리 | Must | 🟡 제안 | [상세](docs/01-requirements/functional.md#fr-001) |
+| FR-001 | 계정 및 진행 데이터 관리 | Must | ✅ 확정 | [상세](docs/01-requirements/functional.md#fr-001) |
 | FR-002 | 기획사 경영 및 인프라 성장 | Must | ✅ 확정 | [상세](docs/01-requirements/functional.md#fr-002) |
 | FR-003 | 아티스트 영입 및 보유 관리 | Must | ✅ 확정 | [상세](docs/01-requirements/functional.md#fr-003) |
 | FR-004 | 아티스트 육성 및 숙련도 성장 | Must | ✅ 확정 | [상세](docs/01-requirements/functional.md#fr-004) |
@@ -36,11 +36,11 @@ flowchart LR
 | FR-007 | 재화·아이템 관리 | Must | ✅ 확정 | [상세](docs/01-requirements/functional.md#fr-007) |
 | FR-008 | AI 음원 세션별 트랙 재생 | Must | ✅ 확정 | [상세](docs/01-requirements/functional.md#fr-008) |
 | FR-009 | 완성형 AI 음원 해금 및 BGM 설정 | Must | ✅ 확정 | [상세](docs/01-requirements/functional.md#fr-009) |
-| FR-010 | 장르별 엔딩 달성 | Must | ✅ 확정 | [상세](docs/01-requirements/functional.md#fr-010) |
-| FR-011 | 일일 역방향 트렌드 | Must | ✅ 확정 | [상세](docs/01-requirements/functional.md#fr-011) |
+| FR-010 | 진엔딩 달성 | Must | ✅ 확정 | [상세](docs/01-requirements/functional.md#fr-010) |
+| FR-011 | 일일 역방향 트렌드 | Must | ⏸ 보류 | [상세](docs/01-requirements/functional.md#fr-011) |
 | FR-012 | 아티스트 스토브리그 경매 | Must | ✅ 확정 | [상세](docs/01-requirements/functional.md#fr-012) |
 | FR-013 | 음원 빌보드 차트 | Should | ✅ 확정 | [상세](docs/01-requirements/functional.md#fr-013) |
-| FR-014 | 음악 페스티벌 | Should | ✅ 확정 | [상세](docs/01-requirements/functional.md#fr-014) |
+| FR-014 | 음악 페스티벌 | Should | ⏸ 보류 | [상세](docs/01-requirements/functional.md#fr-014) |
 | FR-015 | 게임 어드민 및 통계 대시보드 | Must | ✅ 확정 | [상세](docs/01-requirements/functional.md#fr-015) |
 
 ## 비기능 요구사항
@@ -57,7 +57,7 @@ flowchart LR
 
 | 문서명 | 한 줄 설명 |
 | --- | --- |
-| [화면정의서](01-screen-summary.md) | 화면 구성 |
+| [화면정의서](01-screen-summary.md) | 화면 구성 ([상세](docs/03-screens/screen-list.md)) |
 | [ERD](02-erd-summary.md) | 데이터 관계도(Entity Relationship Diagram) |
 | [사용자 워크플로우](03-user-flow-summary.md) | 사용자 흐름 |
 | [WBS](04-wbs-summary.md) | 작업 분류 체계(Work Breakdown Structure) |

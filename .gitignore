@@ -1,0 +1,16 @@
+/.env
+/compose.override.yaml
+/tools/*.lnk
+/game/[Ll]ibrary/
+/game/[Tt]emp/
+/game/[Oo]bj/
+/game/[Ll]ogs/
+/game/[Uu]ser[Ss]ettings/
+/game/[Bb]uild/
+/game/[Bb]uilds/
+/game/[Mm]emoryCaptures/
+/game/.vs/
+/game/*.csproj
+/game/*.sln
+/game/*.slnx
+

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCR-010 세션 슬롯 보드 세로</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F5B544}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="width: 720px; height: 1280px; overflow: hidden; background: #0F1117; font-family: 'IBM Plex Sans KR', sans-serif; color: #F2F0EA; display: flex; flex-direction: column">
+
+  <header style="flex-shrink: 0; box-sizing: border-box; padding: 12px 24px; display: flex; align-items: center; gap: 12px; height: 76px; border-bottom: 1px solid #2A2E3D">
+    <div style="width: 44px; height: 44px; border-radius: 12px; background: #F5B544; color: #1A1406; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700">Lv.3</div>
+    <span style="font-size: 15px">3년차 5월 12일</span>
+    <div style="flex-grow: 1"></div>
+    <div style="display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 22px; background: #1A1D27">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F5B544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4.5"></circle></svg>
+      <span style="font-size: 17px; font-weight: 700; color: #F5B544">12,400</span>
+    </div>
+  </header>
+
+  <div style="flex-shrink: 0; height: 72px; display: flex; align-items: center; gap: 14px; padding: 0 24px; border-bottom: 1px solid #2A2E3D">
+    <a href="SCR-009-Genre.dc.html" aria-label="장르 선택으로" style="width: 48px; height: 48px; box-sizing: border-box; border-radius: 12px; border: 1px solid #2A2E3D; background: #1A1D27; color: #F2F0EA; display: flex; align-items: center; justify-content: center">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+    </a>
+    <h1 style="margin: 0; font-size: 21px; font-weight: 700">녹음실 · R&amp;B</h1>
+    <div style="flex-grow: 1"></div>
+    <span role="status" style="height: 36px; padding: 0 14px; border-radius: 18px; background: #1A1D27; font-size: 14px; display: flex; align-items: center">트랙 {{ filledCount }} / 4 재생 중</span>
+  </div>
+
+  <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 16px; padding: 20px 24px 24px">
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+      <sc-for list="{{ slots }}" as="slot" hint-placeholder-count="4">
+        <button type="button" onClick="{{ slot.toggle }}" aria-label="{{ slot.label }}" style="height: 236px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 18px; border: 1px solid #2A2E3D; background: #1A1D27; color: #F2F0EA; font-family: inherit; text-align: left; cursor: pointer">
+          <span style="display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: #A9ADBD"><dc-import name="Icon" icon="{{ slot.icon }}" size="22" hint-size="22px,22px"></dc-import>{{ slot.session }}</span>
+          <sc-if value="{{ slot.filled }}" hint-placeholder-val="{{ true }}">
+            <span style="display: flex; align-items: center; gap: 12px; height: 68px; padding: 0 12px; border-radius: 14px; background: #242836">
+              <span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 22px; background: #3A3F6B; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 700">{{ slot.initial }}</span>
+              <span style="display: flex; flex-direction: column; gap: 2px">
+                <span style="font-size: 16px; font-weight: 700">{{ slot.artist }}</span>
+                <span style="font-size: 13px; color: #A9ADBD">숙련도 {{ slot.skill }}</span>
+              </span>
+            </span>
+            <span aria-hidden="true" style="display: flex; align-items: flex-end; gap: 6px; height: 44px">
+              <span style="width: 10px; height: 18px; border-radius: 3px; background: #4FD1C5"></span>
+              <span style="width: 10px; height: 36px; border-radius: 3px; background: #4FD1C5"></span>
+              <span style="width: 10px; height: 26px; border-radius: 3px; background: #4FD1C5"></span>
+              <span style="width: 10px; height: 42px; border-radius: 3px; background: #4FD1C5"></span>
+              <span style="width: 10px; height: 22px; border-radius: 3px; background: #4FD1C5"></span>
+              <span style="width: 10px; height: 32px; border-radius: 3px; background: #4FD1C5"></span>
+            </span>
+            <span style="display: flex; align-items: center; height: 30px; width: fit-content; padding: 0 12px; border-radius: 15px; background: #4FD1C5; color: #0B2522; font-size: 13px; font-weight: 700">트랙 ON</span>
+          </sc-if>
+          <sc-if value="{{ slot.empty }}" hint-placeholder-val="{{ false }}">
+            <span style="display: flex; align-items: center; justify-content: center; height: 68px; box-sizing: border-box; border-radius: 14px; border: 2px dashed #4A5068; color: #A9ADBD; font-size: 15px; font-weight: 600">+ 아티스트 투입</span>
+            <span aria-hidden="true" style="display: flex; align-items: flex-end; gap: 6px; height: 44px">
+              <span style="width: 10px; height: 4px; border-radius: 2px; background: #4A5068"></span>
+              <span style="width: 10px; height: 4px; border-radius: 2px; background: #4A5068"></span>
+              <span style="width: 10px; height: 4px; border-radius: 2px; background: #4A5068"></span>
+              <span style="width: 10px; height: 4px; border-radius: 2px; background: #4A5068"></span>
+              <span style="width: 10px; height: 4px; border-radius: 2px; background: #4A5068"></span>
+              <span style="width: 10px; height: 4px; border-radius: 2px; background: #4A5068"></span>
+            </span>
+            <span style="display: flex; align-items: center; height: 30px; width: fit-content; box-sizing: border-box; padding: 0 12px; border-radius: 15px; border: 1px solid #4A5068; color: #A9ADBD; font-size: 13px; font-weight: 700">음소거</span>
+          </sc-if>
+        </button>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; border-radius: 16px; background: #1A1D27; border: 1px solid #2A2E3D">
+      <div style="display: flex; gap: 20px; font-size: 15px">
+        <span aria-label="채운 세션" style="display: flex; align-items: center; gap: 6px"><span style="display: flex; color: #A9ADBD"><dc-import name="Icon" icon="users" size="18" hint-size="18px,18px"></dc-import></span><strong>{{ filledCount }} / 4</strong></span>
+        <span aria-label="예상 평점, 해금 기준 80" style="display: flex; align-items: center; gap: 6px"><span style="display: flex; color: #A9ADBD"><dc-import name="Icon" icon="star" size="18" hint-size="18px,18px"></dc-import></span><strong>{{ grade }}</strong><span style="font-size: 13px; color: #A9ADBD">/ 80</span></span>
+        <span aria-label="비용" style="display: flex; align-items: center; gap: 6px; color: #F5B544"><dc-import name="Icon" icon="coin" size="18" hint-size="18px,18px"></dc-import><strong>2,000</strong></span>
+        <span aria-label="제작 시간" style="display: flex; align-items: center; gap: 6px"><span style="display: flex; color: #A9ADBD"><dc-import name="Icon" icon="clock" size="18" hint-size="18px,18px"></dc-import></span><strong>20분</strong></span>
+      </div>
+      <sc-if value="{{ hasEmpty }}" hint-placeholder-val="{{ true }}">
+        <span role="alert" style="font-size: 14px; font-weight: 600; color: #FF9B8F">빈 세션이 있으면 해금 불가</span>
+      </sc-if>
+    </div>
+
+    <section aria-label="보유 아티스트" style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 700">보유 아티스트</h2>
+      <ul style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+        <sc-for list="{{ tray }}" as="a" hint-placeholder-count="6">
+          <li style="display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 14px 0 8px; border-radius: 30px; background: #1A1D27; border: 1px solid #2A2E3D">
+            <span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 22px; background: #3A3F6B; display: flex; align-items: center; justify-content: center; font-weight: 700">{{ a.initial }}</span>
+            <span style="display: flex; flex-direction: column">
+              <span style="font-size: 15px; font-weight: 600">{{ a.name }}</span>
+              <span style="display: flex; align-items: center; gap: 4px; font-size: 12px; color: #A9ADBD"><dc-import name="Icon" icon="{{ a.icon }}" size="14" hint-size="14px,14px"></dc-import>{{ a.detail }}</span>
+            </span>
+          </li>
+        </sc-for>
+      </ul>
+    </section>
+
+    <div style="flex-grow: 1"></div>
+    <a href="SCR-011-Producing.dc.html" style="display: flex; align-items: center; justify-content: center; height: 64px; border-radius: 16px; background: #F5B544; color: #1A1406; font-size: 18px; font-weight: 700; text-decoration: none; gap: 10px"><dc-import name="Icon" icon="console" size="22" hint-size="22px,22px"></dc-import>제작</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":1280}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { filled: { vocal: true, synth: false, bass: true, drum: true } };
+  }
+  renderVals() {
+    const defs = [
+      { id: 'vocal', session: '보컬', artist: '윤하람', initial: '윤', skill: 62, icon: 'mic' },
+      { id: 'synth', session: '신스패드', artist: '민결', initial: '민', skill: 48, icon: 'synth' },
+      { id: 'bass', session: '베이스', artist: '서이안', initial: '서', skill: 40, icon: 'bass' },
+      { id: 'drum', session: '드럼', artist: '강다온', initial: '강', skill: 55, icon: 'drum' }
+    ];
+    const filled = this.state.filled;
+    const slots = defs.map((d) => {
+      const on = !!filled[d.id];
+      return {
+        ...d,
+        filled: on,
+        empty: !on,
+        label: on ? d.session + ' 슬롯, ' + d.artist + ' 투입됨. 눌러서 빼기' : d.session + ' 슬롯 비어 있음. 눌러서 ' + d.artist + ' 투입',
+        toggle: () => this.setState({ filled: { ...this.state.filled, [d.id]: !this.state.filled[d.id] } })
+      };
+    });
+    const filledCount = slots.filter((s) => s.filled).length;
+    const grades = ['—', '40~55', '55~68', '68~80', '80~92'];
+    const tray = defs.map((d) => ({
+      name: d.artist,
+      initial: d.initial,
+      icon: d.icon,
+      detail: d.skill + (filled[d.id] ? ' · 투입 중' : ' · 대기')
+    })).concat([
+      { name: '차유진', initial: '차', icon: 'piano', detail: '70 · 훈련 중' },
+      { name: '백시온', initial: '백', icon: 'strings', detail: '35 · 대기' }
+    ]);
+    return { slots, tray, filledCount, hasEmpty: filledCount < 4, grade: grades[filledCount] };
+  }
+}
+</script>
+</body>
+</html>

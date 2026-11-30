@@ -51,7 +51,7 @@ flowchart LR
 
 ## 대상 및 제약
 
-대상 유저·플랫폼·출시 국가: ⬜ TBD. 사전 생성 AI 음원 사용, 기본 싱글플레이와 공유 서버 콘텐츠 병행. [범위·제약·가정 상세](docs/01-requirements/scope-constraints.md)
+플랫폼: Unity로 개발, Android 우선 출시 · iOS·Steam(PC) 배포 검토 중. 대상 유저·출시 국가: ⬜ TBD. 사전 생성 AI 음원 사용, 기본 싱글플레이와 공유 서버 콘텐츠 병행. [범위·제약·가정 상세](docs/01-requirements/scope-constraints.md)
 
 ## 관련 요약 문서
 
@@ -62,3 +62,4 @@ flowchart LR
 | [사용자 워크플로우](03-user-flow-summary.md) | 사용자 흐름 |
 | [WBS](04-wbs-summary.md) | 작업 분류 체계(Work Breakdown Structure) |
 | [API 명세서](05-api-summary.md) | 인터페이스(Application Programming Interface) |
+| [에셋 목록](docs/09-assets/asset-list.md) | 그림·음원·영상·UI 에셋 체크리스트 |

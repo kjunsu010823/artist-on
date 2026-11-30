@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCR-013 해금 보상 씬</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F5B544}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 720px; overflow: hidden; background: #05060A; font-family: 'IBM Plex Sans KR', sans-serif; color: #F2F0EA">
+
+  <!-- 영상 자리 -->
+  <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border: 2px dashed #33384A; box-sizing: border-box">
+    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#4A5068" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
+    <span style="font-size: 18px; color: #8A8FA3">해금 보상 씬 · 사전 제작 영상 + 완성 음원 (전체 세션 믹스)</span>
+  </div>
+
+  <sc-if value="{{ playing }}" hint-placeholder-val="{{ false }}">
+    <a href="SCR-013-Unlock.dc.html" style="position: absolute; right: 24px; top: 24px; display: flex; align-items: center; height: 48px; box-sizing: border-box; padding: 0 20px; border-radius: 24px; border: 1px solid #4A5068; background: rgba(15, 17, 23, 0.8); color: #F2F0EA; font-size: 15px; font-weight: 600; text-decoration: none; gap: 8px"><dc-import name="Icon" icon="skip" size="18" hint-size="18px,18px"></dc-import>건너뛰기</a>
+    <div aria-hidden="true" style="position: absolute; left: 0; bottom: 0; width: 1280px; height: 6px; background: #1A1D27">
+      <div style="width: 38%; height: 6px; background: #F5B544"></div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ ended }}" hint-placeholder-val="{{ true }}">
+    <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(5, 6, 10, 0.7)"></div>
+    <section role="dialog" aria-label="해금 완료" style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 600px; box-sizing: border-box; border-radius: 24px; background: #1A1D27; border: 2px solid #F5B544; padding: 36px; display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center">
+      <span style="font-family: 'Black Han Sans', sans-serif; font-size: 40px; color: #F5B544">해금 완료</span>
+      <div aria-hidden="true" style="width: 140px; height: 140px; border-radius: 70px; background: #14151B; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 8px #242836">
+        <div style="width: 44px; height: 44px; border-radius: 22px; background: #F5B544"></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 22px; font-weight: 700">[R&amp;B 해금 곡]</span>
+        <span style="font-size: 15px; color: #A9ADBD">음반 진열장에 추가되었습니다</span>
+      </div>
+      <div style="display: flex; gap: 12px; width: 100%">
+        <button type="button" style="flex: 1 1 0; height: 56px; box-sizing: border-box; border-radius: 14px; border: 1px solid #4FD1C5; background: transparent; color: #4FD1C5; font-family: inherit; font-size: 17px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px"><dc-import name="Icon" icon="music" size="22" hint-size="22px,22px"></dc-import>BGM 설정</button>
+        <a href="Main.dc.html" style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 56px; border-radius: 14px; background: #F5B544; color: #1A1406; font-size: 17px; font-weight: 700; text-decoration: none">계속</a>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: #A9ADBD">출시된 모든 장르를 해금했다면 [계속]을 누를 때 진엔딩이 이어집니다</p>
+    </section>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"phase":{"editor":"enum","options":["재생 중","종료 후"],"default":"종료 후","section":"상태"},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const phase = this.props.phase ?? '종료 후';
+    return { playing: phase === '재생 중', ended: phase === '종료 후' };
+  }
+}
+</script>
+</body>
+</html>

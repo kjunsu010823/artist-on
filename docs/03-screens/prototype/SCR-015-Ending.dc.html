@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCR-015 진엔딩</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F5B544}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 720px; overflow: hidden; background: #05060A; font-family: 'IBM Plex Sans KR', sans-serif; color: #F2F0EA">
+
+  <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border: 2px dashed #33384A; box-sizing: border-box; color: #4A5068">
+    <dc-import name="Icon" icon="film" size="56" hint-size="56px,56px"></dc-import>
+    <span style="font-size: 18px; color: #8A8FA3">진엔딩 영상 · 사전 제작 영상 + 엔딩 곡</span>
+  </div>
+
+  <sc-if value="{{ playing }}" hint-placeholder-val="{{ false }}">
+    <a href="SCR-015-Ending.dc.html" style="position: absolute; right: 24px; top: 24px; display: flex; align-items: center; gap: 8px; height: 48px; box-sizing: border-box; padding: 0 20px; border-radius: 24px; border: 1px solid #4A5068; background: rgba(15, 17, 23, 0.8); color: #F2F0EA; font-size: 15px; font-weight: 600; text-decoration: none"><dc-import name="Icon" icon="skip" size="18" hint-size="18px,18px"></dc-import>건너뛰기</a>
+    <div aria-hidden="true" style="position: absolute; left: 0; bottom: 0; width: 1280px; height: 6px; background: #1A1D27"><div style="width: 64%; height: 6px; background: #F5B544"></div></div>
+  </sc-if>
+
+  <sc-if value="{{ ended }}" hint-placeholder-val="{{ true }}">
+    <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(5, 6, 10, 0.82)"></div>
+    <section aria-label="진엔딩 달성" style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 760px; display: flex; flex-direction: column; align-items: center; gap: 24px; text-align: center">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <span style="font-family: 'Black Han Sans', sans-serif; font-size: 72px; line-height: 1; color: #F5B544">진엔딩</span>
+        <span style="font-size: 18px; color: #C9CCD8">달빛 레코즈가 모든 장르의 곡을 완성했습니다</span>
+      </div>
+
+      <ul aria-label="해금한 곡" style="list-style: none; margin: 0; padding: 0; display: flex; gap: 32px">
+        <li style="display: flex; flex-direction: column; align-items: center; gap: 10px">
+          <span aria-hidden="true" style="position: relative; width: 120px; height: 120px; border-radius: 60px; background: #14151B; box-shadow: 0 0 0 6px #6A3F52; display: flex; align-items: center; justify-content: center">
+            <span style="width: 36px; height: 36px; border-radius: 18px; background: #F5B544"></span>
+            <span style="position: absolute; right: -4px; bottom: -4px; width: 36px; height: 36px; border-radius: 18px; background: #4FD1C5; color: #0B2522; display: flex; align-items: center; justify-content: center"><dc-import name="Icon" icon="check" size="18" hint-size="18px,18px"></dc-import></span>
+          </span>
+          <span style="font-size: 16px; font-weight: 700">발라드</span>
+        </li>
+        <li style="display: flex; flex-direction: column; align-items: center; gap: 10px">
+          <span aria-hidden="true" style="position: relative; width: 120px; height: 120px; border-radius: 60px; background: #14151B; box-shadow: 0 0 0 6px #6B4A3A; display: flex; align-items: center; justify-content: center">
+            <span style="width: 36px; height: 36px; border-radius: 18px; background: #F5B544"></span>
+            <span style="position: absolute; right: -4px; bottom: -4px; width: 36px; height: 36px; border-radius: 18px; background: #4FD1C5; color: #0B2522; display: flex; align-items: center; justify-content: center"><dc-import name="Icon" icon="check" size="18" hint-size="18px,18px"></dc-import></span>
+          </span>
+          <span style="font-size: 16px; font-weight: 700">R&amp;B</span>
+        </li>
+      </ul>
+
+      <dl style="margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; width: 100%">
+        <div style="border-radius: 14px; background: #1A1D27; padding: 16px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px">
+          <dt style="display: flex; color: #A9ADBD"><dc-import name="Icon" icon="calendar" size="22" hint-size="22px,22px"></dc-import></dt>
+          <dd style="margin: 0; font-size: 22px; font-weight: 700">42일</dd>
+          <dd style="margin: 0; font-size: 13px; color: #A9ADBD">플레이</dd>
+        </div>
+        <div style="border-radius: 14px; background: #1A1D27; padding: 16px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px">
+          <dt style="display: flex; color: #A9ADBD"><dc-import name="Icon" icon="send" size="22" hint-size="22px,22px"></dc-import></dt>
+          <dd style="margin: 0; font-size: 22px; font-weight: 700">128곡</dd>
+          <dd style="margin: 0; font-size: 13px; color: #A9ADBD">발매</dd>
+        </div>
+        <div style="border-radius: 14px; background: #1A1D27; padding: 16px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px">
+          <dt style="display: flex; color: #A9ADBD"><dc-import name="Icon" icon="award" size="22" hint-size="22px,22px"></dc-import></dt>
+          <dd style="margin: 0; font-size: 22px; font-weight: 700">3위</dd>
+          <dd style="margin: 0; font-size: 13px; color: #A9ADBD">최고 순위</dd>
+        </div>
+        <div style="border-radius: 14px; background: #1A1D27; padding: 16px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px">
+          <dt style="display: flex; color: #A9ADBD"><dc-import name="Icon" icon="users" size="22" hint-size="22px,22px"></dc-import></dt>
+          <dd style="margin: 0; font-size: 22px; font-weight: 700">14명</dd>
+          <dd style="margin: 0; font-size: 13px; color: #A9ADBD">영입</dd>
+        </div>
+      </dl>
+
+      <div style="display: flex; gap: 12px">
+        <a href="SCR-025-ShelfRoom.dc.html" style="display: flex; align-items: center; gap: 10px; height: 60px; box-sizing: border-box; padding: 0 28px; border-radius: 14px; border: 1px solid #4A5068; color: #F2F0EA; font-size: 17px; font-weight: 700; text-decoration: none"><dc-import name="Icon" icon="disc" size="22" hint-size="22px,22px"></dc-import>진열장</a>
+        <a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 36px; border-radius: 14px; background: #F5B544; color: #1A1406; font-size: 17px; font-weight: 700; text-decoration: none"><dc-import name="Icon" icon="play" size="20" hint-size="20px,20px"></dc-import>계속 플레이</a>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: #A9ADBD">진엔딩 이후에도 차트 경쟁은 계속됩니다 · 크레딧 [팀 이름]</p>
+    </section>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"phase":{"editor":"enum","options":["영상 재생 중","종료 후"],"default":"종료 후","section":"상태"},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const phase = this.props.phase ?? '종료 후';
+    return { playing: phase === '영상 재생 중', ended: phase === '종료 후' };
+  }
+}
+</script>
+</body>
+</html>

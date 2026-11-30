@@ -4,7 +4,7 @@
 >
 > 맨 위에 두 가지 전체 그림을 먼저 보여 줍니다.
 > - **0-1. 도메인 지도:** 7개 영역이 어떻게 이어지는지 흐름으로 본 그림
-> - **0-2. 전체 ERD:** 테이블 28개와 컬럼을 한 장에 모두 그린 그림 (작게 보이면 ①~⑦ 도메인별 그림을 보세요)
+> - **0-2. 전체 ERD:** 테이블 29개와 컬럼을 한 장에 모두 그린 그림 (작게 보이면 ①~⑦ 도메인별 그림을 보세요)
 >
 > ①~⑦은 크게 보이도록 도메인별로 나눠 그렸습니다. 이름만 있는 박스는 다른 도메인에 정의된 테이블입니다.
 
@@ -18,7 +18,7 @@ flowchart TB
     PRD["④ 제작·발매·해금<br/>production · production_slot · release · unlocked_song"]
     AUC["⑤ 경매<br/>auction_round · auction_lot · bid"]
     MAIL["⑥ 우편·재화·아이템<br/>mail · currency_ledger · item · item_inventory"]
-    OPS["⑦ 공통·운영<br/>notification · chart_entry · admin_user · admin_audit_log · game_config"]
+    OPS["⑦ 공통·운영<br/>notification · chart_entry · login_history · admin_user · admin_audit_log · game_config"]
 
     ACC -->|"기획사가 아티스트 보유"| ART
     MUS -->|"세션 정의"| ART
@@ -35,7 +35,7 @@ flowchart TB
 
 ## 0-2. 전체 ERD (한 장에 모두)
 
-테이블 28개와 컬럼, 관계를 한 장에 모두 그린 원본입니다. 전체 연결을 한눈에 볼 때 쓰고, 컬럼을 읽을 때는 아래 도메인별 그림을 보세요.
+테이블 29개와 컬럼, 관계를 한 장에 모두 그린 원본입니다. 전체 연결을 한눈에 볼 때 쓰고, 컬럼을 읽을 때는 아래 도메인별 그림을 보세요.
 
 ```mermaid
 erDiagram
@@ -72,6 +72,7 @@ erDiagram
     RELEASE ||--o{ CHART_ENTRY : "주간 순위"
     ADMIN_USER ||--o{ ADMIN_AUDIT_LOG : "지급·회수"
     AGENCY ||--o{ ADMIN_AUDIT_LOG : "대상"
+    USER_ACCOUNT ||--o{ LOGIN_HISTORY : "로그인 기록"
 
     USER_ACCOUNT {
         bigint id PK
@@ -83,7 +84,7 @@ erDiagram
     AGENCY {
         bigint id PK
         bigint user_id FK, UK
-        varchar name "2~12자"
+        varchar name UK "2~12자, 중복 불가"
         int level
         int exp
         bigint currency "사용 가능 재화, 0 이상"
@@ -91,6 +92,7 @@ erDiagram
         timestamp game_started_at "게임 날짜 기준"
         timestamp tutorial_done_at
         timestamp true_ending_at
+        int best_chart_rank "역대 최고 차트 순위"
         int version "낙관적 잠금"
     }
     FACILITY {
@@ -178,7 +180,8 @@ erDiagram
         bigint production_id FK, UK
         bigint agency_id FK
         bigint genre_id FK
-        varchar title
+        varchar title "기본값 자동 생성"
+        varchar cover_key "앨범 커버"
         int filled_sessions "0~4"
         int score "전문가 평점"
         bigint revenue "발매 1건 매출"
@@ -278,6 +281,12 @@ erDiagram
         varchar key PK
         varchar value "밸런스 수치"
     }
+    LOGIN_HISTORY {
+        bigint id PK
+        bigint user_id FK
+        date login_date "user_id와 쌍으로 UNIQUE"
+        timestamp first_login_at "DAU 통계용"
+    }
 ```
 
 ## ① 계정 · 기획사
@@ -297,7 +306,7 @@ erDiagram
     AGENCY {
         bigint id PK
         bigint user_id FK "UNIQUE"
-        varchar name "2~12자"
+        varchar name UK "2~12자, 중복 불가"
         int level "기획사 레벨"
         int exp "경험치"
         bigint currency "사용 가능 재화 (0 이상)"
@@ -305,6 +314,7 @@ erDiagram
         timestamp game_started_at "게임 날짜 계산 기준"
         timestamp tutorial_done_at "튜토리얼 완료"
         timestamp true_ending_at "진엔딩 달성"
+        int best_chart_rank "역대 최고 차트 순위"
         int version "낙관적 잠금"
     }
     FACILITY {
@@ -446,7 +456,8 @@ erDiagram
         bigint production_id FK "UNIQUE"
         bigint agency_id FK
         bigint genre_id FK
-        varchar title
+        varchar title "기본값 자동 생성"
+        varchar cover_key "앨범 커버"
         int filled_sessions "0~4"
         int score "전문가 평점"
         bigint revenue "발매 1건 매출"
@@ -556,6 +567,7 @@ erDiagram
     RELEASE ||--o{ CHART_ENTRY : "주간 순위"
     ADMIN_USER ||--o{ ADMIN_AUDIT_LOG : "처리"
     AGENCY ||--o{ ADMIN_AUDIT_LOG : "대상"
+    USER_ACCOUNT ||--o{ LOGIN_HISTORY : "로그인 기록"
 
     NOTIFICATION {
         bigint id PK
@@ -594,6 +606,12 @@ erDiagram
         varchar key PK
         varchar value "하루 길이 · 경매 시간 · 비용 등"
     }
+    LOGIN_HISTORY {
+        bigint id PK
+        bigint user_id FK
+        date login_date "user_id와 쌍으로 UNIQUE"
+        timestamp first_login_at "DAU 통계용"
+    }
 ```
 
 ## 핵심 규칙 요약
@@ -601,6 +619,8 @@ erDiagram
 | 게임 규칙 | DB에서 막는 방법 |
 | --- | --- |
 | 계정당 기획사 1개 | `agency.user_id` UNIQUE |
+| 기획사 이름 중복 불가 | `agency.name` UNIQUE |
+| 하루 로그인 기록 1행 | `login_history(user_id, login_date)` UNIQUE |
 | 동시 제작 1건 | `production(agency_id)` 부분 유니크 (진행 중·완료 상태만) |
 | 한 발매에 아티스트 1세션 | `production_slot(production_id, artist_id)` UNIQUE |
 | 해금 보상 최초 1회 | `unlocked_song` PK (agency_id, song_id) |

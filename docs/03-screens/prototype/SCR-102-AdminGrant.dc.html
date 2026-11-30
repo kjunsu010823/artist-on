@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCR-102 어드민 재화·아이템 지급·회수</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #F5F6F8; font-family: 'IBM Plex Sans KR', sans-serif; color: #1B1E27; display: flex; flex-wrap: wrap">
+  <nav aria-label="운영 메뉴" style="flex: 1 1 220px; box-sizing: border-box; background: #1B1E27; color: #F5F6F8; padding: 24px 16px; display: flex; flex-direction: column; gap: 6px">
+    <span style="padding: 0 12px 16px; font-size: 17px; font-weight: 700">음악 타이쿤 운영</span>
+    <a href="SCR-101-AdminUsers.dc.html" style="display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 10px; color: #D5D8E0; font-size: 15px; text-decoration: none">유저 검색</a>
+    <a href="SCR-102-AdminGrant.dc.html" aria-current="page" style="display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 10px; background: #2563EB; color: #FFFFFF; font-size: 15px; font-weight: 600; text-decoration: none">재화·아이템 지급·회수</a>
+    <a href="SCR-103-AdminStats.dc.html" style="display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 10px; color: #D5D8E0; font-size: 15px; text-decoration: none">통계 대시보드</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 32px; display: flex; flex-direction: column; gap: 20px">
+    <h1 style="margin: 0; font-size: 26px; font-weight: 700">재화·아이템 지급·회수</h1>
+
+    <form style="border-radius: 12px; border: 1px solid #DDE0E6; background: #FFFFFF; padding: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="target" style="font-size: 13px; font-weight: 600; color: #5B6070">대상 유저</label>
+        <input id="target" type="text" value="1024 · 달빛 레코즈" style="height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 10px; border: 1px solid #C9CDD6; font-family: inherit; font-size: 15px">
+      </div>
+
+      <fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 6px">
+        <legend style="font-size: 13px; font-weight: 600; color: #5B6070; padding: 0; margin-bottom: 6px">처리</legend>
+        <div style="display: flex; gap: 8px">
+          <sc-for list="{{ modes }}" as="m" hint-placeholder-count="2">
+            <sc-if value="{{ m.on }}" hint-placeholder-val="{{ false }}">
+              <button type="button" aria-pressed="true" style="flex: 1 1 0; height: 44px; border-radius: 10px; border: 2px solid #2563EB; background: #EEF3FF; color: #1D4ED8; font-family: inherit; font-size: 15px; font-weight: 700">{{ m.label }}</button>
+            </sc-if>
+            <sc-if value="{{ m.off }}" hint-placeholder-val="{{ true }}">
+              <button type="button" onClick="{{ m.pick }}" style="flex: 1 1 0; height: 44px; border-radius: 10px; border: 1px solid #C9CDD6; background: #FFFFFF; color: #1B1E27; font-family: inherit; font-size: 15px; cursor: pointer">{{ m.label }}</button>
+            </sc-if>
+          </sc-for>
+        </div>
+      </fieldset>
+
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="kind" style="font-size: 13px; font-weight: 600; color: #5B6070">종류</label>
+        <select id="kind" style="height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 10px; border: 1px solid #C9CDD6; background: #FFFFFF; font-family: inherit; font-size: 15px">
+          <option>재화</option>
+          <option>아이템 (종류 TBD)</option>
+        </select>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="qty" style="font-size: 13px; font-weight: 600; color: #5B6070">수량</label>
+        <input id="qty" type="number" value="5000" style="height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 10px; border: 1px solid #C9CDD6; font-family: inherit; font-size: 15px">
+      </div>
+
+      <div style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px">
+        <label for="reason" style="font-size: 13px; font-weight: 600; color: #5B6070">사유 (필수)</label>
+        <textarea id="reason" rows="3" style="box-sizing: border-box; padding: 12px 14px; border-radius: 10px; border: 1px solid #C9CDD6; font-family: inherit; font-size: 15px; resize: vertical">서버 점검 보상</textarea>
+      </div>
+
+      <div style="grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+        <p style="margin: 0; flex: 1 1 320px; font-size: 14px; color: #5B6070">{{ guide }}</p>
+        <button type="button" style="height: 48px; padding: 0 28px; border-radius: 10px; border: 0; background: {{ submitBg }}; color: #FFFFFF; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer">{{ submitLabel }}</button>
+      </div>
+    </form>
+
+    <section aria-label="처리 이력" style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 18px; font-weight: 700">처리 이력</h2>
+      <div style="overflow-x: auto; border-radius: 12px; border: 1px solid #DDE0E6; background: #FFFFFF">
+        <table style="width: 100%; min-width: 760px; border-collapse: collapse; font-size: 14px">
+          <thead>
+            <tr style="background: #F0F2F5; text-align: left; color: #5B6070">
+              <th scope="col" style="padding: 12px 16px; font-weight: 600">일시</th>
+              <th scope="col" style="padding: 12px 16px; font-weight: 600">운영자</th>
+              <th scope="col" style="padding: 12px 16px; font-weight: 600">대상</th>
+              <th scope="col" style="padding: 12px 16px; font-weight: 600">처리</th>
+              <th scope="col" style="padding: 12px 16px; font-weight: 600; text-align: right">변경 전 → 후</th>
+              <th scope="col" style="padding: 12px 16px; font-weight: 600">사유</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-top: 1px solid #E8EAEE"><td style="padding: 12px 16px">11/26 18:00</td><td style="padding: 12px 16px">ops01</td><td style="padding: 12px 16px">1024 달빛 레코즈</td><td style="padding: 12px 16px">지급 · 우편 발송</td><td style="padding: 12px 16px; text-align: right">수령 전</td><td style="padding: 12px 16px">서버 점검 보상</td></tr>
+            <tr style="border-top: 1px solid #E8EAEE"><td style="padding: 12px 16px">11/25 10:12</td><td style="padding: 12px 16px">ops02</td><td style="padding: 12px 16px">2051 달빛정원</td><td style="padding: 12px 16px">회수 · 즉시 차감</td><td style="padding: 12px 16px; text-align: right">53,900 → 48,900</td><td style="padding: 12px 16px">오류 지급 회수</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: 'grant' };
+  }
+  renderVals() {
+    const mode = this.state.mode;
+    const modes = [['grant', '지급'], ['revoke', '회수']].map(([id, label]) => ({
+      label, on: id === mode, off: id !== mode, pick: () => this.setState({ mode: id })
+    }));
+    const grant = mode === 'grant';
+    return {
+      modes,
+      guide: grant ? '지급은 유저 우편함으로 발송됩니다. 보관 기한 30일.' : '회수는 즉시 차감됩니다. 잔액이 0 미만이 되면 처리되지 않습니다.',
+      submitLabel: grant ? '우편으로 지급' : '즉시 회수',
+      submitBg: grant ? '#2563EB' : '#B42318'
+    };
+  }
+}
+</script>
+</body>
+</html>

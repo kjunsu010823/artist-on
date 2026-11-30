@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCR-021 기획사 사무실 내부</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F5B544}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 720px; overflow: hidden; background: #0F1117; font-family: 'IBM Plex Sans KR', sans-serif; color: #F2F0EA">
+  <dc-import name="HUD" hint-size="1280px,120px"></dc-import>
+
+  <!-- 방 배경: 벽 2면 + 바닥 (3D 렌더 에셋 자리) -->
+  <div aria-hidden="true" style="position: absolute; left: 99px; top: 300px; width: 311px; height: 200px; background: #6E688A; transform: skewY(-26.565deg); transform-origin: 0 100%">
+    <div style="position: absolute; left: 60px; top: 40px; width: 120px; height: 90px; border-radius: 6px; background: #A9C7D8; opacity: 0.55"></div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; left: 410px; top: 144px; width: 311px; height: 200px; background: #4A4560; transform: skewY(26.565deg); transform-origin: 0 100%">
+    <div style="position: absolute; left: 120px; top: 40px; width: 150px; height: 100px; border-radius: 6px; background: #8A6A44"></div>
+    <div style="position: absolute; left: 134px; top: 54px; width: 40px; height: 30px; background: #F2F0EA; opacity: 0.85"></div>
+    <div style="position: absolute; left: 190px; top: 60px; width: 40px; height: 30px; background: #F2F0EA; opacity: 0.85"></div>
+    <div style="position: absolute; left: 150px; top: 96px; width: 40px; height: 30px; background: #F2F0EA; opacity: 0.85"></div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; left: 190px; top: 280px; width: 440px; height: 440px; background: #5A5470; transform: scale(1, 0.5) rotate(45deg); box-shadow: 4px 4px 0 #3B3650, 8px 8px 0 #3B3650, 12px 12px 0 #3B3650, 16px 16px 0 #3B3650">
+    <div style="position: absolute; left: 90px; top: 90px; width: 260px; height: 260px; border-radius: 30px; background: #4A4560"></div>
+  </div>
+
+  <a href="Main.dc.html" style="position: absolute; left: 24px; top: 144px; display: flex; align-items: center; gap: 8px; height: 48px; box-sizing: border-box; padding: 0 16px 0 12px; border-radius: 24px; border: 1px solid #2A2E3D; background: #1A1D27; color: #F2F0EA; font-size: 15px; font-weight: 600; text-decoration: none">
+    <dc-import name="Icon" icon="home" size="20" hint-size="20px,20px"></dc-import>
+    허브
+  </a>
+
+  <!-- 상호작용 오브젝트 -->
+  <a href="SCR-003-Facility.dc.html" style="position: absolute; left: 300px; top: 560px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none">
+    <span style="height: 34px; padding: 0 14px; border-radius: 17px; background: #F2F0EA; color: #14151B; font-size: 15px; font-weight: 700; display: flex; align-items: center">책상</span>
+    <span style="width: 104px; height: 104px; border-radius: 24px; background: #2B2838; border: 2px solid #F5B544; color: #F5B544; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 0 #0A0B10">
+      <dc-import name="Icon" icon="upgrade" size="52" hint-size="52px,52px"></dc-import>
+    </span>
+    <span aria-hidden="true" style="width: 96px; height: 18px; border-radius: 50%; background: rgba(0, 0, 0, 0.35)"></span>
+  </a>
+
+  <a href="SCR-004-Recruit.dc.html" style="position: absolute; left: 590px; top: 460px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none">
+    <span style="height: 34px; padding: 0 14px; border-radius: 17px; background: #F2F0EA; color: #14151B; font-size: 15px; font-weight: 700; display: flex; align-items: center">게시판</span>
+    <span style="position: relative; width: 104px; height: 104px; border-radius: 24px; background: #2B2838; border: 2px solid #F5B544; color: #F5B544; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 0 #0A0B10">
+      <dc-import name="Icon" icon="userplus" size="52" hint-size="52px,52px"></dc-import>
+      <span aria-label="새 후보 3명" style="position: absolute; top: -10px; right: -10px; min-width: 28px; height: 28px; box-sizing: border-box; padding: 0 8px; border-radius: 14px; background: #F5B544; color: #1A1406; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">3</span>
+    </span>
+    <span aria-hidden="true" style="width: 96px; height: 18px; border-radius: 50%; background: rgba(0, 0, 0, 0.35)"></span>
+  </a>
+
+  <a href="SCR-007-ArtistDetail.dc.html" style="position: absolute; left: 450px; top: 640px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none">
+    <span style="height: 34px; padding: 0 14px; border-radius: 17px; background: #F2F0EA; color: #14151B; font-size: 15px; font-weight: 700; display: flex; align-items: center">명단</span>
+    <span style="width: 104px; height: 104px; border-radius: 24px; background: #2B2838; border: 2px solid #4A5068; color: #F2F0EA; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 0 #0A0B10">
+      <dc-import name="Icon" icon="users" size="52" hint-size="52px,52px"></dc-import>
+    </span>
+    <span aria-hidden="true" style="width: 96px; height: 18px; border-radius: 50%; background: rgba(0, 0, 0, 0.35)"></span>
+  </a>
+
+  <!-- 방 패널 -->
+  <aside aria-label="기획사 사무실" style="position: absolute; left: 844px; top: 144px; width: 412px; height: 552px; box-sizing: border-box; border-radius: 20px; background: #1A1D27; border: 1px solid #2A2E3D; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; align-items: center; gap: 14px">
+      <span style="width: 56px; height: 56px; border-radius: 16px; background: #5A5470; display: flex; align-items: center; justify-content: center"><dc-import name="Icon" icon="briefcase" size="28" hint-size="28px,28px"></dc-import></span>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <h1 style="margin: 0; font-size: 24px; font-weight: 700">기획사 사무실</h1>
+        <span style="font-size: 14px; color: #A9ADBD">Lv.2 · 시설과 영입</span>
+      </div>
+    </div>
+
+    <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+      <li style="display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 14px; border-radius: 12px; background: #242836; font-size: 15px">
+        <span style="display: flex; color: #A9ADBD"><dc-import name="Icon" icon="users" size="20" hint-size="20px,20px"></dc-import></span>
+        <span style="flex-grow: 1">보유 아티스트</span><strong>6 / 8</strong>
+      </li>
+      <li style="display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 14px; border-radius: 12px; background: #242836; font-size: 15px">
+        <span style="display: flex; color: #A9ADBD"><dc-import name="Icon" icon="userplus" size="20" hint-size="20px,20px"></dc-import></span>
+        <span style="flex-grow: 1">영입 후보</span><strong>3명</strong>
+      </li>
+      <li style="display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 14px; border-radius: 12px; background: #242836; font-size: 15px">
+        <span style="display: flex; color: #A9ADBD"><dc-import name="Icon" icon="upgrade" size="20" hint-size="20px,20px"></dc-import></span>
+        <span style="flex-grow: 1">업그레이드 가능</span><strong style="color: #F5B544">녹음실</strong>
+      </li>
+    </ul>
+
+    <div style="flex-grow: 1"></div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+      <a href="SCR-003-Facility.dc.html" style="height: 88px; border-radius: 14px; background: #F5B544; color: #1A1406; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 700; text-decoration: none">
+        <dc-import name="Icon" icon="upgrade" size="26" hint-size="26px,26px"></dc-import>시설
+      </a>
+      <a href="SCR-004-Recruit.dc.html" style="height: 88px; box-sizing: border-box; border-radius: 14px; border: 1px solid #4A5068; color: #F2F0EA; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 700; text-decoration: none">
+        <dc-import name="Icon" icon="userplus" size="26" hint-size="26px,26px"></dc-import>영입
+      </a>
+      <a href="SCR-007-ArtistDetail.dc.html" style="height: 88px; box-sizing: border-box; border-radius: 14px; border: 1px solid #4A5068; color: #F2F0EA; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 700; text-decoration: none">
+        <dc-import name="Icon" icon="users" size="26" hint-size="26px,26px"></dc-import>명단
+      </a>
+    </div>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

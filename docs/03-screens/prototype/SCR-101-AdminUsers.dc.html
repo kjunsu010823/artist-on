@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCR-101 어드민 유저 검색</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #F5F6F8; font-family: 'IBM Plex Sans KR', sans-serif; color: #1B1E27; display: flex; flex-wrap: wrap">
+  <nav aria-label="운영 메뉴" style="flex: 1 1 220px; box-sizing: border-box; background: #1B1E27; color: #F5F6F8; padding: 24px 16px; display: flex; flex-direction: column; gap: 6px">
+    <span style="padding: 0 12px 16px; font-size: 17px; font-weight: 700">음악 타이쿤 운영</span>
+    <a href="SCR-101-AdminUsers.dc.html" aria-current="page" style="display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 10px; background: #2563EB; color: #FFFFFF; font-size: 15px; font-weight: 600; text-decoration: none">유저 검색</a>
+    <a href="SCR-102-AdminGrant.dc.html" style="display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 10px; color: #D5D8E0; font-size: 15px; text-decoration: none">재화·아이템 지급·회수</a>
+    <a href="SCR-103-AdminStats.dc.html" style="display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 10px; color: #D5D8E0; font-size: 15px; text-decoration: none">통계 대시보드</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 32px; display: flex; flex-direction: column; gap: 20px">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <h1 style="margin: 0; font-size: 26px; font-weight: 700">유저 검색</h1>
+      <p style="margin: 0; font-size: 14px; color: #5B6070">예시 데이터입니다</p>
+    </div>
+
+    <form role="search" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end">
+      <div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 6px">
+        <label for="q" style="font-size: 13px; font-weight: 600; color: #5B6070">유저 ID, 기획사 이름</label>
+        <input id="q" type="search" value="달빛" style="height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 10px; border: 1px solid #C9CDD6; background: #FFFFFF; font-family: inherit; font-size: 15px">
+      </div>
+      <button type="button" style="height: 44px; padding: 0 24px; border-radius: 10px; border: 0; background: #2563EB; color: #FFFFFF; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer">검색</button>
+    </form>
+
+    <div style="overflow-x: auto; border-radius: 12px; border: 1px solid #DDE0E6; background: #FFFFFF">
+      <table style="width: 100%; min-width: 720px; border-collapse: collapse; font-size: 14px">
+        <thead>
+          <tr style="background: #F0F2F5; text-align: left; color: #5B6070">
+            <th scope="col" style="padding: 12px 16px; font-weight: 600">유저 ID</th>
+            <th scope="col" style="padding: 12px 16px; font-weight: 600">기획사</th>
+            <th scope="col" style="padding: 12px 16px; font-weight: 600">계정</th>
+            <th scope="col" style="padding: 12px 16px; font-weight: 600; text-align: right">레벨</th>
+            <th scope="col" style="padding: 12px 16px; font-weight: 600; text-align: right">재화</th>
+            <th scope="col" style="padding: 12px 16px; font-weight: 600">가입일</th>
+            <th scope="col" style="padding: 12px 16px; font-weight: 600">최근 접속</th>
+          </tr>
+        </thead>
+        <tbody>
+          <sc-for list="{{ users }}" as="u" hint-placeholder-count="4">
+            <tr onClick="{{ u.pick }}" style="border-top: 1px solid #E8EAEE; cursor: pointer; background: {{ u.bg }}">
+              <td style="padding: 12px 16px; font-variant-numeric: tabular-nums">{{ u.id }}</td>
+              <td style="padding: 12px 16px; font-weight: 600">{{ u.agency }}</td>
+              <td style="padding: 12px 16px">{{ u.provider }}</td>
+              <td style="padding: 12px 16px; text-align: right">{{ u.level }}</td>
+              <td style="padding: 12px 16px; text-align: right; font-variant-numeric: tabular-nums">{{ u.currency }}</td>
+              <td style="padding: 12px 16px">{{ u.joined }}</td>
+              <td style="padding: 12px 16px">{{ u.last }}</td>
+            </tr>
+          </sc-for>
+        </tbody>
+      </table>
+    </div>
+
+    <section aria-label="선택한 유저 상세" style="border-radius: 12px; border: 1px solid #DDE0E6; background: #FFFFFF; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 700; flex-grow: 1">{{ sel.agency }} · {{ sel.id }}</h2>
+        <a href="SCR-102-AdminGrant.dc.html" style="display: flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid #2563EB; color: #1D4ED8; font-size: 14px; font-weight: 600; text-decoration: none">지급·회수</a>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px">
+        <div style="border-radius: 10px; background: #F5F6F8; padding: 14px; display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 13px; color: #5B6070">보유 아티스트</span><span style="font-size: 20px; font-weight: 700">6명</span>
+        </div>
+        <div style="border-radius: 10px; background: #F5F6F8; padding: 14px; display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 13px; color: #5B6070">총 발매</span><span style="font-size: 20px; font-weight: 700">23곡</span>
+        </div>
+        <div style="border-radius: 10px; background: #F5F6F8; padding: 14px; display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 13px; color: #5B6070">해금</span><span style="font-size: 20px; font-weight: 700">1 / 2</span>
+        </div>
+        <div style="border-radius: 10px; background: #F5F6F8; padding: 14px; display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 13px; color: #5B6070">경매에 묶인 재화</span><span style="font-size: 20px; font-weight: 700">14,500</span>
+        </div>
+      </div>
+      <h3 style="margin: 0; font-size: 15px; font-weight: 700">최근 재화 변동</h3>
+      <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px">
+        <li style="display: flex; gap: 12px"><span style="width: 110px; color: #5B6070">11/27 14:06</span><span style="flex-grow: 1">BID_HOLD · 류세아 입찰</span><span style="font-variant-numeric: tabular-nums">−14,500</span></li>
+        <li style="display: flex; gap: 12px"><span style="width: 110px; color: #5B6070">11/27 13:40</span><span style="flex-grow: 1">RELEASE_REVENUE · R&amp;B 발매</span><span style="font-variant-numeric: tabular-nums">+11,200</span></li>
+        <li style="display: flex; gap: 12px"><span style="width: 110px; color: #5B6070">11/27 13:20</span><span style="flex-grow: 1">PRODUCTION_COST · 제작 시작</span><span style="font-variant-numeric: tabular-nums">−2,000</span></li>
+      </ul>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { picked: '1024' };
+  }
+  renderVals() {
+    const rows = [
+      { id: '1024', agency: '달빛 레코즈', provider: 'Google', level: 3, currency: '12,400', joined: '11/20', last: '11/27 14:06' },
+      { id: '1188', agency: '달빛 사운드', provider: '게스트', level: 1, currency: '3,100', joined: '11/25', last: '11/26 22:10' },
+      { id: '2051', agency: '달빛정원', provider: 'Google', level: 5, currency: '48,900', joined: '11/18', last: '11/27 09:12' },
+      { id: '2233', agency: '반달 뮤직', provider: 'Google', level: 2, currency: '7,650', joined: '11/24', last: '11/27 11:47' }
+    ];
+    const picked = this.state.picked;
+    const users = rows.map((r) => ({ ...r, bg: r.id === picked ? '#EEF3FF' : '#FFFFFF', pick: () => this.setState({ picked: r.id }) }));
+    const sel = rows.find((r) => r.id === picked) || rows[0];
+    return { users, sel };
+  }
+}
+</script>
+</body>
+</html>

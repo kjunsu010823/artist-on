@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCR-023 연습실 내부</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F5B544}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 720px; overflow: hidden; background: #0F1117; font-family: 'IBM Plex Sans KR', sans-serif; color: #F2F0EA">
+  <dc-import name="HUD" hint-size="1280px,120px"></dc-import>
+
+  <div aria-hidden="true" style="position: absolute; left: 99px; top: 300px; width: 311px; height: 200px; background: #65744C; transform: skewY(-26.565deg); transform-origin: 0 100%">
+    <div style="position: absolute; left: 24px; top: 24px; width: 262px; height: 140px; border-radius: 6px; background: #A9C7D8; opacity: 0.6"></div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; left: 410px; top: 144px; width: 311px; height: 200px; background: #3F4A2E; transform: skewY(26.565deg); transform-origin: 0 100%">
+    <div style="position: absolute; left: 0; top: 110px; width: 311px; height: 8px; background: #C9B68A"></div>
+    <div style="position: absolute; left: 230px; top: 30px; width: 50px; height: 66px; border-radius: 8px; background: #22281A"></div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; left: 190px; top: 280px; width: 440px; height: 440px; background: #4F5C3A; transform: scale(1, 0.5) rotate(45deg); box-shadow: 4px 4px 0 #333D24, 8px 8px 0 #333D24, 12px 12px 0 #333D24, 16px 16px 0 #333D24">
+    <div style="position: absolute; left: 0; top: 100px; width: 440px; height: 6px; background: #5C6B44"></div>
+    <div style="position: absolute; left: 0; top: 220px; width: 440px; height: 6px; background: #5C6B44"></div>
+    <div style="position: absolute; left: 0; top: 340px; width: 440px; height: 6px; background: #5C6B44"></div>
+  </div>
+
+  <a href="Main.dc.html" style="position: absolute; left: 24px; top: 144px; display: flex; align-items: center; gap: 8px; height: 48px; box-sizing: border-box; padding: 0 16px 0 12px; border-radius: 24px; border: 1px solid #2A2E3D; background: #1A1D27; color: #F2F0EA; font-size: 15px; font-weight: 600; text-decoration: none">
+    <dc-import name="Icon" icon="home" size="20" hint-size="20px,20px"></dc-import>
+    허브
+  </a>
+
+  <!-- 아티스트 (캐릭터 에셋 자리) -->
+  <a href="SCR-008-Practice.dc.html" style="position: absolute; left: 300px; top: 570px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none">
+    <span style="display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 17px; background: #4FD1C5; color: #0B2522; font-size: 14px; font-weight: 700">
+      <dc-import name="Icon" icon="check" size="16" hint-size="16px,16px"></dc-import>윤하람 +5
+    </span>
+    <span style="width: 96px; height: 120px; border-radius: 48px 48px 20px 20px; background: #3A3F6B; border: 2px solid #4FD1C5; color: #C9CCE8; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 0 #0A0B10">
+      <dc-import name="Icon" icon="mic" size="44" hint-size="44px,44px"></dc-import>
+    </span>
+    <span aria-hidden="true" style="width: 90px; height: 18px; border-radius: 50%; background: rgba(0, 0, 0, 0.35)"></span>
+  </a>
+
+  <a href="SCR-008-Practice.dc.html" style="position: absolute; left: 470px; top: 650px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none">
+    <span style="display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 17px; background: #F2F0EA; color: #14151B; font-size: 14px; font-weight: 700">
+      <dc-import name="Icon" icon="clock" size="16" hint-size="16px,16px"></dc-import>차유진 12:00
+    </span>
+    <span style="width: 96px; height: 120px; border-radius: 48px 48px 20px 20px; background: #3A3F6B; border: 2px solid #4A5068; color: #C9CCE8; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 0 #0A0B10">
+      <dc-import name="Icon" icon="piano" size="44" hint-size="44px,44px"></dc-import>
+    </span>
+    <span aria-hidden="true" style="width: 90px; height: 18px; border-radius: 50%; background: rgba(0, 0, 0, 0.35)"></span>
+  </a>
+
+  <a href="SCR-008-Practice.dc.html" style="position: absolute; left: 600px; top: 480px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none">
+    <span style="height: 34px; padding: 0 12px; border-radius: 17px; background: #F2F0EA; color: #14151B; font-size: 14px; font-weight: 700; display: flex; align-items: center">빈 자리</span>
+    <span style="width: 96px; height: 120px; box-sizing: border-box; border-radius: 48px 48px 20px 20px; border: 2px dashed #C9D3B5; color: #C9D3B5; display: flex; align-items: center; justify-content: center">
+      <dc-import name="Icon" icon="plus" size="40" hint-size="40px,40px"></dc-import>
+    </span>
+    <span aria-hidden="true" style="width: 90px; height: 18px; border-radius: 50%; background: rgba(0, 0, 0, 0.25)"></span>
+  </a>
+
+  <aside aria-label="연습실" style="position: absolute; left: 844px; top: 144px; width: 412px; height: 552px; box-sizing: border-box; border-radius: 20px; background: #1A1D27; border: 1px solid #2A2E3D; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; align-items: center; gap: 14px">
+      <span style="width: 56px; height: 56px; border-radius: 16px; background: #4F5C3A; display: flex; align-items: center; justify-content: center"><dc-import name="Icon" icon="metronome" size="28" hint-size="28px,28px"></dc-import></span>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <h1 style="margin: 0; font-size: 24px; font-weight: 700">연습실</h1>
+        <span style="font-size: 14px; color: #A9ADBD">Lv.1 · 훈련 슬롯 1 / 2</span>
+      </div>
+    </div>
+
+    <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+      <li style="display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 14px; border-radius: 12px; background: #242836; font-size: 15px">
+        <span style="display: flex; color: #4FD1C5"><dc-import name="Icon" icon="piano" size="22" hint-size="22px,22px"></dc-import></span>
+        <span style="flex-grow: 1">차유진</span>
+        <span style="color: #A9ADBD; font-variant-numeric: tabular-nums">12:00</span>
+      </li>
+      <li style="display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 14px; border-radius: 12px; background: #242836; font-size: 15px">
+        <span style="display: flex; color: #4FD1C5"><dc-import name="Icon" icon="mic" size="22" hint-size="22px,22px"></dc-import></span>
+        <span style="flex-grow: 1">윤하람</span>
+        <span style="display: flex; align-items: center; gap: 4px; color: #4FD1C5; font-weight: 700"><dc-import name="Icon" icon="check" size="16" hint-size="16px,16px"></dc-import>62 → 67</span>
+      </li>
+    </ul>
+
+    <div style="flex-grow: 1"></div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <a href="SCR-008-Practice.dc.html" style="height: 88px; border-radius: 14px; background: #F5B544; color: #1A1406; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 700; text-decoration: none">
+        <dc-import name="Icon" icon="train" size="26" hint-size="26px,26px"></dc-import>훈련 배정
+      </a>
+      <a href="SCR-007-ArtistDetail.dc.html" style="height: 88px; box-sizing: border-box; border-radius: 14px; border: 1px solid #4A5068; color: #F2F0EA; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 700; text-decoration: none">
+        <dc-import name="Icon" icon="users" size="26" hint-size="26px,26px"></dc-import>명단
+      </a>
+    </div>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

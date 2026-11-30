@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCR-016 빌보드 차트</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F5B544}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; overflow: hidden; background: #0F1117; font-family: 'IBM Plex Sans KR', sans-serif; color: #F2F0EA; display: flex; flex-direction: column">
+  <dc-import name="HUD" hint-size="1280px,120px"></dc-import>
+
+  <div style="height: 72px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 24px; border-bottom: 1px solid #2A2E3D">
+    <a href="SCR-026-Billboard.dc.html" aria-label="전광판 방으로" style="width: 48px; height: 48px; box-sizing: border-box; border-radius: 12px; border: 1px solid #2A2E3D; background: #1A1D27; color: #F2F0EA; display: flex; align-items: center; justify-content: center">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+    </a>
+    <h1 style="margin: 0; font-size: 22px; font-weight: 700">빌보드 차트</h1>
+    <span style="font-size: 15px; color: #A9ADBD">이번 주 11/23 ~ 11/29 · 인기도 = 평점 50% + 매출 50%</span>
+    <div style="flex-grow: 1"></div>
+    <div role="tablist" aria-label="차트 구분" style="display: flex; gap: 8px">
+      <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="3">
+        <sc-if value="{{ t.active }}" hint-placeholder-val="{{ false }}">
+          <button type="button" role="tab" aria-selected="true" style="height: 44px; padding: 0 20px; border-radius: 22px; border: 0; background: #F2F0EA; color: #14151B; font-family: inherit; font-size: 15px; font-weight: 700">{{ t.label }}</button>
+        </sc-if>
+        <sc-if value="{{ t.inactive }}" hint-placeholder-val="{{ true }}">
+          <button type="button" role="tab" aria-selected="false" onClick="{{ t.pick }}" style="height: 44px; padding: 0 20px; border-radius: 22px; border: 1px solid #2A2E3D; background: #1A1D27; color: #F2F0EA; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer">{{ t.label }}</button>
+        </sc-if>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 12px; padding: 16px 24px 20px">
+    <div style="flex-grow: 1; overflow: hidden; border-radius: 16px; border: 1px solid #2A2E3D">
+      <table style="width: 100%; border-collapse: collapse; font-size: 15px">
+        <thead>
+          <tr style="background: #1A1D27; color: #A9ADBD; text-align: left">
+            <th scope="col" style="padding: 12px 20px; font-weight: 600; width: 72px">순위</th>
+            <th scope="col" style="padding: 12px 8px; font-weight: 600">곡명</th>
+            <th scope="col" style="padding: 12px 8px; font-weight: 600">기획사</th>
+            <th scope="col" style="padding: 12px 8px; font-weight: 600; width: 100px">장르</th>
+            <th scope="col" style="padding: 12px 8px; font-weight: 600; width: 80px; text-align: right">평점</th>
+            <th scope="col" style="padding: 12px 8px; font-weight: 600; width: 110px; text-align: right">매출</th>
+            <th scope="col" style="padding: 12px 20px; font-weight: 600; width: 100px; text-align: right">인기도</th>
+          </tr>
+        </thead>
+        <tbody>
+          <sc-for list="{{ rows }}" as="r" hint-placeholder-count="7">
+            <tr style="border-top: 1px solid #2A2E3D">
+              <td style="padding: 0 20px; height: 44px; font-size: 18px; font-weight: 700; color: #F5B544">{{ r.rank }}</td>
+              <td style="padding: 0 8px; font-weight: 600">{{ r.title }}</td>
+              <td style="padding: 0 8px; color: #A9ADBD">{{ r.label }}</td>
+              <td style="padding: 0 8px">{{ r.genre }}</td>
+              <td style="padding: 0 8px; text-align: right; font-variant-numeric: tabular-nums">{{ r.score }}</td>
+              <td style="padding: 0 8px; text-align: right; font-variant-numeric: tabular-nums">{{ r.sales }}</td>
+              <td style="padding: 0 20px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums">{{ r.pop }}</td>
+            </tr>
+          </sc-for>
+        </tbody>
+      </table>
+    </div>
+
+    <div aria-label="내 최고 순위" style="display: flex; align-items: center; gap: 0; height: 60px; border-radius: 14px; background: #242836; border: 2px solid #F5B544; font-size: 15px">
+      <span style="width: 92px; box-sizing: border-box; padding-left: 20px; font-size: 18px; font-weight: 700; color: #F5B544">{{ myRank }}</span>
+      <span style="flex-grow: 1; font-weight: 700">{{ myTitle }}</span>
+      <span style="width: 260px; color: #A9ADBD">달빛 레코즈 · 내 기획사</span>
+      <span style="width: 300px; box-sizing: border-box; padding-right: 20px; text-align: right; font-variant-numeric: tabular-nums">{{ myStats }}</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { tab: 'all' };
+  }
+  renderVals() {
+    const all = [
+      ['[곡명 A]', '은하수 엔터', 'R&B', 91, '15,200', 95],
+      ['[곡명 B]', '새벽빛 뮤직', '발라드', 88, '14,000', 91],
+      ['[곡명 C]', '파도 레이블', 'R&B', 86, '13,100', 88],
+      ['[곡명 D]', '소나기 사운드', '발라드', 84, '12,700', 86],
+      ['[곡명 E]', '별무리 레코즈', 'R&B', 83, '11,900', 84],
+      ['[곡명 F]', '고요 스튜디오', '발라드', 80, '11,200', 81],
+      ['[곡명 G]', '단풍 뮤직', 'R&B', 79, '10,800', 79],
+      ['[곡명 H]', '여울 엔터', '발라드', 78, '10,400', 77],
+      ['[곡명 I]', '물결 사운드', 'R&B', 77, '10,100', 76]
+    ];
+    const tab = this.state.tab;
+    const genre = tab === 'ballad' ? '발라드' : tab === 'rnb' ? 'R&B' : null;
+    const rows = all
+      .filter((r) => !genre || r[2] === genre)
+      .slice(0, 7)
+      .map((r, i) => ({ rank: i + 1, title: r[0], label: r[1], genre: r[2], score: r[3], sales: r[4], pop: r[5] }));
+    const mine = {
+      all: { rank: '37', title: '[발매 곡명]', stats: 'R&B · 평점 74 · 매출 8,400 · 인기도 60' },
+      rnb: { rank: '19', title: '[발매 곡명]', stats: 'R&B · 평점 74 · 매출 8,400 · 인기도 60' },
+      ballad: { rank: '—', title: '이번 주 발라드 발매 없음', stats: '' }
+    }[tab];
+    const tabs = [['all', '전체'], ['ballad', '발라드'], ['rnb', 'R&B']].map(([id, label]) => ({
+      label, active: id === tab, inactive: id !== tab, pick: () => this.setState({ tab: id })
+    }));
+    return { rows, tabs, myRank: mine.rank, myTitle: mine.title, myStats: mine.stats };
+  }
+}
+</script>
+</body>
+</html>

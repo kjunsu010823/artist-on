@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCR-018 우편함</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F5B544}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 720px; overflow: hidden; background: #0F1117; font-family: 'IBM Plex Sans KR', sans-serif; color: #F2F0EA">
+  <dc-import name="HUD" hint-size="1280px,120px"></dc-import>
+  <div aria-hidden="true" style="position: absolute; left: 0; top: 120px; width: 1280px; height: 600px; background: rgba(5, 6, 10, 0.72)"></div>
+
+  <section role="dialog" aria-label="우편함" style="position: absolute; right: 24px; top: 136px; width: 640px; height: 560px; box-sizing: border-box; border-radius: 24px; background: #1A1D27; border: 1px solid #33384A; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <h2 style="margin: 0; font-size: 22px; font-weight: 700">우편함</h2>
+      <span style="font-size: 14px; color: #A9ADBD">받지 않은 우편 {{ pendingCount }}개</span>
+      <div style="flex-grow: 1"></div>
+      <button type="button" onClick="{{ claimAll }}" style="height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid #F5B544; background: transparent; color: #F5B544; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer">모두 받기</button>
+      <a href="Main.dc.html" aria-label="닫기" style="width: 44px; height: 44px; box-sizing: border-box; border-radius: 12px; border: 1px solid #2A2E3D; color: #F2F0EA; display: flex; align-items: center; justify-content: center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </a>
+    </div>
+
+    <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+      <sc-for list="{{ mails }}" as="m" hint-placeholder-count="4">
+        <li style="display: flex; align-items: center; gap: 14px; min-height: 84px; box-sizing: border-box; padding: 12px 14px; border-radius: 14px; background: #242836">
+          <span aria-hidden="true" style="width: 48px; height: 48px; flex-shrink: 0; border-radius: 12px; background: #1A1D27; color: #F5B544; display: flex; align-items: center; justify-content: center">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4.5"></circle></svg>
+          </span>
+          <span style="flex-grow: 1; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 13px; color: #A9ADBD">{{ m.from }} · {{ m.date }} · {{ m.expiry }}</span>
+            <span style="font-size: 16px; font-weight: 600">{{ m.title }}</span>
+            <span style="font-size: 15px; font-weight: 700; color: #F5B544; font-variant-numeric: tabular-nums">재화 {{ m.amount }}</span>
+          </span>
+          <sc-if value="{{ m.pending }}" hint-placeholder-val="{{ true }}">
+            <button type="button" onClick="{{ m.claim }}" style="height: 48px; padding: 0 22px; border-radius: 12px; border: 0; background: #F5B544; color: #1A1406; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer">받기</button>
+          </sc-if>
+          <sc-if value="{{ m.done }}" hint-placeholder-val="{{ false }}">
+            <span style="height: 48px; padding: 0 16px; font-size: 14px; color: #4FD1C5; font-weight: 700; display: flex; align-items: center">받음</span>
+          </sc-if>
+        </li>
+      </sc-for>
+    </ul>
+
+    <div style="flex-grow: 1"></div>
+    <p style="margin: 0; font-size: 13px; color: #A9ADBD">경매 반환 재화는 기한 없이 보관됩니다. 그 외 우편은 30일 후 사라집니다.</p>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { claimed: { m3: true } };
+  }
+  renderVals() {
+    const defs = [
+      { id: 'm1', from: '스토브리그 경매', date: '11/27 14:06', expiry: '기한 없음', title: '남도윤 경매 상회 입찰로 반환된 재화', amount: '18,200' },
+      { id: 'm2', from: '운영자', date: '11/26', expiry: '12/26까지', title: '서버 점검 보상', amount: '5,000' },
+      { id: 'm3', from: '스토브리그 경매', date: '11/26 19:08', expiry: '기한 없음', title: '하이로 경매 상회 입찰로 반환된 재화', amount: '9,500' }
+    ];
+    const claimed = this.state.claimed;
+    const mails = defs.map((d) => ({
+      ...d,
+      pending: !claimed[d.id],
+      done: !!claimed[d.id],
+      claim: () => this.setState({ claimed: { ...this.state.claimed, [d.id]: true } })
+    }));
+    return {
+      mails,
+      pendingCount: mails.filter((m) => m.pending).length,
+      claimAll: () => this.setState({ claimed: { m1: true, m2: true, m3: true } })
+    };
+  }
+}
+</script>
+</body>
+</html>

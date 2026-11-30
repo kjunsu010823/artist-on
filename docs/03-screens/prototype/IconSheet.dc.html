@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>아이콘 에셋 목록</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1280px; height: 1080px; box-sizing: border-box; padding: 40px; background: #0F1117; font-family: 'IBM Plex Sans KR', sans-serif; color: #F2F0EA; display: flex; flex-direction: column; gap: 24px">
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700">아이콘 에셋 목록 (임시)</h1>
+    <p style="margin: 0; font-size: 15px; color: #A9ADBD">모든 화면은 이 아이콘 컴포넌트를 불러 씁니다. 3D 렌더 에셋이 나오면 Icon 컴포넌트 한 곳만 바꾸면 전체 화면에 반영됩니다.</p>
+  </div>
+
+  <sc-for list="{{ groups }}" as="g" hint-placeholder-count="3">
+    <section style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 16px; font-weight: 700; color: #F5B544">{{ g.title }}</h2>
+      <ul style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 10px">
+        <sc-for list="{{ g.items }}" as="it" hint-placeholder-count="10">
+          <li style="height: 104px; box-sizing: border-box; border-radius: 14px; background: #1A1D27; border: 1px solid #2A2E3D; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #F2F0EA">
+            <dc-import name="Icon" icon="{{ it.id }}" size="32" hint-size="32px,32px"></dc-import>
+            <span style="font-size: 13px; font-weight: 600">{{ it.ko }}</span>
+            <span style="font-size: 11px; color: #A9ADBD">{{ it.id }}</span>
+          </li>
+        </sc-for>
+      </ul>
+    </section>
+  </sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const g = (title, pairs) => ({ title, items: pairs.map(([id, ko]) => ({ id, ko })) });
+    return {
+      groups: [
+        g('세션 (악기)', [['mic', '보컬'], ['piano', '피아노'], ['strings', '스트링'], ['drum', '드럼'], ['synth', '신스패드'], ['bass', '베이스']]),
+        g('방', [['briefcase', '기획사 사무실'], ['headphones', '녹음실'], ['metronome', '연습실'], ['gavel', 'FA 시장'], ['disc', '음반 진열장'], ['chart', '전광판'], ['home', '허브']]),
+        g('행동', [['upgrade', '업그레이드'], ['userplus', '영입'], ['train', '훈련'], ['console', '믹싱 콘솔'], ['send', '발매'], ['gift', '보상'], ['film', '영상 다시 보기'], ['music', 'BGM'], ['play', '재생'], ['pause', '일시정지'], ['skip', '건너뛰기'], ['replay', '다시'], ['link', '계정 연동'], ['logout', '로그아웃'], ['pointer', '튜토리얼 손가락']]),
+        g('상태 · 공통', [['coin', '재화'], ['lock', '잠김 · 묶인 재화'], ['mail', '우편'], ['bell', '알림'], ['settings', '설정'], ['calendar', '날짜'], ['clock', '시간'], ['check', '완료'], ['alert', '경고'], ['info', '안내'], ['star', '평점'], ['award', '순위'], ['volume', '트랙 ON'], ['mute', '음소거'], ['user', '아티스트'], ['users', '보유 아티스트'], ['plus', '추가'], ['minus', '빼기'], ['back', '뒤로'], ['close', '닫기']])
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

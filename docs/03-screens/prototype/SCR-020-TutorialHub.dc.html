@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCR-020 튜토리얼 1단계 허브</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F5B544}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 720px; overflow: hidden; background: #0F1117; font-family: 'IBM Plex Sans KR', sans-serif; color: #F2F0EA">
+  <dc-import name="Main" hint-size="1280px,720px"></dc-import>
+
+  <!-- 스포트라이트: 사무실 이름표만 밝게 -->
+  <div aria-hidden="true" style="position: absolute; left: 312px; top: 243px; width: 180px; height: 180px; border-radius: 90px; box-shadow: 0 0 0 3000px rgba(5, 6, 10, 0.8); border: 3px solid #F5B544; box-sizing: border-box; pointer-events: none"></div>
+
+  <span aria-hidden="true" style="position: absolute; left: 430px; top: 350px; display: flex; color: #F5B544; pointer-events: none">
+    <dc-import name="Icon" icon="pointer" size="48" hint-size="48px,48px"></dc-import>
+  </span>
+
+  <section role="dialog" aria-label="튜토리얼 1단계" style="position: absolute; left: 540px; top: 236px; width: 400px; box-sizing: border-box; border-radius: 20px; background: #F2F0EA; color: #14151B; padding: 22px 24px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <span style="font-size: 13px; font-weight: 700; color: #6B5A1E">1 / 7</span>
+      <span aria-hidden="true" style="display: flex; gap: 4px">
+        <span style="width: 18px; height: 6px; border-radius: 3px; background: #14151B"></span>
+        <span style="width: 6px; height: 6px; border-radius: 3px; background: #B8B5AC"></span>
+        <span style="width: 6px; height: 6px; border-radius: 3px; background: #B8B5AC"></span>
+        <span style="width: 6px; height: 6px; border-radius: 3px; background: #B8B5AC"></span>
+        <span style="width: 6px; height: 6px; border-radius: 3px; background: #B8B5AC"></span>
+        <span style="width: 6px; height: 6px; border-radius: 3px; background: #B8B5AC"></span>
+        <span style="width: 6px; height: 6px; border-radius: 3px; background: #B8B5AC"></span>
+      </span>
+    </div>
+    <h2 style="margin: 0; font-size: 22px; font-weight: 700">첫 아티스트를 영입해 볼까요?</h2>
+    <p style="margin: 0; font-size: 16px; line-height: 1.5">사무실을 눌러 들어가세요.</p>
+  </section>
+
+  <a href="Main.dc.html" style="position: absolute; right: 24px; top: 136px; display: flex; align-items: center; gap: 8px; height: 48px; box-sizing: border-box; padding: 0 18px; border-radius: 24px; border: 1px solid #4A5068; background: #1A1D27; color: #F2F0EA; font-size: 15px; font-weight: 600; text-decoration: none">
+    <dc-import name="Icon" icon="skip" size="18" hint-size="18px,18px"></dc-import>건너뛰기
+  </a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

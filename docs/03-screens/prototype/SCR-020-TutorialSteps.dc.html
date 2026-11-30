@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCR-020 튜토리얼 나머지 단계</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F5B544}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 720px; overflow: hidden; background: #0F1117; font-family: 'IBM Plex Sans KR', sans-serif; color: #F2F0EA">
+
+  <sc-if value="{{ s2 }}" hint-placeholder-val="{{ true }}">
+    <dc-import name="SCR-021-Office" hint-size="1280px,720px"></dc-import>
+    <div aria-hidden="true" style="position: absolute; left: 480px; top: 250px; width: 220px; height: 220px; border-radius: 110px; box-shadow: 0 0 0 3000px rgba(5, 6, 10, 0.8); border: 3px solid #F5B544; box-sizing: border-box; pointer-events: none"></div>
+    <span aria-hidden="true" style="position: absolute; left: 630px; top: 400px; display: flex; color: #F5B544; pointer-events: none"><dc-import name="Icon" icon="pointer" size="48" hint-size="48px,48px"></dc-import></span>
+  </sc-if>
+  <sc-if value="{{ s3 }}" hint-placeholder-val="{{ false }}">
+    <dc-import name="SCR-004-Recruit" hint-size="1280px,720px"></dc-import>
+    <div aria-hidden="true" style="position: absolute; left: 32px; top: 620px; width: 280px; height: 68px; border-radius: 16px; box-shadow: 0 0 0 3000px rgba(5, 6, 10, 0.8); border: 3px solid #F5B544; box-sizing: border-box; pointer-events: none"></div>
+    <span aria-hidden="true" style="position: absolute; left: 250px; top: 640px; display: flex; color: #F5B544; pointer-events: none"><dc-import name="Icon" icon="pointer" size="48" hint-size="48px,48px"></dc-import></span>
+  </sc-if>
+  <sc-if value="{{ s4 }}" hint-placeholder-val="{{ false }}">
+    <dc-import name="SCR-022-Studio" busy="{{ false }}" hint-size="1280px,720px"></dc-import>
+    <div aria-hidden="true" style="position: absolute; left: 475px; top: 255px; width: 230px; height: 230px; border-radius: 115px; box-shadow: 0 0 0 3000px rgba(5, 6, 10, 0.8); border: 3px solid #F5B544; box-sizing: border-box; pointer-events: none"></div>
+    <span aria-hidden="true" style="position: absolute; left: 630px; top: 410px; display: flex; color: #F5B544; pointer-events: none"><dc-import name="Icon" icon="pointer" size="48" hint-size="48px,48px"></dc-import></span>
+  </sc-if>
+  <sc-if value="{{ s6 }}" hint-placeholder-val="{{ false }}">
+    <dc-import name="SCR-010-SlotBoard" hint-size="1280px,720px"></dc-import>
+    <div aria-hidden="true" style="position: absolute; left: 1112px; top: 476px; width: 146px; height: 64px; border-radius: 16px; box-shadow: 0 0 0 3000px rgba(5, 6, 10, 0.8); border: 3px solid #F5B544; box-sizing: border-box; pointer-events: none"></div>
+    <span aria-hidden="true" style="position: absolute; left: 1180px; top: 510px; display: flex; color: #F5B544; pointer-events: none"><dc-import name="Icon" icon="pointer" size="48" hint-size="48px,48px"></dc-import></span>
+  </sc-if>
+  <sc-if value="{{ s7 }}" hint-placeholder-val="{{ false }}">
+    <dc-import name="SCR-012-Result" outcome="미달" hint-size="1280px,720px"></dc-import>
+    <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(5, 6, 10, 0.6)"></div>
+  </sc-if>
+
+  <section role="dialog" aria-label="튜토리얼 단계" style="position: absolute; left: {{ bubbleLeft }}; top: {{ bubbleTop }}; width: 420px; box-sizing: border-box; border-radius: 20px; background: #F2F0EA; color: #14151B; padding: 22px 24px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <span style="font-size: 13px; font-weight: 700; color: #6B5A1E">{{ stepLabel }}</span>
+      <span aria-hidden="true" style="display: flex; gap: 4px">
+        <sc-for list="{{ dots }}" as="d" hint-placeholder-count="7">
+          <span style="width: {{ d.w }}; height: 6px; border-radius: 3px; background: {{ d.c }}"></span>
+        </sc-for>
+      </span>
+    </div>
+    <h2 style="margin: 0; font-size: 22px; font-weight: 700">{{ title }}</h2>
+    <p style="margin: 0; font-size: 16px; line-height: 1.5">{{ body }}</p>
+    <sc-if value="{{ s7 }}" hint-placeholder-val="{{ false }}">
+      <a href="Main.dc.html" style="display: flex; align-items: center; justify-content: center; gap: 10px; height: 52px; margin-top: 4px; border-radius: 12px; background: #14151B; color: #F2F0EA; font-size: 16px; font-weight: 700; text-decoration: none"><dc-import name="Icon" icon="home" size="20" hint-size="20px,20px"></dc-import>허브로 시작하기</a>
+    </sc-if>
+  </section>
+
+  <sc-if value="{{ notLast }}" hint-placeholder-val="{{ true }}">
+    <a href="Main.dc.html" style="position: absolute; right: 24px; top: 136px; display: flex; align-items: center; gap: 8px; height: 48px; box-sizing: border-box; padding: 0 18px; border-radius: 24px; border: 1px solid #4A5068; background: #1A1D27; color: #F2F0EA; font-size: 15px; font-weight: 600; text-decoration: none">
+      <dc-import name="Icon" icon="skip" size="18" hint-size="18px,18px"></dc-import>건너뛰기
+    </a>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"step":{"editor":"enum","options":["2","3","4","6","7"],"default":"2","section":"단계"},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const step = String(this.props.step ?? '2');
+    const info = {
+      '2': { title: '게시판에 영입 후보가 있어요', body: '사무실의 게시판을 눌러 보세요.', left: '140px', top: '200px' },
+      '3': { title: '첫 아티스트는 무료예요', body: '영입 버튼을 눌러 기획사에 데려오세요.', left: '340px', top: '470px' },
+      '4': { title: '이제 곡을 만들어 볼까요?', body: '녹음실의 마이크 부스를 누르세요. 첫 곡은 발라드로 진행합니다.', left: '140px', top: '200px' },
+      '6': { title: '제작을 시작하세요', body: '튜토리얼에서는 제작이 10초면 끝납니다. 실제로는 실시간으로 진행돼요.', left: '660px', top: '250px' },
+      '7': { title: '첫 발매 완료!', body: '빈 세션 없이 4명을 채우고 평점 80, 매출 10,000을 넘기면 완성 음원이 해금됩니다.', left: '430px', top: '230px' }
+    }[step] || {};
+    const n = Number(step);
+    const dots = [1, 2, 3, 4, 5, 6, 7].map((i) => ({ w: i === n ? '18px' : '6px', c: i <= n ? '#14151B' : '#B8B5AC' }));
+    return {
+      s2: step === '2', s3: step === '3', s4: step === '4', s6: step === '6', s7: step === '7',
+      notLast: step !== '7',
+      stepLabel: step + ' / 7',
+      dots,
+      title: info.title,
+      body: info.body,
+      bubbleLeft: info.left,
+      bubbleTop: info.top
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCR-002 메인 허브 세로</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F5B544}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="position: relative; width: 720px; height: 1280px; overflow: hidden; background: #0F1117; font-family: 'IBM Plex Sans KR', sans-serif; color: #F2F0EA">
+
+  <!-- 세로 HUD: 3줄 -->
+  <header style="position: absolute; left: 0; top: 0; width: 720px; box-sizing: border-box; padding: 12px 24px; display: flex; flex-direction: column; gap: 8px; background: #0F1117; border-bottom: 1px solid #2A2E3D">
+    <div style="display: flex; align-items: center; gap: 12px; height: 52px">
+      <div style="width: 44px; height: 44px; border-radius: 12px; background: #F5B544; color: #1A1406; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700">Lv.3</div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 16px; font-weight: 600">달빛 레코즈</span>
+        <div role="img" aria-label="기획사 경험치 62%" style="width: 140px; height: 6px; border-radius: 3px; background: #2A2E3D"><div style="width: 62%; height: 6px; border-radius: 3px; background: #F5B544"></div></div>
+      </div>
+      <div style="flex-grow: 1"></div>
+      <div style="display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 22px; background: #1A1D27">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F5B544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4.5"></circle></svg>
+        <span style="font-size: 17px; font-weight: 700; color: #F5B544; font-variant-numeric: tabular-nums">12,400</span>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; height: 52px">
+      <div style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 20px; background: #1A1D27; font-size: 15px">
+        3년차 5월 12일
+        <span style="width: 8px; height: 8px; border-radius: 4px; background: #4FD1C5"></span>
+      </div>
+      <div style="flex-grow: 1"></div>
+      <a href="SCR-018-Mailbox.dc.html" aria-label="우편함, 받지 않은 우편 2개" style="position: relative; width: 48px; height: 48px; box-sizing: border-box; border-radius: 12px; border: 1px solid #2A2E3D; background: #1A1D27; color: #F2F0EA; display: flex; align-items: center; justify-content: center">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+        <span style="position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 5px; border-radius: 10px; background: #F5B544; color: #1A1406; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>
+      </a>
+      <a href="SCR-017-Notifications.dc.html" aria-label="알림, 읽지 않은 알림 3개" style="position: relative; width: 48px; height: 48px; box-sizing: border-box; border-radius: 12px; border: 1px solid #2A2E3D; background: #1A1D27; color: #F2F0EA; display: flex; align-items: center; justify-content: center">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+        <span style="position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 5px; border-radius: 10px; background: #F5B544; color: #1A1406; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">3</span>
+      </a>
+      <a href="SCR-019-Settings.dc.html" aria-label="설정" style="width: 48px; height: 48px; box-sizing: border-box; border-radius: 12px; border: 1px solid #2A2E3D; background: #1A1D27; color: #F2F0EA; display: flex; align-items: center; justify-content: center">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+      </a>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; height: 40px">
+      <a href="SCR-011-Producing.dc.html" style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 17px; background: #1A1D27; color: #F2F0EA; font-size: 14px; text-decoration: none"><span style="color: #A9ADBD">제작</span> 02:10</a>
+      <a href="SCR-008-Practice.dc.html" style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 17px; background: #1A1D27; color: #F2F0EA; font-size: 14px; text-decoration: none"><span style="color: #A9ADBD">훈련</span> 00:45</a>
+    </div>
+  </header>
+
+  <!-- 디오라마 (카메라 크기만 조정) -->
+  <div aria-hidden="true" style="position: absolute; left: 80px; top: 450px; width: 560px; height: 380px; border-radius: 26px; background: #1E2230; transform: scale(1, 0.5) rotate(45deg); box-shadow: 6px 6px 0 #0A0B10, 12px 12px 0 #0A0B10, 18px 18px 0 #0A0B10, 24px 24px 0 #0A0B10, 30px 30px 0 #0A0B10"></div>
+  <div aria-hidden="true" style="position: absolute; left: 100px; top: 470px; width: 520px; height: 340px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; transform: scale(1, 0.5) rotate(45deg)">
+    <div style="width: 160px; height: 160px; border-radius: 18px; background: #3A3F6B; box-shadow: 3px 3px 0 #262A4A, 6px 6px 0 #262A4A, 9px 9px 0 #262A4A, 12px 12px 0 #262A4A, 15px 15px 0 #262A4A"></div>
+    <div style="width: 160px; height: 160px; border-radius: 18px; background: #6B4A3A; box-shadow: 3px 3px 0 #49301F, 6px 6px 0 #49301F, 9px 9px 0 #49301F, 12px 12px 0 #49301F, 15px 15px 0 #49301F"></div>
+    <div style="width: 160px; height: 160px; border-radius: 18px; background: #3D5F57; box-shadow: 3px 3px 0 #263E38, 6px 6px 0 #263E38, 9px 9px 0 #263E38, 12px 12px 0 #263E38, 15px 15px 0 #263E38"></div>
+    <div style="width: 160px; height: 160px; border-radius: 18px; background: #5A5470; box-shadow: 3px 3px 0 #3B3650, 6px 6px 0 #3B3650, 9px 9px 0 #3B3650, 12px 12px 0 #3B3650, 15px 15px 0 #3B3650"></div>
+    <div style="width: 160px; height: 160px; border-radius: 18px; background: #4F5C3A; box-shadow: 3px 3px 0 #333D24, 6px 6px 0 #333D24, 9px 9px 0 #333D24, 12px 12px 0 #333D24, 15px 15px 0 #333D24"></div>
+    <div style="width: 160px; height: 160px; border-radius: 18px; background: #6A3F52; box-shadow: 3px 3px 0 #472737, 6px 6px 0 #472737, 9px 9px 0 #472737, 12px 12px 0 #472737, 15px 15px 0 #472737"></div>
+  </div>
+
+  <a href="SCR-016-Chart.dc.html" style="position: absolute; left: 296px; top: 538px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; text-decoration: none">
+    <span style="display: flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 22px; background: #F2F0EA; color: #14151B; font-size: 16px; font-weight: 700; white-space: nowrap">전광판</span>
+    <span aria-hidden="true" style="width: 2px; height: 16px; background: #F2F0EA"></span>
+  </a>
+  <a href="SCR-009-Genre.dc.html" style="position: absolute; left: 424px; top: 602px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none">
+    <span style="display: flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 22px; background: #F2F0EA; color: #14151B; font-size: 16px; font-weight: 700; white-space: nowrap">녹음실</span>
+    <span style="display: flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 14px; background: #0F1117; border: 1px solid #4FD1C5; color: #4FD1C5; font-size: 13px; font-weight: 600; white-space: nowrap">제작 중 02:10</span>
+    <span aria-hidden="true" style="width: 2px; height: 12px; background: #F2F0EA"></span>
+  </a>
+  <a href="SCR-005-Auction.dc.html" style="position: absolute; left: 551px; top: 666px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none">
+    <span style="display: flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 22px; background: #F2F0EA; color: #14151B; font-size: 16px; font-weight: 700; white-space: nowrap">FA 시장</span>
+    <span style="display: flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 14px; background: #0F1117; border: 1px solid #F5B544; color: #F5B544; font-size: 13px; font-weight: 600; white-space: nowrap">경매 07:42</span>
+    <span aria-hidden="true" style="width: 2px; height: 12px; background: #F2F0EA"></span>
+  </a>
+  <a href="SCR-003-Facility.dc.html" style="position: absolute; left: 169px; top: 602px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; text-decoration: none">
+    <span style="display: flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 22px; background: #F2F0EA; color: #14151B; font-size: 16px; font-weight: 700; white-space: nowrap">사무실</span>
+    <span aria-hidden="true" style="width: 2px; height: 16px; background: #F2F0EA"></span>
+  </a>
+  <a href="SCR-008-Practice.dc.html" style="position: absolute; left: 296px; top: 666px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none">
+    <span style="display: flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 22px; background: #F2F0EA; color: #14151B; font-size: 16px; font-weight: 700; white-space: nowrap">연습실</span>
+    <span style="display: flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 14px; background: #4FD1C5; color: #0B2522; font-size: 13px; font-weight: 700; white-space: nowrap">훈련 완료</span>
+    <span aria-hidden="true" style="width: 2px; height: 12px; background: #F2F0EA"></span>
+  </a>
+  <a href="SCR-014-Shelf.dc.html" style="position: absolute; left: 424px; top: 729px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; text-decoration: none">
+    <span style="display: flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 22px; background: #F2F0EA; color: #14151B; font-size: 16px; font-weight: 700; white-space: nowrap">음반 진열장</span>
+    <span aria-hidden="true" style="width: 2px; height: 16px; background: #F2F0EA"></span>
+  </a>
+
+  <p style="position: absolute; left: 0; right: 0; bottom: 112px; margin: 0; text-align: center; font-size: 14px; color: #A9ADBD">방을 눌러 이동하세요</p>
+
+  <!-- 미니 BGM: 세로에서는 하단 -->
+  <div style="position: absolute; left: 24px; right: 24px; bottom: 24px; height: 64px; box-sizing: border-box; padding: 0 8px 0 20px; border-radius: 32px; background: #1A1D27; border: 1px solid #2A2E3D; display: flex; align-items: center; gap: 12px">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4FD1C5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+    <a href="SCR-014-Shelf.dc.html" style="flex-grow: 1; color: #F2F0EA; font-size: 15px; text-decoration: none">BGM · 기본 테마</a>
+    <button type="button" aria-label="BGM 일시정지" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #2A2E3D; color: #F2F0EA; display: flex; align-items: center; justify-content: center; cursor: pointer">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+    </button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":1280}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

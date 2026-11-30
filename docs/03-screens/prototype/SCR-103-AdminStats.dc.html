@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCR-103 어드민 통계 대시보드</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #F5F6F8; font-family: 'IBM Plex Sans KR', sans-serif; color: #1B1E27; display: flex; flex-wrap: wrap">
+  <nav aria-label="운영 메뉴" style="flex: 1 1 220px; box-sizing: border-box; background: #1B1E27; color: #F5F6F8; padding: 24px 16px; display: flex; flex-direction: column; gap: 6px">
+    <span style="padding: 0 12px 16px; font-size: 17px; font-weight: 700">음악 타이쿤 운영</span>
+    <a href="SCR-101-AdminUsers.dc.html" style="display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 10px; color: #D5D8E0; font-size: 15px; text-decoration: none">유저 검색</a>
+    <a href="SCR-102-AdminGrant.dc.html" style="display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 10px; color: #D5D8E0; font-size: 15px; text-decoration: none">재화·아이템 지급·회수</a>
+    <a href="SCR-103-AdminStats.dc.html" aria-current="page" style="display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 10px; background: #2563EB; color: #FFFFFF; font-size: 15px; font-weight: 600; text-decoration: none">통계 대시보드</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 32px; display: flex; flex-direction: column; gap: 20px">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <h1 style="margin: 0; font-size: 26px; font-weight: 700">통계 대시보드</h1>
+      <p style="margin: 0; font-size: 14px; color: #5B6070">11/27 기준 · 예시 데이터입니다</p>
+    </div>
+
+    <dl style="margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px">
+      <div style="border-radius: 12px; border: 1px solid #DDE0E6; background: #FFFFFF; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+        <dt style="font-size: 13px; color: #5B6070">일일 활성 유저 (DAU)</dt><dd style="margin: 0; font-size: 28px; font-weight: 700">1,284</dd>
+      </div>
+      <div style="border-radius: 12px; border: 1px solid #DDE0E6; background: #FFFFFF; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+        <dt style="font-size: 13px; color: #5B6070">신규 가입</dt><dd style="margin: 0; font-size: 28px; font-weight: 700">96</dd>
+      </div>
+      <div style="border-radius: 12px; border: 1px solid #DDE0E6; background: #FFFFFF; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+        <dt style="font-size: 13px; color: #5B6070">오늘 발매</dt><dd style="margin: 0; font-size: 28px; font-weight: 700">2,310</dd>
+      </div>
+      <div style="border-radius: 12px; border: 1px solid #DDE0E6; background: #FFFFFF; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+        <dt style="font-size: 13px; color: #5B6070">재화 발행 / 소모</dt><dd style="margin: 0; font-size: 22px; font-weight: 700">2.4M / 2.1M</dd>
+      </div>
+    </dl>
+
+    <section aria-label="일별 발매 수" style="border-radius: 12px; border: 1px solid #DDE0E6; background: #FFFFFF; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 700; flex-grow: 1">일별 발매 수 · 최근 7일</h2>
+        <span aria-live="polite" style="font-size: 14px; color: #1B1E27; font-variant-numeric: tabular-nums">{{ tip }}</span>
+      </div>
+      <div style="position: relative; height: 220px; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid #C9CDD6">
+        <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; border-top: 1px dashed #E3E5EA"></div>
+        <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed #E3E5EA"></div>
+        <sc-for list="{{ days }}" as="d" hint-placeholder-count="7">
+          <div onMouseEnter="{{ d.enter }}" onMouseLeave="{{ d.leave }}" style="flex: 1 1 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; cursor: default">
+            <div style="width: 60%; max-width: 48px; height: {{ d.h }}; border-radius: 4px 4px 0 0; background: {{ d.c }}"></div>
+          </div>
+        </sc-for>
+      </div>
+      <div aria-hidden="true" style="display: flex; gap: 2px; font-size: 12px; color: #5B6070">
+        <sc-for list="{{ days }}" as="d" hint-placeholder-count="7">
+          <span style="flex: 1 1 0; text-align: center">{{ d.label }}</span>
+        </sc-for>
+      </div>
+      <details style="font-size: 14px">
+        <summary style="cursor: pointer; color: #1D4ED8">표로 보기</summary>
+        <table style="margin-top: 8px; border-collapse: collapse">
+          <tbody>
+            <sc-for list="{{ days }}" as="d" hint-placeholder-count="7">
+              <tr><th scope="row" style="padding: 4px 16px 4px 0; text-align: left; font-weight: 500">{{ d.label }}</th><td style="padding: 4px 0; text-align: right; font-variant-numeric: tabular-nums">{{ d.text }}</td></tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </details>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px">
+      <section aria-label="장르별 해금 달성률" style="border-radius: 12px; border: 1px solid #DDE0E6; background: #FFFFFF; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 700">장르별 해금 달성률</h2>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; font-size: 14px"><span>발라드</span><strong>18%</strong></div>
+          <div role="img" aria-label="발라드 해금 달성률 18%" style="height: 8px; border-radius: 4px; background: #E3E5EA"><div style="width: 18%; height: 8px; border-radius: 4px; background: #2563EB"></div></div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; font-size: 14px"><span>R&amp;B</span><strong>31%</strong></div>
+          <div role="img" aria-label="R&amp;B 해금 달성률 31%" style="height: 8px; border-radius: 4px; background: #E3E5EA"><div style="width: 31%; height: 8px; border-radius: 4px; background: #2563EB"></div></div>
+        </div>
+        <p style="margin: 0; font-size: 13px; color: #5B6070">전체 기획사 중 해당 장르 곡을 해금한 비율</p>
+      </section>
+
+      <section aria-label="오늘 경매 회차" style="border-radius: 12px; border: 1px solid #DDE0E6; background: #FFFFFF; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 700">오늘 경매 회차</h2>
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px">
+          <thead><tr style="text-align: left; color: #5B6070"><th scope="col" style="padding: 6px 0; font-weight: 600">회차</th><th scope="col" style="padding: 6px 0; font-weight: 600; text-align: right">입찰</th><th scope="col" style="padding: 6px 0; font-weight: 600; text-align: right">평균 낙찰가</th></tr></thead>
+          <tbody>
+            <tr style="border-top: 1px solid #E8EAEE"><td style="padding: 8px 0">09:00</td><td style="padding: 8px 0; text-align: right">41</td><td style="padding: 8px 0; text-align: right">15,800</td></tr>
+            <tr style="border-top: 1px solid #E8EAEE"><td style="padding: 8px 0">14:00</td><td style="padding: 8px 0; text-align: right">57</td><td style="padding: 8px 0; text-align: right">17,300</td></tr>
+            <tr style="border-top: 1px solid #E8EAEE"><td style="padding: 8px 0">19:00</td><td style="padding: 8px 0; text-align: right">예정</td><td style="padding: 8px 0; text-align: right">—</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { hover: -1 };
+  }
+  renderVals() {
+    const raw = [['11/21', 1620], ['11/22', 1780], ['11/23', 2050], ['11/24', 1910], ['11/25', 2140], ['11/26', 2260], ['11/27', 2310]];
+    const max = 2500;
+    const hover = this.state.hover;
+    const days = raw.map(([label, v], i) => ({
+      label,
+      text: v.toLocaleString('ko-KR') + '건',
+      h: Math.round((v / max) * 100) + '%',
+      c: hover === -1 || hover === i ? '#2563EB' : '#9DB8F5',
+      enter: () => this.setState({ hover: i }),
+      leave: () => this.setState({ hover: -1 })
+    }));
+    const tip = hover >= 0 ? raw[hover][0] + ' · ' + raw[hover][1].toLocaleString('ko-KR') + '건' : '막대에 마우스를 올리면 값이 보입니다';
+    return { days, tip };
+  }
+}
+</script>
+</body>
+</html>

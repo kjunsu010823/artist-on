@@ -55,6 +55,7 @@ erDiagram
     AGENCY ||--o{ NOTIFICATION : "알림"
     RELEASE ||--o{ CHART_ENTRY : "차트 집계"
     ADMIN_USER ||--o{ ADMIN_AUDIT_LOG : "운영 이력"
+    USER_ACCOUNT ||--o{ LOGIN_HISTORY : "로그인 기록"
 ```
 
 ## 3. 엔티티 목록
@@ -90,6 +91,7 @@ erDiagram
 | ENT-27 | admin_user | 운영자 계정 | FR-015 | ✅ |
 | ENT-28 | admin_audit_log | 운영자 지급·회수 이력 | FR-015 | ✅ |
 | ENT-29 | game_config | 밸런스 수치 (하루 길이, 비용, 기준값 등) | 공통 | 🟡 |
+| ENT-30 | login_history | 날짜별 로그인 기록. 어드민 DAU 통계용 | FR-015 | ✅ |
 
 ## 4. 엔티티 상세
 
@@ -115,7 +117,7 @@ erDiagram
 | --- | --- | --- | --- |
 | id | BIGINT | PK | |
 | user_id | BIGINT | FK, UNIQUE | 계정당 기획사 1개 |
-| name | VARCHAR(30) | NOT NULL | 기획사 이름 |
+| name | VARCHAR(30) | NOT NULL, UNIQUE | 기획사 이름 (2~12자). 중복 불가, 금칙어는 서버에서 검사 |
 | level | INT | NOT NULL | 기획사 레벨 |
 | exp | INT | NOT NULL | 기획사 경험치 |
 | currency | BIGINT | NOT NULL, CHECK ≥ 0 | **사용 가능 재화**. 경매에 묶인 재화는 포함하지 않는다 |
@@ -123,6 +125,7 @@ erDiagram
 | game_started_at | TIMESTAMP | NOT NULL | 게임 날짜 계산 기준. 게임 날짜 = (현재 서버 시각 − 이 값) ÷ 하루 길이 |
 | tutorial_done_at | TIMESTAMP | | 튜토리얼 완료 시각 |
 | true_ending_at | TIMESTAMP | | 진엔딩 달성 시각 |
+| best_chart_rank | INT | NULL | 내 발매곡의 역대 최고 순위 (전체 차트). 진엔딩 화면의 "최고 순위"에 사용 |
 | version | INT | NOT NULL | 낙관적 잠금용. 재화를 바꿀 때마다 1 증가 |
 
 - 경매에 묶인 재화(HUD 자물쇠 표시)는 저장하지 않고 `bid.status = 'TOP'`인 입찰 금액의 합으로 계산한다.
@@ -276,7 +279,8 @@ erDiagram
 | production_id | BIGINT | FK, UNIQUE | 제작 1건당 발매 1건 |
 | agency_id | BIGINT | FK | |
 | genre_id | BIGINT | FK | 차트 장르 탭, 트렌드 집계에 사용 |
-| title | VARCHAR(100) | NOT NULL | 발매 곡명 |
+| title | VARCHAR(100) | NOT NULL | 발매 곡명. 기본값은 자동 생성(예: "R&B 싱글 #12"), 발매할 때 바꿀 수 있음 (🟡 결정 대기) |
+| cover_key | VARCHAR(100) | NOT NULL | 앨범 커버 에셋 키 (장르별 커버 프리셋 중 하나) |
 | filled_sessions | INT | NOT NULL, 0~4 | |
 | score | INT | NOT NULL | 전문가 평점 = 투입 아티스트의 해당 세션 숙련도 기반 |
 | revenue | BIGINT | NOT NULL | 매출 = 평점 × 기획사 레벨·시설 보정. 이 발매 1건의 값 |
@@ -342,7 +346,7 @@ erDiagram
 | status | VARCHAR(20) | NOT NULL | `OPEN`, `SOLD`, `UNSOLD` |
 | version | INT | NOT NULL | 동시 입찰 충돌 감지 |
 
-- 회차당 3행(🟡 출품 수 3명).
+- 회차당 3행 (출품 수 3명, ✅ 확정).
 - `UNIQUE (round_id, winner_agency_id)`: 회차당 1인 1명 낙찰을 DB에서도 보장한다 (NULL은 중복 허용).
 
 ### ENT-19 bid
@@ -437,6 +441,7 @@ erDiagram
 | popularity | INT | NOT NULL | 평점 50% + 매출 50% (각각 정규화) |
 
 - 배치가 주기적으로 `release`를 집계해 상위 50위까지 저장한다. 내 최고 순위는 내 발매만 따로 계산해 반환한다.
+- 주간 집계 때 모든 기획사의 이번 주 최고 순위도 함께 계산해, 기존 `agency.best_chart_rank`보다 높으면 갱신한다. 상위 50위 밖이어도 기록된다.
 
 ### ENT-26 trend_daily (⏸ 보류)
 
@@ -463,6 +468,18 @@ erDiagram
 | value | VARCHAR(500) | 숫자 또는 JSON |
 
 - 밸런스 수치를 코드에 넣지 않고 여기서 읽는다. 실제 값은 [밸런스 문서](../02-game-design/economy.md)에서 정한다.
+
+### ENT-30 login_history
+
+| 컬럼 | 타입 | 제약 | 설명 |
+| --- | --- | --- | --- |
+| id | BIGINT | PK | |
+| user_id | BIGINT | FK | |
+| login_date | DATE | NOT NULL | 서버 기준(한국 시간) 날짜 |
+| first_login_at | TIMESTAMP | NOT NULL | 그날 첫 로그인 시각 |
+
+- `UNIQUE (user_id, login_date)`: 하루에 한 행만 남긴다. 그날 첫 로그인 때 INSERT하고, 이미 있으면 무시한다.
+- 일일 활성 유저(DAU) = 해당 날짜의 행 수. 신규 가입 수는 `user_account.created_at`으로 센다.
 
 ## 5. 핵심 처리별 데이터 변화
 
@@ -502,6 +519,8 @@ erDiagram
 | 규칙 | 구현 | 관련 결정 |
 | --- | --- | --- |
 | 계정당 기획사 1개 | `agency.user_id` UNIQUE | FR-001 |
+| 기획사 이름 중복 불가 | `agency.name` UNIQUE | 정책 POL-ACC-002 |
+| 하루 로그인 기록 1행 | `login_history(user_id, login_date)` UNIQUE | FR-015 |
 | 동시 제작 1건 | `production(agency_id)` 부분 유니크, `status IN ('IN_PROGRESS','DONE')` | 화면정의서 7.2 #13 |
 | 1발매 1세션 | `production_slot(production_id, artist_id)` UNIQUE | 7.1 #5 |
 | 해금 보상 1회 | `unlocked_song` PK (agency_id, song_id) | 7.2 #9 |
@@ -524,3 +543,4 @@ erDiagram
 | 성장 한계 분포, 평점·매출 공식, 해금 기준값 | ⬜ 밸런스 문서 |
 | 차트 "전체" 탭의 genre_id 표현 방식 | 🟡 예약값 0으로 가정 |
 | 아이템 종류 | ⬜ TBD |
+| 발매 곡명 기본값 (자동 생성 + 발매 시 변경 가능) | 🟡 결정 대기 |

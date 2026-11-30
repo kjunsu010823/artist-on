@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCR-006 입찰 확인 모달</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F5B544}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 720px; overflow: hidden; background: #0F1117; font-family: 'IBM Plex Sans KR', sans-serif; color: #F2F0EA">
+  <dc-import name="HUD" hint-size="1280px,120px"></dc-import>
+  <div aria-hidden="true" style="position: absolute; left: 0; top: 120px; width: 1280px; height: 600px; background: rgba(5, 6, 10, 0.72)"></div>
+
+  <section role="dialog" aria-label="입찰 확인" style="position: absolute; left: 50%; top: 152px; transform: translateX(-50%); width: 560px; box-sizing: border-box; border-radius: 24px; background: #1A1D27; border: 1px solid #33384A; padding: 28px; display: flex; flex-direction: column; gap: 18px">
+    <h2 style="margin: 0; font-size: 22px; font-weight: 700">입찰 확인</h2>
+
+    <div style="display: flex; align-items: center; gap: 14px; border-radius: 14px; background: #242836; padding: 14px">
+      <span aria-hidden="true" style="width: 56px; height: 56px; border-radius: 12px; background: #3D5F57; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700">예</span>
+      <span style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 18px; font-weight: 700">예서린</span>
+        <span style="font-size: 14px; color: #A9ADBD">스트링 68 · 신스패드 59 · 현재가 9,000</span>
+      </span>
+    </div>
+
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <span style="font-size: 16px; color: #A9ADBD">입찰가</span>
+      <div style="display: flex; align-items: center; gap: 10px">
+        <button type="button" onClick="{{ dec }}" aria-label="500 내리기" style="width: 48px; height: 48px; border-radius: 12px; border: 1px solid #4A5068; background: #242836; color: #F2F0EA; font-family: inherit; font-size: 22px; cursor: pointer">−</button>
+        <span aria-live="polite" style="width: 120px; text-align: center; font-size: 26px; font-weight: 700; color: #F5B544; font-variant-numeric: tabular-nums">{{ bidText }}</span>
+        <button type="button" onClick="{{ inc }}" aria-label="500 올리기" style="width: 48px; height: 48px; border-radius: 12px; border: 1px solid #4A5068; background: #242836; color: #F2F0EA; font-family: inherit; font-size: 22px; cursor: pointer">+</button>
+      </div>
+    </div>
+
+    <dl style="margin: 0; display: flex; flex-direction: column; gap: 10px; border-top: 1px solid #2A2E3D; padding-top: 16px">
+      <div style="display: flex; justify-content: space-between; font-size: 16px">
+        <dt style="color: #A9ADBD">사용 가능 재화</dt>
+        <dd style="margin: 0; font-variant-numeric: tabular-nums">12,400</dd>
+      </div>
+      <div style="display: flex; justify-content: space-between; font-size: 16px">
+        <dt style="color: #A9ADBD">입찰 후 사용 가능 재화</dt>
+        <sc-if value="{{ enough }}" hint-placeholder-val="{{ true }}">
+          <dd style="margin: 0; font-weight: 700; font-variant-numeric: tabular-nums">{{ afterText }}</dd>
+        </sc-if>
+        <sc-if value="{{ short }}" hint-placeholder-val="{{ false }}">
+          <dd style="margin: 0; font-weight: 700; color: #FF9B8F; font-variant-numeric: tabular-nums">{{ shortText }} 부족</dd>
+        </sc-if>
+      </div>
+    </dl>
+
+    <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #A9ADBD; border-radius: 12px; background: #242836; padding: 12px 14px">입찰한 재화는 바로 묶이고, 더 높은 입찰이 들어오면 즉시 우편함으로 돌아옵니다. 최고 입찰은 한 번에 아티스트 1명에게만 할 수 있습니다.</p>
+
+    <div style="display: flex; gap: 12px">
+      <a href="SCR-005-Auction.dc.html" style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 56px; box-sizing: border-box; border-radius: 14px; border: 1px solid #4A5068; color: #F2F0EA; font-size: 17px; font-weight: 600; text-decoration: none">취소</a>
+      <sc-if value="{{ enough }}" hint-placeholder-val="{{ true }}">
+        <a href="SCR-005-Auction.dc.html" style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 56px; border-radius: 14px; background: #F5B544; color: #1A1406; font-size: 17px; font-weight: 700; text-decoration: none; gap: 10px"><dc-import name="Icon" icon="gavel" size="22" hint-size="22px,22px"></dc-import>입찰</a>
+      </sc-if>
+      <sc-if value="{{ short }}" hint-placeholder-val="{{ false }}">
+        <button type="button" disabled style="flex: 1 1 0; height: 56px; border-radius: 14px; border: 0; background: #2A2E3D; color: #8A8FA3; font-family: inherit; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px"><dc-import name="Icon" icon="lock" size="20" hint-size="20px,20px"></dc-import>입찰</button>
+      </sc-if>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { bid: 9000 };
+  }
+  renderVals() {
+    const balance = 12400;
+    const min = 9000;
+    const bid = this.state.bid;
+    const fmt = (n) => n.toLocaleString('ko-KR');
+    return {
+      bidText: fmt(bid),
+      enough: bid <= balance,
+      short: bid > balance,
+      afterText: fmt(balance - bid),
+      shortText: fmt(bid - balance),
+      inc: () => this.setState({ bid: this.state.bid + 500 }),
+      dec: () => this.setState({ bid: Math.max(min, this.state.bid - 500) })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCR-026 전광판 내부</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F5B544}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 720px; overflow: hidden; background: #0F1117; font-family: 'IBM Plex Sans KR', sans-serif; color: #F2F0EA">
+  <dc-import name="HUD" hint-size="1280px,120px"></dc-import>
+
+  <div aria-hidden="true" style="position: absolute; left: 99px; top: 300px; width: 311px; height: 200px; background: #4B5185; transform: skewY(-26.565deg); transform-origin: 0 100%">
+    <div style="position: absolute; left: 40px; top: 40px; width: 230px; height: 8px; border-radius: 4px; background: #4FD1C5; opacity: 0.6"></div>
+    <div style="position: absolute; left: 40px; top: 70px; width: 160px; height: 8px; border-radius: 4px; background: #F5B544; opacity: 0.6"></div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; left: 410px; top: 144px; width: 311px; height: 200px; background: #2C3156; transform: skewY(26.565deg); transform-origin: 0 100%">
+    <div style="position: absolute; left: 24px; top: 20px; width: 262px; height: 150px; border-radius: 10px; background: #11132A; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 0 24px; box-sizing: border-box">
+      <div style="width: 100%; height: 14px; border-radius: 7px; background: #F5B544"></div>
+      <div style="width: 80%; height: 14px; border-radius: 7px; background: #F5B544; opacity: 0.7"></div>
+      <div style="width: 60%; height: 14px; border-radius: 7px; background: #F5B544; opacity: 0.45"></div>
+    </div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; left: 190px; top: 280px; width: 440px; height: 440px; background: #3A3F6B; transform: scale(1, 0.5) rotate(45deg); box-shadow: 4px 4px 0 #262A4A, 8px 8px 0 #262A4A, 12px 12px 0 #262A4A, 16px 16px 0 #262A4A"></div>
+
+  <a href="Main.dc.html" style="position: absolute; left: 24px; top: 144px; display: flex; align-items: center; gap: 8px; height: 48px; box-sizing: border-box; padding: 0 16px 0 12px; border-radius: 24px; border: 1px solid #2A2E3D; background: #1A1D27; color: #F2F0EA; font-size: 15px; font-weight: 600; text-decoration: none">
+    <dc-import name="Icon" icon="home" size="20" hint-size="20px,20px"></dc-import>
+    허브
+  </a>
+
+  <a href="SCR-016-Chart.dc.html" style="position: absolute; left: 590px; top: 480px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none">
+    <span style="height: 34px; padding: 0 14px; border-radius: 17px; background: #F2F0EA; color: #14151B; font-size: 15px; font-weight: 700; display: flex; align-items: center">대형 스크린</span>
+    <span style="width: 112px; height: 112px; border-radius: 26px; background: #11132A; border: 2px solid #F5B544; color: #F5B544; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 0 #0A0B10">
+      <dc-import name="Icon" icon="chart" size="56" hint-size="56px,56px"></dc-import>
+    </span>
+    <span aria-hidden="true" style="width: 100px; height: 18px; border-radius: 50%; background: rgba(0, 0, 0, 0.35)"></span>
+  </a>
+
+  <a href="SCR-016-Chart.dc.html" style="position: absolute; left: 330px; top: 600px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none">
+    <span style="height: 34px; padding: 0 14px; border-radius: 17px; background: #F2F0EA; color: #14151B; font-size: 15px; font-weight: 700; display: flex; align-items: center">내 순위</span>
+    <span style="position: relative; width: 100px; height: 100px; border-radius: 24px; background: #11132A; border: 2px solid #4A5068; color: #F2F0EA; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 0 #0A0B10">
+      <dc-import name="Icon" icon="award" size="50" hint-size="50px,50px"></dc-import>
+      <span style="position: absolute; top: -12px; right: -20px; height: 28px; padding: 0 10px; border-radius: 14px; background: #F5B544; color: #1A1406; font-size: 13px; font-weight: 700; display: flex; align-items: center">37위</span>
+    </span>
+    <span aria-hidden="true" style="width: 90px; height: 18px; border-radius: 50%; background: rgba(0, 0, 0, 0.35)"></span>
+  </a>
+
+  <aside aria-label="전광판" style="position: absolute; left: 844px; top: 144px; width: 412px; height: 552px; box-sizing: border-box; border-radius: 20px; background: #1A1D27; border: 1px solid #2A2E3D; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: center; gap: 14px">
+      <span style="width: 56px; height: 56px; border-radius: 16px; background: #3A3F6B; display: flex; align-items: center; justify-content: center"><dc-import name="Icon" icon="chart" size="28" hint-size="28px,28px"></dc-import></span>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <h1 style="margin: 0; font-size: 24px; font-weight: 700">전광판</h1>
+        <span style="font-size: 14px; color: #A9ADBD">이번 주 11/23 ~ 11/29</span>
+      </div>
+    </div>
+
+    <ol aria-label="이번 주 상위 3곡" style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+      <li style="display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 14px; border-radius: 12px; background: #242836; font-size: 15px">
+        <span style="width: 24px; font-size: 18px; font-weight: 700; color: #F5B544">1</span>
+        <span style="flex-grow: 1; display: flex; flex-direction: column"><span style="font-weight: 600">[곡명 A]</span><span style="font-size: 12px; color: #A9ADBD">은하수 엔터 · R&amp;B</span></span>
+        <strong>95</strong>
+      </li>
+      <li style="display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 14px; border-radius: 12px; background: #242836; font-size: 15px">
+        <span style="width: 24px; font-size: 18px; font-weight: 700; color: #F5B544">2</span>
+        <span style="flex-grow: 1; display: flex; flex-direction: column"><span style="font-weight: 600">[곡명 B]</span><span style="font-size: 12px; color: #A9ADBD">새벽빛 뮤직 · 발라드</span></span>
+        <strong>91</strong>
+      </li>
+      <li style="display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 14px; border-radius: 12px; background: #242836; font-size: 15px">
+        <span style="width: 24px; font-size: 18px; font-weight: 700; color: #F5B544">3</span>
+        <span style="flex-grow: 1; display: flex; flex-direction: column"><span style="font-weight: 600">[곡명 C]</span><span style="font-size: 12px; color: #A9ADBD">파도 레이블 · R&amp;B</span></span>
+        <strong>88</strong>
+      </li>
+    </ol>
+
+    <div style="display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 14px; border-radius: 12px; border: 2px solid #F5B544; font-size: 15px">
+      <span style="display: flex; color: #F5B544"><dc-import name="Icon" icon="award" size="20" hint-size="20px,20px"></dc-import></span>
+      <span style="flex-grow: 1">내 최고 순위</span>
+      <strong>전체 37 · R&amp;B 19</strong>
+    </div>
+
+    <div style="flex-grow: 1"></div>
+    <a href="SCR-016-Chart.dc.html" style="height: 64px; border-radius: 14px; background: #F5B544; color: #1A1406; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 16px; font-weight: 700; text-decoration: none">
+      <dc-import name="Icon" icon="chart" size="24" hint-size="24px,24px"></dc-import>전체 차트
+    </a>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

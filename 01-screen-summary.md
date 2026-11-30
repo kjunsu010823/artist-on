@@ -1,6 +1,8 @@
 # 화면정의서 요약
 
 > 상세: [docs/03-screens/screen-list.md](docs/03-screens/screen-list.md)
+>
+> 시안: [화면 시안 캔버스](https://claude.ai/artifact/A8aYnmT9jKwxk2LtQydu6s) · 원본 백업: [docs/03-screens/prototype/](docs/03-screens/prototype/)
 
 | 항목 | 결정 |
 | --- | --- |

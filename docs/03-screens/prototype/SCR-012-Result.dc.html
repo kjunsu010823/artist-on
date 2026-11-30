@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCR-012 발매 결과 카드</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F5B544}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 720px; overflow: hidden; background: #0F1117; font-family: 'IBM Plex Sans KR', sans-serif; color: #F2F0EA">
+  <dc-import name="HUD" hint-size="1280px,120px"></dc-import>
+  <div aria-hidden="true" style="position: absolute; left: 0; top: 120px; width: 1280px; height: 600px; background: rgba(5, 6, 10, 0.72)"></div>
+
+  <section role="dialog" aria-label="발매 결과" style="position: absolute; left: 50%; top: 144px; transform: translateX(-50%); width: 720px; box-sizing: border-box; border-radius: 24px; background: #1A1D27; border: 1px solid #33384A; padding: 28px 32px; display: flex; flex-direction: column; gap: 18px">
+
+    <div style="display: flex; align-items: center; gap: 20px">
+      <div aria-hidden="true" style="width: 88px; height: 88px; border-radius: 14px; background: #3A3F6B; display: flex; align-items: center; justify-content: center">
+        <div style="width: 56px; height: 56px; border-radius: 28px; background: #14151B; display: flex; align-items: center; justify-content: center">
+          <div style="width: 16px; height: 16px; border-radius: 8px; background: #F5B544"></div>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px; flex-grow: 1">
+        <span style="font-size: 14px; color: #A9ADBD">발매 결과 · R&amp;B</span>
+        <h2 style="margin: 0; font-size: 26px; font-weight: 700">[발매 곡명]</h2>
+        <span style="font-size: 14px; color: #A9ADBD">보컬 윤하람 · 신스패드 민결 · 베이스 서이안 · 드럼 강다온</span>
+      </div>
+      <sc-if value="{{ isAlready }}" hint-placeholder-val="{{ false }}">
+        <span style="height: 32px; padding: 0 12px; border-radius: 16px; background: #242836; color: #4FD1C5; font-size: 13px; font-weight: 700; display: flex; align-items: center; white-space: nowrap">이미 해금한 곡</span>
+      </sc-if>
+    </div>
+
+    <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px">
+      <sc-for list="{{ rows }}" as="row" hint-placeholder-count="3">
+        <li style="display: flex; align-items: center; gap: 16px; height: 52px; padding: 0 16px; border-radius: 14px; background: #242836">
+          <span style="width: 96px; font-size: 15px; color: #A9ADBD">{{ row.label }}</span>
+          <span style="width: 92px; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums">{{ row.value }}</span>
+          <div style="position: relative; flex-grow: 1; height: 10px; border-radius: 5px; background: #33384A">
+            <sc-if value="{{ row.pass }}" hint-placeholder-val="{{ true }}">
+              <div style="width: {{ row.fill }}; height: 10px; border-radius: 5px; background: #4FD1C5"></div>
+            </sc-if>
+            <sc-if value="{{ row.fail }}" hint-placeholder-val="{{ false }}">
+              <div style="width: {{ row.fill }}; height: 10px; border-radius: 5px; background: #FF9B8F"></div>
+            </sc-if>
+            <div aria-hidden="true" style="position: absolute; left: {{ row.marker }}; top: -6px; width: 2px; height: 22px; background: #F2F0EA"></div>
+          </div>
+          <span style="width: 120px; font-size: 13px; color: #A9ADBD; text-align: right">{{ row.threshold }}</span>
+          <sc-if value="{{ row.pass }}" hint-placeholder-val="{{ true }}">
+            <span aria-label="통과" style="width: 28px; height: 28px; border-radius: 14px; background: #4FD1C5; color: #0B2522; display: flex; align-items: center; justify-content: center">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            </span>
+          </sc-if>
+          <sc-if value="{{ row.fail }}" hint-placeholder-val="{{ false }}">
+            <span aria-label="미달" style="width: 28px; height: 28px; border-radius: 14px; background: #FF9B8F; color: #2A0D09; display: flex; align-items: center; justify-content: center">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </span>
+          </sc-if>
+        </li>
+      </sc-for>
+    </ul>
+
+    <div style="display: flex; gap: 24px; font-size: 15px">
+      <span><span style="color: #A9ADBD">수익</span> <strong style="color: #F5B544">+{{ revenue }}</strong></span>
+      <span><span style="color: #A9ADBD">기획사 경험치</span> <strong>+120</strong></span>
+    </div>
+
+    <sc-if value="{{ isPass }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 16px 16px 24px; border-radius: 16px; border: 2px solid #F5B544">
+        <span style="font-family: 'Black Han Sans', sans-serif; font-size: 30px; color: #F5B544">해금 조건 달성!</span>
+        <a href="SCR-013-Unlock.dc.html" style="display: flex; align-items: center; height: 56px; padding: 0 36px; border-radius: 14px; background: #F5B544; color: #1A1406; font-size: 17px; font-weight: 700; text-decoration: none; gap: 10px"><dc-import name="Icon" icon="gift" size="22" hint-size="22px,22px"></dc-import>보상</a>
+      </div>
+    </sc-if>
+    <sc-if value="{{ isNotPass }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px">
+        <span style="font-size: 15px; color: #A9ADBD">{{ footNote }}</span>
+        <a href="Main.dc.html" style="display: flex; align-items: center; height: 56px; padding: 0 36px; border-radius: 14px; background: #F2F0EA; color: #14151B; font-size: 17px; font-weight: 700; text-decoration: none">확인</a>
+      </div>
+    </sc-if>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"outcome":{"editor":"enum","options":["통과","미달","이미 해금"],"default":"통과","section":"상태"},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const outcome = this.props.outcome ?? '통과';
+    const fail = outcome === '미달';
+    const row = (label, value, fill, marker, threshold, ok) => ({ label, value, fill, marker, threshold, pass: ok, fail: !ok });
+    const rows = fail
+      ? [
+          row('세션 충족', '4 / 4', '100%', '100%', '기준 4 / 4', true),
+          row('전문가 평점', '74', '74%', '80%', '기준 80', false),
+          row('매출', '8,400', '56%', '66.7%', '기준 10,000', false)
+        ]
+      : [
+          row('세션 충족', '4 / 4', '100%', '100%', '기준 4 / 4', true),
+          row('전문가 평점', '82', '82%', '80%', '기준 80', true),
+          row('매출', '11,200', '74.7%', '66.7%', '기준 10,000', true)
+        ];
+    return {
+      rows,
+      revenue: fail ? '8,400' : '11,200',
+      isPass: outcome === '통과',
+      isNotPass: outcome !== '통과',
+      isAlready: outcome === '이미 해금',
+      footNote: fail ? '평점과 매출이 기준에 못 미쳤습니다. 숙련도를 올려 다시 도전하세요' : '이미 해금한 곡입니다. 음반 진열장에서 다시 들을 수 있습니다'
+    };
+  }
+}
+</script>
+</body>
+</html>

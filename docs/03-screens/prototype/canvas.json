@@ -1,0 +1,451 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Artboard-u4o3.dc.html": {
+      "h": 600,
+      "handmade": true,
+      "page": "page-qg41uu",
+      "title": "Artboard 1",
+      "w": 800,
+      "x": 0,
+      "y": 0
+    },
+    "HUD.dc.html": {
+      "h": 120,
+      "is_interactive": true,
+      "title": "공통 HUD 컴포넌트",
+      "w": 1280,
+      "x": 4080,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-002 메인 허브",
+      "w": 1280,
+      "x": 0,
+      "y": 0
+    },
+    "SCR-001-Login.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-001 로그인·시작",
+      "w": 1280,
+      "x": 1360,
+      "y": 0
+    },
+    "SCR-002-Portrait.dc.html": {
+      "h": 1280,
+      "is_interactive": true,
+      "title": "SCR-002 메인 허브 (세로)",
+      "w": 720,
+      "x": 0,
+      "y": 5500
+    },
+    "SCR-003-Facility.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-003 기획사 사무실 (시설)",
+      "w": 1280,
+      "x": 2720,
+      "y": 0
+    },
+    "SCR-004-Recruit.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-004 일반 영입",
+      "w": 1280,
+      "x": 0,
+      "y": 2200
+    },
+    "SCR-005-Auction.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-005 스토브리그 경매 (열림)",
+      "w": 1280,
+      "x": 0,
+      "y": 3300
+    },
+    "SCR-005-AuctionClosed.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-005 스토브리그 경매 (닫힘)",
+      "w": 1280,
+      "x": 1360,
+      "y": 3300
+    },
+    "SCR-006-BidConfirm.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-006 입찰 확인 모달",
+      "w": 1280,
+      "x": 2720,
+      "y": 3300
+    },
+    "SCR-007-ArtistDetail.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-007 아티스트 상세",
+      "w": 1280,
+      "x": 1360,
+      "y": 2200
+    },
+    "SCR-008-Practice.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-008 연습실",
+      "w": 1280,
+      "x": 2720,
+      "y": 2200
+    },
+    "SCR-009-Genre.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-009 장르 선택",
+      "w": 1280,
+      "x": 0,
+      "y": 1100
+    },
+    "SCR-010-Portrait.dc.html": {
+      "h": 1280,
+      "is_interactive": true,
+      "title": "SCR-010 세션 슬롯 보드 (세로)",
+      "w": 720,
+      "x": 800,
+      "y": 5500
+    },
+    "SCR-010-SlotBoard.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-010 세션 슬롯 보드",
+      "w": 1280,
+      "x": 1360,
+      "y": 1100
+    },
+    "SCR-011-Producing.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-011 제작 진행",
+      "w": 1280,
+      "x": 2720,
+      "y": 1100
+    },
+    "SCR-012-Result.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-012 발매 결과 카드",
+      "w": 1280,
+      "x": 4080,
+      "y": 1100
+    },
+    "SCR-013-Unlock.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-013 해금 보상 씬 종료",
+      "w": 1280,
+      "x": 5440,
+      "y": 1100
+    },
+    "SCR-014-Shelf.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-014 음반 진열장",
+      "w": 1280,
+      "x": 0,
+      "y": 4400
+    },
+    "SCR-016-Chart.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-016 빌보드 차트",
+      "w": 1280,
+      "x": 1360,
+      "y": 4400
+    },
+    "SCR-017-Notifications.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-017 알림함",
+      "w": 1280,
+      "x": 2720,
+      "y": 4400
+    },
+    "SCR-018-Mailbox.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-018 우편함",
+      "w": 1280,
+      "x": 4080,
+      "y": 3300
+    },
+    "SCR-019-Settings.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-019 설정",
+      "w": 1280,
+      "x": 4080,
+      "y": 4400
+    },
+    "Icon.dc.html": {
+      "x": 4080,
+      "y": 200,
+      "w": 48,
+      "h": 48,
+      "title": "아이콘 에셋 컴포넌트"
+    },
+    "IconSheet.dc.html": {
+      "x": 6800,
+      "y": 0,
+      "w": 1280,
+      "h": 1080,
+      "title": "아이콘 에셋 목록"
+    },
+    "SCR-021-Office.dc.html": {
+      "x": 0,
+      "y": 7100,
+      "w": 1280,
+      "h": 720,
+      "title": "SCR-021 기획사 사무실 (방)",
+      "is_interactive": true
+    },
+    "SCR-022-Studio.dc.html": {
+      "x": 1360,
+      "y": 7100,
+      "w": 1280,
+      "h": 720,
+      "title": "SCR-022 녹음실 (방)",
+      "is_interactive": true
+    },
+    "SCR-023-Practice.dc.html": {
+      "x": 2720,
+      "y": 7100,
+      "w": 1280,
+      "h": 720,
+      "title": "SCR-023 연습실 (방)",
+      "is_interactive": true
+    },
+    "SCR-024-Market.dc.html": {
+      "x": 4080,
+      "y": 7100,
+      "w": 1280,
+      "h": 720,
+      "title": "SCR-024 FA 시장 (방)",
+      "is_interactive": true
+    },
+    "SCR-025-ShelfRoom.dc.html": {
+      "x": 5440,
+      "y": 7100,
+      "w": 1280,
+      "h": 720,
+      "title": "SCR-025 음반 진열장 (방)",
+      "is_interactive": true
+    },
+    "SCR-026-Billboard.dc.html": {
+      "x": 6800,
+      "y": 7100,
+      "w": 1280,
+      "h": 720,
+      "title": "SCR-026 전광판 (방)",
+      "is_interactive": true
+    },
+    "SCR-020-TutorialHub.dc.html": {
+      "x": 0,
+      "y": 8200,
+      "w": 1280,
+      "h": 720,
+      "title": "SCR-020 튜토리얼 1단계 (허브)",
+      "is_interactive": true
+    },
+    "SCR-020-TutorialSlot.dc.html": {
+      "x": 1360,
+      "y": 8200,
+      "w": 1280,
+      "h": 720,
+      "title": "SCR-020 튜토리얼 5단계 (슬롯 투입)",
+      "is_interactive": true
+    },
+    "SCR-015-Ending.dc.html": {
+      "x": 2720,
+      "y": 8200,
+      "w": 1280,
+      "h": 720,
+      "title": "SCR-015 진엔딩",
+      "is_interactive": true
+    },
+    "SCR-020-TutorialSteps.dc.html": {
+      "x": 4080,
+      "y": 8200,
+      "w": 1280,
+      "h": 720,
+      "title": "SCR-020 튜토리얼 2·3·4·6·7단계 (단계 전환)",
+      "is_interactive": true
+    },
+    "SCR-001-NameModal.dc.html": {
+      "x": 5440,
+      "y": 8200,
+      "w": 1280,
+      "h": 720,
+      "title": "SCR-001 기획사 이름 입력",
+      "is_interactive": true
+    },
+    "SCR-101-AdminUsers.dc.html": {
+      "x": 0,
+      "y": 9300,
+      "w": 1440,
+      "h": 900,
+      "title": "SCR-101 어드민 유저 검색",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "SCR-102-AdminGrant.dc.html": {
+      "x": 1520,
+      "y": 9300,
+      "w": 1440,
+      "h": 900,
+      "title": "SCR-102 어드민 지급·회수",
+      "is_interactive": true,
+      "expand": "fill"
+    },
+    "SCR-103-AdminStats.dc.html": {
+      "x": 3040,
+      "y": 9300,
+      "w": 1440,
+      "h": 900,
+      "title": "SCR-103 어드민 통계",
+      "is_interactive": true,
+      "expand": "fill"
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-27T12:00:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "row0": {
+      "kind": "title1",
+      "maxW": 8080,
+      "text": "시작 · 허브 · 공통 컴포넌트",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "row1": {
+      "kind": "title1",
+      "maxW": 6720,
+      "text": "제작 → 발매 → 해금",
+      "w": 240,
+      "x": 0,
+      "y": 800
+    },
+    "row2": {
+      "kind": "title1",
+      "maxW": 4000,
+      "text": "아티스트",
+      "w": 240,
+      "x": 0,
+      "y": 1900
+    },
+    "row3": {
+      "kind": "title1",
+      "maxW": 5360,
+      "text": "경매 · 우편함",
+      "w": 240,
+      "x": 0,
+      "y": 3000
+    },
+    "row4": {
+      "kind": "title1",
+      "maxW": 5360,
+      "text": "라이브러리 · 차트 · 시스템",
+      "w": 240,
+      "x": 0,
+      "y": 4100
+    },
+    "row5": {
+      "kind": "title1",
+      "maxW": 1520,
+      "text": "세로 모드",
+      "w": 240,
+      "x": 0,
+      "y": 5200
+    },
+    "row6": {
+      "x": 0,
+      "y": 6800,
+      "text": "방 내부 · 허브에서 방을 누르면 도착",
+      "kind": "title1",
+      "maxW": 8080
+    },
+    "row7": {
+      "x": 0,
+      "y": 7900,
+      "text": "튜토리얼 · 진엔딩 · 시작 모달",
+      "kind": "title1",
+      "maxW": 6720
+    },
+    "row8": {
+      "x": 0,
+      "y": 9000,
+      "text": "어드민 (게임과 분리된 웹)",
+      "kind": "title1",
+      "maxW": 4480
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "SCR-001-Login.dc.html",
+    "SCR-003-Facility.dc.html",
+    "HUD.dc.html",
+    "SCR-009-Genre.dc.html",
+    "SCR-010-SlotBoard.dc.html",
+    "SCR-011-Producing.dc.html",
+    "SCR-012-Result.dc.html",
+    "SCR-013-Unlock.dc.html",
+    "SCR-004-Recruit.dc.html",
+    "SCR-007-ArtistDetail.dc.html",
+    "SCR-008-Practice.dc.html",
+    "SCR-005-Auction.dc.html",
+    "SCR-005-AuctionClosed.dc.html",
+    "SCR-006-BidConfirm.dc.html",
+    "SCR-018-Mailbox.dc.html",
+    "SCR-014-Shelf.dc.html",
+    "SCR-016-Chart.dc.html",
+    "SCR-017-Notifications.dc.html",
+    "SCR-019-Settings.dc.html",
+    "SCR-002-Portrait.dc.html",
+    "SCR-010-Portrait.dc.html",
+    "Artboard-u4o3.dc.html",
+    "Icon.dc.html",
+    "IconSheet.dc.html",
+    "SCR-021-Office.dc.html",
+    "SCR-022-Studio.dc.html",
+    "SCR-023-Practice.dc.html",
+    "SCR-024-Market.dc.html",
+    "SCR-025-ShelfRoom.dc.html",
+    "SCR-026-Billboard.dc.html",
+    "SCR-020-TutorialHub.dc.html",
+    "SCR-020-TutorialSlot.dc.html",
+    "SCR-015-Ending.dc.html",
+    "SCR-020-TutorialSteps.dc.html",
+    "SCR-001-NameModal.dc.html",
+    "SCR-101-AdminUsers.dc.html",
+    "SCR-102-AdminGrant.dc.html",
+    "SCR-103-AdminStats.dc.html"
+  ],
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Page 1"
+    },
+    {
+      "id": "page-qg41uu",
+      "name": "Page 2"
+    }
+  ],
+  "title": "음악타이쿤 화면 설계"
+}

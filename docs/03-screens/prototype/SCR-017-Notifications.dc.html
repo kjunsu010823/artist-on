@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCR-017 알림함</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F5B544}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 720px; overflow: hidden; background: #0F1117; font-family: 'IBM Plex Sans KR', sans-serif; color: #F2F0EA">
+  <dc-import name="HUD" hint-size="1280px,120px"></dc-import>
+  <div aria-hidden="true" style="position: absolute; left: 0; top: 120px; width: 1280px; height: 600px; background: rgba(5, 6, 10, 0.72)"></div>
+
+  <section role="dialog" aria-label="알림함" style="position: absolute; right: 24px; top: 136px; width: 640px; height: 560px; box-sizing: border-box; border-radius: 24px; background: #1A1D27; border: 1px solid #33384A; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <h2 style="margin: 0; font-size: 22px; font-weight: 700">알림</h2>
+      <span style="font-size: 14px; color: #A9ADBD">읽지 않음 3개</span>
+      <div style="flex-grow: 1"></div>
+      <button type="button" style="height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid #4A5068; background: transparent; color: #F2F0EA; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">모두 읽음</button>
+      <a href="Main.dc.html" aria-label="닫기" style="width: 44px; height: 44px; box-sizing: border-box; border-radius: 12px; border: 1px solid #2A2E3D; color: #F2F0EA; display: flex; align-items: center; justify-content: center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </a>
+    </div>
+
+    <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+      <li style="display: flex; align-items: center; gap: 12px; height: 72px; box-sizing: border-box; padding: 0 12px 0 16px; border-radius: 14px; background: #242836">
+        <span aria-label="읽지 않음" style="width: 8px; height: 8px; flex-shrink: 0; border-radius: 4px; background: #F5B544"></span>
+        <span style="width: 64px; flex-shrink: 0; font-size: 13px; font-weight: 700; color: #F5B544">경매</span>
+        <span style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px">19:00 시장이 5분 뒤 열립니다</span><span style="font-size: 12px; color: #A9ADBD">방금</span></span>
+        <a href="SCR-005-AuctionClosed.dc.html" style="display: flex; align-items: center; height: 44px; padding: 0 14px; border-radius: 10px; background: #1A1D27; color: #F2F0EA; font-size: 14px; font-weight: 600; text-decoration: none">이동</a>
+      </li>
+      <li style="display: flex; align-items: center; gap: 12px; height: 72px; box-sizing: border-box; padding: 0 12px 0 16px; border-radius: 14px; background: #242836">
+        <span aria-label="읽지 않음" style="width: 8px; height: 8px; flex-shrink: 0; border-radius: 4px; background: #F5B544"></span>
+        <span style="width: 64px; flex-shrink: 0; font-size: 13px; font-weight: 700; color: #F5B544">경매</span>
+        <span style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px">남도윤 경매에서 상회 입찰이 들어와 재화가 우편함으로 반환되었습니다</span><span style="font-size: 12px; color: #A9ADBD">14:06</span></span>
+        <a href="SCR-018-Mailbox.dc.html" style="display: flex; align-items: center; height: 44px; padding: 0 14px; border-radius: 10px; background: #1A1D27; color: #F2F0EA; font-size: 14px; font-weight: 600; text-decoration: none">이동</a>
+      </li>
+      <li style="display: flex; align-items: center; gap: 12px; height: 72px; box-sizing: border-box; padding: 0 12px 0 16px; border-radius: 14px; background: #242836">
+        <span aria-label="읽지 않음" style="width: 8px; height: 8px; flex-shrink: 0; border-radius: 4px; background: #F5B544"></span>
+        <span style="width: 64px; flex-shrink: 0; font-size: 13px; font-weight: 700; color: #4FD1C5">연습실</span>
+        <span style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px">윤하람의 보컬 훈련이 끝났습니다</span><span style="font-size: 12px; color: #A9ADBD">13:52</span></span>
+        <a href="SCR-008-Practice.dc.html" style="display: flex; align-items: center; height: 44px; padding: 0 14px; border-radius: 10px; background: #1A1D27; color: #F2F0EA; font-size: 14px; font-weight: 600; text-decoration: none">이동</a>
+      </li>
+      <li style="display: flex; align-items: center; gap: 12px; height: 72px; box-sizing: border-box; padding: 0 12px 0 16px; border-radius: 14px; background: #1A1D27; border: 1px solid #2A2E3D">
+        <span style="width: 8px; flex-shrink: 0"></span>
+        <span style="width: 64px; flex-shrink: 0; font-size: 13px; font-weight: 700; color: #A9ADBD">경매</span>
+        <span style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; color: #C9CCD8">09:00 회차에서 하이로 낙찰에 실패했습니다</span><span style="font-size: 12px; color: #A9ADBD">09:10</span></span>
+        <a href="SCR-018-Mailbox.dc.html" style="display: flex; align-items: center; height: 44px; padding: 0 14px; border-radius: 10px; background: #242836; color: #F2F0EA; font-size: 14px; font-weight: 600; text-decoration: none">이동</a>
+      </li>
+      <li style="display: flex; align-items: center; gap: 12px; height: 72px; box-sizing: border-box; padding: 0 12px 0 16px; border-radius: 14px; background: #1A1D27; border: 1px solid #2A2E3D">
+        <span style="width: 8px; flex-shrink: 0"></span>
+        <span style="width: 64px; flex-shrink: 0; font-size: 13px; font-weight: 700; color: #A9ADBD">녹음실</span>
+        <span style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; color: #C9CCD8">R&amp;B 곡 제작이 끝났습니다. 발매해 결과를 확인하세요</span><span style="font-size: 12px; color: #A9ADBD">어제</span></span>
+        <a href="SCR-011-Producing.dc.html" style="display: flex; align-items: center; height: 44px; padding: 0 14px; border-radius: 10px; background: #242836; color: #F2F0EA; font-size: 14px; font-weight: 600; text-decoration: none">이동</a>
+      </li>
+    </ul>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>공통 HUD</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<header style="position: relative; z-index: 2; width: 1280px; height: 120px; box-sizing: border-box; padding: 10px 24px; display: flex; flex-direction: column; gap: 4px; background: #0F1117; border-bottom: 1px solid #2A2E3D; font-family: 'IBM Plex Sans KR', sans-serif; color: #F2F0EA">
+
+  <div style="display: flex; align-items: center; gap: 12px; height: 52px">
+    <a href="Main.dc.html" aria-label="허브로" style="width: 48px; height: 48px; box-sizing: border-box; border-radius: 12px; border: 1px solid #2A2E3D; background: #1A1D27; color: #F2F0EA; display: flex; align-items: center; justify-content: center">
+      <dc-import name="Icon" icon="home" size="22" hint-size="22px,22px"></dc-import>
+    </a>
+    <div style="display: flex; align-items: center; gap: 12px">
+      <div style="width: 44px; height: 44px; border-radius: 12px; background: #F5B544; color: #1A1406; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700">Lv.3</div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 16px; font-weight: 600">달빛 레코즈</span>
+        <div role="img" aria-label="기획사 경험치 62%" style="width: 150px; height: 6px; border-radius: 3px; background: #2A2E3D">
+          <div style="width: 62%; height: 6px; border-radius: 3px; background: #F5B544"></div>
+        </div>
+      </div>
+    </div>
+
+    <div aria-label="게임 날짜 3년차 5월 12일, 실시간 진행 중" style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 20px; background: #1A1D27; font-size: 15px; color: #F2F0EA">
+      <span style="display: flex; color: #A9ADBD"><dc-import name="Icon" icon="calendar" size="18" hint-size="18px,18px"></dc-import></span>
+      3년차 5월 12일
+      <span style="width: 8px; height: 8px; border-radius: 4px; background: #4FD1C5"></span>
+    </div>
+
+    <div style="flex-grow: 1"></div>
+
+    <div style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 20px; background: #1A1D27; color: #F5B544">
+      <dc-import name="Icon" icon="coin" size="20" hint-size="20px,20px"></dc-import>
+      <span aria-label="사용 가능 재화" style="font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums">12,400</span>
+    </div>
+
+    <a href="SCR-005-Auction.dc.html" aria-label="경매에 묶인 재화 14,500" style="display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 20px; border: 1px dashed #4A5068; color: #A9ADBD; font-size: 15px; font-weight: 600; text-decoration: none; font-variant-numeric: tabular-nums">
+      <dc-import name="Icon" icon="lock" size="16" hint-size="16px,16px"></dc-import>
+      14,500
+    </a>
+
+    <a href="SCR-018-Mailbox.dc.html" aria-label="우편함, 받지 않은 우편 2개" style="position: relative; width: 48px; height: 48px; box-sizing: border-box; border-radius: 12px; border: 1px solid #2A2E3D; background: #1A1D27; color: #F2F0EA; display: flex; align-items: center; justify-content: center; text-decoration: none">
+      <dc-import name="Icon" icon="mail" size="22" hint-size="22px,22px"></dc-import>
+      <span style="position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 5px; border-radius: 10px; background: #F5B544; color: #1A1406; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>
+    </a>
+
+    <a href="SCR-017-Notifications.dc.html" aria-label="알림, 읽지 않은 알림 3개" style="position: relative; width: 48px; height: 48px; box-sizing: border-box; border-radius: 12px; border: 1px solid #2A2E3D; background: #1A1D27; color: #F2F0EA; display: flex; align-items: center; justify-content: center; text-decoration: none">
+      <dc-import name="Icon" icon="bell" size="22" hint-size="22px,22px"></dc-import>
+      <span style="position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 5px; border-radius: 10px; background: #F5B544; color: #1A1406; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">3</span>
+    </a>
+
+    <a href="SCR-019-Settings.dc.html" aria-label="설정" style="width: 48px; height: 48px; box-sizing: border-box; border-radius: 12px; border: 1px solid #2A2E3D; background: #1A1D27; color: #F2F0EA; display: flex; align-items: center; justify-content: center; text-decoration: none">
+      <dc-import name="Icon" icon="settings" size="22" hint-size="22px,22px"></dc-import>
+    </a>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 10px; height: 44px">
+    <sc-if value="{{ showTrend }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid #F5B544; color: #F5B544; font-size: 14px; font-weight: 600">
+        트렌드 R&amp;B
+        <span style="color: #A9ADBD; font-weight: 500">05:12:30</span>
+      </div>
+    </sc-if>
+
+    <a href="SCR-011-Producing.dc.html" aria-label="제작 남은 시간 2분 10초" style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 17px; background: #1A1D27; color: #F2F0EA; font-size: 14px; text-decoration: none">
+      <span style="display: flex; color: #4FD1C5"><dc-import name="Icon" icon="headphones" size="16" hint-size="16px,16px"></dc-import></span>
+      <span style="font-variant-numeric: tabular-nums">02:10</span>
+    </a>
+
+    <a href="SCR-023-Practice.dc.html" aria-label="훈련 남은 시간 45초" style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 17px; background: #1A1D27; color: #F2F0EA; font-size: 14px; text-decoration: none">
+      <span style="display: flex; color: #4FD1C5"><dc-import name="Icon" icon="metronome" size="16" hint-size="16px,16px"></dc-import></span>
+      <span style="font-variant-numeric: tabular-nums">00:45</span>
+    </a>
+
+    <div style="flex-grow: 1"></div>
+
+    <div style="display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 4px 0 14px; box-sizing: border-box; border-radius: 22px; background: #1A1D27">
+      <span style="display: flex; color: #4FD1C5"><dc-import name="Icon" icon="music" size="16" hint-size="16px,16px"></dc-import></span>
+      <a href="SCR-025-ShelfRoom.dc.html" style="color: #F2F0EA; font-size: 14px; text-decoration: none">기본 테마</a>
+      <button type="button" aria-label="BGM 일시정지" style="width: 36px; height: 36px; border-radius: 18px; border: 0; background: #2A2E3D; color: #F2F0EA; display: flex; align-items: center; justify-content: center; cursor: pointer">
+        <dc-import name="Icon" icon="pause" size="14" hint-size="14px,14px"></dc-import>
+      </button>
+    </div>
+  </div>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"showTrend":{"editor":"boolean","default":false,"section":"기능 스위치"},"$preview":{"width":1280,"height":120}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { showTrend: this.props.showTrend ?? false };
+  }
+}
+</script>
+</body>
+</html>

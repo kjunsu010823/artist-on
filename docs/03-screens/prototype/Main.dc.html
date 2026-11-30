@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCR-002 메인 허브</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F5B544}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 720px; overflow: hidden; background: #0F1117; font-family: 'IBM Plex Sans KR', sans-serif; color: #F2F0EA">
+
+  <dc-import name="HUD" hint-size="1280px,120px"></dc-import>
+
+  <!-- 디오라마 받침 -->
+  <div aria-hidden="true" style="position: absolute; left: 292px; top: 184px; width: 696px; height: 472px; border-radius: 28px; background: #1E2230; transform: scale(1, 0.5) rotate(45deg); box-shadow: 6px 6px 0 #0A0B10, 12px 12px 0 #0A0B10, 18px 18px 0 #0A0B10, 24px 24px 0 #0A0B10, 30px 30px 0 #0A0B10, 36px 36px 0 #0A0B10"></div>
+
+  <!-- 방 6개 (아이소메트릭 바닥, 3D 렌더 에셋 자리) -->
+  <div aria-hidden="true" style="position: absolute; left: 316px; top: 208px; width: 648px; height: 424px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; transform: scale(1, 0.5) rotate(45deg)">
+    <div style="position: relative; width: 200px; height: 200px; border-radius: 20px; background: #3A3F6B; box-shadow: 3px 3px 0 #262A4A, 6px 6px 0 #262A4A, 9px 9px 0 #262A4A, 12px 12px 0 #262A4A, 15px 15px 0 #262A4A, 18px 18px 0 #262A4A">
+      <div style="position: absolute; left: 28px; top: 28px; width: 144px; height: 96px; border-radius: 10px; background: #11132A; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 0 18px; box-sizing: border-box">
+        <div style="width: 100%; height: 10px; border-radius: 5px; background: #F5B544"></div>
+        <div style="width: 72%; height: 10px; border-radius: 5px; background: #F5B544; opacity: 0.7"></div>
+        <div style="width: 48%; height: 10px; border-radius: 5px; background: #F5B544; opacity: 0.45"></div>
+      </div>
+    </div>
+    <div style="position: relative; width: 200px; height: 200px; border-radius: 20px; background: #6B4A3A; box-shadow: 3px 3px 0 #49301F, 6px 6px 0 #49301F, 9px 9px 0 #49301F, 12px 12px 0 #49301F, 15px 15px 0 #49301F, 18px 18px 0 #49301F">
+      <div style="position: absolute; left: 24px; top: 112px; width: 152px; height: 60px; border-radius: 10px; background: #2A1C14"></div>
+      <div style="position: absolute; left: 70px; top: 30px; width: 56px; height: 56px; border-radius: 28px; background: #2A1C14"></div>
+    </div>
+    <div style="position: relative; width: 200px; height: 200px; border-radius: 20px; background: #3D5F57; box-shadow: 3px 3px 0 #263E38, 6px 6px 0 #263E38, 9px 9px 0 #263E38, 12px 12px 0 #263E38, 15px 15px 0 #263E38, 18px 18px 0 #263E38">
+      <div style="position: absolute; left: 45px; top: 45px; width: 110px; height: 110px; border-radius: 55px; background: #C9952F; box-shadow: 4px 4px 0 #8A6620, 8px 8px 0 #8A6620"></div>
+    </div>
+    <div style="position: relative; width: 200px; height: 200px; border-radius: 20px; background: #5A5470; box-shadow: 3px 3px 0 #3B3650, 6px 6px 0 #3B3650, 9px 9px 0 #3B3650, 12px 12px 0 #3B3650, 15px 15px 0 #3B3650, 18px 18px 0 #3B3650">
+      <div style="position: absolute; left: 36px; top: 40px; width: 128px; height: 60px; border-radius: 8px; background: #2B2838; box-shadow: 4px 4px 0 #1C1A26"></div>
+    </div>
+    <div style="position: relative; width: 200px; height: 200px; border-radius: 20px; background: #4F5C3A; box-shadow: 3px 3px 0 #333D24, 6px 6px 0 #333D24, 9px 9px 0 #333D24, 12px 12px 0 #333D24, 15px 15px 0 #333D24, 18px 18px 0 #333D24">
+      <div style="position: absolute; left: 16px; top: 16px; width: 168px; height: 16px; border-radius: 8px; background: #A9C7D8"></div>
+    </div>
+    <div style="position: relative; width: 200px; height: 200px; border-radius: 20px; background: #6A3F52; box-shadow: 3px 3px 0 #472737, 6px 6px 0 #472737, 9px 9px 0 #472737, 12px 12px 0 #472737, 15px 15px 0 #472737, 18px 18px 0 #472737">
+      <div style="position: absolute; left: 20px; top: 36px; width: 160px; height: 16px; border-radius: 4px; background: #2A1620"></div>
+      <div style="position: absolute; left: 20px; top: 92px; width: 160px; height: 16px; border-radius: 4px; background: #2A1620"></div>
+      <div style="position: absolute; left: 20px; top: 148px; width: 160px; height: 16px; border-radius: 4px; background: #2A1620"></div>
+    </div>
+  </div>
+
+  <!-- 방 이름표: 아이콘 + 짧은 이름 -->
+  <a href="SCR-026-Billboard.dc.html" style="position: absolute; left: 561px; top: 296px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; text-decoration: none">
+    <span style="display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px 0 8px; border-radius: 24px; background: #F2F0EA; color: #14151B; font-size: 16px; font-weight: 700; white-space: nowrap">
+      <span style="width: 34px; height: 34px; border-radius: 17px; background: #3A3F6B; color: #F2F0EA; display: flex; align-items: center; justify-content: center"><dc-import name="Icon" icon="chart" size="18" hint-size="18px,18px"></dc-import></span>
+      전광판
+    </span>
+    <span aria-hidden="true" style="width: 2px; height: 18px; background: #F2F0EA"></span>
+  </a>
+
+  <a href="SCR-022-Studio.dc.html" style="position: absolute; left: 719px; top: 375px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none">
+    <span style="display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px 0 8px; border-radius: 24px; background: #F2F0EA; color: #14151B; font-size: 16px; font-weight: 700; white-space: nowrap">
+      <span style="width: 34px; height: 34px; border-radius: 17px; background: #6B4A3A; color: #F2F0EA; display: flex; align-items: center; justify-content: center"><dc-import name="Icon" icon="headphones" size="18" hint-size="18px,18px"></dc-import></span>
+      녹음실
+    </span>
+    <span aria-label="제작 중, 2분 10초 남음" style="display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 14px; background: #0F1117; border: 1px solid #4FD1C5; color: #4FD1C5; font-size: 13px; font-weight: 700; white-space: nowrap">
+      <dc-import name="Icon" icon="clock" size="14" hint-size="14px,14px"></dc-import>
+      02:10
+    </span>
+    <span aria-hidden="true" style="width: 2px; height: 14px; background: #F2F0EA"></span>
+  </a>
+
+  <a href="SCR-024-Market.dc.html" style="position: absolute; left: 878px; top: 455px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none">
+    <span style="display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px 0 8px; border-radius: 24px; background: #F2F0EA; color: #14151B; font-size: 16px; font-weight: 700; white-space: nowrap">
+      <span style="width: 34px; height: 34px; border-radius: 17px; background: #3D5F57; color: #F2F0EA; display: flex; align-items: center; justify-content: center"><dc-import name="Icon" icon="gavel" size="18" hint-size="18px,18px"></dc-import></span>
+      FA 시장
+    </span>
+    <span aria-label="경매 진행 중, 7분 42초 남음" style="display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 14px; background: #F5B544; color: #1A1406; font-size: 13px; font-weight: 700; white-space: nowrap">
+      <span style="width: 8px; height: 8px; border-radius: 4px; background: #1A1406"></span>
+      LIVE 07:42
+    </span>
+    <span aria-hidden="true" style="width: 2px; height: 14px; background: #F2F0EA"></span>
+  </a>
+
+  <a href="SCR-021-Office.dc.html" style="position: absolute; left: 402px; top: 375px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; text-decoration: none">
+    <span style="display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px 0 8px; border-radius: 24px; background: #F2F0EA; color: #14151B; font-size: 16px; font-weight: 700; white-space: nowrap">
+      <span style="width: 34px; height: 34px; border-radius: 17px; background: #5A5470; color: #F2F0EA; display: flex; align-items: center; justify-content: center"><dc-import name="Icon" icon="briefcase" size="18" hint-size="18px,18px"></dc-import></span>
+      사무실
+    </span>
+    <span aria-hidden="true" style="width: 2px; height: 18px; background: #F2F0EA"></span>
+  </a>
+
+  <a href="SCR-023-Practice.dc.html" style="position: absolute; left: 561px; top: 455px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none">
+    <span style="display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px 0 8px; border-radius: 24px; background: #F2F0EA; color: #14151B; font-size: 16px; font-weight: 700; white-space: nowrap">
+      <span style="width: 34px; height: 34px; border-radius: 17px; background: #4F5C3A; color: #F2F0EA; display: flex; align-items: center; justify-content: center"><dc-import name="Icon" icon="metronome" size="18" hint-size="18px,18px"></dc-import></span>
+      연습실
+    </span>
+    <span aria-label="훈련 완료" style="display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 14px; background: #4FD1C5; color: #0B2522; font-size: 13px; font-weight: 700; white-space: nowrap">
+      <dc-import name="Icon" icon="check" size="14" hint-size="14px,14px"></dc-import>
+      1
+    </span>
+    <span aria-hidden="true" style="width: 2px; height: 14px; background: #F2F0EA"></span>
+  </a>
+
+  <a href="SCR-025-ShelfRoom.dc.html" style="position: absolute; left: 719px; top: 534px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; text-decoration: none">
+    <span style="display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px 0 8px; border-radius: 24px; background: #F2F0EA; color: #14151B; font-size: 16px; font-weight: 700; white-space: nowrap">
+      <span style="width: 34px; height: 34px; border-radius: 17px; background: #6A3F52; color: #F2F0EA; display: flex; align-items: center; justify-content: center"><dc-import name="Icon" icon="disc" size="18" hint-size="18px,18px"></dc-import></span>
+      진열장
+    </span>
+    <span aria-hidden="true" style="width: 2px; height: 18px; background: #F2F0EA"></span>
+  </a>
+
+  <!-- 토스트 -->
+  <div role="status" style="position: absolute; left: 50%; top: 136px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 8px 0 16px; border-radius: 24px; background: #242836; border: 1px solid #33384A; font-size: 15px; white-space: nowrap">
+    <span style="display: flex; color: #4FD1C5"><dc-import name="Icon" icon="metronome" size="18" hint-size="18px,18px"></dc-import></span>
+    윤하람 보컬 62 → 67
+    <a href="SCR-023-Practice.dc.html" aria-label="연습실로 이동" style="display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 18px; background: #1A1D27; color: #F2F0EA; text-decoration: none; transform: rotate(180deg)"><dc-import name="Icon" icon="back" size="16" hint-size="16px,16px"></dc-import></a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

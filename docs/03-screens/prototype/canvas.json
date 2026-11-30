@@ -330,6 +330,62 @@
       "h": 720,
       "title": "SCR-027 돌아온 사이 요약 (UX-02)",
       "is_interactive": true
+    },
+    "FL-00-Overview.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 2400,
+      "h": 1300,
+      "title": "FL-00 화면 이동 흐름 · 전체 지도",
+      "page": "page-03174c151310"
+    },
+    "FL-01-Flow.dc.html": {
+      "x": 0,
+      "y": 1500,
+      "w": 1248,
+      "h": 3080,
+      "title": "FL-01 버튼별 이동 · 시작 · 허브 · 공통",
+      "page": "page-03174c151310"
+    },
+    "FL-02-Flow.dc.html": {
+      "x": 1368,
+      "y": 1500,
+      "w": 1248,
+      "h": 2212,
+      "title": "FL-02 버튼별 이동 · 방 내부 → 기능 화면",
+      "page": "page-03174c151310"
+    },
+    "FL-03-Flow.dc.html": {
+      "x": 2736,
+      "y": 1500,
+      "w": 1248,
+      "h": 2796,
+      "title": "FL-03 버튼별 이동 · 제작 → 발매 → 해금",
+      "page": "page-03174c151310"
+    },
+    "FL-04-Flow.dc.html": {
+      "x": 4104,
+      "y": 1500,
+      "w": 1248,
+      "h": 1436,
+      "title": "FL-04 버튼별 이동 · 아티스트 · 시설",
+      "page": "page-03174c151310"
+    },
+    "FL-05-Flow.dc.html": {
+      "x": 5472,
+      "y": 1500,
+      "w": 1248,
+      "h": 2504,
+      "title": "FL-05 버튼별 이동 · 경매 · 우편 · 알림 · 설정 · 차트",
+      "page": "page-03174c151310"
+    },
+    "FL-06-Flow.dc.html": {
+      "x": 6840,
+      "y": 1500,
+      "w": 1248,
+      "h": 2184,
+      "title": "FL-06 버튼별 이동 · 세로 모드 · 어드민",
+      "page": "page-03174c151310"
     }
   },
   "createdOnFiles": {
@@ -459,7 +515,14 @@
     "SCR-102-AdminGrant.dc.html",
     "SCR-103-AdminStats.dc.html",
     "DS-01-StyleGuide.dc.html",
-    "SCR-027-WelcomeBack.dc.html"
+    "SCR-027-WelcomeBack.dc.html",
+    "FL-00-Overview.dc.html",
+    "FL-01-Flow.dc.html",
+    "FL-02-Flow.dc.html",
+    "FL-03-Flow.dc.html",
+    "FL-04-Flow.dc.html",
+    "FL-05-Flow.dc.html",
+    "FL-06-Flow.dc.html"
   ],
   "pages": [
     {
@@ -469,6 +532,10 @@
     {
       "id": "page-qg41uu",
       "name": "Page 2"
+    },
+    {
+      "id": "page-03174c151310",
+      "name": "화면 이동 흐름"
     }
   ],
   "title": "음악타이쿤 화면 설계"

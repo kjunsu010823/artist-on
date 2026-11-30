@@ -4,6 +4,8 @@
 >
 > 디자인 컨셉·색·에셋 프롬프트: [docs/03-screens/design-concept.md](docs/03-screens/design-concept.md)
 >
+> 버튼별 이동: [화면 이동 흐름 페이지](https://claude.ai/artifact/A8aYnmT9jKwxk2LtQydu6s#page-03174c151310)
+>
 > 시안: [화면 시안 캔버스](https://claude.ai/artifact/A8aYnmT9jKwxk2LtQydu6s) · 원본 백업: [docs/03-screens/prototype/](docs/03-screens/prototype/)
 
 | 항목 | 결정 |

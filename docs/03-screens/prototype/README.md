@@ -19,4 +19,6 @@
 | `IconSheet.dc.html` | 아이콘 목록 시트 |
 | `DS-01-StyleGuide.dc.html` | 디자인 컨셉 한 장 요약 (팔레트, 방 색, 글꼴, 버튼 위계). 설명은 [디자인 컨셉](../design-concept.md) |
 | `SCR-027-WelcomeBack.dc.html` | 돌아온 사이 요약 모달 (UX-02 제안) |
-| `Artboard-u4o3.dc.html` | 다른 팀원이 캔버스 Page 2에 추가한 빈 아트보드 |
+| `FL-00-Overview.dc.html` | 화면 이동 흐름 전체 지도 (캔버스 "화면 이동 흐름" 페이지) |
+| `FL-10-CoreFlows.dc.html` | 핵심 플로우 11개. 주요 버튼만 따라가는 화면 순서이며 번호는 사용자 워크플로우의 FLOW-01~08과 같다 |
+| `FL-01~06-Flow.dc.html` | 화면별 버튼 → 이동 화면 화살표 (시작·허브, 방, 제작, 아티스트, 경매·시스템, 세로·어드민) |

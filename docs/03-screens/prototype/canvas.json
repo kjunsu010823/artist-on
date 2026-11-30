@@ -2,14 +2,76 @@
   "v": 3,
   "attachments": {},
   "boards": {
-    "Artboard-u4o3.dc.html": {
-      "h": 600,
-      "handmade": true,
-      "page": "page-qg41uu",
-      "title": "Artboard 1",
-      "w": 800,
+    "DS-01-StyleGuide.dc.html": {
+      "h": 1180,
+      "title": "DS-01 디자인 컨셉 · 팔레트 · 버튼 위계",
+      "w": 1600,
+      "x": 0,
+      "y": 10600
+    },
+    "FL-00-Overview.dc.html": {
+      "h": 1300,
+      "page": "page-03174c151310",
+      "title": "FL-00 화면 이동 흐름 · 전체 지도",
+      "w": 2400,
       "x": 0,
       "y": 0
+    },
+    "FL-01-Flow.dc.html": {
+      "h": 3080,
+      "page": "page-03174c151310",
+      "title": "FL-01 버튼별 이동 · 시작 · 허브 · 공통",
+      "w": 1248,
+      "x": 0,
+      "y": 1500
+    },
+    "FL-02-Flow.dc.html": {
+      "h": 2212,
+      "page": "page-03174c151310",
+      "title": "FL-02 버튼별 이동 · 방 내부 → 기능 화면",
+      "w": 1248,
+      "x": 1368,
+      "y": 1500
+    },
+    "FL-03-Flow.dc.html": {
+      "h": 2796,
+      "page": "page-03174c151310",
+      "title": "FL-03 버튼별 이동 · 제작 → 발매 → 해금",
+      "w": 1248,
+      "x": 2736,
+      "y": 1500
+    },
+    "FL-04-Flow.dc.html": {
+      "h": 1436,
+      "page": "page-03174c151310",
+      "title": "FL-04 버튼별 이동 · 아티스트 · 시설",
+      "w": 1248,
+      "x": 4104,
+      "y": 1500
+    },
+    "FL-05-Flow.dc.html": {
+      "h": 2504,
+      "page": "page-03174c151310",
+      "title": "FL-05 버튼별 이동 · 경매 · 우편 · 알림 · 설정 · 차트",
+      "w": 1248,
+      "x": 5472,
+      "y": 1500
+    },
+    "FL-06-Flow.dc.html": {
+      "h": 2184,
+      "page": "page-03174c151310",
+      "title": "FL-06 버튼별 이동 · 세로 모드 · 어드민",
+      "w": 1248,
+      "x": 6840,
+      "y": 1500
+    },
+    "FL-10-CoreFlows.dc.html": {
+      "h": 4212,
+      "page": "page-03174c151310",
+      "title": "FL-10 핵심 플로우 · 주요 버튼만 따라가기 (FLOW-01~08)",
+      "w": 4416,
+      "x": 0,
+      "y": 4900
     },
     "HUD.dc.html": {
       "h": 120,
@@ -17,6 +79,20 @@
       "title": "공통 HUD 컴포넌트",
       "w": 1280,
       "x": 4080,
+      "y": 0
+    },
+    "Icon.dc.html": {
+      "h": 48,
+      "title": "아이콘 에셋 컴포넌트",
+      "w": 48,
+      "x": 4080,
+      "y": 200
+    },
+    "IconSheet.dc.html": {
+      "h": 1080,
+      "title": "아이콘 에셋 목록",
+      "w": 1280,
+      "x": 6800,
       "y": 0
     },
     "Main.dc.html": {
@@ -34,6 +110,14 @@
       "w": 1280,
       "x": 1360,
       "y": 0
+    },
+    "SCR-001-NameModal.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-001 기획사 이름 입력",
+      "w": 1280,
+      "x": 5440,
+      "y": 8200
     },
     "SCR-002-Portrait.dc.html": {
       "h": 1280,
@@ -155,6 +239,14 @@
       "x": 0,
       "y": 4400
     },
+    "SCR-015-Ending.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-015 진엔딩",
+      "w": 1280,
+      "x": 2720,
+      "y": 8200
+    },
     "SCR-016-Chart.dc.html": {
       "h": 720,
       "is_interactive": true,
@@ -187,149 +279,112 @@
       "x": 4080,
       "y": 4400
     },
-    "Icon.dc.html": {
-      "x": 4080,
-      "y": 200,
-      "w": 48,
-      "h": 48,
-      "title": "아이콘 에셋 컴포넌트"
-    },
-    "IconSheet.dc.html": {
-      "x": 6800,
-      "y": 0,
-      "w": 1280,
-      "h": 1080,
-      "title": "아이콘 에셋 목록"
-    },
-    "SCR-021-Office.dc.html": {
-      "x": 0,
-      "y": 7100,
-      "w": 1280,
-      "h": 720,
-      "title": "SCR-021 기획사 사무실 (방)",
-      "is_interactive": true
-    },
-    "SCR-022-Studio.dc.html": {
-      "x": 1360,
-      "y": 7100,
-      "w": 1280,
-      "h": 720,
-      "title": "SCR-022 녹음실 (방)",
-      "is_interactive": true
-    },
-    "SCR-023-Practice.dc.html": {
-      "x": 2720,
-      "y": 7100,
-      "w": 1280,
-      "h": 720,
-      "title": "SCR-023 연습실 (방)",
-      "is_interactive": true
-    },
-    "SCR-024-Market.dc.html": {
-      "x": 4080,
-      "y": 7100,
-      "w": 1280,
-      "h": 720,
-      "title": "SCR-024 FA 시장 (방)",
-      "is_interactive": true
-    },
-    "SCR-025-ShelfRoom.dc.html": {
-      "x": 5440,
-      "y": 7100,
-      "w": 1280,
-      "h": 720,
-      "title": "SCR-025 음반 진열장 (방)",
-      "is_interactive": true
-    },
-    "SCR-026-Billboard.dc.html": {
-      "x": 6800,
-      "y": 7100,
-      "w": 1280,
-      "h": 720,
-      "title": "SCR-026 전광판 (방)",
-      "is_interactive": true
-    },
     "SCR-020-TutorialHub.dc.html": {
-      "x": 0,
-      "y": 8200,
-      "w": 1280,
       "h": 720,
+      "is_interactive": true,
       "title": "SCR-020 튜토리얼 1단계 (허브)",
-      "is_interactive": true
+      "w": 1280,
+      "x": 0,
+      "y": 8200
     },
     "SCR-020-TutorialSlot.dc.html": {
-      "x": 1360,
-      "y": 8200,
-      "w": 1280,
       "h": 720,
+      "is_interactive": true,
       "title": "SCR-020 튜토리얼 5단계 (슬롯 투입)",
-      "is_interactive": true
-    },
-    "SCR-015-Ending.dc.html": {
-      "x": 2720,
-      "y": 8200,
       "w": 1280,
-      "h": 720,
-      "title": "SCR-015 진엔딩",
-      "is_interactive": true
+      "x": 1360,
+      "y": 8200
     },
     "SCR-020-TutorialSteps.dc.html": {
-      "x": 4080,
-      "y": 8200,
-      "w": 1280,
       "h": 720,
+      "is_interactive": true,
       "title": "SCR-020 튜토리얼 2·3·4·6·7단계 (단계 전환)",
-      "is_interactive": true
-    },
-    "SCR-001-NameModal.dc.html": {
-      "x": 5440,
-      "y": 8200,
       "w": 1280,
+      "x": 4080,
+      "y": 8200
+    },
+    "SCR-021-Office.dc.html": {
       "h": 720,
-      "title": "SCR-001 기획사 이름 입력",
-      "is_interactive": true
-    },
-    "SCR-101-AdminUsers.dc.html": {
+      "is_interactive": true,
+      "title": "SCR-021 기획사 사무실 (방)",
+      "w": 1280,
       "x": 0,
-      "y": 9300,
-      "w": 1440,
-      "h": 900,
-      "title": "SCR-101 어드민 유저 검색",
-      "is_interactive": true,
-      "expand": "fill"
+      "y": 7100
     },
-    "SCR-102-AdminGrant.dc.html": {
-      "x": 1520,
-      "y": 9300,
-      "w": 1440,
-      "h": 900,
-      "title": "SCR-102 어드민 지급·회수",
+    "SCR-022-Studio.dc.html": {
+      "h": 720,
       "is_interactive": true,
-      "expand": "fill"
+      "title": "SCR-022 녹음실 (방)",
+      "w": 1280,
+      "x": 1360,
+      "y": 7100
     },
-    "SCR-103-AdminStats.dc.html": {
-      "x": 3040,
-      "y": 9300,
-      "w": 1440,
-      "h": 900,
-      "title": "SCR-103 어드민 통계",
+    "SCR-023-Practice.dc.html": {
+      "h": 720,
       "is_interactive": true,
-      "expand": "fill"
+      "title": "SCR-023 연습실 (방)",
+      "w": 1280,
+      "x": 2720,
+      "y": 7100
     },
-    "DS-01-StyleGuide.dc.html": {
-      "x": 0,
-      "y": 10600,
-      "w": 1600,
-      "h": 1180,
-      "title": "DS-01 디자인 컨셉 · 팔레트 · 버튼 위계"
+    "SCR-024-Market.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-024 FA 시장 (방)",
+      "w": 1280,
+      "x": 4080,
+      "y": 7100
+    },
+    "SCR-025-ShelfRoom.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-025 음반 진열장 (방)",
+      "w": 1280,
+      "x": 5440,
+      "y": 7100
+    },
+    "SCR-026-Billboard.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "SCR-026 전광판 (방)",
+      "w": 1280,
+      "x": 6800,
+      "y": 7100
     },
     "SCR-027-WelcomeBack.dc.html": {
-      "x": 1680,
-      "y": 10600,
-      "w": 1280,
       "h": 720,
+      "is_interactive": true,
       "title": "SCR-027 돌아온 사이 요약 (UX-02)",
-      "is_interactive": true
+      "w": 1280,
+      "x": 1680,
+      "y": 10600
+    },
+    "SCR-101-AdminUsers.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "SCR-101 어드민 유저 검색",
+      "w": 1440,
+      "x": 0,
+      "y": 9300
+    },
+    "SCR-102-AdminGrant.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "SCR-102 어드민 지급·회수",
+      "w": 1440,
+      "x": 1520,
+      "y": 9300
+    },
+    "SCR-103-AdminStats.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "SCR-103 어드민 통계",
+      "w": 1440,
+      "x": 3040,
+      "y": 9300
     }
   },
   "createdOnFiles": {
@@ -343,7 +398,7 @@
   "notes": {
     "row0": {
       "kind": "title1",
-      "maxW": 8080,
+      "maxW": 8000,
       "text": "시작 · 허브 · 공통 컴포넌트",
       "w": 240,
       "x": 0,
@@ -390,32 +445,36 @@
       "y": 5200
     },
     "row6": {
-      "x": 0,
-      "y": 6800,
-      "text": "방 내부 · 허브에서 방을 누르면 도착",
       "kind": "title1",
-      "maxW": 8080
+      "maxW": 8000,
+      "text": "방 내부 · 허브에서 방을 누르면 도착",
+      "w": 240,
+      "x": 0,
+      "y": 6800
     },
     "row7": {
-      "x": 0,
-      "y": 7900,
-      "text": "튜토리얼 · 진엔딩 · 시작 모달",
       "kind": "title1",
-      "maxW": 6720
+      "maxW": 6720,
+      "text": "튜토리얼 · 진엔딩 · 시작 모달",
+      "w": 240,
+      "x": 0,
+      "y": 7900
     },
     "row8": {
-      "x": 0,
-      "y": 9000,
-      "text": "어드민 (게임과 분리된 웹)",
       "kind": "title1",
-      "maxW": 4480
+      "maxW": 4480,
+      "text": "어드민 (게임과 분리된 웹)",
+      "w": 240,
+      "x": 0,
+      "y": 9000
     },
     "row9": {
-      "x": 0,
-      "y": 10300,
-      "text": "디자인 컨셉 · UX 개선",
       "kind": "title1",
-      "maxW": 2960
+      "maxW": 2960,
+      "text": "디자인 컨셉 · UX 개선",
+      "w": 240,
+      "x": 0,
+      "y": 10300
     }
   },
   "order": [
@@ -441,7 +500,6 @@
     "SCR-019-Settings.dc.html",
     "SCR-002-Portrait.dc.html",
     "SCR-010-Portrait.dc.html",
-    "Artboard-u4o3.dc.html",
     "Icon.dc.html",
     "IconSheet.dc.html",
     "SCR-021-Office.dc.html",
@@ -459,7 +517,15 @@
     "SCR-102-AdminGrant.dc.html",
     "SCR-103-AdminStats.dc.html",
     "DS-01-StyleGuide.dc.html",
-    "SCR-027-WelcomeBack.dc.html"
+    "SCR-027-WelcomeBack.dc.html",
+    "FL-00-Overview.dc.html",
+    "FL-01-Flow.dc.html",
+    "FL-02-Flow.dc.html",
+    "FL-03-Flow.dc.html",
+    "FL-04-Flow.dc.html",
+    "FL-05-Flow.dc.html",
+    "FL-06-Flow.dc.html",
+    "FL-10-CoreFlows.dc.html"
   ],
   "pages": [
     {
@@ -467,8 +533,8 @@
       "name": "Page 1"
     },
     {
-      "id": "page-qg41uu",
-      "name": "Page 2"
+      "id": "page-03174c151310",
+      "name": "화면 이동 흐름"
     }
   ],
   "title": "음악타이쿤 화면 설계"

@@ -2,7 +2,7 @@
 
 플레이어는 작은 기획사에서 첫 아티스트 한 명으로 곡을 발매한다. 다음 발매에는 번 돈으로 영입하거나 훈련한 아티스트를 더 배치한다. 비어 있던 자리에 보컬이나 악기 소리가 더해지고, 한 번의 발매에서 세션·평점·매출 조건을 모두 채우면 그 장르의 완성 음원을 얻는다.
 
-[상세 워크플로우](docs/04-user-flows/user-flows.md) · [Notion 기획 페이지](https://app.notion.com/p/4285a8be18fd81aa9522edc8581de920) · [화면정의서](01-screen-summary.md)
+[상세 워크플로우](docs/04-user-flows/user-flows.md) · [Notion 기획 페이지](https://app.notion.com/p/4285a8be18fd81aa9522edc8581de920) · [화면정의서](01-screen-summary.md) · [화면 시안으로 이은 흐름 (캔버스)](https://claude.ai/artifact/A8aYnmT9jKwxk2LtQydu6s#page-03174c151310)
 
 ## 검토용 플로우 차트
 

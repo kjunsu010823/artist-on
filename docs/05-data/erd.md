@@ -19,7 +19,7 @@
 | 시간은 서버 시각 | 제작·훈련 종료 시각, 경매 개장·마감 시각은 모두 서버 시각(한국 시간)으로 저장한다. 앱을 꺼도 시간이 흐른다 | ✅ |
 | 재화 변동은 모두 기록 | 재화가 바뀌는 모든 처리는 재화 변동 이력(ENT-23)에 한 줄을 남긴다 (NFR-002, NFR-006) | ✅ |
 | 중복 처리 방지 | 우편 수령, 경매 정산, 해금처럼 한 번만 일어나야 하는 처리는 유니크 제약으로 DB에서 막는다 | ✅ |
-| 숨은 값 | 아티스트의 성장 한계(cap)는 저장하지만 클라이언트 응답에는 넣지 않는다 | ✅ |
+| 숨은 값 | 아티스트의 성장 한계(cap)는 저장하지만 클라이언트 응답에는 넣지 않는다. 공개하는 것은 잠재력 등급(`artist.potential_grade`)뿐이다 | ✅ |
 | 마스터 데이터 분리 | 장르, 세션, 해금 곡, 시설 수치처럼 운영자가 정하는 값은 마스터 테이블로 분리해 장르 추가 시 데이터만 늘린다 (NFR-005) | ✅ |
 
 ## 2. 전체 관계도
@@ -109,6 +109,8 @@ erDiagram
 | linked_at | TIMESTAMP | | 게스트가 Google 계정과 연동한 시각 |
 
 - `UNIQUE (provider, provider_uid)`
+- 앱을 열어 세션을 시작할 때 서버는 **갱신 전** `last_login_at`을 "마지막 접속"으로 읽어 돌아온 사이 요약(SCR-027)에 쓰고, 그다음 현재 시각으로 갱신한다. 새 컬럼은 필요 없다.
+- 게스트도 경매를 포함한 모든 기능을 쓸 수 있다(2026-11-30). 권한은 `provider`로 나누지 않는다.
 - 게스트를 Google 계정과 연동하면 같은 행의 `provider`와 `provider_uid`를 바꾼다. 기획사 데이터는 그대로 유지된다.
 
 ### ENT-02 agency
@@ -152,6 +154,7 @@ erDiagram
 | name | VARCHAR(30) | NOT NULL | |
 | illustration_key | VARCHAR(100) | | 카드 일러스트 에셋 키 |
 | origin | VARCHAR(20) | NOT NULL | `RECRUIT`(일반 영입), `AUCTION`(스토브리그) |
+| potential_grade | CHAR(1) | NOT NULL, CHECK IN ('S','A','B','C') | 잠재력 등급 (**공개**). 생성할 때 세션별 `cap` 중 최고값으로 정한다 |
 | status | VARCHAR(20) | NOT NULL | `IDLE`, `TRAINING`, `PRODUCING` |
 | acquired_at | TIMESTAMP | | 기획사에 들어온 시각 |
 
@@ -170,6 +173,7 @@ erDiagram
 - 아티스트 1명당 6행이다. 여러 세션이 고르게 높은 아티스트와 한 세션에 특화된 아티스트를 모두 표현할 수 있다.
 - 경매 아티스트는 생성할 때 `cap`을 일반 영입보다 높게 뽑는다. 분포는 `game_config`에서 정한다(⬜).
 - API는 `cap`을 응답에 넣지 않는다. 연습실은 `proficiency = cap`일 때만 "성장 멈춤"을 표시한다.
+- `artist.potential_grade`는 아티스트를 만들 때 `cap`으로 한 번 계산해 저장한다. 응답에서 등급만 보내므로 한계 수치가 새지 않는다. 등급 구간은 `game_config`에서 정한다(⬜).
 
 ### ENT-06 recruit_candidate
 
@@ -428,6 +432,8 @@ erDiagram
 | link_target | VARCHAR(50) | | 이동할 화면 (예: `SCR-018`) |
 | read_at | TIMESTAMP | | |
 
+- 돌아온 사이 요약(SCR-027)은 `created_at > 마지막 접속`인 알림과, 아직 받지 않은 우편(`mail.claimed_at IS NULL`) 수를 묶어 보여 준다. 우편은 알림 행이 없을 수 있어(어드민 지급) 우편 테이블에서 따로 센다. 개장 예고·개장 알림(`AUCTION_OPENING_SOON`, `AUCTION_OPEN`)은 지난 일이므로 요약에서 뺀다.
+- 앱 밖 푸시는 시연 이후로 미뤘으므로(2026-11-30) 푸시 토큰 테이블은 두지 않는다.
 - 경매 개장 예고·개장 알림은 회차 기준으로 한 번만 만들고, 기획사별로 행을 만들지 않는 방식도 가능하다(🟡). 3주 범위에서는 단순하게 기획사별 행으로 시작한다.
 
 ### ENT-25 chart_entry

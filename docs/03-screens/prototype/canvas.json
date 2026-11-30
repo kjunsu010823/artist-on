@@ -315,6 +315,21 @@
       "title": "SCR-103 어드민 통계",
       "is_interactive": true,
       "expand": "fill"
+    },
+    "DS-01-StyleGuide.dc.html": {
+      "x": 0,
+      "y": 10600,
+      "w": 1600,
+      "h": 1180,
+      "title": "DS-01 디자인 컨셉 · 팔레트 · 버튼 위계"
+    },
+    "SCR-027-WelcomeBack.dc.html": {
+      "x": 1680,
+      "y": 10600,
+      "w": 1280,
+      "h": 720,
+      "title": "SCR-027 돌아온 사이 요약 (UX-02)",
+      "is_interactive": true
     }
   },
   "createdOnFiles": {
@@ -394,6 +409,13 @@
       "text": "어드민 (게임과 분리된 웹)",
       "kind": "title1",
       "maxW": 4480
+    },
+    "row9": {
+      "x": 0,
+      "y": 10300,
+      "text": "디자인 컨셉 · UX 개선",
+      "kind": "title1",
+      "maxW": 2960
     }
   },
   "order": [
@@ -435,7 +457,9 @@
     "SCR-001-NameModal.dc.html",
     "SCR-101-AdminUsers.dc.html",
     "SCR-102-AdminGrant.dc.html",
-    "SCR-103-AdminStats.dc.html"
+    "SCR-103-AdminStats.dc.html",
+    "DS-01-StyleGuide.dc.html",
+    "SCR-027-WelcomeBack.dc.html"
   ],
   "pages": [
     {

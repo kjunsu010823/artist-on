@@ -42,7 +42,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
           <span style="display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: #A9ADBD"><dc-import name="Icon" icon="{{ slot.icon }}" size="22" hint-size="22px,22px"></dc-import>{{ slot.session }}</span>
           <sc-if value="{{ slot.filled }}" hint-placeholder-val="{{ true }}">
             <span style="display: flex; align-items: center; gap: 12px; height: 68px; padding: 0 12px; border-radius: 14px; background: #242836">
-              <span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 22px; background: #3A3F6B; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 700">{{ slot.initial }}</span>
+              <span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 22px; background: #3E4C71; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 700">{{ slot.initial }}</span>
               <span style="display: flex; flex-direction: column; gap: 2px">
                 <span style="font-size: 16px; font-weight: 700">{{ slot.artist }}</span>
                 <span style="font-size: 13px; color: #A9ADBD">숙련도 {{ slot.skill }}</span>
@@ -91,7 +91,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
       <ul style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
         <sc-for list="{{ tray }}" as="a" hint-placeholder-count="6">
           <li style="display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 14px 0 8px; border-radius: 30px; background: #1A1D27; border: 1px solid #2A2E3D">
-            <span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 22px; background: #3A3F6B; display: flex; align-items: center; justify-content: center; font-weight: 700">{{ a.initial }}</span>
+            <span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 22px; background: #3E4C71; display: flex; align-items: center; justify-content: center; font-weight: 700">{{ a.initial }}</span>
             <span style="display: flex; flex-direction: column">
               <span style="font-size: 15px; font-weight: 600">{{ a.name }}</span>
               <span style="display: flex; align-items: center; gap: 4px; font-size: 12px; color: #A9ADBD"><dc-import name="Icon" icon="{{ a.icon }}" size="14" hint-size="14px,14px"></dc-import>{{ a.detail }}</span>

@@ -2,7 +2,7 @@
 
 **설계 초안 · 2026-11-30**　[한 장 요약](../../03-user-flow-summary.md) · [Notion 기획 페이지](https://app.notion.com/p/4285a8be18fd81aa9522edc8581de920)
 
-[검토용 플로우 차트 PDF · 전체 3장](visuals/user-workflow-review.pdf)
+[검토용 플로우 차트 PDF · 전체 3장](visuals/user-workflow-review.pdf) · [화면 시안으로 이은 흐름 (캔버스 FL-10)](https://claude.ai/artifact/A8aYnmT9jKwxk2LtQydu6s#page-03174c151310)
 
 각 흐름의 SCR 번호는 [화면정의서](../03-screens/screen-list.md), FR 번호는 [기능 요구사항](../01-requirements/functional.md)에서 같은 번호로 찾을 수 있다.
 
@@ -103,7 +103,7 @@
 
 | 요약에서 고른 항목 | 이어지는 행동 |
 | --- | --- |
-| 제작 완료 / 훈련 완료 | 녹음실에서 **발매하기**(SCR-011)를 누르거나, 연습실(SCR-008)에서 훈련 결과를 확인한다. |
+| 제작 완료 / 훈련 완료 | 녹음실에서 **발매하기**(SCR-011)를 누르거나, 연습실(SCR-023)에서 훈련 결과를 확인한다. |
 | 경매 결과 / 도착한 우편 | 낙찰 아티스트는 명단에서, 회차 결과는 경매에서 확인한다. 반환금·운영자 지급분은 우편함(SCR-018)에서 직접 받는다. |
 | 모두 확인 | 요약을 닫고 허브로 돌아간다. 앱 안 알림함(SCR-017)에서 관련 화면을 다시 열 수 있다. |
 

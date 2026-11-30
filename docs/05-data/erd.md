@@ -109,6 +109,8 @@ erDiagram
 | linked_at | TIMESTAMP | | 게스트가 Google 계정과 연동한 시각 |
 
 - `UNIQUE (provider, provider_uid)`
+- 앱을 열어 세션을 시작할 때 서버는 **갱신 전** `last_login_at`을 "마지막 접속"으로 읽어 돌아온 사이 요약(SCR-027)에 쓰고, 그다음 현재 시각으로 갱신한다. 새 컬럼은 필요 없다.
+- 게스트도 경매를 포함한 모든 기능을 쓸 수 있다(2026-11-30). 권한은 `provider`로 나누지 않는다.
 - 게스트를 Google 계정과 연동하면 같은 행의 `provider`와 `provider_uid`를 바꾼다. 기획사 데이터는 그대로 유지된다.
 
 ### ENT-02 agency
@@ -430,6 +432,8 @@ erDiagram
 | link_target | VARCHAR(50) | | 이동할 화면 (예: `SCR-018`) |
 | read_at | TIMESTAMP | | |
 
+- 돌아온 사이 요약(SCR-027)은 `created_at > 마지막 접속`인 알림과, 아직 받지 않은 우편(`mail.claimed_at IS NULL`) 수를 묶어 보여 준다. 우편은 알림 행이 없을 수 있어(어드민 지급) 우편 테이블에서 따로 센다. 개장 예고·개장 알림(`AUCTION_OPENING_SOON`, `AUCTION_OPEN`)은 지난 일이므로 요약에서 뺀다.
+- 앱 밖 푸시는 시연 이후로 미뤘으므로(2026-11-30) 푸시 토큰 테이블은 두지 않는다.
 - 경매 개장 예고·개장 알림은 회차 기준으로 한 번만 만들고, 기획사별로 행을 만들지 않는 방식도 가능하다(🟡). 3주 범위에서는 단순하게 기획사별 행으로 시작한다.
 
 ### ENT-25 chart_entry

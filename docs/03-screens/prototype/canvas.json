@@ -386,6 +386,14 @@
       "h": 2184,
       "title": "FL-06 버튼별 이동 · 세로 모드 · 어드민",
       "page": "page-03174c151310"
+    },
+    "FL-10-CoreFlows.dc.html": {
+      "x": 0,
+      "y": 4900,
+      "w": 3920,
+      "h": 3484,
+      "title": "FL-10 핵심 플로우 · 주요 버튼만 따라가기",
+      "page": "page-03174c151310"
     }
   },
   "createdOnFiles": {
@@ -522,7 +530,8 @@
     "FL-03-Flow.dc.html",
     "FL-04-Flow.dc.html",
     "FL-05-Flow.dc.html",
-    "FL-06-Flow.dc.html"
+    "FL-06-Flow.dc.html",
+    "FL-10-CoreFlows.dc.html"
   ],
   "pages": [
     {

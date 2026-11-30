@@ -13,7 +13,7 @@
 
 > 디자인 컨셉·색 체계·에셋 프롬프트는 [design-concept.md](design-concept.md)를 따른다.
 >
-> 각 화면의 버튼이 어디로 가는지는 캔버스의 [화면 이동 흐름 페이지](https://claude.ai/artifact/A8aYnmT9jKwxk2LtQydu6s#page-03174c151310)에 화살표로 그려 두었다 (FL-00 전체 지도, FL-01~06 화면별 버튼).
+> 각 화면의 버튼이 어디로 가는지는 캔버스의 [화면 이동 흐름 페이지](https://claude.ai/artifact/A8aYnmT9jKwxk2LtQydu6s#page-03174c151310)에 화살표로 그려 두었다 (FL-00 전체 지도, FL-01~06 화면별 버튼, FL-10 주요 버튼만 따라가는 핵심 플로우 9개).
 
 ## 1. 공통 결정
 

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SCR-027 돌아온 사이 요약</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F5B544}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 720px; overflow: hidden; background: #0F1117; font-family: 'IBM Plex Sans KR', sans-serif; color: #F2F0EA">
+  <dc-import name="Main" hint-size="1280px,720px"></dc-import>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(5, 6, 10, 0.75)"></div>
+
+  <section role="dialog" aria-label="자리 비운 사이 요약" style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 600px; box-sizing: border-box; border-radius: 24px; background: #1A1D27; border: 1px solid #33384A; padding: 26px 28px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <h2 style="margin: 0; font-size: 24px; font-weight: 700">자리 비운 사이</h2>
+      <span style="font-size: 14px; color: #A9ADBD">3시간 12분 동안 이런 일이 있었어요</span>
+    </div>
+
+    <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+      <sc-for list="{{ items }}" as="it" hint-placeholder-count="4">
+        <li style="display: flex; align-items: center; gap: 14px; min-height: 64px; box-sizing: border-box; padding: 10px 10px 10px 14px; border-radius: 14px; background: #242836">
+          <span style="width: 40px; height: 40px; flex-shrink: 0; border-radius: 12px; background: #1A1D27; color: {{ it.color }}; display: flex; align-items: center; justify-content: center">
+            <dc-import name="Icon" icon="{{ it.icon }}" size="22" hint-size="22px,22px"></dc-import>
+          </span>
+          <span style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 13px; color: #A9ADBD">{{ it.kind }}</span>
+            <span style="font-size: 15px; font-weight: 600">{{ it.text }}</span>
+          </span>
+          <a href="{{ it.href }}" style="display: flex; align-items: center; height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid #4A5068; color: #F2F0EA; font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap">{{ it.cta }}</a>
+        </li>
+      </sc-for>
+    </ul>
+
+    <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #A9ADBD">
+      <dc-import name="Icon" icon="clock" size="16" hint-size="16px,16px"></dc-import>
+      진행 중: 연습실 훈련 1건 · 00:45 남음
+    </div>
+
+    <a href="Main.dc.html" style="display: flex; align-items: center; justify-content: center; gap: 10px; height: 56px; border-radius: 14px; background: #F5B544; color: #1A1406; font-size: 17px; font-weight: 700; text-decoration: none">
+      <dc-import name="Icon" icon="check" size="20" hint-size="20px,20px"></dc-import>모두 확인
+    </a>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      items: [
+        { kind: '제작 완료', text: 'R&B 곡 제작이 끝났어요', icon: 'console', color: '#4FD1C5', cta: '발매하기', href: 'SCR-011-Producing.dc.html' },
+        { kind: '훈련 완료', text: '윤하람 보컬 62 → 67', icon: 'train', color: '#4FD1C5', cta: '연습실', href: 'SCR-023-Practice.dc.html' },
+        { kind: '경매 결과', text: '14:00 회차 · 류세아 낙찰!', icon: 'gavel', color: '#F5B544', cta: '명단', href: 'SCR-007-ArtistDetail.dc.html' },
+        { kind: '우편 도착', text: '상회 입찰 반환 재화 18,200', icon: 'mail', color: '#F5B544', cta: '받기', href: 'SCR-018-Mailbox.dc.html' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

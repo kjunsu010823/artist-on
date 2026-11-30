@@ -17,4 +17,6 @@
 | `HUD.dc.html` | 공통 HUD 컴포넌트 |
 | `Icon.dc.html` | 아이콘 에셋 컴포넌트 (아이콘 48종). 3D 에셋이 나오면 이 파일만 교체 |
 | `IconSheet.dc.html` | 아이콘 목록 시트 |
+| `DS-01-StyleGuide.dc.html` | 디자인 컨셉 한 장 요약 (팔레트, 방 색, 글꼴, 버튼 위계). 설명은 [디자인 컨셉](../design-concept.md) |
+| `SCR-027-WelcomeBack.dc.html` | 돌아온 사이 요약 모달 (UX-02 제안) |
 | `Artboard-u4o3.dc.html` | 다른 팀원이 캔버스 Page 2에 추가한 빈 아트보드 |

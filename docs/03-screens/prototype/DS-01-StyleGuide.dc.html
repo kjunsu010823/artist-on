@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>DS-01 디자인 컨셉 스타일 가이드</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1600px; height: 1180px; box-sizing: border-box; padding: 44px 48px; background: #0F1117; font-family: 'IBM Plex Sans KR', sans-serif; color: #F2F0EA; display: flex; flex-direction: column; gap: 28px">
+
+  <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 24px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 14px; font-weight: 700; color: #F5B544">디자인 컨셉</span>
+      <h1 style="margin: 0; font-family: 'Black Han Sans', sans-serif; font-weight: 400; font-size: 52px; line-height: 1.1">심야 미니어처 스튜디오</h1>
+      <p style="margin: 0; font-size: 17px; color: #A9ADBD">밤늦게 불이 켜진 작은 음악 기획사를 들여다보는 미니어처 디오라마</p>
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; max-width: 560px">
+      <span style="height: 32px; padding: 0 14px; border-radius: 16px; background: #1A1D27; border: 1px solid #2A2E3D; font-size: 14px; display: flex; align-items: center">미니어처</span>
+      <span style="height: 32px; padding: 0 14px; border-radius: 16px; background: #1A1D27; border: 1px solid #2A2E3D; font-size: 14px; display: flex; align-items: center">심야</span>
+      <span style="height: 32px; padding: 0 14px; border-radius: 16px; background: #1A1D27; border: 1px solid #2A2E3D; font-size: 14px; display: flex; align-items: center">따뜻한 스탠드 빛</span>
+      <span style="height: 32px; padding: 0 14px; border-radius: 16px; background: #1A1D27; border: 1px solid #4FD1C5; color: #4FD1C5; font-size: 14px; display: flex; align-items: center">소리가 켜지면 빛난다</span>
+      <span style="height: 32px; padding: 0 14px; border-radius: 16px; background: #1A1D27; border: 1px solid #2A2E3D; font-size: 14px; display: flex; align-items: center">성장하는 방</span>
+    </div>
+  </header>
+
+  <section aria-label="UI 팔레트" style="display: flex; flex-direction: column; gap: 12px">
+    <h2 style="margin: 0; font-size: 18px; font-weight: 700">UI 팔레트</h2>
+    <div style="display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 10px">
+      <sc-for list="{{ ui }}" as="c" hint-placeholder-count="9">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <div style="height: 72px; border-radius: 12px; background: {{ c.hex }}; border: 1px solid #33384A"></div>
+          <span style="font-size: 13px; font-weight: 700">{{ c.name }}</span>
+          <span style="font-size: 12px; color: #A9ADBD">{{ c.hex }} · {{ c.use }}</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section aria-label="방 색" style="display: flex; flex-direction: column; gap: 12px">
+    <h2 style="margin: 0; font-size: 18px; font-weight: 700">방 색 · 같은 밝기와 채도, 색상만 다르게</h2>
+    <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px">
+      <sc-for list="{{ rooms }}" as="r" hint-placeholder-count="6">
+        <div style="border-radius: 14px; overflow: hidden; border: 1px solid #2A2E3D">
+          <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: 64px">
+            <div style="background: {{ r.wl }}"></div><div style="background: {{ r.floor }}"></div><div style="background: {{ r.wd }}"></div><div style="background: {{ r.prop }}"></div>
+          </div>
+          <div style="padding: 10px 12px; background: #1A1D27; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 14px; font-weight: 700">{{ r.name }}</span>
+            <span style="font-size: 12px; color: #A9ADBD">{{ r.tone }} · 바닥 {{ r.floor }}</span>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+    <span style="font-size: 13px; color: #A9ADBD">칸 순서: 밝은 벽 · 바닥 · 어두운 벽(그림자) · 소품</span>
+  </section>
+
+  <div style="display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 24px">
+    <section aria-label="글꼴" style="display: flex; flex-direction: column; gap: 10px; border-radius: 16px; background: #1A1D27; border: 1px solid #2A2E3D; padding: 20px">
+      <h2 style="margin: 0 0 4px; font-size: 18px; font-weight: 700">글꼴</h2>
+      <span style="font-family: 'Black Han Sans', sans-serif; font-size: 40px; line-height: 1; color: #F5B544">해금 완료</span>
+      <span style="font-size: 12px; color: #A9ADBD">Display · Black Han Sans 40~72 · 연출 문구만</span>
+      <span style="font-size: 24px; font-weight: 700">녹음실</span>
+      <span style="font-size: 12px; color: #A9ADBD">H1 · 24 Bold</span>
+      <span style="font-size: 16px">세션을 채울수록 곡이 완성됩니다</span>
+      <span style="font-size: 12px; color: #A9ADBD">Body · 15~17</span>
+      <span style="font-size: 20px; font-weight: 700; color: #F5B544; font-variant-numeric: tabular-nums">12,400 · 07:42</span>
+      <span style="font-size: 12px; color: #A9ADBD">숫자 · 고정폭 숫자</span>
+    </section>
+
+    <section aria-label="버튼 위계" style="display: flex; flex-direction: column; gap: 12px; border-radius: 16px; background: #1A1D27; border: 1px solid #2A2E3D; padding: 20px">
+      <h2 style="margin: 0 0 4px; font-size: 18px; font-weight: 700">버튼 위계</h2>
+      <span style="display: flex; align-items: center; justify-content: center; gap: 10px; height: 52px; border-radius: 12px; background: #F5B544; color: #1A1406; font-size: 16px; font-weight: 700"><dc-import name="Icon" icon="console" size="20" hint-size="20px,20px"></dc-import>주요 · 화면당 1개</span>
+      <span style="display: flex; align-items: center; justify-content: center; gap: 10px; height: 52px; box-sizing: border-box; border-radius: 12px; border: 1px solid #4A5068; color: #F2F0EA; font-size: 16px; font-weight: 600"><dc-import name="Icon" icon="calendar" size="20" hint-size="20px,20px"></dc-import>보조</span>
+      <span style="display: flex; align-items: center; justify-content: center; gap: 10px; height: 52px; box-sizing: border-box; border-radius: 12px; border: 1px dashed #4A5068; color: #8A8FA3; font-size: 15px"><dc-import name="Icon" icon="lock" size="18" hint-size="18px,18px"></dc-import>비활성 · 이유를 한 줄로</span>
+      <span style="display: flex; align-items: center; justify-content: center; gap: 10px; height: 52px; box-sizing: border-box; border-radius: 12px; border: 1px solid #FF9B8F; color: #FF9B8F; font-size: 15px; font-weight: 600">위험 · 회수 · 로그아웃</span>
+    </section>
+
+    <section aria-label="상태 표시" style="display: flex; flex-direction: column; gap: 12px; border-radius: 16px; background: #1A1D27; border: 1px solid #2A2E3D; padding: 20px">
+      <h2 style="margin: 0 0 4px; font-size: 18px; font-weight: 700">상태 · 색 + 아이콘 + 글자</h2>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <span style="display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; background: #4FD1C5; color: #0B2522; font-size: 13px; font-weight: 700"><dc-import name="Icon" icon="volume" size="14" hint-size="14px,14px"></dc-import>트랙 ON</span>
+        <span style="display: flex; align-items: center; gap: 6px; height: 32px; box-sizing: border-box; padding: 0 12px; border-radius: 16px; border: 1px solid #4A5068; color: #A9ADBD; font-size: 13px; font-weight: 700"><dc-import name="Icon" icon="mute" size="14" hint-size="14px,14px"></dc-import>음소거</span>
+        <span style="display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; background: #4FD1C5; color: #0B2522; font-size: 13px; font-weight: 700"><dc-import name="Icon" icon="check" size="14" hint-size="14px,14px"></dc-import>통과</span>
+        <span style="display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; background: #FF9B8F; color: #2A0D09; font-size: 13px; font-weight: 700"><dc-import name="Icon" icon="close" size="14" hint-size="14px,14px"></dc-import>미달</span>
+        <span style="display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; background: #F5B544; color: #1A1406; font-size: 13px; font-weight: 700"><dc-import name="Icon" icon="gift" size="14" hint-size="14px,14px"></dc-import>해금</span>
+      </div>
+      <h3 style="margin: 8px 0 0; font-size: 15px; font-weight: 700">장르 색</h3>
+      <div style="display: flex; gap: 8px">
+        <span style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 16px; background: #242836; font-size: 13px"><span style="width: 10px; height: 10px; border-radius: 5px; background: #E8A0B4"></span>발라드 #E8A0B4</span>
+        <span style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 16px; background: #242836; font-size: 13px"><span style="width: 10px; height: 10px; border-radius: 5px; background: #9DB0FF"></span>R&amp;B #9DB0FF</span>
+      </div>
+      <h3 style="margin: 8px 0 0; font-size: 15px; font-weight: 700">모양</h3>
+      <span style="font-size: 13px; color: #A9ADBD">반경 8 칩 · 12 버튼 · 16~20 카드 · 24 모달 · 간격 4의 배수 · 터치 48 이상</span>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      ui: [
+        { name: 'bg', hex: '#0F1117', use: '화면 배경' },
+        { name: 'surface', hex: '#1A1D27', use: '패널' },
+        { name: 'surface-2', hex: '#242836', use: '카드' },
+        { name: 'line', hex: '#2A2E3D', use: '테두리' },
+        { name: 'text', hex: '#F2F0EA', use: '본문' },
+        { name: 'text-muted', hex: '#A9ADBD', use: '보조 글' },
+        { name: 'amber', hex: '#F5B544', use: '주요 행동·재화' },
+        { name: 'teal', hex: '#4FD1C5', use: '소리 ON·완료' },
+        { name: 'coral', hex: '#FF9B8F', use: '경고·미달' }
+      ],
+      rooms: [
+        { name: '녹음실', tone: '호두나무 브라운', wl: '#885E48', floor: '#6A422D', wd: '#492A19', prop: '#311B10' },
+        { name: '연습실', tone: '세이지 올리브', wl: '#656E42', floor: '#4A5227', wd: '#303714', prop: '#20240D' },
+        { name: 'FA 시장', tone: '딥 틸', wl: '#3B7569', floor: '#1B594D', wd: '#073C33', prop: '#062822' },
+        { name: '전광판', tone: '미드나잇 인디고', wl: '#59688F', floor: '#3E4C71', wd: '#27314F', prop: '#192135' },
+        { name: '기획사 사무실', tone: '플럼', wl: '#725F87', floor: '#55446A', wd: '#392B49', prop: '#261D31' },
+        { name: '음반 진열장', tone: '와인', wl: '#86596E', floor: '#683E52', wd: '#482737', prop: '#301924' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

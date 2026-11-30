@@ -106,6 +106,7 @@ erDiagram
         bigint owner_agency_id FK "후보·출품 중이면 NULL"
         varchar name
         varchar origin "RECRUIT · AUCTION"
+        char potential_grade "잠재력 등급 S·A·B·C, 공개"
         varchar status "IDLE · TRAINING · PRODUCING"
     }
     ARTIST_SKILL {
@@ -344,6 +345,7 @@ erDiagram
         varchar name
         varchar illustration_key "카드 일러스트"
         varchar origin "RECRUIT · AUCTION"
+        char potential_grade "잠재력 등급 S·A·B·C, 공개"
         varchar status "IDLE · TRAINING · PRODUCING"
     }
     ARTIST_SKILL {

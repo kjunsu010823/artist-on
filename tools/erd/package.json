@@ -1,0 +1,12 @@
+{
+  "name": "music-tycoon-erd",
+  "private": true,
+  "description": "schema.sql에서 ERD 그림(SVG/PNG)을 만드는 도구",
+  "scripts": {
+    "build": "python gen_dot.py ../../docs/05-data/schema.sql .dots && node render.js .dots ../../docs/05-data/erd 00-full,00-domain-map"
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@viz-js/viz": "^3.31.0"
+  }
+}

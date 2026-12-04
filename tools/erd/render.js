@@ -1,6 +1,6 @@
 // Render every .dot in <dot_dir> to .svg in <out_dir>, plus .png for the names given.
 // usage: node render.js <dot_dir> <out_dir> <pngName,...> [summary_dir]
-// 00-full / 00-domain-map SVG go to summary_dir as erd-full.svg / erd-domain-map.svg; everything else to out_dir.
+// All SVGs go to out_dir. PNGs of 00-full / 00-domain-map go to summary_dir (repo root) as 02-erd-full.png / 02-erd-도메인맵.png.
 const fs = require('fs');
 const path = require('path');
 const { Resvg } = require('@resvg/resvg-js');
@@ -9,7 +9,7 @@ const dir = process.argv[2];
 const out = process.argv[3];
 const pngs = new Set((process.argv[4] || '').split(',').filter(Boolean));
 const summary = process.argv[5];
-const SUMMARY_NAMES = { '00-full': 'erd-full.svg', '00-domain-map': 'erd-domain-map.svg' };
+const SUMMARY_PNG = { '00-full': '02-erd-full.png', '00-domain-map': '02-erd-도메인맵.png' };
 fs.mkdirSync(out, { recursive: true });
 
 require('@viz-js/viz').instance().then((viz) => {
@@ -23,7 +23,7 @@ require('@viz-js/viz').instance().then((viz) => {
       continue;
     }
     const svg = r.output;
-    const svgPath = summary && SUMMARY_NAMES[name] ? path.join(summary, SUMMARY_NAMES[name]) : path.join(out, name + '.svg');
+    const svgPath = path.join(out, name + '.svg');
     fs.writeFileSync(svgPath, svg);
     const m = svg.match(/<svg width="(\d+)pt" height="(\d+)pt"/);
     let line = `${path.relative(process.cwd(), svgPath)} ${m ? m[1] + 'x' + m[2] + 'pt' : ''}`;
@@ -34,8 +34,9 @@ require('@viz-js/viz').instance().then((viz) => {
         fitTo: { mode: 'width', value: target },
         font: { loadSystemFonts: true, defaultFontFamily: 'Malgun Gothic' },
       }).render().asPng();
-      fs.writeFileSync(path.join(out, name + '.png'), png);
-      line += ` -> ${name}.png ${target}px ${(png.length / 1024).toFixed(0)}KB`;
+      const pngPath = summary && SUMMARY_PNG[name] ? path.join(summary, SUMMARY_PNG[name]) : path.join(out, name + '.png');
+      fs.writeFileSync(pngPath, png);
+      line += ` -> ${path.relative(process.cwd(), pngPath)} ${target}px ${(png.length / 1024).toFixed(0)}KB`;
     }
     console.log(line);
   }

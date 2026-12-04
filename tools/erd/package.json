@@ -3,7 +3,7 @@
   "private": true,
   "description": "schema.sql에서 ERD 그림(SVG/PNG)을 만드는 도구",
   "scripts": {
-    "build": "python gen_dot.py ../../docs/05-data/schema.sql .dots && node render.js .dots ../../docs/05-data/erd 00-full,00-domain-map"
+    "build": "python gen_dot.py ../../02-erd-summary/schema.sql .dots && node render.js .dots ../../docs/05-data/erd 00-full,00-domain-map ../../02-erd-summary"
   },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",

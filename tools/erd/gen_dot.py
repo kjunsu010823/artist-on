@@ -1,5 +1,5 @@
 # Parse schema.sql and write Graphviz DOT files for the ERD images.
-# usage: python gen_dot.py <schema.sql> <dot_dir>   then: node render.js <dot_dir> <svg_dir> 00-full,00-domain-map
+# usage: npm run build (see package.json)
 import re, sys, os, html, collections
 
 SQL, OUT = sys.argv[1], sys.argv[2]
@@ -25,7 +25,7 @@ KO = {
     'login_history': '로그인 기록',
 }
 DOM_OF = {t: d for d in DOMAINS for t in d[2]}
-LEGEND = '테이블 29개 · docs/05-data/schema.sql 기준 · 선 끝 ┼ 하나 · ┼○ 0 또는 1 · 까마귀발 여럿 · 굵은 컬럼명 = PK'
+LEGEND = '테이블 29개 · 02-erd-summary/schema.sql 기준 · 선 끝 ┼ 하나 · ┼○ 0 또는 1 · 까마귀발 여럿 · 굵은 컬럼명 = PK'
 LEGEND_SHORT = '선 끝 ┼ 하나 · ┼○ 0 또는 1 · 까마귀발 여럿'
 FONT = 'Malgun Gothic,Apple SD Gothic Neo,Noto Sans KR,sans-serif'
 

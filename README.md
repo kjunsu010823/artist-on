@@ -59,7 +59,7 @@ flowchart LR
 | --- | --- |
 | [화면정의서](01-screen-summary.md) | 화면 구성 ([상세](docs/03-screens/screen-list.md)) |
 | [디자인 컨셉](docs/03-screens/design-concept.md) | 아트 방향, 색 체계, UI 스타일, 에셋 프롬프트 |
-| [ERD](02-erd-summary.md) | 데이터 관계도(Entity Relationship Diagram) |
+| [ERD](02-erd-summary/) | 데이터 관계도(Entity Relationship Diagram). 전체 ERD · 도메인 지도 SVG와 DB 스키마 `schema.sql` ([상세](docs/05-data/erd.md)) |
 | [사용자 워크플로우](03-user-flow-summary.md) | 사용자 흐름 |
 | [WBS](04-wbs-summary.md) | 작업 분류 체계(Work Breakdown Structure) |
 | [API 명세서](05-api-summary.md) | 인터페이스(Application Programming Interface) |

@@ -9,7 +9,7 @@
 
 상태: ✅ 확정(요구사항·화면정의서의 확정 결정에서 나온 구조) / 🟡 제안(설계 가정, 검토 필요) / ⬜ TBD / ⏸ 보류
 
-이 문서는 [기능 요구사항](../01-requirements/functional.md)과 [화면정의서](../03-screens/screen-list.md)의 확정 결정을 데이터 구조로 옮긴 초안이다. 테이블 이름과 컬럼 타입은 관계형 DB 기준으로 적었다. 실제 스키마는 [schema.sql](schema.sql)(MySQL 8.4 기준, 🟡)이고, 그림은 [erd/](erd/) 폴더에 있다. 스키마를 고치면 `tools/erd`에서 그림을 다시 만든다.
+이 문서는 [기능 요구사항](../01-requirements/functional.md)과 [화면정의서](../03-screens/screen-list.md)의 확정 결정을 데이터 구조로 옮긴 초안이다. 테이블 이름과 컬럼 타입은 관계형 DB 기준으로 적었다. 실제 스키마는 [02-erd-summary/schema.sql](../../02-erd-summary/schema.sql)(MySQL 8.4 기준, 🟡)이다. 전체 ERD와 도메인 지도는 [02-erd-summary](../../02-erd-summary/) 폴더에, 도메인별 그림은 [erd/](erd/) 폴더에 있다. 스키마를 고치면 `tools/erd`에서 `npm run build`로 그림을 다시 만든다.
 
 ## 1. 설계 원칙
 
@@ -24,11 +24,13 @@
 
 ## 2. 전체 관계도
 
-그림을 누르면 원본 SVG가 열린다. 도메인별로 크게 나눈 그림은 [ERD 요약](../../02-erd-summary.md)에 있다.
+그림을 누르면 원본 SVG가 열린다. Ctrl + 마우스 휠로 키워도 선명하다.
 
-[![전체 ERD](erd/00-full.svg)](erd/00-full.svg)
+[![전체 ERD](../../02-erd-summary/erd-full.svg)](../../02-erd-summary/erd-full.svg)
 
-[![도메인 지도](erd/00-domain-map.svg)](erd/00-domain-map.svg)
+[![도메인 지도](../../02-erd-summary/erd-domain-map.svg)](../../02-erd-summary/erd-domain-map.svg)
+
+도메인별 그림: [① 계정·기획사](erd/01-account.svg) · [② 아티스트](erd/02-artist.svg) · [③ 음악 마스터](erd/03-music.svg) · [④ 제작·발매·해금](erd/04-production.svg) · [⑤ 경매](erd/05-auction.svg) · [⑥ 우편·재화·아이템](erd/06-mail.svg) · [⑦ 공통·운영](erd/07-ops.svg)
 
 ## 3. 엔티티 목록
 
@@ -514,7 +516,7 @@
 
 | 항목 | 상태 |
 | --- | --- |
-| DB 제품 (PostgreSQL / MySQL) | 🟡 schema.sql은 MySQL 8.4 기준으로 작성. 최종 확정은 아키텍처 문서 |
+| DB 제품 (PostgreSQL / MySQL) | 🟡 02-erd-summary/schema.sql은 MySQL 8.4 기준으로 작성. 최종 확정은 아키텍처 문서 |
 | 같은 로트에서 금액을 올릴 때 반환 방식 (우편 반환 / 차액만 추가로 묶기) | 🟡 우편 반환으로 가정 |
 | 유찰된 경매 아티스트 처리 (다음 회차 재출품 / 폐기) | ⬜ TBD |
 | 일반 영입 후보 갱신 주기 | ⬜ TBD |

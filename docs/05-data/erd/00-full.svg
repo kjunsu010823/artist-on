@@ -10,7 +10,7 @@
 <title>ERD</title>
 <polygon fill="#ffffff" stroke="none" points="-36,36 -36,-2245 4743.18,-2245 4743.18,36 -36,36"/>
 <text xml:space="preserve" text-anchor="start" x="12" y="-2176.8" font-family="Malgun Gothic,Apple SD Gothic Neo,Noto Sans KR,sans-serif" font-weight="bold" font-size="28.00">음악 타이쿤 전체 ERD</text>
-<text xml:space="preserve" text-anchor="start" x="12" y="-2146.4" font-family="Malgun Gothic,Apple SD Gothic Neo,Noto Sans KR,sans-serif" font-size="15.00" fill="#57606a">테이블 29개 · 02&#45;erd&#45;summary/schema.sql 기준 · 선 끝 ┼ 하나 · ┼○ 0 또는 1 · 까마귀발 여럿 · 굵은 컬럼명 = PK</text>
+<text xml:space="preserve" text-anchor="start" x="12" y="-2146.4" font-family="Malgun Gothic,Apple SD Gothic Neo,Noto Sans KR,sans-serif" font-size="15.00" fill="#57606a">테이블 29개 · docs/05&#45;data/schema.sql 기준 · 선 끝 ┼ 하나 · ┼○ 0 또는 1 · 까마귀발 여럿 · 굵은 컬럼명 = PK</text>
 <g id="clust1" class="cluster">
 <title>cluster_01&#45;account</title>
 <path fill="#dce7f7" fill-opacity="0.333333" stroke="#3b6cb7" d="M1322.38,-823.8C1322.38,-823.8 1576.38,-823.8 1576.38,-823.8 1582.38,-823.8 1588.38,-829.8 1588.38,-835.8 1588.38,-835.8 1588.38,-1835.6 1588.38,-1835.6 1588.38,-1841.6 1582.38,-1847.6 1576.38,-1847.6 1576.38,-1847.6 1322.38,-1847.6 1322.38,-1847.6 1316.38,-1847.6 1310.38,-1841.6 1310.38,-1835.6 1310.38,-1835.6 1310.38,-835.8 1310.38,-835.8 1310.38,-829.8 1316.38,-823.8 1322.38,-823.8"/>

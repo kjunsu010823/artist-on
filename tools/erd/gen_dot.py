@@ -139,19 +139,42 @@ def edge_line(t, c, ref, rc, tail, head, ports=True):
 def write(name, text):
     open(os.path.join(OUT, name + '.dot'), 'w', encoding='utf-8').write(text)
 
-# ---------- full ERD ----------
-g = [HEAD, f'  label=<' + block([('<font point-size="28"><b>음악 타이쿤 전체 ERD</b></font>', '음악 타이쿤 전체 ERD', 28), (f'<font point-size="15" color="#57606A">{LEGEND}</font>', LEGEND, 15)]) + '>; labelloc=t; labeljust=l;']
-for code, title, ts, fill, strong in DOMAINS:
-    g.append(f'  subgraph "cluster_{code}" {{ label=<' + block([(f'<font point-size="20" color="{strong}"><b>{title}</b></font>', title, 20)]) + f'>; labeljust=l; style="rounded,filled"; fillcolor="{fill}55"; color="{strong}";')
-    for t in ts:
-        g.append(f'    "{t}" [label={table_label(t)}];')
-    g.append('  }')
-for t, c, ref, rc, tail, head in EDGES:
-    same = DOM_OF[t] is DOM_OF[ref]
-    style = f'color="{DOM_OF[t][4]}", penwidth=1.6' if same else 'color="#9AA4AE", penwidth=0.9'
-    g.append(f'  "{ref}":"{rc}" -> "{t}":"{c}" [arrowtail={head}, arrowhead={tail}, {style}];')
-g.append('}')
-write('00-full', '\n'.join(g).replace('rankdir=LR', 'rankdir=TB', 1))  # 전체 ERD는 가로로 넓게
+# ---------- full ERD (layout plan for full.js) ----------
+# 선 = 외래키. 참조되는 표(PK)에서 나와 참조하는 표의 FK 컬럼으로 들어간다.
+# 선 색은 출발한 표마다 다르고, 선 끝에 1 / N / 0..1을 글자로 적는다.
+import json
+PARENT_COLORS = ['#1F77B4', '#D62728', '#2CA02C', '#9467BD', '#FF7F0E', '#17BECF', '#8C564B',
+                 '#E377C2', '#BCBD22', '#7F7F7F', '#393B79', '#AD494A', '#637939', '#843C39']
+parents = []
+for e in EDGES:
+    if e[2] not in parents: parents.append(e[2])
+PCOLOR = {p: PARENT_COLORS[i % len(PARENT_COLORS)] for i, p in enumerate(parents)}
+CARD = {'teetee': '1', 'teeodot': '0..1', 'crowodot': 'N'}
+LEGEND_FULL = '선 = 외래키: 참조되는 표의 PK → 참조하는 표의 FK 컬럼 · 선 색 = 출발한 표 · 선 끝 글자: 1 하나, N 여럿, 0..1 없거나 하나'
+# 참조되는 쪽(계정·음악)을 왼쪽에, 참조하는 쪽(제작·경매·운영)을 오른쪽에 둔다. 블록 안에서도 부모 표가 왼쪽.
+GRID = [['01-account', '03-music'], ['02-artist', '04-production'], ['05-auction', '06-mail', '07-ops']]
+COLS = {
+    '01-account': [['user_account'], ['agency'], ['facility']],
+    '03-music': [['genre', 'session'], ['song', 'genre_session'], ['song_stem']],
+    '02-artist': [['artist'], ['artist_skill', 'recruit_candidate', 'training']],
+    '04-production': [['production'], ['production_slot', 'release'], ['unlocked_song']],
+    '05-auction': [['auction_round'], ['auction_lot'], ['bid']],
+    '06-mail': [['item'], ['mail', 'item_inventory', 'currency_ledger']],
+    '07-ops': [['admin_user', 'game_config'], ['admin_audit_log', 'notification', 'login_history', 'chart_entry']],
+}
+assert sorted(t for c in COLS.values() for col in c for t in col) == sorted(tables)
+spec = {
+    'font': FONT,
+    'label': '<' + block([('<font point-size="34"><b>음악 타이쿤 전체 ERD</b></font>', '음악 타이쿤 전체 ERD', 34),
+                          (f'<font point-size="18" color="#57606A">{LEGEND}</font>', LEGEND, 18),
+                          (f'<font point-size="18" color="#57606A">{LEGEND_FULL}</font>', LEGEND_FULL, 18)]) + '>',
+    'grid': GRID,
+    'blocks': {code: {'title': title, 'fill': fill, 'strong': strong, 'cols': COLS[code]} for code, title, ts, fill, strong in DOMAINS},
+    'nodes': {t: table_label(t) for t in tables},
+    'edges': [{'t': t, 'c': c, 'ref': ref, 'rc': rc, 'tail': tail, 'head': head, 'color': PCOLOR[ref],
+               'tl': CARD[head], 'hl': CARD[tail]} for t, c, ref, rc, tail, head in EDGES],
+}
+json.dump(spec, open(os.path.join(OUT, 'full.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 
 # ---------- per domain ----------
 for code, title, ts, fill, strong in DOMAINS:

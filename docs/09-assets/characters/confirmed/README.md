@@ -16,7 +16,7 @@
 | 캐릭터 | 일러스트 | 전신 카툰 |
 | --- | --- | --- |
 | 한결 · 취업 준비생 | [버스 정류장 일러스트](hangyeol/illustration.png) | [앞턱 수염 카툰](hangyeol/cartoon.png) |
-| 불쑥 · 불꽃 보컬 | [겨울 무대 일러스트](bulssuk/illustration.png) | [체크 머플러와 겨울 재킷 카툰](bulssuk/cartoon.png) |
+| 불쑥 · 불꽃 보컬 | [눈 내리는 무대에서 노래하는 일러스트 · 1122×1402](bulssuk/illustration.png) | [성냥 귀걸이와 체크 머플러를 착용한 전신 카툰 · 1024×1536](bulssuk/cartoon.png) |
 | 반송 · 종이제비 | [밤거리를 나는 일러스트](bansong/illustration.png) | [종이 날개를 펼친 카툰](bansong/cartoon.png) |
 
 한결의 카툰은 첫 시안의 피부색을 사용한다. 다른 기본 캐릭터와 전신 비율을 맞추고 앞턱 수염을 굵고 조금 길게 다듬은 버전이다.

@@ -1,9 +1,12 @@
 {
   "name": "music-tycoon-wireframes",
   "private": true,
-  "description": "화면 시안(.dc.html)을 PNG 와이어프레임으로 만드는 도구. Chrome 필요",
+  "description": "화면 시안(.dc.html)을 PNG 와이어프레임으로, 화면별 설명 카드 · 핵심 흐름 · 화면 지도를 세로 이미지로 만드는 도구. Chrome 필요",
   "scripts": {
-    "shoot": "node shoot.js ../../docs/03-screens/prototype ../../docs/03-screens/wireframes"
+    "shoot": "node shoot.js ../../docs/03-screens/prototype ../../docs/03-screens/wireframes",
+    "flows": "node vertical.js flows flows.json ../../docs/03-screens/wireframes",
+    "map": "node vertical.js map ../../docs/03-screens/wireframes",
+    "cards": "node cards.js screens.json ../../docs/03-screens/wireframes ../../docs/03-screens/cards"
   },
   "dependencies": {
     "puppeteer-core": "^24.0.0"

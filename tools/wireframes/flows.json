@@ -1,0 +1,550 @@
+[
+ {
+  "id": "flow-01",
+  "title": "처음 시작 · FLOW-01",
+  "desc": "앱을 처음 켠 플레이어가 튜토리얼 7단계를 따라 첫 발매까지 가는 흐름 (튜토리얼 중 화면은 어둡게, 다음 목표만 밝게)",
+  "steps": [
+   {
+    "comp": "SCR-001-Login",
+    "caption": "SCR-001 로그인"
+   },
+   {
+    "comp": "SCR-001-NameModal",
+    "caption": "SCR-001 기획사 이름 입력"
+   },
+   {
+    "comp": "SCR-020-TutorialHub",
+    "caption": "1단계 · 허브에서 사무실"
+   },
+   {
+    "comp": "SCR-004-Recruit",
+    "caption": "2단계 · SCR-004 첫 아티스트"
+   },
+   {
+    "comp": "Main",
+    "caption": "3단계 · 허브에서 녹음실"
+   },
+   {
+    "comp": "SCR-009-Genre",
+    "caption": "4단계 · SCR-009 장르 선택"
+   },
+   {
+    "comp": "SCR-020-TutorialSlot",
+    "caption": "5단계 · SCR-010 슬롯에 투입"
+   },
+   {
+    "comp": "SCR-011-Producing",
+    "caption": "6단계 · SCR-011 제작 (10초)"
+   },
+   {
+    "comp": "SCR-012-Result",
+    "caption": "7단계 · SCR-012 첫 발매 · 끝"
+   }
+  ],
+  "edges": [
+   {
+    "button": "게스트로 시작",
+    "cond": "Google 신규도 같음",
+    "auto": false
+   },
+   {
+    "button": "시작",
+    "cond": "이름 2~12자",
+    "auto": false
+   },
+   {
+    "button": "사무실 → 게시판",
+    "cond": "",
+    "auto": false
+   },
+   {
+    "button": "영입",
+    "cond": "튜토리얼 무료",
+    "auto": false
+   },
+   {
+    "button": "녹음실 → 작곡",
+    "cond": "",
+    "auto": false
+   },
+   {
+    "button": "작곡",
+    "cond": "",
+    "auto": false
+   },
+   {
+    "button": "제작",
+    "cond": "",
+    "auto": false
+   },
+   {
+    "button": "발매",
+    "cond": "10초 뒤",
+    "auto": false
+   }
+  ]
+ },
+ {
+  "id": "flow-02",
+  "title": "곡 만들고 발매하기 · FLOW-03·04 (핵심 루프)",
+  "desc": "이 게임의 중심. 세션을 채울수록 곡이 완성되고, 기준을 넘으면 완성 음원이 해금된다",
+  "steps": [
+   {
+    "comp": "Main",
+    "caption": "SCR-002 메인 허브"
+   },
+   {
+    "comp": "SCR-022-Studio",
+    "caption": "SCR-022 녹음실 (방)"
+   },
+   {
+    "comp": "SCR-009-Genre",
+    "caption": "SCR-009 장르 선택"
+   },
+   {
+    "comp": "SCR-010-SlotBoard",
+    "caption": "SCR-010 세션 슬롯 보드"
+   },
+   {
+    "comp": "SCR-011-Producing",
+    "caption": "SCR-011 제작 진행"
+   },
+   {
+    "comp": "SCR-012-Result",
+    "caption": "SCR-012 발매 결과"
+   },
+   {
+    "comp": "SCR-013-Unlock",
+    "caption": "SCR-013 해금 보상 씬"
+   },
+   {
+    "comp": "Main",
+    "caption": "SCR-002 메인 허브"
+   }
+  ],
+  "edges": [
+   {
+    "button": "녹음실",
+    "cond": "",
+    "auto": false
+   },
+   {
+    "button": "작곡",
+    "cond": "제작 중이 아닐 때",
+    "auto": false
+   },
+   {
+    "button": "작곡",
+    "cond": "장르 고르고",
+    "auto": false
+   },
+   {
+    "button": "제작",
+    "cond": "슬롯 채우고",
+    "auto": false
+   },
+   {
+    "button": "발매",
+    "cond": "로딩바 완료",
+    "auto": false
+   },
+   {
+    "button": "보상 보기",
+    "cond": "해금 조건 첫 통과",
+    "auto": false
+   },
+   {
+    "button": "계속",
+    "cond": "",
+    "auto": false
+   }
+  ]
+ },
+ {
+  "id": "flow-03",
+  "title": "아티스트 영입 · FLOW-02",
+  "desc": "부족한 세션을 채울 아티스트를 데려오는 흐름",
+  "steps": [
+   {
+    "comp": "Main",
+    "caption": "SCR-002 메인 허브"
+   },
+   {
+    "comp": "SCR-021-Office",
+    "caption": "SCR-021 사무실 (방)"
+   },
+   {
+    "comp": "SCR-004-Recruit",
+    "caption": "SCR-004 일반 영입"
+   },
+   {
+    "comp": null,
+    "caption": "명단에 추가\n슬롯 보드에서 바로 투입 가능"
+   }
+  ],
+  "edges": [
+   {
+    "button": "사무실",
+    "cond": "",
+    "auto": false
+   },
+   {
+    "button": "게시판 · 영입",
+    "cond": "",
+    "auto": false
+   },
+   {
+    "button": "영입",
+    "cond": "확인 모달",
+    "auto": false
+   }
+  ]
+ },
+ {
+  "id": "flow-04",
+  "title": "훈련 · FLOW-02",
+  "desc": "세션 숙련도를 올려 평점을 높이는 흐름",
+  "steps": [
+   {
+    "comp": "Main",
+    "caption": "SCR-002 메인 허브"
+   },
+   {
+    "comp": "SCR-023-Practice",
+    "caption": "SCR-023 연습실 (방)"
+   },
+   {
+    "comp": "SCR-008-Practice",
+    "caption": "SCR-008 훈련"
+   },
+   {
+    "comp": "SCR-023-Practice",
+    "caption": "SCR-023 연습실 · 훈련 중 표시"
+   },
+   {
+    "comp": null,
+    "caption": "숙련도 상승\n토스트 · 알림으로 알려 줌"
+   }
+  ],
+  "edges": [
+   {
+    "button": "연습실",
+    "cond": "",
+    "auto": false
+   },
+   {
+    "button": "훈련 배정",
+    "cond": "",
+    "auto": false
+   },
+   {
+    "button": "훈련",
+    "cond": "재화 충분",
+    "auto": false
+   },
+   {
+    "button": "시간이 다 되면",
+    "cond": "자동",
+    "auto": true
+   }
+  ]
+ },
+ {
+  "id": "flow-05",
+  "title": "스토브리그 경매 · FLOW-05",
+  "desc": "하루 4번 열리는 시장에서 상위 아티스트를 놓고 경쟁하는 흐름",
+  "steps": [
+   {
+    "comp": "Main",
+    "caption": "SCR-002 메인 허브"
+   },
+   {
+    "comp": "SCR-024-Market",
+    "caption": "SCR-024 FA 시장 (방)"
+   },
+   {
+    "comp": "SCR-005-Auction",
+    "caption": "SCR-005 경매"
+   },
+   {
+    "comp": "SCR-006-BidConfirm",
+    "caption": "SCR-006 입찰 확인 (모달)"
+   },
+   {
+    "comp": "SCR-005-Auction",
+    "caption": "SCR-005 경매 · 내가 최고가"
+   },
+   {
+    "comp": null,
+    "caption": "낙찰: 아티스트 합류 + 알림\n상회됨: 묶인 재화가 우편함으로"
+   }
+  ],
+  "edges": [
+   {
+    "button": "FA 시장",
+    "cond": "",
+    "auto": false
+   },
+   {
+    "button": "경매 참여",
+    "cond": "시장 열림",
+    "auto": false
+   },
+   {
+    "button": "입찰",
+    "cond": "",
+    "auto": false
+   },
+   {
+    "button": "입찰",
+    "cond": "재화 충분",
+    "auto": false
+   },
+   {
+    "button": "10분 뒤 마감",
+    "cond": "자동",
+    "auto": true
+   }
+  ]
+ },
+ {
+  "id": "flow-06",
+  "title": "시설 업그레이드 · FLOW-02",
+  "desc": "번 돈을 다시 기획사에 투자하는 흐름",
+  "steps": [
+   {
+    "comp": "Main",
+    "caption": "SCR-002 메인 허브"
+   },
+   {
+    "comp": "SCR-021-Office",
+    "caption": "SCR-021 사무실 (방)"
+   },
+   {
+    "comp": "SCR-003-Facility",
+    "caption": "SCR-003 시설"
+   },
+   {
+    "comp": null,
+    "caption": "레벨 반영\n보유 한도 · 제작 시간 · 훈련 효율 개선"
+   }
+  ],
+  "edges": [
+   {
+    "button": "사무실",
+    "cond": "",
+    "auto": false
+   },
+   {
+    "button": "책상 · 시설",
+    "cond": "",
+    "auto": false
+   },
+   {
+    "button": "업그레이드",
+    "cond": "확인 모달",
+    "auto": false
+   }
+  ]
+ },
+ {
+  "id": "flow-07",
+  "title": "진엔딩 · FLOW-04",
+  "desc": "출시된 모든 장르를 해금했을 때",
+  "steps": [
+   {
+    "comp": "SCR-012-Result",
+    "caption": "SCR-012 발매 결과"
+   },
+   {
+    "comp": "SCR-013-Unlock",
+    "caption": "SCR-013 해금 보상 씬"
+   },
+   {
+    "comp": "SCR-015-Ending",
+    "caption": "SCR-015 진엔딩"
+   },
+   {
+    "comp": "Main",
+    "caption": "SCR-002 메인 허브"
+   }
+  ],
+  "edges": [
+   {
+    "button": "보상 보기",
+    "cond": "마지막 장르 해금",
+    "auto": false
+   },
+   {
+    "button": "계속",
+    "cond": "모든 장르 해금",
+    "auto": false
+   },
+   {
+    "button": "계속 플레이",
+    "cond": "",
+    "auto": false
+   }
+  ]
+ },
+ {
+  "id": "flow-08",
+  "title": "다시 접속 · FLOW-07",
+  "desc": "앱을 껐다 켠 기존 플레이어. 그사이 끝난 일을 먼저 보여 준다",
+  "steps": [
+   {
+    "comp": "SCR-001-Login",
+    "caption": "SCR-001 로그인"
+   },
+   {
+    "comp": "SCR-027-WelcomeBack",
+    "caption": "SCR-027 자리 비운 사이"
+   },
+   {
+    "comp": "SCR-011-Producing",
+    "caption": "SCR-011 제작 진행"
+   },
+   {
+    "comp": "SCR-012-Result",
+    "caption": "SCR-012 발매 결과"
+   },
+   {
+    "comp": "Main",
+    "caption": "SCR-002 메인 허브"
+   }
+  ],
+  "edges": [
+   {
+    "button": "Google 계정으로 시작",
+    "cond": "기존 계정",
+    "auto": false
+   },
+   {
+    "button": "발매하기",
+    "cond": "제작 완료",
+    "auto": false
+   },
+   {
+    "button": "발매",
+    "cond": "",
+    "auto": false
+   },
+   {
+    "button": "확인",
+    "cond": "",
+    "auto": false
+   }
+  ]
+ },
+ {
+  "id": "flow-09",
+  "title": "우편 받기 · FLOW-05",
+  "desc": "경매 반환 · 운영자 지급 재화를 받는 흐름",
+  "steps": [
+   {
+    "comp": "Main",
+    "caption": "SCR-002 메인 허브"
+   },
+   {
+    "comp": "SCR-018-Mailbox",
+    "caption": "SCR-018 우편함"
+   },
+   {
+    "comp": null,
+    "caption": "재화 반영\n우편 배지 사라짐"
+   }
+  ],
+  "edges": [
+   {
+    "button": "HUD 우편",
+    "cond": "배지 숫자",
+    "auto": false
+   },
+   {
+    "button": "모두 받기",
+    "cond": "",
+    "auto": false
+   }
+  ]
+ },
+ {
+  "id": "flow-10",
+  "title": "주간 차트 보기 · FLOW-06",
+  "desc": "내 발매곡이 이번 주 몇 위인지 확인하는 흐름",
+  "steps": [
+   {
+    "comp": "Main",
+    "caption": "SCR-002 메인 허브"
+   },
+   {
+    "comp": "SCR-026-Billboard",
+    "caption": "SCR-026 전광판 (방)"
+   },
+   {
+    "comp": "SCR-016-Chart",
+    "caption": "SCR-016 빌보드 차트"
+   },
+   {
+    "comp": null,
+    "caption": "상위 50위\n하단에 내 최고 순위 고정"
+   }
+  ],
+  "edges": [
+   {
+    "button": "전광판",
+    "cond": "",
+    "auto": false
+   },
+   {
+    "button": "전체 차트",
+    "cond": "",
+    "auto": false
+   },
+   {
+    "button": "전체 · 발라드 · R&B 탭",
+    "cond": "",
+    "auto": false
+   }
+  ]
+ },
+ {
+  "id": "flow-11",
+  "title": "운영자 지급 · FLOW-08",
+  "desc": "게임과 분리된 어드민 웹에서 운영자가 재화를 지급하는 흐름",
+  "steps": [
+   {
+    "comp": "SCR-101-AdminUsers",
+    "caption": "SCR-101 유저 검색"
+   },
+   {
+    "comp": "SCR-102-AdminGrant",
+    "caption": "SCR-102 지급·회수"
+   },
+   {
+    "comp": null,
+    "caption": "유저 우편함으로 발송\n처리 이력에 전후 값 · 사유 기록"
+   },
+   {
+    "comp": "SCR-018-Mailbox",
+    "caption": "SCR-018 우편함 (유저)"
+   }
+  ],
+  "edges": [
+   {
+    "button": "지급·회수",
+    "cond": "유저 선택",
+    "auto": false
+   },
+   {
+    "button": "지급",
+    "cond": "사유 입력 · 확인",
+    "auto": false
+   },
+   {
+    "button": "유저가 받으면",
+    "cond": "자동",
+    "auto": true
+   }
+  ]
+ }
+]

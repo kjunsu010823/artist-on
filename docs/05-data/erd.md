@@ -7,7 +7,7 @@
 | 상태 | 초안 |
 | 최종 수정일 | 2026-12-09 |
 
-음악 타이쿤 데이터 구조의 상세다. 대표 산출물은 저장소 맨 앞의 [ERD.png](../../ERD.png)(전체 ERD 그림)이다. 테이블 29개, MySQL 8.4 기준. 그림을 누르면 원본 SVG가 열려 확대해도 선명하다.
+음악 타이쿤 데이터 구조의 상세다. 대표 산출물은 저장소 맨 앞의 [ERD.png](../../ERD.png)(위: 전체 ERD, 아래: 도메인 지도)이다. 테이블 29개, MySQL 8.4 기준. 그림을 누르면 원본 SVG가 열려 확대해도 선명하다.
 
 ## 0. 한눈에 보기
 
@@ -1086,7 +1086,7 @@ ERD는 지금 구조로 진행하고, 아래는 구현하면서 정한다.
 ```sql
 -- 음악 타이쿤 DB 스키마 | MySQL 8.4 / InnoDB
 -- 기준 문서: docs/05-data/erd.md (테이블·컬럼 설명, 처리 흐름, 사용처). 대표 그림: 저장소 맨 앞의 ERD.png
--- 그림: 저장소 맨 앞의 ERD.png(전체 ERD). SVG와 도메인별 그림은 docs/05-data/erd/. 다시 그리기: tools/erd 에서 npm run build
+-- 그림: 저장소 맨 앞의 ERD.png(전체 ERD + 도메인 지도). SVG와 도메인별 그림은 docs/05-data/erd/. 다시 그리기: tools/erd 에서 npm run build
 -- 테이블 29개. 보류 중인 trend_daily(ENT-26)는 만들지 않는다.
 -- 모든 테이블에 created_at이 있다. 시각은 서버 기준(한국 시간)으로 저장한다.
 -- Workbench의 모델 화면에서 File > Import > Reverse Engineer MySQL Create Script로 가져온다.

@@ -183,8 +183,30 @@ require('@viz-js/viz').instance().then((viz) => {
   const m = svg.match(/<svg width="(\d+)pt" height="(\d+)pt"/);
   let line = `${svgOut} ${m[1]}x${m[2]}pt`;
   if (pngOut) {
-    const target = Math.min(Math.round(Number(m[1]) * 2), 8000);
-    const png = new Resvg(svg, { background: '#FFFFFF', fitTo: { mode: 'width', value: target },
+    // The PNG (ERD.png) shows the full ERD on top and, if given, the domain map below it.
+    let pngSvg = svg;
+    const mapPath = process.argv[5];
+    if (mapPath && fs.existsSync(mapPath)) {
+      const strip = (s) => s.replace(/<\?xml[^>]*>/, '').replace(/<!DOCTYPE[^>]*>/, '').replace(/<!--[\s\S]*?-->/g, '');
+      const size = (s) => s.match(/<svg width="(\d+)pt" height="(\d+)pt"/).slice(1).map(Number);
+      const [fw, fh] = size(svg);
+      const map = fs.readFileSync(mapPath, 'utf8');
+      const [mw, mh] = size(map);
+      const scale = Math.min((fw * 0.75) / mw, 2.2);       // the map is small: enlarge it, at most 3/4 of the width
+      const sw = Math.round(mw * scale), sh = Math.round(mh * scale);
+      const gap = 160, total = fh + gap + sh + 60;
+      const nest = (s, x, y, w, h) => strip(s).replace(/<svg width="\d+pt" height="\d+pt"/, `<svg x="${x}" y="${y}" width="${w}" height="${h}"`);
+      pngSvg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${fw}pt" height="${total}pt" viewBox="0 0 ${fw} ${total}">
+<rect width="${fw}" height="${total}" fill="#FFFFFF"/>
+${nest(svg, 0, 0, fw, fh)}
+<line x1="60" y1="${fh + gap / 2}" x2="${fw - 60}" y2="${fh + gap / 2}" stroke="#D0D7DE" stroke-width="3"/>
+${nest(map, 40, fh + gap, sw, sh)}
+</svg>`;
+      line += ` + domain map ${sw}x${sh}`;
+    }
+    const pw = Number(pngSvg.match(/<svg[^>]*width="(\d+)pt"/)[1]);
+    const target = Math.min(Math.round(pw * 2), 8000);
+    const png = new Resvg(pngSvg, { background: '#FFFFFF', fitTo: { mode: 'width', value: target },
       font: { loadSystemFonts: true, defaultFontFamily: 'Malgun Gothic' } }).render().asPng();
     fs.writeFileSync(pngOut, png);
     line += ` -> ${pngOut} ${target}px ${(png.length / 1024).toFixed(0)}KB`;

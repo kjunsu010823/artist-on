@@ -1,6 +1,6 @@
 -- 음악 타이쿤 DB 스키마 | MySQL 8.4 / InnoDB
--- 기준 문서: docs/05-data/erd.md (테이블·컬럼 설명과 처리 흐름).
--- 그림: 저장소 루트의 02-erd-full.png, 02-erd-도메인맵.png. SVG는 docs/05-data/erd/. 다시 그리기: tools/erd 에서 npm run build
+-- 기준 문서: 저장소 루트의 ERD.md (테이블·컬럼 설명, 처리 흐름, 사용처).
+-- 그림: docs/05-data/erd/ (00-full · 00-domain-map은 PNG와 SVG, 도메인별은 SVG). 다시 그리기: tools/erd 에서 npm run build
 -- 테이블 29개. 보류 중인 trend_daily(ENT-26)는 만들지 않는다.
 -- 모든 테이블에 created_at이 있다. 시각은 서버 기준(한국 시간)으로 저장한다.
 -- Workbench의 모델 화면에서 File > Import > Reverse Engineer MySQL Create Script로 가져온다.

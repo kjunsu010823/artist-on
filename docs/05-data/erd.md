@@ -9,7 +9,7 @@
 
 상태: ✅ 확정(요구사항·화면정의서의 확정 결정에서 나온 구조) / 🟡 제안(설계 가정, 검토 필요) / ⬜ TBD / ⏸ 보류
 
-이 문서는 [기능 요구사항](../01-requirements/functional.md)과 [화면정의서](../03-screens/screen-list.md)의 확정 결정을 데이터 구조로 옮긴 초안이다. 테이블 이름과 컬럼 타입은 관계형 DB 기준으로 적었다. 실제 스키마는 [schema.sql](schema.sql)(MySQL 8.4 기준, 🟡)이다. 전체 ERD와 도메인 지도는 저장소 루트의 [02-erd-full.png](../../02-erd-full.png) · [02-erd-도메인맵.png](../../02-erd-도메인맵.png)이고, 확대해도 선명한 SVG와 도메인별 그림은 [erd/](erd/) 폴더에 있다. 스키마를 고치면 `tools/erd`에서 `npm run build`로 그림을 다시 만든다.
+이 문서는 [기능 요구사항](../01-requirements/functional.md)과 [화면정의서](../03-screens/screen-list.md)의 확정 결정을 데이터 구조로 옮긴 초안이다. 테이블 이름과 컬럼 타입은 관계형 DB 기준으로 적었다. 실제 스키마는 [schema.sql](schema.sql)(MySQL 8.4 기준, 🟡)이다. 전체 ERD와 도메인 지도는 저장소 루트의 [02-erd-full.png](../../02-erd-full.png) · [02-erd-도메인맵.png](../../02-erd-도메인맵.png)이고, 확대해도 선명한 SVG와 도메인별 그림은 [erd/](erd/) 폴더에 있다. 스키마를 고치면 `tools/erd`에서 `npm run build`로 그림을 다시 만든다. 테이블 · 컬럼이 어느 화면에서 쓰이는지는 [ERD 사용처 정리](erd-usage.md)에 있다.
 
 ## 1. 설계 원칙
 

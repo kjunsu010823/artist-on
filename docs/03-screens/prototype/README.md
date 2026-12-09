@@ -12,7 +12,7 @@
 | --- | --- |
 | `canvas.json` | 캔버스 배치 (아트보드 위치, 줄 제목, 페이지) |
 | `Main.dc.html` | SCR-002 메인 허브 |
-| `SCR-0xx-*.dc.html` | 게임 화면 (번호는 [화면 목록](../screen-list.md)의 SCR ID) |
+| `SCR-0xx-*.dc.html` | 게임 화면 (번호는 [화면 목록](../../../화면정의서.md)의 SCR ID) |
 | `SCR-1xx-Admin*.dc.html` | 어드민 화면 |
 | `HUD.dc.html` | 공통 HUD 컴포넌트 |
 | `Icon.dc.html` | 아이콘 에셋 컴포넌트 (아이콘 48종). 3D 에셋이 나오면 이 파일만 교체 |

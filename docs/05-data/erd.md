@@ -1,4 +1,4 @@
-# ERD
+# ERD 상세
 
 | 항목 | 내용 |
 | --- | --- |
@@ -7,21 +7,21 @@
 | 상태 | 초안 |
 | 최종 수정일 | 2026-12-09 |
 
-음악 타이쿤의 데이터 구조 전체다. 테이블 29개, MySQL 8.4 기준. 그림을 누르면 원본 SVG가 열려 확대해도 선명하다.
+음악 타이쿤 데이터 구조의 상세다. 대표 산출물은 저장소 맨 앞의 [ERD.png](../../ERD.png)(전체 ERD 그림)이다. 테이블 29개, MySQL 8.4 기준. 그림을 누르면 원본 SVG가 열려 확대해도 선명하다.
 
 ## 0. 한눈에 보기
 
 **도메인 지도**: 7개 영역과 영역 사이 외래키 수
 
-[![도메인 지도](docs/05-data/erd/00-domain-map.png)](docs/05-data/erd/00-domain-map.svg)
+[![도메인 지도](erd/00-domain-map.png)](erd/00-domain-map.svg)
 
 **전체 ERD**: 테이블 29개와 외래키 45개. 선 색은 출발한 표, 선 끝 글자는 1 / N / 0..1
 
-[![전체 ERD](docs/05-data/erd/00-full.png)](docs/05-data/erd/00-full.svg)
+[![전체 ERD](../../ERD.png)](erd/00-full.svg)
 
 상태: ✅ 확정(요구사항·화면정의서의 확정 결정에서 나온 구조) / 🟡 제안(설계 가정, 검토 필요) / ⬜ TBD / ⏸ 보류
 
-이 문서는 [요구사항정의서](요구사항정의서.md#fr)와 [화면정의서](화면정의서.md)의 확정 결정을 데이터 구조로 옮긴 초안이다. 실제 스키마는 [docs/05-data/schema.sql](docs/05-data/schema.sql)(MySQL 8.4 기준, 🟡, 전문은 9장)이고, 그림은 그 스키마에서 `tools/erd`의 `npm run build`로 만든다. 테이블 · 컬럼이 어느 화면에서 쓰이는지는 [8장](#usage)에 있다.
+이 문서는 [요구사항정의서](../../요구사항정의서.md#fr)와 [화면정의서](../../화면정의서.md)의 확정 결정을 데이터 구조로 옮긴 초안이다. 실제 스키마는 [docs/05-data/schema.sql](schema.sql)(MySQL 8.4 기준, 🟡, 전문은 9장)이고, 그림은 그 스키마에서 `tools/erd`의 `npm run build`로 만든다. 테이블 · 컬럼이 어느 화면에서 쓰이는지는 [8장](#usage)에 있다.
 
 ## 1. 설계 원칙
 
@@ -451,7 +451,7 @@
 | key | VARCHAR(50) PK | 예: `GAME_DAY_MINUTES`(5), `AUCTION_DURATION_MINUTES`(10), `MAIL_EXPIRE_DAYS`(30), 시설 레벨별 비용·효과 |
 | value | VARCHAR(500) | 숫자 또는 JSON |
 
-- 밸런스 수치를 코드에 넣지 않고 여기서 읽는다. 실제 값은 [밸런스 문서](docs/02-game-design/economy.md)에서 정한다.
+- 밸런스 수치를 코드에 넣지 않고 여기서 읽는다. 실제 값은 [밸런스 문서](../02-game-design/economy.md)에서 정한다.
 
 ### ENT-30 login_history
 
@@ -533,7 +533,7 @@
 
 ## 8. 사용처: 어느 화면에서 어떻게 쓰이나
 
-**표기** · 화면 ID는 [화면정의서](화면정의서.md), FR은 [기능 요구사항](요구사항정의서.md#fr), FLOW는 [사용자 흐름](사용자워크플로우.md)과 같다 · ● 쓰기(만들거나 바꿈) · ○ 읽기(보여 주거나 계산에 씀) · 🔸 지금은 쓰는 곳이 없는 예비 컬럼 · ⏸ 보류 기능용
+**표기** · 화면 ID는 [화면정의서](../../화면정의서.md), FR은 [기능 요구사항](../../요구사항정의서.md#fr), FLOW는 [사용자 흐름](../../사용자워크플로우.md)과 같다 · ● 쓰기(만들거나 바꿈) · ○ 읽기(보여 주거나 계산에 씀) · 🔸 지금은 쓰는 곳이 없는 예비 컬럼 · ⏸ 보류 기능용
 
 모든 테이블에 있는 `created_at`(만든 시각)은 표에서 생략했다. 정렬, 통계, 돌아온 사이 요약(SCR-027)의 "마지막 접속 이후" 판단에 쓴다.
 
@@ -669,7 +669,7 @@ flowchart LR
 
 #### ① 계정 · 기획사
 
-[![① 계정 · 기획사](docs/05-data/erd/01-account.svg)](docs/05-data/erd/01-account.svg)
+[![① 계정 · 기획사](erd/01-account.svg)](erd/01-account.svg)
 
 ##### user_account · 로그인 계정 (FR-001)
 
@@ -730,7 +730,7 @@ flowchart LR
 
 #### ② 아티스트
 
-[![② 아티스트](docs/05-data/erd/02-artist.svg)](docs/05-data/erd/02-artist.svg)
+[![② 아티스트](erd/02-artist.svg)](erd/02-artist.svg)
 
 ##### artist · 아티스트 (FR-003, FR-012)
 
@@ -791,7 +791,7 @@ flowchart LR
 
 #### ③ 음악 마스터
 
-[![③ 음악 마스터](docs/05-data/erd/03-music.svg)](docs/05-data/erd/03-music.svg)
+[![③ 음악 마스터](erd/03-music.svg)](erd/03-music.svg)
 
 운영자가 넣는 고정 데이터. 게임 중에는 읽기만 한다. 장르를 추가하면 이 다섯 테이블에 행만 늘린다 (NFR-005).
 
@@ -850,7 +850,7 @@ flowchart LR
 
 #### ④ 제작 · 발매 · 해금
 
-[![④ 제작 · 발매 · 해금](docs/05-data/erd/04-production.svg)](docs/05-data/erd/04-production.svg)
+[![④ 제작 · 발매 · 해금](erd/04-production.svg)](erd/04-production.svg)
 
 ##### production · 제작 (FR-006)
 
@@ -911,7 +911,7 @@ flowchart LR
 
 #### ⑤ 경매
 
-[![⑤ 경매](docs/05-data/erd/05-auction.svg)](docs/05-data/erd/05-auction.svg)
+[![⑤ 경매](erd/05-auction.svg)](erd/05-auction.svg)
 
 ##### auction_round · 경매 회차 (FR-012)
 
@@ -959,7 +959,7 @@ flowchart LR
 
 #### ⑥ 우편 · 재화 · 아이템
 
-[![⑥ 우편 · 재화 · 아이템](docs/05-data/erd/06-mail.svg)](docs/05-data/erd/06-mail.svg)
+[![⑥ 우편 · 재화 · 아이템](erd/06-mail.svg)](erd/06-mail.svg)
 
 ##### mail · 우편 (FR-007, FR-012, FR-015)
 
@@ -1006,7 +1006,7 @@ flowchart LR
 
 #### ⑦ 공통 · 운영
 
-[![⑦ 공통 · 운영](docs/05-data/erd/07-ops.svg)](docs/05-data/erd/07-ops.svg)
+[![⑦ 공통 · 운영](erd/07-ops.svg)](erd/07-ops.svg)
 
 ##### notification · 알림 (공통)
 
@@ -1085,8 +1085,8 @@ ERD는 지금 구조로 진행하고, 아래는 구현하면서 정한다.
 
 ```sql
 -- 음악 타이쿤 DB 스키마 | MySQL 8.4 / InnoDB
--- 기준 문서: 저장소 루트의 ERD.md (테이블·컬럼 설명, 처리 흐름, 사용처).
--- 그림: docs/05-data/erd/ (00-full · 00-domain-map은 PNG와 SVG, 도메인별은 SVG). 다시 그리기: tools/erd 에서 npm run build
+-- 기준 문서: docs/05-data/erd.md (테이블·컬럼 설명, 처리 흐름, 사용처). 대표 그림: 저장소 맨 앞의 ERD.png
+-- 그림: 저장소 맨 앞의 ERD.png(전체 ERD). SVG와 도메인별 그림은 docs/05-data/erd/. 다시 그리기: tools/erd 에서 npm run build
 -- 테이블 29개. 보류 중인 trend_daily(ENT-26)는 만들지 않는다.
 -- 모든 테이블에 created_at이 있다. 시각은 서버 기준(한국 시간)으로 저장한다.
 -- Workbench의 모델 화면에서 File > Import > Reverse Engineer MySQL Create Script로 가져온다.

@@ -189,7 +189,10 @@ require('@viz-js/viz').instance().then((viz) => {
     if (mapPath && fs.existsSync(mapPath)) {
       const strip = (s) => s.replace(/<\?xml[^>]*>/, '').replace(/<!DOCTYPE[^>]*>/, '').replace(/<!--[\s\S]*?-->/g, '');
       const size = (s) => s.match(/<svg width="(\d+)pt" height="(\d+)pt"/).slice(1).map(Number);
-      const [fw, fh] = size(svg);
+      const [fw, fh0] = size(svg);
+      // graphviz leaves empty space under the planned layout: cut the full ERD just below the lowest domain box
+      const ty = Number(svg.match(/<g id="graph0"[^>]*translate\([\d.-]+ ([\d.-]+)\)/)[1]);
+      const fh = Math.min(fh0, Math.ceil(Math.max(...boxes.map(({ y, h }) => y + h + DY)) + ty + 60));
       const map = fs.readFileSync(mapPath, 'utf8');
       const [mw, mh] = size(map);
       const scale = Math.min((fw * 0.75) / mw, 2.2);       // the map is small: enlarge it, at most 3/4 of the width
@@ -198,7 +201,7 @@ require('@viz-js/viz').instance().then((viz) => {
       const nest = (s, x, y, w, h) => strip(s).replace(/<svg width="\d+pt" height="\d+pt"/, `<svg x="${x}" y="${y}" width="${w}" height="${h}"`);
       pngSvg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${fw}pt" height="${total}pt" viewBox="0 0 ${fw} ${total}">
 <rect width="${fw}" height="${total}" fill="#FFFFFF"/>
-${nest(svg, 0, 0, fw, fh)}
+${nest(svg, 0, 0, fw, fh).replace(/viewBox="[^"]*"/, `viewBox="0 0 ${fw} ${fh}"`)}
 <line x1="60" y1="${fh + gap / 2}" x2="${fw - 60}" y2="${fh + gap / 2}" stroke="#D0D7DE" stroke-width="3"/>
 ${nest(map, 40, fh + gap, sw, sh)}
 </svg>`;

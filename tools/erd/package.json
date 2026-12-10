@@ -1,9 +1,9 @@
 {
   "name": "music-tycoon-erd",
   "private": true,
-  "description": "schema.sql에서 ERD 그림(SVG/PNG)을 만드는 도구",
+  "description": "schema.sql에서 ERD 그림(SVG/PNG)과 내려받아 확대해 보는 ERD-zoom.svg를 만드는 도구",
   "scripts": {
-    "build": "python gen_dot.py ../../docs/05-data/schema.sql .dots && node render.js .dots ../../docs/05-data/erd 00-domain-map && node full.js .dots/full.json ../../docs/05-data/erd/00-full.svg ../../ERD.png ../../docs/05-data/erd/00-domain-map.svg"
+    "build": "python gen_dot.py ../../docs/05-data/schema.sql .dots && node render.js .dots ../../docs/05-data/erd 00-domain-map && node full.js .dots/full.json ../../docs/05-data/erd/00-full.svg ../../ERD.png ../../docs/05-data/erd/00-domain-map.svg ../../docs/05-data/erd/ERD-zoom.svg"
   },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",

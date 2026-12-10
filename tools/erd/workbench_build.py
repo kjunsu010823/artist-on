@@ -2,6 +2,7 @@
 # Runs as a Workbench script; paths come from environment variables (see workbench_build.cmd):
 #   ERD_SQL      schema.sql            ERD_LAYOUT  layout.json (table columns, left to right)
 #   ERD_MWB      output .mwb           ERD_LOG     log file
+#   ERD_POS      table positions (wb_layout.js)   ERD_SHIFTS  middle-segment corrections (wb_fix.py)
 #
 # 1. Workbench 8.0's SQL import cannot read generated columns, so they (and the unique keys that use them)
 #    are taken out of the script before the import and added to the model afterwards.
@@ -207,6 +208,19 @@ try:
             fig[t].left, fig[t].top = l, tp
         dg.width, dg.height = pos["size"]
         spread_middle_segments(dg, log)
+        SHIFTS = os.environ.get("ERD_SHIFTS")
+        if SHIFTS and os.path.exists(SHIFTS):
+            # corrections measured on the diagram Workbench actually drew (wb_overlaps.py + wb_fix.py)
+            sh = json.load(open(SHIFTS, encoding="utf-8"))
+            n = 0
+            for c in dg.connections:
+                # "fk:<name>" picks one relationship; "tableA|tableB" (sorted) picks the lines between two tables
+                k = "|".join(sorted([c.startFigure.table.name, c.endFigure.table.name]))
+                for key in ("fk:" + c.foreignKey.name, k):
+                    if key in sh:
+                        c.middleSegmentOffset = c.middleSegmentOffset + sh[key]; n += 1
+                        break
+            log("shifts applied", n)
         finish(model, wbm, log)
         raise Done()
 

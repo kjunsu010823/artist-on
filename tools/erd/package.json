@@ -5,7 +5,8 @@
   "scripts": {
     "build": "python gen_dot.py ../../docs/05-data/schema.sql .dots && node render.js .dots ../../docs/05-data/erd 00-domain-map && node full.js .dots/full.json ../../docs/05-data/erd/00-full.svg ../../docs/05-data/erd/ERD.png ../../docs/05-data/erd/00-domain-map.svg ../../docs/05-data/erd/ERD.svg",
     "mwb:layout": "node wb_layout.js wb_sizes.json .dots/full.json wb_positions.json 11",
-    "mwb": "bash workbench.sh"
+    "mwb": "bash workbench.sh",
+    "mwb:fix": "python wb_fix.py wb_overlaps.json wb_sizes.json wb_positions.json wb_shifts.json"
   },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",

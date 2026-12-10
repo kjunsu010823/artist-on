@@ -1,11 +1,13 @@
 -- 음악 타이쿤 DB 스키마 | MySQL 8.4 / InnoDB
--- 기준 문서: docs/05-data/erd.md (테이블·컬럼 설명, 처리 흐름, 사용처). 대표 그림: 저장소 맨 앞의 ERD.png
--- 그림: 저장소 맨 앞의 ERD.png(전체 ERD + 도메인 지도). SVG와 도메인별 그림은 docs/05-data/erd/. 다시 그리기: tools/erd 에서 npm run build
+-- 기준 문서: docs/05-data/erd.md (테이블·컬럼 설명, 처리 흐름, 사용처). 대표 산출물: 저장소 맨 앞의 ERD.mwb (MySQL Workbench 모델)
+-- 그림: docs/05-data/erd/ (ERD-workbench.png = Workbench 화면, ERD.png · ERD.svg = 굵은 선 전체 ERD, 도메인별 그림)
+-- 다시 만들기: tools/erd 에서 npm run build (그림), npm run mwb (ERD.mwb, Workbench 8.0 필요)
 -- 테이블 29개. 보류 중인 trend_daily(ENT-26)는 만들지 않는다.
 -- 모든 테이블에 created_at이 있다. 시각은 서버 기준(한국 시간)으로 저장한다.
--- Workbench의 모델 화면에서 File > Import > Reverse Engineer MySQL Create Script로 가져온다.
--- Place imported objects on a diagram을 선택하면 테이블과 관계선을 함께 볼 수 있다.
--- 이 스크립트를 서버에서 직접 실행할 경우에는 새 스키마를 한 번 생성한다.
+-- Workbench에서는 ERD.mwb를 연다. Workbench 8.0의 Reverse Engineer MySQL Create Script는 생성 컬럼(GENERATED)이 있는
+-- training · production · bid를 읽지 못하므로, ERD.mwb는 tools/erd/workbench_build.py가 생성 컬럼을 따로 넣어 만든다.
+-- CHECK 제약은 Workbench 모델에 담기지 않는다. 실제 DB는 이 파일로 만든다 (실행 전 새 스키마를 한 번 생성).
+-- ERD.mwb를 Workbench에서 고쳤다면 이 파일에도 같은 변경을 반영한다.
 CREATE SCHEMA `music_agency_erd` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE `music_agency_erd`;
 

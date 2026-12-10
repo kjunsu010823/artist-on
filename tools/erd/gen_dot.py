@@ -163,12 +163,27 @@ COLS = {
     '07-ops': [['admin_user', 'game_config'], ['admin_audit_log', 'notification', 'login_history', 'chart_entry']],
 }
 assert sorted(t for c in COLS.values() for col in c for t in col) == sorted(tables)
+# Connection-first layout for the full ERD (no domain boxes): agency in the middle, the 13 tables that point at it
+# split into the columns right beside it, and every other table one column away from the tables it links to,
+# so each foreign key joins neighbouring columns. Order inside a column is tuned by full.js.
+LAYOUT = [
+    ['login_history', 'admin_user', 'item', 'game_config'],
+    ['user_account', 'facility', 'notification', 'currency_ledger', 'mail', 'item_inventory', 'admin_audit_log'],
+    ['agency'],
+    ['artist', 'recruit_candidate', 'auction_lot', 'bid', 'song', 'production', 'release', 'unlocked_song'],
+    ['artist_skill', 'training', 'auction_round', 'genre', 'production_slot', 'song_stem', 'chart_entry'],
+    ['session', 'genre_session'],
+]
+assert sorted(t for c in LAYOUT for t in c) == sorted(tables)
+LEGEND_FULL = ('선 = 외래키 · 한 테이블에서 나가는 선은 줄기 하나에서 가지로 갈라진다 (색 = 출발한 테이블) · '
+               '줄기 쪽 ┼┼ = 하나 · 가지 끝: 까마귀발 = 여럿, ┼ = 하나, ○ = 없을 수도 있음')
 spec = {
     'font': FONT,
     'label': '<' + block([('<font point-size="34"><b>음악 타이쿤 전체 ERD</b></font>', '음악 타이쿤 전체 ERD', 34),
                           (f'<font point-size="18" color="#57606A">{LEGEND}</font>', LEGEND, 18),
                           (f'<font point-size="18" color="#57606A">{LEGEND_FULL}</font>', LEGEND_FULL, 18)]) + '>',
     'grid': GRID,
+    'layout': LAYOUT,
     'blocks': {code: {'title': title, 'fill': fill, 'strong': strong, 'cols': COLS[code]} for code, title, ts, fill, strong in DOMAINS},
     'nodes': {t: table_label(t) for t in tables},
     'edges': [{'t': t, 'c': c, 'ref': ref, 'rc': rc, 'tail': tail, 'head': head, 'color': PCOLOR[ref],

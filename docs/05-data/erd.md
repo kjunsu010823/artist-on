@@ -7,7 +7,7 @@
 | 상태 | 초안 |
 | 최종 수정일 | 2026-12-09 |
 
-음악 타이쿤 데이터 구조의 상세다. 대표 산출물은 저장소 맨 앞의 [ERD.png](../../ERD.png)(위: 전체 ERD, 아래: 도메인 지도)이다. 테이블 29개, MySQL 8.4 기준. 같은 그림의 [ERD.svg](../../ERD.svg)는 내려받아 크롬 · 엣지로 열면 휠로 확대 · 축소, 드래그로 이동하고, 테이블을 누르면 그 테이블의 연결선만 강조된다.
+음악 타이쿤 데이터 구조의 상세다. 대표 산출물은 저장소 맨 앞의 [ERD.mwb](../../ERD.mwb)(MySQL Workbench 8.0 모델)이다. 테이블 29개, 외래키 45개, MySQL 8.4 기준. Workbench가 그린 화면은 [ERD-workbench.png](erd/ERD-workbench.png)이다. 선을 굵게 그린 전체 ERD는 [ERD.png](erd/ERD.png)(위: 전체 ERD, 아래: 도메인 지도)이고, 같은 그림의 [ERD.svg](erd/ERD.svg)는 내려받아 크롬 · 엣지로 열면 휠로 확대 · 축소, 드래그로 이동하고, 테이블을 누르면 그 테이블의 연결선만 강조된다.
 
 ## 0. 한눈에 보기
 
@@ -15,9 +15,13 @@
 
 [![도메인 지도](erd/00-domain-map.png)](erd/00-domain-map.svg)
 
-**전체 ERD**: 테이블 29개와 외래키 45개. 선 색은 출발한 표, 선 끝 글자는 1 / N / 0..1
+**Workbench 화면 (ERD.mwb)**: 테이블 29개와 외래키 45개. 실선 = 식별 관계, 점선 = 비식별 관계, 선이 겹치는 곳은 넘어가는 표시
 
-[![전체 ERD](../../ERD.png)](erd/00-full.svg)
+[![Workbench ERD](erd/ERD-workbench.png)](erd/ERD-workbench.png)
+
+**전체 ERD (굵은 선)**: 한 테이블에서 나가는 선은 줄기 하나에서 가지로 갈라진다. 색 = 출발한 테이블
+
+[![전체 ERD](erd/ERD.png)](erd/00-full.svg)
 
 상태: ✅ 확정(요구사항·화면정의서의 확정 결정에서 나온 구조) / 🟡 제안(설계 가정, 검토 필요) / ⬜ TBD / ⏸ 보류
 
@@ -1085,13 +1089,15 @@ ERD는 지금 구조로 진행하고, 아래는 구현하면서 정한다.
 
 ```sql
 -- 음악 타이쿤 DB 스키마 | MySQL 8.4 / InnoDB
--- 기준 문서: docs/05-data/erd.md (테이블·컬럼 설명, 처리 흐름, 사용처). 대표 그림: 저장소 맨 앞의 ERD.png
--- 그림: 저장소 맨 앞의 ERD.png(전체 ERD + 도메인 지도). SVG와 도메인별 그림은 docs/05-data/erd/. 다시 그리기: tools/erd 에서 npm run build
+-- 기준 문서: docs/05-data/erd.md (테이블·컬럼 설명, 처리 흐름, 사용처). 대표 산출물: 저장소 맨 앞의 ERD.mwb (MySQL Workbench 모델)
+-- 그림: docs/05-data/erd/ (ERD-workbench.png = Workbench 화면, ERD.png · ERD.svg = 굵은 선 전체 ERD, 도메인별 그림)
+-- 다시 만들기: tools/erd 에서 npm run build (그림), npm run mwb (ERD.mwb, Workbench 8.0 필요)
 -- 테이블 29개. 보류 중인 trend_daily(ENT-26)는 만들지 않는다.
 -- 모든 테이블에 created_at이 있다. 시각은 서버 기준(한국 시간)으로 저장한다.
--- Workbench의 모델 화면에서 File > Import > Reverse Engineer MySQL Create Script로 가져온다.
--- Place imported objects on a diagram을 선택하면 테이블과 관계선을 함께 볼 수 있다.
--- 이 스크립트를 서버에서 직접 실행할 경우에는 새 스키마를 한 번 생성한다.
+-- Workbench에서는 ERD.mwb를 연다. Workbench 8.0의 Reverse Engineer MySQL Create Script는 생성 컬럼(GENERATED)이 있는
+-- training · production · bid를 읽지 못하므로, ERD.mwb는 tools/erd/workbench_build.py가 생성 컬럼을 따로 넣어 만든다.
+-- CHECK 제약은 Workbench 모델에 담기지 않는다. 실제 DB는 이 파일로 만든다 (실행 전 새 스키마를 한 번 생성).
+-- ERD.mwb를 Workbench에서 고쳤다면 이 파일에도 같은 변경을 반영한다.
 CREATE SCHEMA `music_agency_erd` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE `music_agency_erd`;
 

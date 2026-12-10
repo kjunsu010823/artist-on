@@ -1,0 +1,214 @@
+{
+ "size": [
+  2700,
+  2643
+ ],
+ "tables": {
+  "session": [
+   1857,
+   141
+  ],
+  "genre": [
+   2488,
+   1078
+  ],
+  "genre_session": [
+   2488,
+   758
+  ],
+  "song": [
+   2149,
+   700
+  ],
+  "song_stem": [
+   2171,
+   472
+  ],
+  "user_account": [
+   1257,
+   1821
+  ],
+  "agency": [
+   1253,
+   1386
+  ],
+  "facility": [
+   1571,
+   1844
+  ],
+  "artist": [
+   1250,
+   712
+  ],
+  "artist_skill": [
+   968,
+   461
+  ],
+  "recruit_candidate": [
+   968,
+   1055
+  ],
+  "training": [
+   1270,
+   72
+  ],
+  "production": [
+   1860,
+   1032
+  ],
+  "production_slot": [
+   1858,
+   461
+  ],
+  "release": [
+   1853,
+   1386
+  ],
+  "unlocked_song": [
+   2174,
+   1844
+  ],
+  "auction_round": [
+   82,
+   1844
+  ],
+  "auction_lot": [
+   390,
+   1421
+  ],
+  "bid": [
+   395,
+   1798
+  ],
+  "item": [
+   395,
+   746
+  ],
+  "mail": [
+   386,
+   60
+  ],
+  "currency_ledger": [
+   968,
+   1810
+  ],
+  "item_inventory": [
+   686,
+   758
+  ],
+  "notification": [
+   388,
+   2369
+  ],
+  "chart_entry": [
+   1860,
+   2118
+  ],
+  "admin_user": [
+   60,
+   449
+  ],
+  "admin_audit_log": [
+   80,
+   1020
+  ],
+  "game_config": [
+   1270,
+   2415
+  ],
+  "login_history": [
+   1264,
+   2130
+  ]
+ },
+ "grid": [
+  [
+   ".",
+   "mail",
+   ".",
+   ".",
+   "training",
+   ".",
+   "session",
+   ".",
+   "."
+  ],
+  [
+   "admin_user",
+   ".",
+   ".",
+   "artist_skill",
+   ".",
+   ".",
+   "production_slot",
+   "song_stem",
+   "."
+  ],
+  [
+   ".",
+   "item",
+   "item_inventory",
+   ".",
+   "artist",
+   ".",
+   ".",
+   "song",
+   "genre_session"
+  ],
+  [
+   "admin_audit_log",
+   ".",
+   ".",
+   "recruit_candidate",
+   ".",
+   ".",
+   "production",
+   ".",
+   "genre"
+  ],
+  [
+   ".",
+   "auction_lot",
+   ".",
+   ".",
+   "agency",
+   ".",
+   "release",
+   ".",
+   "."
+  ],
+  [
+   "auction_round",
+   "bid",
+   ".",
+   "currency_ledger",
+   "user_account",
+   "facility",
+   ".",
+   "unlocked_song",
+   "."
+  ],
+  [
+   ".",
+   ".",
+   ".",
+   ".",
+   "login_history",
+   ".",
+   "chart_entry",
+   ".",
+   "."
+  ],
+  [
+   ".",
+   "notification",
+   ".",
+   ".",
+   "game_config",
+   ".",
+   ".",
+   ".",
+   "."
+  ]
+ ]
+}

@@ -8,12 +8,12 @@ s = open(SQL, encoding='utf-8').read()
 
 DOMAINS = [
     ('01-account', '① 계정 · 기획사', ['user_account', 'agency', 'facility'], '#DCE7F7', '#3B6CB7'),
-    ('02-artist', '② 아티스트', ['artist', 'artist_skill', 'recruit_candidate', 'training'], '#E7DEF6', '#6E4BB0'),
+    ('02-artist', '② 아티스트 · 일감', ['artist', 'artist_skill', 'recruit_candidate', 'training', 'gig', 'gig_assignment'], '#E7DEF6', '#6E4BB0'),
     ('03-music', '③ 음악 마스터', ['session', 'genre', 'genre_session', 'song', 'song_stem'], '#DCF0E3', '#2E7D4F'),
     ('04-production', '④ 제작 · 발매 · 해금', ['production', 'production_slot', 'release', 'unlocked_song'], '#FCE6CC', '#B5651D'),
     ('05-auction', '⑤ 경매', ['auction_round', 'auction_lot', 'bid'], '#F8DADA', '#B23A3A'),
     ('06-mail', '⑥ 우편 · 재화 · 아이템', ['mail', 'currency_ledger', 'item', 'item_inventory'], '#F3EBC8', '#8A6D12'),
-    ('07-ops', '⑦ 공통 · 운영', ['notification', 'chart_entry', 'admin_user', 'admin_audit_log', 'game_config', 'login_history'], '#E5E7EB', '#4B5563'),
+    ('07-ops', '⑦ 공통 · 운영', ['notification', 'chart_entry', 'admin_user', 'admin_audit_log', 'account_sanction', 'game_config', 'login_history'], '#E5E7EB', '#4B5563'),
 ]
 KO = {
     'user_account': '로그인 계정', 'agency': '기획사', 'facility': '시설', 'artist': '아티스트', 'artist_skill': '세션별 숙련도',
@@ -22,10 +22,10 @@ KO = {
     'unlocked_song': '해금 기록', 'auction_round': '경매 회차', 'auction_lot': '출품', 'bid': '입찰', 'mail': '우편',
     'currency_ledger': '재화 이력', 'item': '아이템', 'item_inventory': '아이템 보유', 'notification': '알림',
     'chart_entry': '주간 차트', 'admin_user': '운영자', 'admin_audit_log': '운영 이력', 'game_config': '밸런스 설정',
-    'login_history': '로그인 기록',
+    'login_history': '로그인 기록', 'gig': '일감', 'gig_assignment': '일감 배정', 'account_sanction': '제재 기록',
 }
 DOM_OF = {t: d for d in DOMAINS for t in d[2]}
-LEGEND = '테이블 29개 · docs/05-data/schema.sql 기준 · 선 끝 ┼ 하나 · ┼○ 0 또는 1 · 까마귀발 여럿 · 굵은 컬럼명 = PK'
+LEGEND = '테이블 32개 · docs/05-data/schema.sql 기준 · 선 끝 ┼ 하나 · ┼○ 0 또는 1 · 까마귀발 여럿 · 굵은 컬럼명 = PK'
 LEGEND_SHORT = '선 끝 ┼ 하나 · ┼○ 0 또는 1 · 까마귀발 여럿'
 FONT = 'Malgun Gothic,Apple SD Gothic Neo,Noto Sans KR,sans-serif'
 
@@ -156,22 +156,22 @@ GRID = [['01-account', '03-music'], ['02-artist', '04-production'], ['05-auction
 COLS = {
     '01-account': [['user_account'], ['agency'], ['facility']],
     '03-music': [['genre', 'session'], ['song', 'genre_session'], ['song_stem']],
-    '02-artist': [['artist'], ['artist_skill', 'recruit_candidate', 'training']],
+    '02-artist': [['artist', 'gig'], ['artist_skill', 'recruit_candidate', 'training', 'gig_assignment']],
     '04-production': [['production'], ['production_slot', 'release'], ['unlocked_song']],
     '05-auction': [['auction_round'], ['auction_lot'], ['bid']],
     '06-mail': [['item'], ['mail', 'item_inventory', 'currency_ledger']],
-    '07-ops': [['admin_user', 'game_config'], ['admin_audit_log', 'notification', 'login_history', 'chart_entry']],
+    '07-ops': [['admin_user', 'game_config'], ['admin_audit_log', 'account_sanction', 'notification', 'login_history', 'chart_entry']],
 }
 assert sorted(t for c in COLS.values() for col in c for t in col) == sorted(tables)
 # Connection-first layout for the full ERD (no domain boxes): agency in the middle, the 13 tables that point at it
 # split into the columns right beside it, and every other table one column away from the tables it links to,
 # so each foreign key joins neighbouring columns. Order inside a column is tuned by full.js.
 LAYOUT = [
-    ['login_history', 'admin_user', 'item', 'game_config'],
+    ['login_history', 'admin_user', 'account_sanction', 'item', 'game_config'],
     ['user_account', 'facility', 'notification', 'currency_ledger', 'mail', 'item_inventory', 'admin_audit_log'],
     ['agency'],
-    ['artist', 'recruit_candidate', 'auction_lot', 'bid', 'song', 'production', 'release', 'unlocked_song'],
-    ['artist_skill', 'training', 'auction_round', 'genre', 'production_slot', 'song_stem', 'chart_entry'],
+    ['artist', 'recruit_candidate', 'gig_assignment', 'auction_lot', 'bid', 'song', 'production', 'release', 'unlocked_song'],
+    ['artist_skill', 'training', 'gig', 'auction_round', 'genre', 'production_slot', 'song_stem', 'chart_entry'],
     ['session', 'genre_session'],
 ]
 assert sorted(t for c in LAYOUT for t in c) == sorted(tables)

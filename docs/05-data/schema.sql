@@ -2,7 +2,7 @@
 -- 기준 문서: docs/05-data/erd.md (테이블·컬럼 설명, 처리 흐름, 사용처). 대표 산출물: 저장소 맨 앞의 ERD.mwb (MySQL Workbench 모델)
 -- 그림: docs/05-data/erd/ (ERD-workbench.png = Workbench 화면, ERD.png · ERD.svg = 굵은 선 전체 ERD, 도메인별 그림)
 -- 다시 만들기: tools/erd 에서 npm run build (그림), npm run mwb (ERD.mwb, Workbench 8.0 필요)
--- 테이블 29개. 보류 중인 trend_daily(ENT-26)는 만들지 않는다.
+-- 테이블 32개. 보류 중인 trend_daily(ENT-26)는 만들지 않는다. 요구사항정의서 12/11 결정 (D-xx)을 반영했다.
 -- 모든 테이블에 created_at이 있다. 시각은 서버 기준(한국 시간)으로 저장한다.
 -- Workbench에서는 ERD.mwb를 연다. Workbench 8.0의 Reverse Engineer MySQL Create Script는 생성 컬럼(GENERATED)이 있는
 -- training · production · bid를 읽지 못하므로, ERD.mwb는 tools/erd/workbench_build.py가 생성 컬럼을 따로 넣어 만든다.
@@ -49,27 +49,31 @@ CREATE TABLE `genre_session` (
 CREATE TABLE `song` (
     `id` BIGINT NOT NULL AUTO_INCREMENT,
     `genre_id` BIGINT NOT NULL,
-    `tier` INT NOT NULL,
+    `unlock_order` TINYINT NOT NULL COMMENT '장르 안 해금 순서 1~3. 뒤의 곡일수록 기준이 높다 (D-41)',
+    `is_flagship` BOOLEAN NOT NULL DEFAULT FALSE COMMENT '대표곡은 완성 길이, 나머지는 짧은 곡',
     `title` VARCHAR(150) NOT NULL,
     `required_score` INT NOT NULL,
     `required_revenue` BIGINT NOT NULL,
     `full_mix_key` VARCHAR(255) NOT NULL,
-    `reward_video_key` VARCHAR(255) DEFAULT NULL,
+    `reward_video_key` VARCHAR(255) DEFAULT NULL COMMENT '보상 영상. 지금은 「불 꺼진 방」만, 나머지는 간단한 픽셀 연출 (D-46)',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_song_genre_order` (`genre_id`, `unlock_order`),
     CONSTRAINT `fk_song_genre` FOREIGN KEY (`genre_id`) REFERENCES `genre` (`id`),
-    CONSTRAINT `ck_song_tier` CHECK (`tier` >= 1),
+    CONSTRAINT `ck_song_order` CHECK (`unlock_order` BETWEEN 1 AND 3),
     CONSTRAINT `ck_song_unlock_thresholds` CHECK (`required_score` >= 0 AND `required_revenue` >= 0)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `song_stem` (
     `song_id` BIGINT NOT NULL,
     `session_id` BIGINT NOT NULL,
+    `sound_level` TINYINT NOT NULL COMMENT '1 서툰 연주 (입문 · 실무), 2 능숙한 연주 (숙련 · 전문) (D-42)',
     `audio_key` VARCHAR(255) NOT NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (`song_id`, `session_id`),
+    PRIMARY KEY (`song_id`, `session_id`, `sound_level`),
     CONSTRAINT `fk_song_stem_song` FOREIGN KEY (`song_id`) REFERENCES `song` (`id`),
-    CONSTRAINT `fk_song_stem_session` FOREIGN KEY (`session_id`) REFERENCES `session` (`id`)
+    CONSTRAINT `fk_song_stem_session` FOREIGN KEY (`session_id`) REFERENCES `session` (`id`),
+    CONSTRAINT `ck_song_stem_level` CHECK (`sound_level` IN (1, 2))
 ) ENGINE=InnoDB;
 
 -- 계정 및 기획사
@@ -84,7 +88,7 @@ CREATE TABLE `user_account` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_user_account_provider_uid` (`provider`, `provider_uid`),
     CONSTRAINT `ck_account_provider` CHECK (`provider` IN ('GOOGLE', 'GUEST')),
-    CONSTRAINT `ck_account_status` CHECK (`status` IN ('ACTIVE', 'SUSPENDED'))
+    CONSTRAINT `ck_account_status` CHECK (`status` IN ('ACTIVE', 'SUSPENDED', 'BANNED'))
 ) ENGINE=InnoDB;
 
 CREATE TABLE `agency` (
@@ -100,6 +104,8 @@ CREATE TABLE `agency` (
     `true_ending_at` TIMESTAMP NULL DEFAULT NULL,
     `best_chart_rank` INT DEFAULT NULL,
     `version` INT NOT NULL DEFAULT 0,
+    `sfx_volume` TINYINT NOT NULL DEFAULT 80 COMMENT '설정: 효과음 볼륨 0~100 (FR-020)',
+    `bgm_volume` TINYINT NOT NULL DEFAULT 80 COMMENT '설정: BGM 볼륨 0~100',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_agency_user` (`user_id`),
@@ -107,13 +113,14 @@ CREATE TABLE `agency` (
     CONSTRAINT `fk_agency_user` FOREIGN KEY (`user_id`) REFERENCES `user_account` (`id`),
     CONSTRAINT `fk_agency_bgm` FOREIGN KEY (`current_bgm_song_id`) REFERENCES `song` (`id`),
     CONSTRAINT `ck_agency_name_length` CHECK (CHAR_LENGTH(`name`) BETWEEN 2 AND 12),
-    CONSTRAINT `ck_agency_currency` CHECK (`currency` >= 0)
+    CONSTRAINT `ck_agency_currency` CHECK (`currency` >= 0),
+    CONSTRAINT `ck_agency_volume` CHECK (`sfx_volume` BETWEEN 0 AND 100 AND `bgm_volume` BETWEEN 0 AND 100)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `facility` (
     `id` BIGINT NOT NULL AUTO_INCREMENT,
     `agency_id` BIGINT NOT NULL,
-    `type` VARCHAR(16) NOT NULL,
+    `type` VARCHAR(16) NOT NULL COMMENT 'OFFICE 기획실 (정원), STUDIO 녹음실 (제작 시간 · 부스), PRACTICE 연습실 (훈련 효율 · 좌석)',
     `level` INT NOT NULL DEFAULT 1,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
@@ -136,19 +143,20 @@ CREATE TABLE `artist` (
     CONSTRAINT `fk_artist_owner` FOREIGN KEY (`owner_agency_id`) REFERENCES `agency` (`id`),
     CONSTRAINT `ck_artist_origin` CHECK (`origin` IN ('RECRUIT', 'AUCTION')),
     CONSTRAINT `ck_artist_grade` CHECK (`potential_grade` IN ('S', 'A', 'B', 'C')),
-    CONSTRAINT `ck_artist_status` CHECK (`status` IN ('IDLE', 'TRAINING', 'PRODUCING'))
+    CONSTRAINT `ck_artist_status` CHECK (`status` IN ('IDLE', 'TRAINING', 'PRODUCING', 'ON_GIG', 'DISCARDED'))
 ) ENGINE=InnoDB;
 
 CREATE TABLE `artist_skill` (
     `artist_id` BIGINT NOT NULL,
     `session_id` BIGINT NOT NULL,
-    `proficiency` INT NOT NULL,
-    `cap` INT NOT NULL COMMENT '세션별 성장 한계',
+    `exp` INT NOT NULL DEFAULT 0 COMMENT '누적 경험치. 랭크 (입문 · 실무 · 숙련 · 전문)는 game_config의 기준으로 계산 (D-02)',
+    `limit_rank` TINYINT NOT NULL COMMENT '성장 한계 랭크 0 입문 ~ 3 전문. 비공개, 랭크가 오를 때 다음 랭크 가능 여부만 공개',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`artist_id`, `session_id`),
     CONSTRAINT `fk_artist_skill_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
     CONSTRAINT `fk_artist_skill_session` FOREIGN KEY (`session_id`) REFERENCES `session` (`id`),
-    CONSTRAINT `ck_artist_skill_proficiency` CHECK (`proficiency` BETWEEN 0 AND `cap` AND `cap` <= 100)
+    CONSTRAINT `ck_artist_skill_exp` CHECK (`exp` >= 0),
+    CONSTRAINT `ck_artist_skill_limit` CHECK (`limit_rank` BETWEEN 0 AND 3)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `recruit_candidate` (
@@ -172,8 +180,9 @@ CREATE TABLE `training` (
     `id` BIGINT NOT NULL AUTO_INCREMENT,
     `artist_id` BIGINT NOT NULL,
     `session_id` BIGINT NOT NULL,
-    `before_value` INT NOT NULL,
-    `after_value` INT DEFAULT NULL COMMENT '훈련 완료 처리 시 해당 숙련도의 cap 이내로 기록',
+    `before_exp` INT NOT NULL,
+    `exp_gain` INT NOT NULL COMMENT '시작할 때 연습실 효율을 곱해 정한 경험치',
+    `after_exp` INT DEFAULT NULL COMMENT '완료 처리 때 기록. 한계 랭크의 끝을 넘지 않는다',
     `cost` BIGINT NOT NULL,
     `started_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `ends_at` TIMESTAMP NOT NULL,
@@ -186,10 +195,55 @@ CREATE TABLE `training` (
     CONSTRAINT `fk_training_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
     CONSTRAINT `fk_training_session` FOREIGN KEY (`session_id`) REFERENCES `session` (`id`),
     CONSTRAINT `ck_training_status` CHECK (`status` IN ('IN_PROGRESS', 'COMPLETED')),
-    CONSTRAINT `ck_training_values` CHECK (`before_value` >= 0 AND (`after_value` IS NULL OR `after_value` >= `before_value`)),
-    CONSTRAINT `ck_training_result` CHECK (`status` <> 'COMPLETED' OR `after_value` IS NOT NULL),
+    CONSTRAINT `ck_training_values` CHECK (`before_exp` >= 0 AND `exp_gain` > 0 AND (`after_exp` IS NULL OR `after_exp` >= `before_exp`)),
+    CONSTRAINT `ck_training_result` CHECK (`status` <> 'COMPLETED' OR `after_exp` IS NOT NULL),
     CONSTRAINT `ck_training_cost` CHECK (`cost` >= 0),
     CONSTRAINT `ck_training_time` CHECK (`ends_at` >= `started_at`)
+) ENGINE=InnoDB;
+
+-- 일감 (FR-016)
+CREATE TABLE `gig` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `code` VARCHAR(40) NOT NULL,
+    `kind` VARCHAR(16) NOT NULL COMMENT 'PART_TIME 알바, EVENT 행사 대타, DELIVERY 파트 납품',
+    `name` VARCHAR(100) NOT NULL,
+    `session_id` BIGINT DEFAULT NULL COMMENT '요구 세션. 알바는 NULL',
+    `required_rank` TINYINT NOT NULL DEFAULT 0 COMMENT '그 세션의 최소 랭크 0~3',
+    `minutes` INT NOT NULL,
+    `pay` BIGINT NOT NULL,
+    `exp_gain` INT NOT NULL DEFAULT 0 COMMENT '그 세션에 주는 경험치',
+    `uses_booth` BOOLEAN NOT NULL DEFAULT FALSE COMMENT '파트 납품은 녹음 부스를 쓴다',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_gig_code` (`code`),
+    CONSTRAINT `fk_gig_session` FOREIGN KEY (`session_id`) REFERENCES `session` (`id`),
+    CONSTRAINT `ck_gig_kind` CHECK (`kind` IN ('PART_TIME', 'EVENT', 'DELIVERY')),
+    CONSTRAINT `ck_gig_session` CHECK ((`kind` = 'PART_TIME' AND `session_id` IS NULL) OR (`kind` <> 'PART_TIME' AND `session_id` IS NOT NULL)),
+    CONSTRAINT `ck_gig_values` CHECK (`required_rank` BETWEEN 0 AND 3 AND `minutes` > 0 AND `pay` >= 0 AND `exp_gain` >= 0)
+) ENGINE=InnoDB;
+
+CREATE TABLE `gig_assignment` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `agency_id` BIGINT NOT NULL,
+    `artist_id` BIGINT NOT NULL,
+    `gig_id` BIGINT NOT NULL,
+    `pay` BIGINT NOT NULL COMMENT '배정할 때의 보수',
+    `started_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ends_at` TIMESTAMP NOT NULL,
+    `status` VARCHAR(16) NOT NULL DEFAULT 'IN_PROGRESS',
+    `paid_at` TIMESTAMP NULL DEFAULT NULL COMMENT '보수를 준 시각. 한 번만',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `active_artist_id` BIGINT GENERATED ALWAYS AS
+        (CASE WHEN `status` = 'IN_PROGRESS' THEN `artist_id` ELSE NULL END) STORED,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_gig_assignment_active_artist` (`active_artist_id`),
+    KEY `idx_gig_assignment_agency` (`agency_id`, `status`),
+    CONSTRAINT `fk_gig_assignment_agency` FOREIGN KEY (`agency_id`) REFERENCES `agency` (`id`),
+    CONSTRAINT `fk_gig_assignment_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
+    CONSTRAINT `fk_gig_assignment_gig` FOREIGN KEY (`gig_id`) REFERENCES `gig` (`id`),
+    CONSTRAINT `ck_gig_assignment_status` CHECK (`status` IN ('IN_PROGRESS', 'DONE')),
+    CONSTRAINT `ck_gig_assignment_time` CHECK (`ends_at` > `started_at`),
+    CONSTRAINT `ck_gig_assignment_paid` CHECK (`status` = 'DONE' OR `paid_at` IS NULL)
 ) ENGINE=InnoDB;
 
 -- 제작 · 발매 · 해금
@@ -220,14 +274,14 @@ CREATE TABLE `production_slot` (
     `production_id` BIGINT NOT NULL,
     `session_id` BIGINT NOT NULL,
     `artist_id` BIGINT NOT NULL,
-    `proficiency_snapshot` INT NOT NULL,
+    `rank_snapshot` TINYINT NOT NULL COMMENT '제작 시작 때 담당자 랭크 0~3. 평점 보정과 스템 단계에 쓴다',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`production_id`, `session_id`),
     UNIQUE KEY `uq_production_slot_artist` (`production_id`, `artist_id`),
     CONSTRAINT `fk_production_slot_production` FOREIGN KEY (`production_id`) REFERENCES `production` (`id`),
     CONSTRAINT `fk_production_slot_session` FOREIGN KEY (`session_id`) REFERENCES `session` (`id`),
     CONSTRAINT `fk_production_slot_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
-    CONSTRAINT `ck_production_slot_proficiency` CHECK (`proficiency_snapshot` >= 0)
+    CONSTRAINT `ck_production_slot_rank` CHECK (`rank_snapshot` BETWEEN 0 AND 3)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `release` (
@@ -235,12 +289,10 @@ CREATE TABLE `release` (
     `production_id` BIGINT NOT NULL,
     `agency_id` BIGINT NOT NULL,
     `genre_id` BIGINT NOT NULL,
-    `title` VARCHAR(255) NOT NULL COMMENT '제목 생략 시 발매 처리에서 자동 생성',
     `cover_key` VARCHAR(255) NOT NULL COMMENT '장르별 커버 프리셋 중 하나',
     `filled_sessions` INT NOT NULL,
     `score` INT NOT NULL,
-    `revenue` BIGINT NOT NULL,
-    `trend_bonus_rate` INT NULL,
+    `revenue` BIGINT NOT NULL COMMENT '최근 같은 장르 발매에 따른 감소 (D-13) 적용 뒤 값',
     `unlock_passed` BOOLEAN NOT NULL,
     `released_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -278,11 +330,13 @@ CREATE TABLE `auction_round` (
     `opens_at` TIMESTAMP NOT NULL,
     `closes_at` TIMESTAMP NOT NULL,
     `status` VARCHAR(16) NOT NULL DEFAULT 'SCHEDULED',
+    `extend_count` TINYINT NOT NULL DEFAULT 0 COMMENT '마감 직전 입찰로 연장한 횟수 (D-38)',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_auction_round_opens` (`opens_at`),
     CONSTRAINT `ck_auction_round_status` CHECK (`status` IN ('SCHEDULED', 'OPEN', 'SETTLING', 'CLOSED')),
-    CONSTRAINT `ck_auction_round_duration` CHECK (TIMESTAMPDIFF(SECOND, `opens_at`, `closes_at`) = 600)
+    CONSTRAINT `ck_auction_round_extend` CHECK (`extend_count` BETWEEN 0 AND 5),
+    CONSTRAINT `ck_auction_round_duration` CHECK (TIMESTAMPDIFF(SECOND, `opens_at`, `closes_at`) = 600 + 30 * `extend_count`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `auction_lot` (
@@ -312,8 +366,9 @@ CREATE TABLE `bid` (
     `lot_id` BIGINT NOT NULL,
     `round_id` BIGINT NOT NULL,
     `agency_id` BIGINT NOT NULL,
-    `amount` BIGINT NOT NULL,
+    `amount` BIGINT NOT NULL COMMENT '묶인 금액 합계. 최고가인 출품에 다시 입찰하면 차액만 더 묶고 이 값을 올린다 (D-35)',
     `status` VARCHAR(16) NOT NULL,
+    `raised_at` TIMESTAMP NULL DEFAULT NULL COMMENT '마지막으로 금액을 올린 시각',
     `outbid_at` TIMESTAMP NULL DEFAULT NULL,
     `top_slot` TINYINT GENERATED ALWAYS AS
         (CASE WHEN `status` = 'TOP' THEN 1 ELSE NULL END) VIRTUAL,
@@ -428,11 +483,12 @@ CREATE TABLE `admin_user` (
     `id` BIGINT NOT NULL AUTO_INCREMENT,
     `login_id` VARCHAR(100) NOT NULL,
     `password_hash` VARCHAR(255) NOT NULL,
-    `role` VARCHAR(40) NOT NULL,
+    `role` VARCHAR(16) NOT NULL COMMENT 'VIEWER 조회 전용, OPERATOR 지급 · 회수 · 제재, ADMIN 운영자 계정 관리 (D-53)',
     `last_login_at` TIMESTAMP NULL DEFAULT NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uq_admin_user_login_id` (`login_id`)
+    UNIQUE KEY `uq_admin_user_login_id` (`login_id`),
+    CONSTRAINT `ck_admin_user_role` CHECK (`role` IN ('VIEWER', 'OPERATOR', 'ADMIN'))
 ) ENGINE=InnoDB;
 
 CREATE TABLE `admin_audit_log` (
@@ -456,6 +512,24 @@ CREATE TABLE `admin_audit_log` (
     CONSTRAINT `ck_admin_audit_log_item_qty` CHECK ((`item_id` IS NULL AND `item_qty` = 0) OR (`item_id` IS NOT NULL AND `item_qty` > 0))
 ) ENGINE=InnoDB;
 
+CREATE TABLE `account_sanction` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `user_id` BIGINT NOT NULL,
+    `admin_id` BIGINT NOT NULL,
+    `kind` VARCHAR(16) NOT NULL COMMENT 'WARNING 경고, SUSPEND 기간 정지, BAN 영구 정지, LIFT 해제 (D-53)',
+    `reason` VARCHAR(500) NOT NULL,
+    `starts_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ends_at` TIMESTAMP NULL DEFAULT NULL COMMENT '기간 정지만',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_account_sanction_user` (`user_id`, `created_at`),
+    CONSTRAINT `fk_account_sanction_user` FOREIGN KEY (`user_id`) REFERENCES `user_account` (`id`),
+    CONSTRAINT `fk_account_sanction_admin` FOREIGN KEY (`admin_id`) REFERENCES `admin_user` (`id`),
+    CONSTRAINT `ck_account_sanction_kind` CHECK (`kind` IN ('WARNING', 'SUSPEND', 'BAN', 'LIFT')),
+    CONSTRAINT `ck_account_sanction_reason` CHECK (CHAR_LENGTH(TRIM(`reason`)) > 0),
+    CONSTRAINT `ck_account_sanction_period` CHECK ((`kind` = 'SUSPEND' AND `ends_at` > `starts_at`) OR (`kind` <> 'SUSPEND' AND `ends_at` IS NULL))
+) ENGINE=InnoDB;
+
 CREATE TABLE `game_config` (
     `key` VARCHAR(100) NOT NULL,
     `value` VARCHAR(1024) NOT NULL,
@@ -475,12 +549,15 @@ CREATE TABLE `login_history` (
 ) ENGINE=InnoDB;
 
 -- 여러 행에 걸친 게임 규칙
--- 계정/기획사와 기본 시설 3종, 아티스트와 숙련도 6행은 각각 생성 트랜잭션에서 함께 등록한다.
--- 장르의 세션 4개, 곡별 스템 4개, 경매 회차별 출품 3개는 마스터 등록·회차 개설 시 검증한다.
--- 훈련 완료 시 해당 artist_skill의 cap을 확인하고 숙련도와 훈련 결과를 함께 갱신한다.
+-- 계정/기획사와 기본 시설 3종, 아티스트와 세션별 경험치 6행은 각각 생성 트랜잭션에서 함께 등록한다.
+-- 장르의 세션 4개, 곡별 스템 8개(4세션 × 소리 2단계), 경매 회차별 출품 3개는 마스터 등록·회차 개설 시 검증한다.
+-- 훈련 완료 시 artist_skill.limit_rank의 끝을 넘지 않게 exp와 훈련 결과(after_exp)를 함께 갱신한다.
 -- 발매 시 4세션과 곡별 평점·매출 기준을 검사해 release와 unlocked_song을 함께 기록한다.
 -- 우편 수령은 claimed_at IS NULL 조건으로 1행을 갱신한 경우에만 같은 트랜잭션에서 지급한다.
 -- 재화 차감은 currency >= 차감액 조건으로 갱신하고 같은 트랜잭션에서 원장에 기록한다.
--- trend_daily는 보류 상태이며, chart_entry.genre_id = 0은 전체 차트를 뜻한다.
+-- trend_daily는 보류 상태이며, chart_entry.genre_id = 0은 전체 차트를 뜻한다. 빌보드 차트(FR-013)도 보류라 chart_entry는 다음 범위에서 채운다.
+-- 아티스트 한 명은 훈련 · 제작 · 일감 중 하나만 한다: artist.status를 IDLE에서만 바꾸는 조건부 갱신으로 막는다.
+-- 연습석 · 녹음 부스 수는 시설 레벨(game_config)로 정하고, 진행 중인 training · production · 부스를 쓰는 gig_assignment 수로 검사한다.
+-- 같은 장르 연속 발매 감소(D-13)는 release.released_at · genre_id로 최근 발매 수를 세어 계산한다.
 -- 돌아온 사이 요약(SCR-027): notification.created_at > 갱신 전 last_login_at 인 알림과 claimed_at IS NULL 인 우편을 읽은 뒤 last_login_at을 갱신한다.
 -- release, rank, key는 MySQL 예약어라 역따옴표로 감쌌다. 서버 코드(JPA 등)에서도 따옴표 처리가 필요하다.

@@ -1,214 +1,226 @@
 {
  "size": [
-  2700,
-  2643
+  2652,
+  2804
  ],
  "tables": {
   "session": [
-   1857,
-   141
+   2135,
+   1902
   ],
   "genre": [
-   2488,
-   1040
+   921,
+   2553
   ],
   "genre_session": [
-   2488,
-   150
+   1245,
+   2576
   ],
   "song": [
-   2149,
-   700
+   1216,
+   2199
   ],
   "song_stem": [
-   2171,
-   472
+   2132,
+   2565
   ],
   "user_account": [
-   1257,
-   1821
+   908,
+   95
   ],
   "agency": [
-   1253,
+   1228,
    1386
   ],
   "facility": [
-   1571,
-   1844
+   1555,
+   1078
   ],
   "artist": [
-   1250,
-   712
+   2119,
+   1043
   ],
   "artist_skill": [
-   968,
-   461
+   2440,
+   1902
   ],
   "recruit_candidate": [
-   968,
-   1055
+   1555,
+   498
   ],
   "training": [
-   1270,
-   72
+   2440,
+   997
+  ],
+  "gig": [
+   2440,
+   2187
+  ],
+  "gig_assignment": [
+   1837,
+   2187
   ],
   "production": [
-   1860,
-   1032
+   921,
+   1844
   ],
   "production_slot": [
-   1858,
-   461
+   1837,
+   1534
   ],
   "release": [
-   1853,
-   1386
+   315,
+   2187
   ],
   "unlocked_song": [
-   2174,
-   1844
+   318,
+   1902
   ],
   "auction_round": [
-   82,
-   1844
+   2440,
+   461
   ],
   "auction_lot": [
-   390,
-   1421
+   2134,
+   415
   ],
   "bid": [
-   395,
-   1798
-  ],
-  "item": [
-   395,
-   746
-  ],
-  "mail": [
-   386,
+   2139,
    60
   ],
+  "item": [
+   322,
+   769
+  ],
+  "mail": [
+   313,
+   1421
+  ],
   "currency_ledger": [
-   968,
-   1810
+   1245,
+   438
   ],
   "item_inventory": [
-   686,
-   758
+   626,
+   781
   ],
   "notification": [
-   388,
-   2369
+   914,
+   1055
   ],
   "chart_entry": [
-   1860,
-   2118
+   322,
+   2553
   ],
   "admin_user": [
-   60,
-   449
+   300,
+   106
   ],
   "admin_audit_log": [
-   80,
-   1020
+   320,
+   403
+  ],
+  "account_sanction": [
+   626,
+   83
   ],
   "game_config": [
-   1270,
-   2415
+   2440,
+   2588
   ],
   "login_history": [
-   1264,
-   2130
+   1239,
+   118
   ]
  },
  "grid": [
   [
    ".",
-   "mail",
+   "admin_user",
+   "account_sanction",
+   "user_account",
+   "login_history",
    ".",
    ".",
-   "training",
-   ".",
-   "session",
-   ".",
+   "bid",
    "."
   ],
   [
-   "admin_user",
+   ".",
+   "admin_audit_log",
    ".",
    ".",
-   "artist_skill",
+   "currency_ledger",
+   "recruit_candidate",
    ".",
-   ".",
-   "production_slot",
-   "song_stem",
-   "."
+   "auction_lot",
+   "auction_round"
   ],
   [
    ".",
    "item",
    "item_inventory",
    ".",
+   ".",
+   ".",
+   ".",
+   ".",
+   "."
+  ],
+  [
+   ".",
+   ".",
+   ".",
+   "notification",
+   ".",
+   "facility",
+   ".",
    "artist",
-   ".",
-   ".",
-   "song",
-   "genre_session"
-  ],
-  [
-   "admin_audit_log",
-   ".",
-   ".",
-   "recruit_candidate",
-   ".",
-   ".",
-   "production",
-   ".",
-   "genre"
+   "training"
   ],
   [
    ".",
-   "auction_lot",
+   "mail",
    ".",
    ".",
    "agency",
    ".",
-   "release",
+   "production_slot",
    ".",
    "."
   ],
   [
-   "auction_round",
-   "bid",
-   ".",
-   "currency_ledger",
-   "user_account",
-   "facility",
    ".",
    "unlocked_song",
-   "."
+   ".",
+   "production",
+   ".",
+   ".",
+   ".",
+   "session",
+   "artist_skill"
   ],
   [
    ".",
+   "release",
    ".",
    ".",
+   "song",
    ".",
-   "login_history",
+   "gig_assignment",
+   ".",
+   "gig"
+  ],
+  [
    ".",
    "chart_entry",
    ".",
-   "."
-  ],
-  [
-   ".",
-   "notification",
+   "genre",
+   "genre_session",
    ".",
    ".",
-   "game_config",
-   ".",
-   ".",
-   ".",
-   "."
+   "song_stem",
+   "game_config"
   ]
  ]
 }

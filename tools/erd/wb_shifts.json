@@ -1,4 +1,6 @@
 {
- "agency|bid": 18,
- "fk:fk_bid_lot": -24
+ "agency|facility": 36,
+ "agency|auction_lot": 18,
+ "auction_lot|bid": 0,
+ "agency|gig_assignment": 162
 }

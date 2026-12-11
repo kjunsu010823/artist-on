@@ -5,9 +5,9 @@
 | 문서 ID | DATA-ERD |
 | 작성자 | A / B |
 | 상태 | 초안 |
-| 최종 수정일 | 2026-12-09 |
+| 최종 수정일 | 2026-12-11 |
 
-음악 타이쿤 데이터 구조의 상세다. 대표 산출물은 저장소 맨 앞의 [ERD.mwb](../../ERD.mwb)(MySQL Workbench 8.0 모델)이다. 테이블 29개, 외래키 45개, MySQL 8.4 기준. Workbench가 그린 화면은 [ERD-workbench.png](erd/ERD-workbench.png)이다. 선을 굵게 그린 전체 ERD는 [ERD.png](erd/ERD.png)(위: 전체 ERD, 아래: 도메인 지도)이고, 같은 그림의 [ERD.svg](erd/ERD.svg)는 내려받아 크롬 · 엣지로 열면 휠로 확대 · 축소, 드래그로 이동하고, 테이블을 누르면 그 테이블의 연결선만 강조된다.
+음악 타이쿤 데이터 구조의 상세다. 대표 산출물은 저장소 맨 앞의 [ERD.mwb](../../ERD.mwb)(MySQL Workbench 8.0 모델)이다. 테이블 32개, 외래키 51개, MySQL 8.4 (AWS RDS) 기준. 요구사항정의서의 12/11 결정 (D-xx)을 반영했다. Workbench가 그린 화면은 [ERD-workbench.png](erd/ERD-workbench.png)이다. 선을 굵게 그린 전체 ERD는 [ERD.png](erd/ERD.png)(위: 전체 ERD, 아래: 도메인 지도)이고, 같은 그림의 [ERD.svg](erd/ERD.svg)는 내려받아 크롬 · 엣지로 열면 휠로 확대 · 축소, 드래그로 이동하고, 테이블을 누르면 그 테이블의 연결선만 강조된다.
 
 ## 0. 한눈에 보기
 
@@ -15,7 +15,7 @@
 
 [![도메인 지도](erd/00-domain-map.png)](erd/00-domain-map.svg)
 
-**Workbench 화면 (ERD.mwb)**: 테이블 29개와 외래키 45개. 실선 = 식별 관계, 점선 = 비식별 관계, 선이 겹치는 곳은 넘어가는 표시
+**Workbench 화면 (ERD.mwb)**: 테이블 32개와 외래키 51개. 실선 = 식별 관계, 점선 = 비식별 관계, 선이 겹치는 곳은 넘어가는 표시
 
 [![Workbench ERD](erd/ERD-workbench.png)](erd/ERD-workbench.png)
 
@@ -35,7 +35,7 @@
 | 시간은 서버 시각 | 제작·훈련 종료 시각, 경매 개장·마감 시각은 모두 서버 시각(한국 시간)으로 저장한다. 앱을 꺼도 시간이 흐른다 | ✅ |
 | 재화 변동은 모두 기록 | 재화가 바뀌는 모든 처리는 재화 변동 이력(ENT-23)에 한 줄을 남긴다 (NFR-002, NFR-006) | ✅ |
 | 중복 처리 방지 | 우편 수령, 경매 정산, 해금처럼 한 번만 일어나야 하는 처리는 유니크 제약으로 DB에서 막는다 | ✅ |
-| 숨은 값 | 아티스트의 성장 한계(cap)는 저장하지만 클라이언트 응답에는 넣지 않는다. 공개하는 것은 잠재력 등급(`artist.potential_grade`)뿐이다 | ✅ |
+| 숨은 값 | 아티스트의 성장 한계 랭크(`artist_skill.limit_rank`)는 저장하지만 응답에는 넣지 않는다. 공개하는 것은 잠재력 등급과, 랭크가 오를 때 "다음 랭크까지 갈 수 있는지"뿐이다 (D-02) | ✅ |
 | 마스터 데이터 분리 | 장르, 세션, 해금 곡, 시설 수치처럼 운영자가 정하는 값은 마스터 테이블로 분리해 장르 추가 시 데이터만 늘린다 (NFR-005) | ✅ |
 
 ## 2. 전체 관계도
@@ -48,34 +48,37 @@
 | --- | --- | --- | --- | --- |
 | ENT-01 | user_account | 로그인 계정 (Google, 게스트) | FR-001 | ✅ |
 | ENT-02 | agency | 기획사 (플레이어 1명당 1개). 재화, 레벨, BGM, 진행 상태 | FR-002, FR-007 | ✅ |
-| ENT-03 | facility | 기획사 시설 3종의 레벨 | FR-002 | ✅ |
+| ENT-03 | facility | 시설 3종 (기획실 · 연습실 · 녹음실)의 레벨 | FR-002 | ✅ |
 | ENT-04 | artist | 아티스트 개체. 일반 영입·경매 출신 모두 | FR-003, FR-012 | ✅ |
-| ENT-05 | artist_skill | 아티스트의 세션별 숙련도와 숨은 성장 한계 | FR-004 | ✅ |
+| ENT-05 | artist_skill | 아티스트의 세션별 경험치와 숨은 한계 랭크 | FR-004 | ✅ |
 | ENT-06 | recruit_candidate | 기획사별 일반 영입 후보 목록 | FR-003 | ✅ |
 | ENT-07 | session | 세션 마스터 (보컬, 피아노, 스트링, 드럼, 신스패드, 베이스) | FR-005 | ✅ |
 | ENT-08 | genre | 장르 마스터 (발라드, R&B, 커밍순) | FR-005 | ✅ |
 | ENT-09 | genre_session | 장르별 4세션 구성 | FR-005 | ✅ |
-| ENT-10 | song | 장르별 해금 곡 마스터와 해금 기준 | FR-009 | ✅ |
-| ENT-11 | song_stem | 해금 곡의 세션별 오디오 스템 | FR-008 | ✅ |
+| ENT-10 | song | 장르별 해금 곡 3개 (순서 · 대표곡)와 해금 기준 | FR-009 | ✅ |
+| ENT-11 | song_stem | 해금 곡의 세션별 오디오 스템, 소리 2단계 | FR-008 | ✅ |
 | ENT-12 | production | 제작 진행 (실시간 로딩바) | FR-006 | ✅ |
 | ENT-13 | production_slot | 제작에 투입된 세션별 아티스트 | FR-005, FR-006 | ✅ |
-| ENT-14 | release | 발매 기록. 평점, 매출, 해금 판정 결과. 차트·트렌드 집계 원천 | FR-006, FR-011, FR-013 | ✅ |
+| ENT-14 | release | 발매 기록. 평점, 매출, 해금 판정 결과. 연속 발매 감소와 (보류 중인) 차트의 원천 | FR-006, FR-009 | ✅ |
 | ENT-15 | unlocked_song | 기획사가 해금한 곡 | FR-009, FR-010 | ✅ |
 | ENT-16 | training | 연습실 훈련 진행 | FR-004 | ✅ |
-| ENT-17 | auction_round | 경매 회차 (하루 4회, 10분) | FR-012 | ✅ |
+| ENT-17 | auction_round | 경매 회차 (하루 4회, 10분, 마감 연장) | FR-012 | ✅ |
 | ENT-18 | auction_lot | 회차별 출품 아티스트 (회차당 3명) | FR-012 | ✅ |
-| ENT-19 | bid | 입찰. 최고 입찰 상태가 곧 묶인 재화 | FR-012 | ✅ |
+| ENT-19 | bid | 입찰. 최고 입찰 상태가 곧 묶인 재화, 재입찰은 차액만 | FR-012 | ✅ |
 | ENT-20 | mail | 우편함 (경매 반환, 운영자 지급, 보상) | FR-007, FR-012, FR-015 | ✅ |
-| ENT-21 | item | 아이템 마스터 | FR-007 | ⬜ 종류 TBD |
+| ENT-21 | item | 아이템 마스터 | FR-007 | ⬜ 종류 (D-44) |
 | ENT-22 | item_inventory | 기획사별 아이템 보유량 | FR-007 | ⬜ |
 | ENT-23 | currency_ledger | 재화 변동 이력 | FR-007, NFR-002, NFR-006 | ✅ |
-| ENT-24 | notification | 알림함 | 공통 | ✅ |
-| ENT-25 | chart_entry | 주간 차트 집계 결과 | FR-013 | ✅ |
+| ENT-24 | notification | 알림함 | FR-018 | ✅ |
+| ENT-25 | chart_entry | 주간 차트 집계 결과 | FR-013 | ⏸ 차트 보류 |
 | ENT-26 | trend_daily | 일별 장르 발매량과 트렌드 | FR-011 | ⏸ 보류 |
-| ENT-27 | admin_user | 운영자 계정 | FR-015 | ✅ |
+| ENT-27 | admin_user | 운영자 계정과 역할 (조회 전용 · 지급 · 관리자) | FR-015 | ✅ |
 | ENT-28 | admin_audit_log | 운영자 지급·회수 이력 | FR-015 | ✅ |
-| ENT-29 | game_config | 밸런스 수치 (하루 길이, 비용, 기준값 등) | 공통 | 🟡 |
+| ENT-29 | game_config | 밸런스 수치 (랭크 기준, 비용, 기준값 등) | NFR-005 | 🟡 |
 | ENT-30 | login_history | 날짜별 로그인 기록. 어드민 DAU 통계용 | FR-015 | ✅ |
+| ENT-31 | gig | 일감 마스터 (알바 · 행사 대타 · 파트 납품) | FR-016 | ✅ |
+| ENT-32 | gig_assignment | 아티스트에게 맡긴 일감과 보수 정산 | FR-016 | ✅ |
+| ENT-33 | account_sanction | 계정 제재 기록 (경고 · 기간 정지 · 영구 정지 · 해제) | FR-015 | ✅ |
 
 ## 4. 엔티티 상세
 
@@ -88,7 +91,7 @@
 | id | BIGINT | PK | |
 | provider | VARCHAR(20) | NOT NULL | `GOOGLE`, `GUEST` |
 | provider_uid | VARCHAR(255) | NOT NULL | Google 계정 식별자 또는 게스트 기기 토큰 |
-| status | VARCHAR(20) | NOT NULL | `ACTIVE`, `SUSPENDED` |
+| status | VARCHAR(20) | NOT NULL | `ACTIVE`, `SUSPENDED`(기간 정지), `BANNED`(영구 정지). 제재 기록은 ENT-33 |
 | last_login_at | TIMESTAMP | | |
 | linked_at | TIMESTAMP | | 게스트가 Google 계정과 연동한 시각 |
 
@@ -108,14 +111,15 @@
 | exp | INT | NOT NULL | 기획사 경험치 |
 | currency | BIGINT | NOT NULL, CHECK ≥ 0 | **사용 가능 재화**. 경매에 묶인 재화는 포함하지 않는다 |
 | current_bgm_song_id | BIGINT | FK → song, NULL | 현재 BGM. NULL이면 기본 테마 |
-| game_started_at | TIMESTAMP | NOT NULL | 게임 날짜 계산 기준. 게임 날짜 = (현재 서버 시각 − 이 값) ÷ 하루 길이 |
+| game_started_at | TIMESTAMP | NOT NULL | 게임을 시작한 시각. 게임 날짜는 없다 (D-20) |
 | tutorial_done_at | TIMESTAMP | | 튜토리얼 완료 시각 |
-| true_ending_at | TIMESTAMP | | 진엔딩 달성 시각 |
+| true_ending_at | TIMESTAMP | | 진엔딩 달성 시각 (모든 곡 해금) |
 | best_chart_rank | INT | NULL | 내 발매곡의 역대 최고 순위 (전체 차트). 진엔딩 화면의 "최고 순위"에 사용 |
 | version | INT | NOT NULL | 낙관적 잠금용. 재화를 바꿀 때마다 1 증가 |
+| sfx_volume · bgm_volume | TINYINT | NOT NULL, 0~100 | 설정 화면의 볼륨. 서버에 저장해 다음 접속에도 유지 (FR-020) |
 
 - 경매에 묶인 재화(HUD 자물쇠 표시)는 저장하지 않고 `bid.status = 'TOP'`인 입찰 금액의 합으로 계산한다.
-- 사운드·BGM 볼륨 설정은 기기에만 저장한다(🟡).
+- 기획사 이름은 바꿀 수 없다 (D-54). 금칙어 목록은 미정.
 
 ### ENT-03 facility
 
@@ -123,11 +127,12 @@
 | --- | --- | --- | --- |
 | id | BIGINT | PK | |
 | agency_id | BIGINT | FK | |
-| type | VARCHAR(20) | NOT NULL | `OFFICE`(보유 한도), `STUDIO`(제작 시간), `PRACTICE`(훈련 효율·훈련 슬롯) |
+| type | VARCHAR(20) | NOT NULL | `OFFICE` 기획실(정원), `STUDIO` 녹음실(제작 시간 · 부스), `PRACTICE` 연습실(훈련 효율 · 좌석). 대기실은 레벨이 없어 행이 없다 |
 | level | INT | NOT NULL | |
 
 - `UNIQUE (agency_id, type)`. 기획사 생성 시 3행을 함께 만든다.
-- 레벨별 효과와 비용은 `game_config`에서 읽는다.
+- 레벨별 효과와 비용은 `game_config`에서 읽는다 (가안: docs/02-game-design/economy.md).
+- 연습석 · 녹음 부스 수는 레벨로 정하고, 진행 중인 `training` · `production` · 부스를 쓰는 `gig_assignment` 수로 자리가 남았는지 검사한다.
 
 ### ENT-04 artist
 
@@ -138,11 +143,11 @@
 | name | VARCHAR(100) | NOT NULL | |
 | illustration_key | VARCHAR(100) | | 카드 일러스트 에셋 키 |
 | origin | VARCHAR(20) | NOT NULL | `RECRUIT`(일반 영입), `AUCTION`(스토브리그) |
-| potential_grade | CHAR(1) | NOT NULL, CHECK IN ('S','A','B','C') | 잠재력 등급 (**공개**). 생성할 때 세션별 `cap` 중 최고값으로 정한다 |
-| status | VARCHAR(20) | NOT NULL | `IDLE`, `TRAINING`, `PRODUCING` |
+| potential_grade | CHAR(1) | NOT NULL, CHECK IN ('S','A','B','C') | 잠재력 등급 (**공개**). 생성할 때 세션별 `limit_rank` 분포로 정한다 |
+| status | VARCHAR(20) | NOT NULL | `IDLE`(대기실), `TRAINING`, `PRODUCING`, `ON_GIG`(일감), `DISCARDED`(유찰로 폐기, D-36) |
 
 - 아티스트는 마스터가 아니라 **개체**다. 같은 이름이라도 숙련도와 한계가 다를 수 있다.
-- `status`는 훈련·제작 투입을 막는 데 쓴다. 투입할 때 `UPDATE ... SET status = 'PRODUCING' WHERE id = ? AND status = 'IDLE'`처럼 조건부로 바꿔서, 영향받은 행이 0이면 거절한다.
+- `status`는 훈련 · 제작 · 일감 중복 투입을 막는 데 쓴다. 한 아티스트는 셋 중 하나만 한다. 투입할 때 `UPDATE ... SET status = 'PRODUCING' WHERE id = ? AND status = 'IDLE'`처럼 조건부로 바꿔서, 영향받은 행이 0이면 거절한다.
 
 ### ENT-05 artist_skill
 
@@ -150,13 +155,14 @@
 | --- | --- | --- | --- |
 | artist_id | BIGINT | PK, FK | |
 | session_id | BIGINT | PK, FK | 6개 세션 전부에 대해 행이 있다 |
-| proficiency | INT | NOT NULL, CHECK 0~100 | 현재 숙련도 (공개) |
-| cap | INT | NOT NULL, CHECK proficiency ≤ cap | 성장 한계 (**비공개**) |
+| exp | INT | NOT NULL, CHECK ≥ 0 | 누적 경험치 (공개, 화면에 경험치로 표시). 랭크는 `game_config`의 기준으로 계산: 입문 0 · 실무 120 · 숙련 480 · 전문 1,200 (가안) |
+| limit_rank | TINYINT | NOT NULL, 0~3 | 성장 한계 랭크 (**비공개**). 0 입문 ~ 3 전문 |
 
 - 아티스트 1명당 6행이다. 여러 세션이 고르게 높은 아티스트와 한 세션에 특화된 아티스트를 모두 표현할 수 있다.
-- 경매 아티스트는 생성할 때 `cap`을 일반 영입보다 높게 뽑는다. 분포는 `game_config`에서 정한다(⬜).
-- API는 `cap`을 응답에 넣지 않는다. 연습실은 `proficiency = cap`일 때만 "성장 멈춤"을 표시한다.
-- `artist.potential_grade`는 아티스트를 만들 때 `cap`으로 한 번 계산해 저장한다. 응답에서 등급만 보내므로 한계 수치가 새지 않는다. 등급 구간은 `game_config`에서 정한다(⬜).
+- 경험치는 한계 랭크의 끝을 넘지 않는다. 한계 랭크에 닿으면 연습실에 "더 이상 성장하지 않습니다"를 보여 준다.
+- 랭크가 오를 때 서버는 "다음 랭크까지 갈 수 있는지"(`rank < limit_rank`)만 응답에 넣는다. `limit_rank` 값 자체는 보내지 않는다 (D-02).
+- 경매 아티스트는 일반 영입보다 높은 한계 랭크를 뽑는다. 분포 가안은 economy.md (D-33).
+- `artist.potential_grade`는 아티스트를 만들 때 한계 랭크 분포로 한 번 정해 저장한다.
 
 ### ENT-06 recruit_candidate
 
@@ -210,15 +216,17 @@
 | --- | --- | --- | --- |
 | id | BIGINT | PK | |
 | genre_id | BIGINT | FK | |
-| tier | INT | NOT NULL | 이번 범위는 장르당 1곡(tier 1). 상위 곡은 tier를 늘려 추가 |
-| title | VARCHAR(100) | NOT NULL | |
-| required_score | INT | NOT NULL | 해금 기준 평점 (⬜ 값 TBD) |
-| required_revenue | BIGINT | NOT NULL | 해금 기준 매출, 발매 1건 기준 (⬜ 값 TBD) |
+| unlock_order | TINYINT | NOT NULL, 1~3 | 장르 안 해금 순서. 뒤의 곡일수록 해금 기준이 높다 (D-41) |
+| is_flagship | BOOLEAN | NOT NULL | 대표곡 (완성 길이). 나머지 두 곡은 짧은 곡 |
+| title | VARCHAR(150) | NOT NULL | 발매 이름으로도 그대로 쓴다 (D-43) |
+| required_score | INT | NOT NULL | 해금 기준 평점 (가안 66 · 78 · 90) |
+| required_revenue | BIGINT | NOT NULL | 해금 기준 매출, 발매 1건 기준 (가안 650 · 900 · 1,300) |
 | full_mix_key | VARCHAR(100) | NOT NULL | 완성 음원 (전체 세션 믹스) |
-| reward_video_key | VARCHAR(255) | NULL | 해금 보상 씬 영상. 영상이 준비되기 전에는 비어 있을 수 있음 |
+| reward_video_key | VARCHAR(255) | NULL | 해금 보상 영상. 지금은 「불 꺼진 방」만, 나머지는 NULL이고 간단한 픽셀 연출 (D-46) |
 
-- `UNIQUE (genre_id, tier)`
-- 제작 시 해금 대상 곡은 "해당 장르에서 아직 해금하지 않은 가장 낮은 tier"로 정한다(🟡). 모두 해금했으면 최고 tier 곡을 다시 쓴다.
+- `UNIQUE (genre_id, unlock_order)`
+- 제작 대상 곡은 "그 장르에서 아직 해금하지 않은 가장 앞 순서의 곡"이다. 해금은 순서대로만 일어난다. 모두 해금했으면 대표곡을 다시 쓴다.
+- 대표곡: 발라드 「그대 눈에 눈이 와요」, R&B 「불 꺼진 방」.
 
 ### ENT-11 song_stem (마스터)
 
@@ -226,9 +234,11 @@
 | --- | --- | --- | --- |
 | song_id | BIGINT | PK, FK | |
 | session_id | BIGINT | PK, FK | 해당 장르의 4세션만 |
+| sound_level | TINYINT | PK, 1~2 | 1 서툰 연주 (입문 · 실무), 2 능숙한 연주 (숙련 · 전문) (D-42) |
 | audio_key | VARCHAR(100) | NOT NULL | 세션별 OGG 스템 |
 
-- 슬롯 보드는 이 4개를 동시에 반복 재생하고, 빈 슬롯의 스템만 음소거한다.
+- 곡마다 4세션 × 2단계 = 8행. 6곡이면 48행.
+- 슬롯 보드는 담당자 랭크에 맞는 단계의 스템 4개를 동시에 반복 재생하고, 빈 슬롯의 스템만 음소거한다.
 
 ### ENT-12 production
 
@@ -253,7 +263,7 @@
 | production_id | BIGINT | PK, FK | |
 | session_id | BIGINT | PK, FK | 해당 장르의 세션만 허용 |
 | artist_id | BIGINT | FK | |
-| proficiency_snapshot | INT | NOT NULL | 투입 시점의 해당 세션 숙련도. 평점 계산에 사용 |
+| rank_snapshot | TINYINT | NOT NULL, 0~3 | 제작을 시작할 때 담당자 랭크. 평점 보정과 스템 단계에 쓴다 |
 
 - **1발매 1세션:** `UNIQUE (production_id, artist_id)`로 같은 아티스트가 두 슬롯에 들어가는 것을 막는다.
 - 빈 슬롯은 행이 없는 것으로 표현한다. 채운 세션 수 = 행 개수.
@@ -265,18 +275,18 @@
 | id | BIGINT | PK | |
 | production_id | BIGINT | FK, UNIQUE | 제작 1건당 발매 1건 |
 | agency_id | BIGINT | FK | |
-| genre_id | BIGINT | FK | 차트 장르 탭, 트렌드 집계에 사용 |
-| title | VARCHAR(255) | NOT NULL | 발매 곡명. 기본값은 자동 생성(예: "R&B 싱글 #12"), 발매할 때 바꿀 수 있음 (🟡 결정 대기) |
+| genre_id | BIGINT | FK | 연속 발매 감소 계산, (보류 중인) 차트 장르 탭 |
 | cover_key | VARCHAR(100) | NOT NULL | 앨범 커버 에셋 키 (장르별 커버 프리셋 중 하나) |
 | filled_sessions | INT | NOT NULL, 0~4 | |
-| score | INT | NOT NULL | 전문가 평점 = 투입 아티스트의 해당 세션 숙련도 기반 |
-| revenue | BIGINT | NOT NULL | 매출 = 평점 × 기획사 레벨·시설 보정. 이 발매 1건의 값 |
-| trend_bonus_rate | INT | NULL | 트렌드 보너스 (⏸ 보류 중에는 NULL) |
+| score | INT | NOT NULL | 평점 = 채운 파트마다 기본 점수 + 담당자 랭크 보정 (D-12) |
+| revenue | BIGINT | NOT NULL | 매출 = 평점 × 기획사 레벨 배율 × 연속 발매 감소 (D-13). 이 발매 1건의 값 |
 | unlock_passed | BOOLEAN | NOT NULL | 4세션 충족 + 평점 기준 + 매출 기준을 모두 통과했는지 |
 | released_at | TIMESTAMP | NOT NULL | 차트 주간 집계 기준 |
 
 - 해금 판정에 쓴 기준값은 `song`에서 읽고, 판정 결과만 저장한다.
-- 이 테이블이 "유저 발매 로그"다. 차트와 (보류 중인) 트렌드 집계가 모두 여기서 출발한다.
+- 발매 이름은 따로 저장하지 않는다. `production.target_song_id`의 곡 제목을 그대로 쓴다 (D-43).
+- 연속 발매 감소: 최근 일정 시간 안의 같은 기획사 · 같은 장르 발매 수를 `released_at`으로 센다.
+- 이 테이블이 "유저 발매 로그"다. (보류 중인) 차트와 트렌드 집계도 여기서 출발한다.
 
 ### ENT-15 unlocked_song
 
@@ -288,7 +298,7 @@
 | unlocked_at | TIMESTAMP | NOT NULL | |
 
 - **보상 씬 최초 1회:** PK가 (기획사, 곡)이라 같은 곡은 두 번 해금되지 않는다. INSERT가 중복으로 실패하면 결과 카드에 "해금 완료" 배지만 보여준다.
-- 진엔딩 판정: 출시 장르마다 해금한 곡이 1곡 이상이면 `agency.true_ending_at`을 채운다.
+- 진엔딩 판정: 출시 장르의 곡 3개를 모두 해금하면 `agency.true_ending_at`을 채운다 (D-45). 진엔딩 내용은 아직 '커밍순'.
 
 ### ENT-16 training
 
@@ -297,15 +307,16 @@
 | id | BIGINT | PK | |
 | artist_id | BIGINT | FK | |
 | session_id | BIGINT | FK | 훈련할 세션 |
-| before_value | INT | NOT NULL | |
-| after_value | INT | NULL | 완료 처리 때 `min(before + 상승량, cap)`으로 채움. 완료 상태면 반드시 값이 있음 |
+| before_exp | INT | NOT NULL | 시작할 때 경험치 |
+| exp_gain | INT | NOT NULL | 시작할 때 연습실 효율을 곱해 정한 경험치 (가안 +80) |
+| after_exp | INT | NULL | 완료 처리 때 `min(before + exp_gain, 한계 랭크의 끝)`으로 채움 |
 | cost | BIGINT | NOT NULL | |
 | started_at | TIMESTAMP | NOT NULL | |
 | ends_at | TIMESTAMP | NOT NULL | |
 | status | VARCHAR(20) | NOT NULL | `IN_PROGRESS`, `COMPLETED` |
 
-- 아티스트당 진행 중 훈련은 1건(부분 유니크). 기획사 동시 훈련 수는 연습실 레벨의 슬롯 수를 넘지 않게 서버에서 검사한다(기획사는 아티스트 소유자로 찾는다).
-- 완료 처리 시 `artist_skill.proficiency = after_value`로 바꾸고 알림을 만든다.
+- 아티스트당 진행 중 훈련은 1건(부분 유니크). 기획사 동시 훈련 수는 연습실 레벨의 좌석 수를 넘지 않게 서버에서 검사한다(기획사는 아티스트 소유자로 찾는다).
+- 완료 처리 시 `artist_skill.exp = after_exp`로 바꾸고, 랭크가 올랐으면 다음 랭크 가능 여부와 함께 알림을 만든다.
 
 ### ENT-17 auction_round
 
@@ -313,7 +324,8 @@
 | --- | --- | --- | --- |
 | id | BIGINT | PK | |
 | opens_at | TIMESTAMP | UNIQUE | 09:00 / 14:00 / 19:00 / 00:00 (한국 시간) |
-| closes_at | TIMESTAMP | NOT NULL | `opens_at + 10분`. 연장 없음 |
+| closes_at | TIMESTAMP | NOT NULL | `opens_at + 10분 + 30초 × extend_count` |
+| extend_count | TINYINT | NOT NULL, 0~5 | 마감 30초 전 이후 입찰로 연장한 횟수 (D-38, 가안 30초 · 최대 5번) |
 | status | VARCHAR(20) | NOT NULL | `SCHEDULED` → `OPEN` → `SETTLING` → `CLOSED` |
 
 - 회차와 출품 아티스트는 배치가 미리 만든다. 닫힘 화면의 "다음 회차 미리 보기"는 `SCHEDULED` 회차의 출품 목록이다.
@@ -325,7 +337,7 @@
 | id | BIGINT | PK | |
 | round_id | BIGINT | FK | |
 | artist_id | BIGINT | FK, UNIQUE | 출품 아티스트 (`origin = AUCTION`, 소유자 NULL) |
-| start_price | BIGINT | NOT NULL | 스탯 기반 시작가 (공식 ⬜) |
+| start_price | BIGINT | NOT NULL | 시작가 (가안 S 1,500 · A 900 · B 500) |
 | current_price | BIGINT | NOT NULL | 현재 최고가. 입찰이 없으면 시작가 |
 | top_bid_id | BIGINT | FK → bid, NULL | 현재 최고 입찰 |
 | winner_agency_id | BIGINT | FK, NULL | 낙찰 기획사 |
@@ -333,6 +345,7 @@
 | version | INT | NOT NULL | 동시 입찰 충돌 감지 |
 
 - 회차당 3행 (출품 수 3명, ✅ 확정).
+- 입찰이 없으면 `UNSOLD`로 끝나고 아티스트는 `DISCARDED`로 폐기한다 (D-36).
 - `UNIQUE (round_id, winner_agency_id)`: 회차당 1인 1명 낙찰을 DB에서도 보장한다 (NULL은 중복 허용).
 
 ### ENT-19 bid
@@ -343,11 +356,13 @@
 | lot_id | BIGINT | FK | |
 | round_id | BIGINT | FK | 규칙 검사용으로 회차를 함께 저장 |
 | agency_id | BIGINT | FK | |
-| amount | BIGINT | NOT NULL | 입찰가 = 묶인 재화 |
+| amount | BIGINT | NOT NULL | 입찰가 = 묶인 재화 합계 |
+| raised_at | TIMESTAMP | | 같은 출품에 다시 입찰해 금액을 올린 마지막 시각 |
 | status | VARCHAR(20) | NOT NULL | `TOP`(최고가·재화 묶임), `OUTBID`(상회됨·우편 반환), `WON`(낙찰·재화 소진) |
 | outbid_at | TIMESTAMP | | |
 
 - **최고 입찰은 한 번에 1명 (A안):** `status = 'TOP'`인 입찰은 회차·기획사당 1개만 허용한다 (부분 유니크 인덱스). 이 때문에 마감 시 한 기획사가 두 명을 낙찰받는 일이 구조적으로 생기지 않는다.
+- **재입찰은 차액만 (D-35):** 내가 최고가인 출품에 다시 입찰하면 새 행을 만들지 않고 같은 `TOP` 행의 `amount`를 올리며, 차액만 재화에서 더 묶는다.
 - 로트당 `TOP`은 항상 1개 이하다. 새 최고 입찰이 들어오면 기존 `TOP`을 `OUTBID`로 바꾸는 작업을 같은 트랜잭션에서 한다.
 
 ### ENT-20 mail
@@ -400,6 +415,7 @@
 | `BID_HOLD` | 입찰 (재화 묶음) |
 | `MAIL_CLAIM` | 우편 수령 (경매 반환, 운영자 지급 포함) |
 | `ADMIN_REVOKE` | 운영자 회수 (즉시 차감) |
+| `GIG_PAY` | 일감 보수 |
 
 - 낙찰 시에는 이미 `BID_HOLD`로 빠진 재화가 소진되는 것이므로 추가 기록이 없다.
 
@@ -409,16 +425,16 @@
 | --- | --- | --- | --- |
 | id | BIGINT | PK | |
 | agency_id | BIGINT | FK | |
-| type | VARCHAR(30) | NOT NULL | `AUCTION_OPENING_SOON`, `AUCTION_OPEN`, `AUCTION_OUTBID`, `AUCTION_WON`, `AUCTION_LOST`, `PRODUCTION_DONE`, `TRAINING_DONE`, `TREND_CHANGED`(⏸) |
+| type | VARCHAR(30) | NOT NULL | `AUCTION_OPENING_SOON`, `AUCTION_OPEN`, `AUCTION_OUTBID`, `AUCTION_WON`, `AUCTION_LOST`, `PRODUCTION_DONE`, `TRAINING_DONE`, `GIG_DONE`, `RANK_UP`, `TREND_CHANGED`(⏸) |
 | message | VARCHAR(200) | NOT NULL | |
 | link_target | VARCHAR(50) | | 이동할 화면 (예: `SCR-018`) |
 | read_at | TIMESTAMP | | |
 
 - 돌아온 사이 요약(SCR-027)은 `created_at > 마지막 접속`인 알림과, 아직 받지 않은 우편(`mail.claimed_at IS NULL`) 수를 묶어 보여 준다. 우편은 알림 행이 없을 수 있어(어드민 지급) 우편 테이블에서 따로 센다. 개장 예고·개장 알림(`AUCTION_OPENING_SOON`, `AUCTION_OPEN`)은 지난 일이므로 요약에서 뺀다.
-- 앱 밖 푸시는 시연 이후로 미뤘으므로(2026-11-30) 푸시 토큰 테이블은 두지 않는다.
+- 앱 밖 푸시는 다음 범위로 미뤘으므로(2026-11-30) 푸시 토큰 테이블은 두지 않는다.
 - 경매 개장 예고·개장 알림은 회차 기준으로 한 번만 만들고, 기획사별로 행을 만들지 않는 방식도 가능하다(🟡). 3주 범위에서는 단순하게 기획사별 행으로 시작한다.
 
-### ENT-25 chart_entry
+### ENT-25 chart_entry (⏸ 차트 보류, D-05)
 
 | 컬럼 | 타입 | 제약 | 설명 |
 | --- | --- | --- | --- |
@@ -445,14 +461,14 @@
 
 | 테이블 | 컬럼 | 설명 |
 | --- | --- | --- |
-| admin_user | id, login_id (UNIQUE), password_hash, role, last_login_at | 게임 계정과 분리된 운영자 계정 (NFR-003) |
+| admin_user | id, login_id (UNIQUE), password_hash, role, last_login_at | 게임 계정과 분리된 운영자 계정 (NFR-003). role: `VIEWER` 조회 전용, `OPERATOR` 지급 · 회수 · 제재, `ADMIN` 운영자 계정 관리 (D-53) |
 | admin_audit_log | id, admin_id, target_agency_id, action(`GRANT`, `REVOKE`), currency_delta, item_id, item_qty, reason(필수), before_value, after_value | 지급·회수 이력. 지급은 이 행을 원인으로 우편을 만든다 |
 
 ### ENT-29 game_config (🟡)
 
 | 컬럼 | 타입 | 설명 |
 | --- | --- | --- |
-| key | VARCHAR(50) PK | 예: `GAME_DAY_MINUTES`(5), `AUCTION_DURATION_MINUTES`(10), `MAIL_EXPIRE_DAYS`(30), 시설 레벨별 비용·효과 |
+| key | VARCHAR(50) PK | 예: `RANK_EXP`(0, 120, 480, 1200), `AUCTION_DURATION_MINUTES`(10), `AUCTION_EXTEND_SECONDS`(30), `MAIL_EXPIRE_DAYS`(30), 시설 레벨별 비용·효과 |
 | value | VARCHAR(500) | 숫자 또는 JSON |
 
 - 밸런스 수치를 코드에 넣지 않고 여기서 읽는다. 실제 값은 [밸런스 문서](../02-game-design/economy.md)에서 정한다.
@@ -469,23 +485,72 @@
 - `UNIQUE (user_id, login_date)`: 하루에 한 행만 남긴다. 그날 첫 로그인 때 INSERT하고, 이미 있으면 무시한다.
 - 일일 활성 유저(DAU) = 해당 날짜의 행 수. 신규 가입 수는 `user_account.created_at`으로 센다.
 
+### ENT-31 gig (마스터)
+
+| 컬럼 | 타입 | 제약 | 설명 |
+| --- | --- | --- | --- |
+| id | BIGINT | PK | |
+| code | VARCHAR(40) | UNIQUE | |
+| kind | VARCHAR(16) | NOT NULL | `PART_TIME` 알바, `EVENT` 행사 대타, `DELIVERY` 파트 납품 |
+| name | VARCHAR(100) | NOT NULL | 화면 표시 이름 |
+| session_id | BIGINT | FK, NULL | 요구 세션. 알바만 NULL |
+| required_rank | TINYINT | NOT NULL, 0~3 | 그 세션의 최소 랭크. 자격은 그 세션의 랭크로만 판단한다 |
+| minutes | INT | NOT NULL | 걸리는 시간 |
+| pay | BIGINT | NOT NULL | 보수 |
+| exp_gain | INT | NOT NULL | 그 세션에 주는 경험치 |
+| uses_booth | BOOLEAN | NOT NULL | 파트 납품은 녹음 부스를 쓴다 |
+
+- 가안: 알바 10분 · 80, 행사 대타 (실무) 20분 · 260, 파트 납품 (입문) 15분 · 150, 상위 납품 (숙련) 25분 · 480.
+
+### ENT-32 gig_assignment
+
+| 컬럼 | 타입 | 제약 | 설명 |
+| --- | --- | --- | --- |
+| id | BIGINT | PK | |
+| agency_id | BIGINT | FK | |
+| artist_id | BIGINT | FK | 맡은 아티스트 |
+| gig_id | BIGINT | FK | |
+| pay | BIGINT | NOT NULL | 배정할 때의 보수 (나중에 마스터 값이 바뀌어도 그대로) |
+| started_at · ends_at | TIMESTAMP | NOT NULL | |
+| status | VARCHAR(16) | NOT NULL | `IN_PROGRESS` → `DONE` |
+| paid_at | TIMESTAMP | NULL | 보수를 준 시각. 완료 처리에서 한 번만 채운다 |
+| active_artist_id | BIGINT | 생성 컬럼, UNIQUE | 진행 중이면 artist_id, 아니면 NULL. 아티스트당 진행 중 일감 1건 |
+
+- 보수 지급은 `UPDATE ... SET status = 'DONE', paid_at = now() WHERE id = ? AND paid_at IS NULL`로 한 번만 하고, 영향받은 행이 1일 때만 재화를 더한다.
+- 부스를 쓰는 일감은 진행 중인 제작 · 납품 수가 부스 수보다 적을 때만 시작한다 (먼저 시작한 쪽이 쓴다, D-22).
+
+### ENT-33 account_sanction
+
+| 컬럼 | 타입 | 제약 | 설명 |
+| --- | --- | --- | --- |
+| id | BIGINT | PK | |
+| user_id | BIGINT | FK | 제재 대상 계정 |
+| admin_id | BIGINT | FK | 처리한 운영자 (`OPERATOR` 이상) |
+| kind | VARCHAR(16) | NOT NULL | `WARNING` 경고, `SUSPEND` 기간 정지, `BAN` 영구 정지, `LIFT` 해제 |
+| reason | VARCHAR(500) | NOT NULL | 사유 (빈 값 불가) |
+| starts_at | TIMESTAMP | NOT NULL | |
+| ends_at | TIMESTAMP | NULL | 기간 정지만 값이 있다 |
+
+- 제재를 기록하면서 `user_account.status`를 함께 바꾼다 (`SUSPEND` → `SUSPENDED`, `BAN` → `BANNED`, `LIFT` → `ACTIVE`). 기간 정지가 끝나면 로그인할 때 `ACTIVE`로 되돌린다.
+- 탈퇴 기능은 없다 (D-52).
+
 ## 5. 핵심 처리별 데이터 변화
 
 ### 5.1 제작 → 발매 → 해금
 
-1. **제작 시작:** `agency.currency` 차감(조건부 UPDATE) → `production` INSERT (동시 제작 1건 인덱스가 중복을 막음) → `production_slot` INSERT → 투입 아티스트 `status = 'PRODUCING'` → `currency_ledger(PRODUCTION_COST)`.
-2. **발매하기:** `ends_at ≤ 현재 시각` 확인 → 평점·매출 계산 → `release` INSERT → `agency.currency` 증가 + `currency_ledger(RELEASE_REVENUE)` → `production.status = 'RELEASED'` → 아티스트 `status = 'IDLE'`.
-3. **해금 판정:** 4세션 충족, 평점 ≥ 기준, 매출 ≥ 기준이면 `unlocked_song` INSERT 시도. 성공하면 보상 씬을 재생하고, 중복으로 실패하면 "해금 완료" 배지만 표시한다.
-4. **진엔딩:** 출시 장르를 모두 해금했고 `true_ending_at`이 비어 있으면 채운다.
+1. **제작 시작:** 녹음 부스가 비었는지 확인 → `agency.currency` 차감(조건부 UPDATE) → `production` INSERT (동시 제작 1건 인덱스가 중복을 막음) → `production_slot` INSERT (담당자 랭크를 `rank_snapshot`에) → 투입 아티스트 `status = 'PRODUCING'` → `currency_ledger(PRODUCTION_COST)`.
+2. **발매하기:** `ends_at ≤ 현재 시각` 확인 → 평점 · 매출 계산 (최근 같은 장르 발매 수로 감소 적용) → `release` INSERT → `agency.currency` 증가 + `currency_ledger(RELEASE_REVENUE)` → 참여자 `artist_skill.exp` 증가, `agency.exp` 증가 → `production.status = 'RELEASED'` → 아티스트 `status = 'IDLE'` (대기실로 복귀).
+3. **해금 판정:** 대상은 그 장르에서 아직 해금하지 않은 가장 앞 순서의 곡. 4세션 충족, 평점 ≥ 기준, 매출 ≥ 기준이면 `unlocked_song` INSERT 시도. 성공하면 보상 씬을 재생하고, 중복으로 실패하면 "해금 완료" 배지만 표시한다.
+4. **진엔딩:** 출시 장르의 곡을 모두 해금했고 `true_ending_at`이 비어 있으면 채운다.
 
 ### 5.2 경매 입찰 (A안)
 
 한 트랜잭션에서 처리한다.
 
-1. 회차가 `OPEN`이고 `현재 시각 < closes_at`인지 확인한다.
+1. 회차가 `OPEN`이고 `현재 시각 < closes_at`인지 확인한다. 마감 30초 전 이후 입찰이고 `extend_count < 5`이면 `closes_at`을 30초 늘리고 `extend_count`를 1 올린다 (D-38).
 2. 대상 `auction_lot`을 잠그고 읽는다 (`SELECT ... FOR UPDATE`, 또는 `version`으로 낙관적 잠금).
 3. 입찰가 > `current_price`인지 확인한다. 아니면 "현재가가 변경되었습니다"로 거절한다.
-4. 내 기획사의 같은 회차 `TOP` 입찰이 다른 로트에 있으면 거절한다. 같은 로트에서 금액을 올리는 경우는 기존 입찰을 `OUTBID`로 바꾸고 그 금액을 즉시 돌려준다(🟡 같은 로트 재입찰은 우편 대신 차액만 묶는 방식도 가능).
+4. 내 기획사의 같은 회차 `TOP` 입찰이 다른 로트에 있으면 거절한다. 같은 로트에서 금액을 올리는 경우는 기존 `TOP` 행의 `amount`를 올리고 **차액만** 재화에서 묶는다 (D-35). 이때는 5 · 6단계를 건너뛰고 7단계에서 행을 갱신한다.
 5. `agency.currency`를 입찰가만큼 조건부 차감한다 (`WHERE currency >= ?`). 실패하면 재화 부족으로 거절한다.
 6. 기존 최고 입찰이 있으면 `bid.status = 'OUTBID'` → `mail(AUCTION_REFUND)` INSERT (`source = BID, 기존 bid id`) → `notification(AUCTION_OUTBID)`.
 7. 새 `bid(TOP)` INSERT → `auction_lot.current_price`, `top_bid_id`, `version` 갱신 → `currency_ledger(BID_HOLD)`.
@@ -495,12 +560,17 @@
 `closes_at`이 지난 회차를 배치가 처리한다. 회차 `status`를 `SETTLING`으로 바꾼 뒤 로트별로 진행한다.
 
 1. `top_bid_id`가 있으면 `bid.status = 'WON'`, `auction_lot.status = 'SOLD'`, `winner_agency_id` 기록, `artist.owner_agency_id` 지정 → `notification(AUCTION_WON)`.
-2. 입찰이 없으면 `auction_lot.status = 'UNSOLD'` (출품 아티스트 재사용 여부 ⬜ TBD).
+2. 입찰이 없으면 `auction_lot.status = 'UNSOLD'`, 출품 아티스트 `status = 'DISCARDED'` (D-36).
 3. 모든 로트가 끝나면 회차 `status = 'CLOSED'`. 배치가 중간에 실패해도 상태값 기준으로 다시 실행할 수 있다 (NFR-004).
 
 ### 5.4 우편 수령
 
 `mail.claimed_at`을 조건부로 채우고, 성공했을 때만 `agency.currency` 증가 + `currency_ledger(MAIL_CLAIM)`. 아이템이면 `item_inventory` 증가.
+
+### 5.5 일감 (FR-016)
+
+1. **맡기기:** 아티스트 `status`를 `IDLE` → `ON_GIG`로 조건부 갱신 (실패하면 거절) → 그 세션 랭크가 `required_rank` 이상인지, 부스를 쓰면 부스가 비었는지 확인 → `gig_assignment` INSERT (진행 중 1건 유니크).
+2. **끝나면:** `ends_at ≤ 현재 시각`인 배정을 `DONE` + `paid_at` 조건부 갱신 → 성공했을 때만 `agency.currency` 증가 + `currency_ledger(GIG_PAY)`, 그 세션 `artist_skill.exp` 증가, `agency.exp` +10 → 아티스트 `status = 'IDLE'` → `notification(GIG_DONE)`.
 
 ## 6. 제약·인덱스 요약
 
@@ -517,25 +587,30 @@
 | 반환 우편 중복 방지 | `mail(source_type, source_id)` UNIQUE | FR-012 |
 | 재화 음수 방지 | `agency.currency` CHECK ≥ 0 + 조건부 UPDATE | FR-007 |
 | 아티스트 진행 중 훈련 1건 | `training(artist_id)` 부분 유니크, `status = 'IN_PROGRESS'` | FR-004 |
+| 아티스트 진행 중 일감 1건 | `gig_assignment(active_artist_id)` UNIQUE (생성 컬럼) | FR-016 |
+| 일감 보수 1회 | `gig_assignment.paid_at` 조건부 갱신 | FR-016 |
+| 장르 안 곡 순서 | `song(genre_id, unlock_order)` UNIQUE | D-41 |
+| 마감 연장 최대 5번 | `auction_round.extend_count` CHECK 0~5, 마감 시각 = 10분 + 30초 × 횟수 | D-38 |
+| 제재 기록 사유 필수 | `account_sanction.reason` CHECK, 기간 정지만 `ends_at` | D-53 |
 
-- 부분 유니크 인덱스는 PostgreSQL에서 바로 쓸 수 있다. MySQL을 쓰면 "조건을 만족할 때만 값이 들어가는 생성 컬럼 + 일반 유니크 인덱스"로 같은 효과를 낸다(🟡).
+- MySQL 8.4에는 부분 유니크 인덱스가 없어서 "조건을 만족할 때만 값이 들어가는 생성 컬럼 + 일반 유니크 인덱스"로 같은 효과를 낸다 (training · production · bid · gig_assignment).
 
 ## 7. 미결정 사항
 
+12/11에 DB 제품 (MySQL 8.4, D-72), 재입찰 반환 (차액만, D-35), 유찰 (폐기, D-36), 발매 곡명 (원곡 제목, D-43)이 정해졌다. 남은 것은 요구사항정의서 4장과 같다.
+
 | 항목 | 상태 |
 | --- | --- |
-| DB 제품 (PostgreSQL / MySQL) | 🟡 schema.sql은 MySQL 8.4 기준으로 작성. 최종 확정은 아키텍처 문서 |
-| 같은 로트에서 금액을 올릴 때 반환 방식 (우편 반환 / 차액만 추가로 묶기) | 🟡 우편 반환으로 가정 |
-| 유찰된 경매 아티스트 처리 (다음 회차 재출품 / 폐기) | ⬜ TBD |
-| 일반 영입 후보 갱신 주기 | ⬜ TBD |
-| 성장 한계 분포, 평점·매출 공식, 해금 기준값 | ⬜ 밸런스 문서 |
-| 차트 "전체" 탭의 genre_id 표현 방식 | 🟡 예약값 0으로 가정 |
-| 아이템 종류 | ⬜ TBD |
-| 발매 곡명 기본값 (자동 생성 + 발매 시 변경 가능) | 🟡 결정 대기 |
+| 랭크 기준 · 훈련 · 일감 · 시설 · 해금 기준값 | 🟡 가안 (docs/02-game-design/economy.md) |
+| 일반 영입 후보 갱신 주기, 성장 한계 분포 | 🟡 가안 |
+| 아이템 종류 (D-44) | ⬜ |
+| 차트 "전체" 탭의 genre_id 표현 방식 | ⏸ 차트 보류 |
 
 <a id="usage"></a>
 
 ## 8. 사용처: 어느 화면에서 어떻게 쓰이나
+
+> 이 장의 화면 묶음은 12/11 이전 화면 구조 (허브 + 방 6개) 기준이다. 공간이 2층 4실 (D-01)로 바뀌어 화면정의서를 다시 쓸 때 함께 고친다 (D-75). 컬럼 설명은 12/11 결정을 반영했다.
 
 **표기** · 화면 ID는 [화면정의서](../../화면정의서.md), FR은 [기능 요구사항](../../요구사항정의서.md#fr), FLOW는 [사용자 흐름](../../사용자워크플로우.md)과 같다 · ● 쓰기(만들거나 바꿈) · ○ 읽기(보여 주거나 계산에 씀) · 🔸 지금은 쓰는 곳이 없는 예비 컬럼 · ⏸ 보류 기능용
 
@@ -583,7 +658,10 @@
 | item | | | | | | | ○ | | ○ | |
 | item_inventory | | | | | | | ● | | ● | |
 | notification | ○ | | | | | ● | ● | | | ● |
-| chart_entry | | | | | | | | ○ | | ● |
+| chart_entry | | | | | | | | ○ ⏸ | | ● ⏸ |
+| gig | | | ○ | ○ | | | | | ● | |
+| gig_assignment | ○ | | ● | ● | | | ● | | ○ | ● |
+| account_sanction | ○ | | | | | | | | ● | ● |
 | admin_user | | | | | | | | | ● | |
 | admin_audit_log | | | | | | | | | ● | |
 | game_config | ○ | ○ | ○ | ○ | | ○ | ○ | | | ○ |
@@ -637,7 +715,7 @@ flowchart LR
     G["배치: 영입 후보 생성"] --> RC[("recruit_candidate<br/>artist · artist_skill")]
     A["SCR-004 일반 영입<br/>[영입]"] --> A1[("recruit_candidate = RECRUITED<br/>artist.owner_agency_id")]
     B["SCR-008 훈련<br/>[훈련]"] --> B1[("training · artist.status = TRAINING")]
-    TD["배치: 훈련 시간 끝"] --> B2[("artist_skill.proficiency<br/>training = COMPLETED<br/>notification TRAINING_DONE")]
+    TD["배치: 훈련 시간 끝"] --> B2[("artist_skill.exp<br/>training = COMPLETED<br/>notification TRAINING_DONE")]
     C["SCR-003 시설<br/>[업그레이드]"] --> C1[("facility.level")]
     A --> L[("agency.currency −<br/>currency_ledger")]
     B --> L
@@ -701,7 +779,7 @@ flowchart LR
 | exp | 경험치 | HUD 경험치 바, SCR-012 "경험치 +N" |
 | currency | **사용 가능** 재화 (경매에 묶인 금액 제외) | HUD, 모든 비용 차감·수익 반영. 0 미만 불가 |
 | current_bgm_song_id | 현재 BGM 곡 (비면 기본 테마) | HUD 미니 BGM, SCR-013 · SCR-014 "BGM으로 설정" |
-| game_started_at | 게임 시작 시각 | HUD 게임 날짜 = (지금 − 이 값) ÷ 하루 길이 |
+| game_started_at | 게임 시작 시각 | 통계. 게임 날짜는 없다 (D-20) |
 | tutorial_done_at | 튜토리얼 완료 시각 | 비어 있으면 SCR-020 튜토리얼 시작 |
 | true_ending_at | 진엔딩 달성 시각 | SCR-015 1회 재생 판단, 허브 "진엔딩 달성" 배지, SCR-014 다시 보기 |
 | best_chart_rank | 역대 최고 순위 (전체 차트) | 전광판 방 "내 최고 순위", 진엔딩 기록. 차트 배치가 갱신 |
@@ -757,8 +835,8 @@ flowchart LR
 | 컬럼 | 뜻 | 쓰이는 곳 |
 | --- | --- | --- |
 | artist_id · session_id | 어느 아티스트의 어느 세션 | |
-| proficiency | 현재 숙련도 0 ~ 100 (공개) | 카드 상위 2세션(SCR-004 · 005), 상세(SCR-007), 트레이 정렬·예상 평점(SCR-010), 훈련 결과 |
-| cap | 성장 한계 (**비공개**) | 훈련 상한, "성장 멈춤" 표시(SCR-008), 잠재력 등급 계산. API 응답에 넣지 않음 |
+| exp | 누적 경험치 (공개, 경험치로 표시) | 랭크 계산, 카드 상위 2세션(SCR-004 · 005), 상세(SCR-007), 트레이 정렬 · 예상 평점(SCR-010), 일감 자격, 훈련 결과 |
+| limit_rank | 성장 한계 랭크 (**비공개**) | 경험치 상한, "성장 멈춤" 표시(SCR-008), 랭크가 오를 때 다음 랭크 가능 여부. 값은 응답에 넣지 않음 |
 
 ##### recruit_candidate · 영입 후보 (FR-003)
 
@@ -778,8 +856,8 @@ flowchart LR
 | --- | --- | --- |
 | id | 훈련 번호 | |
 | artist_id · session_id | 누가 어느 세션을 훈련 | SCR-008, 연습실 방(SCR-023) 아티스트 자리 |
-| before_value | 시작 때 숙련도 | 완료 토스트 "보컬 62 → 67" |
-| after_value | 끝난 뒤 숙련도 (한계 이하) | 완료 처리 때 채움, SCR-027 훈련 결과 |
+| before_exp · exp_gain | 시작 때 경험치 · 오를 경험치 | 완료 토스트 "보컬 경험치 +80" |
+| after_exp | 끝난 뒤 경험치 (한계 랭크 이하) | 완료 처리 때 채움, 랭크가 오르면 승급 알림, SCR-027 훈련 결과 |
 | cost | 훈련 비용 | 시작 때 차감 |
 | started_at · ends_at | 시작 · 종료 시각 | HUD 작업 타이머, 진행 막대 |
 | status | IN_PROGRESS / COMPLETED | 아티스트당 진행 중 훈련 1건 (계산 컬럼 + UNIQUE) |
@@ -831,8 +909,8 @@ flowchart LR
 | --- | --- | --- |
 | id | 곡 번호 | 제작 대상 · 해금 기록 · BGM이 가리킴 |
 | genre_id | 장르 | 장르별 해금 곡 |
-| tier | 곡 단계 (이번 범위는 1) | 상위 곡을 추가할 때 늘림. (장르, 단계) 중복 불가 |
-| title | 곡 제목 | SCR-013, SCR-014, HUD 미니 BGM |
+| unlock_order · is_flagship | 장르 안 해금 순서 1~3 · 대표곡 여부 | 제작 대상 곡, 해금 순서, 대표곡은 완성 길이. (장르, 순서) 중복 불가 |
+| title | 곡 제목 (발매 이름으로도 씀) | SCR-012, SCR-013, SCR-014, HUD 미니 BGM |
 | required_score · required_revenue | 해금 기준 평점 · 매출 | SCR-009 "해금 조건", SCR-012 기준선 비교, 해금 판정 |
 | full_mix_key | 완성 음원 파일 | SCR-013 · SCR-014 재생, BGM (에셋 D09 · D10) |
 | reward_video_key | 해금 보상 영상 파일 | SCR-013 영상 (에셋 E01 · E02) |
@@ -874,7 +952,7 @@ flowchart LR
 | --- | --- | --- |
 | production_id · session_id | 어느 제작의 어느 슬롯 | 빈 슬롯은 행이 없음 → 행 수 = 채운 세션 수 |
 | artist_id | 투입 아티스트 | 한 제작에 같은 아티스트 두 번 불가 |
-| proficiency_snapshot | 투입할 때 숙련도 | 평점 계산, SCR-010 예상 평점 |
+| rank_snapshot | 투입할 때 담당자 랭크 | 평점 보정, 스템 단계, SCR-010 예상 평점 |
 
 ##### release · 발매 (FR-006, FR-013)
 
@@ -885,12 +963,10 @@ flowchart LR
 | id | 발매 번호 | 해금 기록 · 차트가 가리킴 |
 | production_id | 어느 제작의 발매인지 | 제작 1건당 발매 1건 |
 | agency_id · genre_id | 누가 · 어느 장르 | 차트 장르 탭, SCR-101 발매 이력, SCR-103 장르별 발매 수 |
-| title | 곡명 (기본 자동 생성) | SCR-012, SCR-016 차트 |
 | cover_key | 앨범 커버 에셋 | SCR-012, SCR-016 (에셋 C04) |
 | filled_sessions | 채운 세션 수 0 ~ 4 | SCR-012 "세션 충족", 해금 조건 |
 | score | 전문가 평점 | SCR-012, 차트 인기도 50% |
-| revenue | 이 발매 1건의 매출 | SCR-012, 해금 조건, 차트 인기도 50%, 수익 반영 |
-| trend_bonus_rate | 트렌드 보너스 | ⏸ 트렌드 보류 중에는 비어 있음 |
+| revenue | 이 발매 1건의 매출 (연속 발매 감소 적용) | SCR-012, 해금 조건, 수익 반영, (보류 중인) 차트 인기도 50% |
 | unlock_passed | 해금 조건 통과 여부 | SCR-012 "해금 조건 달성" 도장, SCR-103 해금 달성률 |
 | released_at | 발매 시각 | 차트 주간 집계 기준, SCR-103 오늘 발매 수 |
 
@@ -1092,7 +1168,7 @@ ERD는 지금 구조로 진행하고, 아래는 구현하면서 정한다.
 -- 기준 문서: docs/05-data/erd.md (테이블·컬럼 설명, 처리 흐름, 사용처). 대표 산출물: 저장소 맨 앞의 ERD.mwb (MySQL Workbench 모델)
 -- 그림: docs/05-data/erd/ (ERD-workbench.png = Workbench 화면, ERD.png · ERD.svg = 굵은 선 전체 ERD, 도메인별 그림)
 -- 다시 만들기: tools/erd 에서 npm run build (그림), npm run mwb (ERD.mwb, Workbench 8.0 필요)
--- 테이블 29개. 보류 중인 trend_daily(ENT-26)는 만들지 않는다.
+-- 테이블 32개. 보류 중인 trend_daily(ENT-26)는 만들지 않는다. 요구사항정의서 12/11 결정 (D-xx)을 반영했다.
 -- 모든 테이블에 created_at이 있다. 시각은 서버 기준(한국 시간)으로 저장한다.
 -- Workbench에서는 ERD.mwb를 연다. Workbench 8.0의 Reverse Engineer MySQL Create Script는 생성 컬럼(GENERATED)이 있는
 -- training · production · bid를 읽지 못하므로, ERD.mwb는 tools/erd/workbench_build.py가 생성 컬럼을 따로 넣어 만든다.
@@ -1139,27 +1215,31 @@ CREATE TABLE `genre_session` (
 CREATE TABLE `song` (
     `id` BIGINT NOT NULL AUTO_INCREMENT,
     `genre_id` BIGINT NOT NULL,
-    `tier` INT NOT NULL,
+    `unlock_order` TINYINT NOT NULL COMMENT '장르 안 해금 순서 1~3. 뒤의 곡일수록 기준이 높다 (D-41)',
+    `is_flagship` BOOLEAN NOT NULL DEFAULT FALSE COMMENT '대표곡은 완성 길이, 나머지는 짧은 곡',
     `title` VARCHAR(150) NOT NULL,
     `required_score` INT NOT NULL,
     `required_revenue` BIGINT NOT NULL,
     `full_mix_key` VARCHAR(255) NOT NULL,
-    `reward_video_key` VARCHAR(255) DEFAULT NULL,
+    `reward_video_key` VARCHAR(255) DEFAULT NULL COMMENT '보상 영상. 지금은 「불 꺼진 방」만, 나머지는 간단한 픽셀 연출 (D-46)',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_song_genre_order` (`genre_id`, `unlock_order`),
     CONSTRAINT `fk_song_genre` FOREIGN KEY (`genre_id`) REFERENCES `genre` (`id`),
-    CONSTRAINT `ck_song_tier` CHECK (`tier` >= 1),
+    CONSTRAINT `ck_song_order` CHECK (`unlock_order` BETWEEN 1 AND 3),
     CONSTRAINT `ck_song_unlock_thresholds` CHECK (`required_score` >= 0 AND `required_revenue` >= 0)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `song_stem` (
     `song_id` BIGINT NOT NULL,
     `session_id` BIGINT NOT NULL,
+    `sound_level` TINYINT NOT NULL COMMENT '1 서툰 연주 (입문 · 실무), 2 능숙한 연주 (숙련 · 전문) (D-42)',
     `audio_key` VARCHAR(255) NOT NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (`song_id`, `session_id`),
+    PRIMARY KEY (`song_id`, `session_id`, `sound_level`),
     CONSTRAINT `fk_song_stem_song` FOREIGN KEY (`song_id`) REFERENCES `song` (`id`),
-    CONSTRAINT `fk_song_stem_session` FOREIGN KEY (`session_id`) REFERENCES `session` (`id`)
+    CONSTRAINT `fk_song_stem_session` FOREIGN KEY (`session_id`) REFERENCES `session` (`id`),
+    CONSTRAINT `ck_song_stem_level` CHECK (`sound_level` IN (1, 2))
 ) ENGINE=InnoDB;
 
 -- 계정 및 기획사
@@ -1174,7 +1254,7 @@ CREATE TABLE `user_account` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_user_account_provider_uid` (`provider`, `provider_uid`),
     CONSTRAINT `ck_account_provider` CHECK (`provider` IN ('GOOGLE', 'GUEST')),
-    CONSTRAINT `ck_account_status` CHECK (`status` IN ('ACTIVE', 'SUSPENDED'))
+    CONSTRAINT `ck_account_status` CHECK (`status` IN ('ACTIVE', 'SUSPENDED', 'BANNED'))
 ) ENGINE=InnoDB;
 
 CREATE TABLE `agency` (
@@ -1190,6 +1270,8 @@ CREATE TABLE `agency` (
     `true_ending_at` TIMESTAMP NULL DEFAULT NULL,
     `best_chart_rank` INT DEFAULT NULL,
     `version` INT NOT NULL DEFAULT 0,
+    `sfx_volume` TINYINT NOT NULL DEFAULT 80 COMMENT '설정: 효과음 볼륨 0~100 (FR-020)',
+    `bgm_volume` TINYINT NOT NULL DEFAULT 80 COMMENT '설정: BGM 볼륨 0~100',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_agency_user` (`user_id`),
@@ -1197,13 +1279,14 @@ CREATE TABLE `agency` (
     CONSTRAINT `fk_agency_user` FOREIGN KEY (`user_id`) REFERENCES `user_account` (`id`),
     CONSTRAINT `fk_agency_bgm` FOREIGN KEY (`current_bgm_song_id`) REFERENCES `song` (`id`),
     CONSTRAINT `ck_agency_name_length` CHECK (CHAR_LENGTH(`name`) BETWEEN 2 AND 12),
-    CONSTRAINT `ck_agency_currency` CHECK (`currency` >= 0)
+    CONSTRAINT `ck_agency_currency` CHECK (`currency` >= 0),
+    CONSTRAINT `ck_agency_volume` CHECK (`sfx_volume` BETWEEN 0 AND 100 AND `bgm_volume` BETWEEN 0 AND 100)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `facility` (
     `id` BIGINT NOT NULL AUTO_INCREMENT,
     `agency_id` BIGINT NOT NULL,
-    `type` VARCHAR(16) NOT NULL,
+    `type` VARCHAR(16) NOT NULL COMMENT 'OFFICE 기획실 (정원), STUDIO 녹음실 (제작 시간 · 부스), PRACTICE 연습실 (훈련 효율 · 좌석)',
     `level` INT NOT NULL DEFAULT 1,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
@@ -1226,19 +1309,20 @@ CREATE TABLE `artist` (
     CONSTRAINT `fk_artist_owner` FOREIGN KEY (`owner_agency_id`) REFERENCES `agency` (`id`),
     CONSTRAINT `ck_artist_origin` CHECK (`origin` IN ('RECRUIT', 'AUCTION')),
     CONSTRAINT `ck_artist_grade` CHECK (`potential_grade` IN ('S', 'A', 'B', 'C')),
-    CONSTRAINT `ck_artist_status` CHECK (`status` IN ('IDLE', 'TRAINING', 'PRODUCING'))
+    CONSTRAINT `ck_artist_status` CHECK (`status` IN ('IDLE', 'TRAINING', 'PRODUCING', 'ON_GIG', 'DISCARDED'))
 ) ENGINE=InnoDB;
 
 CREATE TABLE `artist_skill` (
     `artist_id` BIGINT NOT NULL,
     `session_id` BIGINT NOT NULL,
-    `proficiency` INT NOT NULL,
-    `cap` INT NOT NULL COMMENT '세션별 성장 한계',
+    `exp` INT NOT NULL DEFAULT 0 COMMENT '누적 경험치. 랭크 (입문 · 실무 · 숙련 · 전문)는 game_config의 기준으로 계산 (D-02)',
+    `limit_rank` TINYINT NOT NULL COMMENT '성장 한계 랭크 0 입문 ~ 3 전문. 비공개, 랭크가 오를 때 다음 랭크 가능 여부만 공개',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`artist_id`, `session_id`),
     CONSTRAINT `fk_artist_skill_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
     CONSTRAINT `fk_artist_skill_session` FOREIGN KEY (`session_id`) REFERENCES `session` (`id`),
-    CONSTRAINT `ck_artist_skill_proficiency` CHECK (`proficiency` BETWEEN 0 AND `cap` AND `cap` <= 100)
+    CONSTRAINT `ck_artist_skill_exp` CHECK (`exp` >= 0),
+    CONSTRAINT `ck_artist_skill_limit` CHECK (`limit_rank` BETWEEN 0 AND 3)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `recruit_candidate` (
@@ -1262,8 +1346,9 @@ CREATE TABLE `training` (
     `id` BIGINT NOT NULL AUTO_INCREMENT,
     `artist_id` BIGINT NOT NULL,
     `session_id` BIGINT NOT NULL,
-    `before_value` INT NOT NULL,
-    `after_value` INT DEFAULT NULL COMMENT '훈련 완료 처리 시 해당 숙련도의 cap 이내로 기록',
+    `before_exp` INT NOT NULL,
+    `exp_gain` INT NOT NULL COMMENT '시작할 때 연습실 효율을 곱해 정한 경험치',
+    `after_exp` INT DEFAULT NULL COMMENT '완료 처리 때 기록. 한계 랭크의 끝을 넘지 않는다',
     `cost` BIGINT NOT NULL,
     `started_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `ends_at` TIMESTAMP NOT NULL,
@@ -1276,10 +1361,55 @@ CREATE TABLE `training` (
     CONSTRAINT `fk_training_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
     CONSTRAINT `fk_training_session` FOREIGN KEY (`session_id`) REFERENCES `session` (`id`),
     CONSTRAINT `ck_training_status` CHECK (`status` IN ('IN_PROGRESS', 'COMPLETED')),
-    CONSTRAINT `ck_training_values` CHECK (`before_value` >= 0 AND (`after_value` IS NULL OR `after_value` >= `before_value`)),
-    CONSTRAINT `ck_training_result` CHECK (`status` <> 'COMPLETED' OR `after_value` IS NOT NULL),
+    CONSTRAINT `ck_training_values` CHECK (`before_exp` >= 0 AND `exp_gain` > 0 AND (`after_exp` IS NULL OR `after_exp` >= `before_exp`)),
+    CONSTRAINT `ck_training_result` CHECK (`status` <> 'COMPLETED' OR `after_exp` IS NOT NULL),
     CONSTRAINT `ck_training_cost` CHECK (`cost` >= 0),
     CONSTRAINT `ck_training_time` CHECK (`ends_at` >= `started_at`)
+) ENGINE=InnoDB;
+
+-- 일감 (FR-016)
+CREATE TABLE `gig` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `code` VARCHAR(40) NOT NULL,
+    `kind` VARCHAR(16) NOT NULL COMMENT 'PART_TIME 알바, EVENT 행사 대타, DELIVERY 파트 납품',
+    `name` VARCHAR(100) NOT NULL,
+    `session_id` BIGINT DEFAULT NULL COMMENT '요구 세션. 알바는 NULL',
+    `required_rank` TINYINT NOT NULL DEFAULT 0 COMMENT '그 세션의 최소 랭크 0~3',
+    `minutes` INT NOT NULL,
+    `pay` BIGINT NOT NULL,
+    `exp_gain` INT NOT NULL DEFAULT 0 COMMENT '그 세션에 주는 경험치',
+    `uses_booth` BOOLEAN NOT NULL DEFAULT FALSE COMMENT '파트 납품은 녹음 부스를 쓴다',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_gig_code` (`code`),
+    CONSTRAINT `fk_gig_session` FOREIGN KEY (`session_id`) REFERENCES `session` (`id`),
+    CONSTRAINT `ck_gig_kind` CHECK (`kind` IN ('PART_TIME', 'EVENT', 'DELIVERY')),
+    CONSTRAINT `ck_gig_session` CHECK ((`kind` = 'PART_TIME' AND `session_id` IS NULL) OR (`kind` <> 'PART_TIME' AND `session_id` IS NOT NULL)),
+    CONSTRAINT `ck_gig_values` CHECK (`required_rank` BETWEEN 0 AND 3 AND `minutes` > 0 AND `pay` >= 0 AND `exp_gain` >= 0)
+) ENGINE=InnoDB;
+
+CREATE TABLE `gig_assignment` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `agency_id` BIGINT NOT NULL,
+    `artist_id` BIGINT NOT NULL,
+    `gig_id` BIGINT NOT NULL,
+    `pay` BIGINT NOT NULL COMMENT '배정할 때의 보수',
+    `started_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ends_at` TIMESTAMP NOT NULL,
+    `status` VARCHAR(16) NOT NULL DEFAULT 'IN_PROGRESS',
+    `paid_at` TIMESTAMP NULL DEFAULT NULL COMMENT '보수를 준 시각. 한 번만',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `active_artist_id` BIGINT GENERATED ALWAYS AS
+        (CASE WHEN `status` = 'IN_PROGRESS' THEN `artist_id` ELSE NULL END) STORED,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_gig_assignment_active_artist` (`active_artist_id`),
+    KEY `idx_gig_assignment_agency` (`agency_id`, `status`),
+    CONSTRAINT `fk_gig_assignment_agency` FOREIGN KEY (`agency_id`) REFERENCES `agency` (`id`),
+    CONSTRAINT `fk_gig_assignment_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
+    CONSTRAINT `fk_gig_assignment_gig` FOREIGN KEY (`gig_id`) REFERENCES `gig` (`id`),
+    CONSTRAINT `ck_gig_assignment_status` CHECK (`status` IN ('IN_PROGRESS', 'DONE')),
+    CONSTRAINT `ck_gig_assignment_time` CHECK (`ends_at` > `started_at`),
+    CONSTRAINT `ck_gig_assignment_paid` CHECK (`status` = 'DONE' OR `paid_at` IS NULL)
 ) ENGINE=InnoDB;
 
 -- 제작 · 발매 · 해금
@@ -1310,14 +1440,14 @@ CREATE TABLE `production_slot` (
     `production_id` BIGINT NOT NULL,
     `session_id` BIGINT NOT NULL,
     `artist_id` BIGINT NOT NULL,
-    `proficiency_snapshot` INT NOT NULL,
+    `rank_snapshot` TINYINT NOT NULL COMMENT '제작 시작 때 담당자 랭크 0~3. 평점 보정과 스템 단계에 쓴다',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`production_id`, `session_id`),
     UNIQUE KEY `uq_production_slot_artist` (`production_id`, `artist_id`),
     CONSTRAINT `fk_production_slot_production` FOREIGN KEY (`production_id`) REFERENCES `production` (`id`),
     CONSTRAINT `fk_production_slot_session` FOREIGN KEY (`session_id`) REFERENCES `session` (`id`),
     CONSTRAINT `fk_production_slot_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
-    CONSTRAINT `ck_production_slot_proficiency` CHECK (`proficiency_snapshot` >= 0)
+    CONSTRAINT `ck_production_slot_rank` CHECK (`rank_snapshot` BETWEEN 0 AND 3)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `release` (
@@ -1325,12 +1455,10 @@ CREATE TABLE `release` (
     `production_id` BIGINT NOT NULL,
     `agency_id` BIGINT NOT NULL,
     `genre_id` BIGINT NOT NULL,
-    `title` VARCHAR(255) NOT NULL COMMENT '제목 생략 시 발매 처리에서 자동 생성',
     `cover_key` VARCHAR(255) NOT NULL COMMENT '장르별 커버 프리셋 중 하나',
     `filled_sessions` INT NOT NULL,
     `score` INT NOT NULL,
-    `revenue` BIGINT NOT NULL,
-    `trend_bonus_rate` INT NULL,
+    `revenue` BIGINT NOT NULL COMMENT '최근 같은 장르 발매에 따른 감소 (D-13) 적용 뒤 값',
     `unlock_passed` BOOLEAN NOT NULL,
     `released_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -1368,11 +1496,13 @@ CREATE TABLE `auction_round` (
     `opens_at` TIMESTAMP NOT NULL,
     `closes_at` TIMESTAMP NOT NULL,
     `status` VARCHAR(16) NOT NULL DEFAULT 'SCHEDULED',
+    `extend_count` TINYINT NOT NULL DEFAULT 0 COMMENT '마감 직전 입찰로 연장한 횟수 (D-38)',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_auction_round_opens` (`opens_at`),
     CONSTRAINT `ck_auction_round_status` CHECK (`status` IN ('SCHEDULED', 'OPEN', 'SETTLING', 'CLOSED')),
-    CONSTRAINT `ck_auction_round_duration` CHECK (TIMESTAMPDIFF(SECOND, `opens_at`, `closes_at`) = 600)
+    CONSTRAINT `ck_auction_round_extend` CHECK (`extend_count` BETWEEN 0 AND 5),
+    CONSTRAINT `ck_auction_round_duration` CHECK (TIMESTAMPDIFF(SECOND, `opens_at`, `closes_at`) = 600 + 30 * `extend_count`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `auction_lot` (
@@ -1402,8 +1532,9 @@ CREATE TABLE `bid` (
     `lot_id` BIGINT NOT NULL,
     `round_id` BIGINT NOT NULL,
     `agency_id` BIGINT NOT NULL,
-    `amount` BIGINT NOT NULL,
+    `amount` BIGINT NOT NULL COMMENT '묶인 금액 합계. 최고가인 출품에 다시 입찰하면 차액만 더 묶고 이 값을 올린다 (D-35)',
     `status` VARCHAR(16) NOT NULL,
+    `raised_at` TIMESTAMP NULL DEFAULT NULL COMMENT '마지막으로 금액을 올린 시각',
     `outbid_at` TIMESTAMP NULL DEFAULT NULL,
     `top_slot` TINYINT GENERATED ALWAYS AS
         (CASE WHEN `status` = 'TOP' THEN 1 ELSE NULL END) VIRTUAL,
@@ -1518,11 +1649,12 @@ CREATE TABLE `admin_user` (
     `id` BIGINT NOT NULL AUTO_INCREMENT,
     `login_id` VARCHAR(100) NOT NULL,
     `password_hash` VARCHAR(255) NOT NULL,
-    `role` VARCHAR(40) NOT NULL,
+    `role` VARCHAR(16) NOT NULL COMMENT 'VIEWER 조회 전용, OPERATOR 지급 · 회수 · 제재, ADMIN 운영자 계정 관리 (D-53)',
     `last_login_at` TIMESTAMP NULL DEFAULT NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uq_admin_user_login_id` (`login_id`)
+    UNIQUE KEY `uq_admin_user_login_id` (`login_id`),
+    CONSTRAINT `ck_admin_user_role` CHECK (`role` IN ('VIEWER', 'OPERATOR', 'ADMIN'))
 ) ENGINE=InnoDB;
 
 CREATE TABLE `admin_audit_log` (
@@ -1544,6 +1676,24 @@ CREATE TABLE `admin_audit_log` (
     CONSTRAINT `ck_admin_audit_log_action` CHECK (`action` IN ('GRANT', 'REVOKE')),
     CONSTRAINT `ck_admin_audit_log_reason` CHECK (CHAR_LENGTH(TRIM(`reason`)) > 0),
     CONSTRAINT `ck_admin_audit_log_item_qty` CHECK ((`item_id` IS NULL AND `item_qty` = 0) OR (`item_id` IS NOT NULL AND `item_qty` > 0))
+) ENGINE=InnoDB;
+
+CREATE TABLE `account_sanction` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `user_id` BIGINT NOT NULL,
+    `admin_id` BIGINT NOT NULL,
+    `kind` VARCHAR(16) NOT NULL COMMENT 'WARNING 경고, SUSPEND 기간 정지, BAN 영구 정지, LIFT 해제 (D-53)',
+    `reason` VARCHAR(500) NOT NULL,
+    `starts_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ends_at` TIMESTAMP NULL DEFAULT NULL COMMENT '기간 정지만',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_account_sanction_user` (`user_id`, `created_at`),
+    CONSTRAINT `fk_account_sanction_user` FOREIGN KEY (`user_id`) REFERENCES `user_account` (`id`),
+    CONSTRAINT `fk_account_sanction_admin` FOREIGN KEY (`admin_id`) REFERENCES `admin_user` (`id`),
+    CONSTRAINT `ck_account_sanction_kind` CHECK (`kind` IN ('WARNING', 'SUSPEND', 'BAN', 'LIFT')),
+    CONSTRAINT `ck_account_sanction_reason` CHECK (CHAR_LENGTH(TRIM(`reason`)) > 0),
+    CONSTRAINT `ck_account_sanction_period` CHECK ((`kind` = 'SUSPEND' AND `ends_at` > `starts_at`) OR (`kind` <> 'SUSPEND' AND `ends_at` IS NULL))
 ) ENGINE=InnoDB;
 
 CREATE TABLE `game_config` (
@@ -1571,7 +1721,10 @@ CREATE TABLE `login_history` (
 -- 발매 시 4세션과 곡별 평점·매출 기준을 검사해 release와 unlocked_song을 함께 기록한다.
 -- 우편 수령은 claimed_at IS NULL 조건으로 1행을 갱신한 경우에만 같은 트랜잭션에서 지급한다.
 -- 재화 차감은 currency >= 차감액 조건으로 갱신하고 같은 트랜잭션에서 원장에 기록한다.
--- trend_daily는 보류 상태이며, chart_entry.genre_id = 0은 전체 차트를 뜻한다.
+-- trend_daily는 보류 상태이며, chart_entry.genre_id = 0은 전체 차트를 뜻한다. 빌보드 차트(FR-013)도 보류라 chart_entry는 다음 범위에서 채운다.
+-- 아티스트 한 명은 훈련 · 제작 · 일감 중 하나만 한다: artist.status를 IDLE에서만 바꾸는 조건부 갱신으로 막는다.
+-- 연습석 · 녹음 부스 수는 시설 레벨(game_config)로 정하고, 진행 중인 training · production · 부스를 쓰는 gig_assignment 수로 검사한다.
+-- 같은 장르 연속 발매 감소(D-13)는 release.released_at · genre_id로 최근 발매 수를 세어 계산한다.
 -- 돌아온 사이 요약(SCR-027): notification.created_at > 갱신 전 last_login_at 인 알림과 claimed_at IS NULL 인 우편을 읽은 뒤 last_login_at을 갱신한다.
 -- release, rank, key는 MySQL 예약어라 역따옴표로 감쌌다. 서버 코드(JPA 등)에서도 따옴표 처리가 필요하다.
 ```

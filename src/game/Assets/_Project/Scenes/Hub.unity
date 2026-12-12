@@ -328,6 +328,7 @@ GameObject:
   - component: {fileID: 1881834631}
   - component: {fileID: 1881834630}
   - component: {fileID: 1881834660}
+  - component: {fileID: 1881834661}
   m_Layer: 0
   m_Name: Hub UI
   m_TagString: Untagged
@@ -335,6 +336,18 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &1881834661
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1881834629}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cbfae4f89d7742f8827bedd092ba0ec8, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::MusicTycoon.Features.Hub.HubHudSync
 --- !u!114 &1881834660
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -360,7 +373,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MusicTycoon.Core.UI.UIRouter
   screenRoot: {fileID: 1175251935}
-  routes: []
+  routes:
+  - id: Recruit
+    prefab: {fileID: 100000, guid: 92afac638a7e43c3a47b0c08bbade9b1, type: 3}
+  - id: Production
+    prefab: {fileID: 100000, guid: d42f1e611d5243608e99823add24609e, type: 3}
 --- !u!114 &1881834631
 MonoBehaviour:
   m_ObjectHideFlags: 0

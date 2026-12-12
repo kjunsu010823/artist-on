@@ -6,10 +6,10 @@ namespace MusicTycoon.Features.Hub
     public readonly struct HubHudSnapshot
     {
         public long Balance { get; }
-        public int UnclaimedMail { get; }
-        public int Notifications { get; }
+        public long UnclaimedMail { get; }
+        public long Notifications { get; }
 
-        public HubHudSnapshot(long balance, int unclaimedMail, int notifications)
+        public HubHudSnapshot(long balance, long unclaimedMail, long notifications)
         {
             Balance = balance;
             UnclaimedMail = unclaimedMail;

@@ -29,10 +29,18 @@ Unity Hub에서 `src/game`을 연다. 기준 에디터는 `6000.6.11f1`이며 An
 
 ### HUD와 기능 화면 연결
 
-서버의 기획사 잔액·미수령 우편 수·알림 수를 받으면 메인 스레드에서 `HubHudState.Set(new HubHudSnapshot(balance, unclaimedMail, notifications))`을 호출한다. 로그아웃 시 `HubHudState.Set(null)`로 비운다. 아직 데이터를 받지 않은 항목은 대시로 표시한다.
+일반 빌드에서는 공용 로그인 기능이 발급한 토큰과 HTTPS 서버 주소를 메인 스레드에서 `HubReadClient.BindSession(baseUrl, accessToken)`에 전달한다. 토큰 갱신 때도 같은 메서드를 호출하고 로그아웃 때는 `HubReadClient.ClearSession()`을 호출한다. 허브는 로그인 이후, 앱 복귀, 홈 버튼을 누를 때, 화면이 열려 있는 동안 15초 간격으로 HUD를 조회한다. 계정을 전환하면 이전 계정의 값과 대기 중인 응답을 폐기한다. 아직 값을 받지 못했을 때는 대시, 확인한 값이 0이면 숫자 0을 표시한다.
 
-`Hub UI`의 `UIRouter.Routes`에 각 담당자가 기능 프리팹을 등록한다. 허브는 `Artist`, `Training`, `Production`, `Recruit`, `Mail`, `Notification`, `Settings` 키로 화면을 연다. 현재 등록 전인 화면을 누르면 연결 대기 안내가 뜬다.
+`Hub UI`의 `UIRouter.Routes`에는 기획실의 `Recruit`와 녹음실의 `Production` 프리팹을 등록했다. 영입 화면은 후보를 선택해 계약금과 필요 레벨을 확인하는 곳이다. 제작 화면에서는 공개 장르를 선택해 편성할 세션 순서를 본다. 두 화면에서 뒤로 가면 원래 방으로 돌아간다. 계약 체결과 실제 곡 제작은 각 담당 기능이 연결할 다음 단계다.
+
+| 조회 경로 | 표시 내용 |
+| --- | --- |
+| `GET /api/v1/hub/hud` | 기획사의 사용 가능 재화, 미수령 우편 수, 안 읽은 알림 수 |
+| `GET /api/v1/hub/recruit-candidates` | 기획사에 열린 영입 후보, 계약금, 필요 레벨 |
+| `GET /api/v1/hub/production-genres` | 공개 장르 목록과 장르별 슬롯 순서 |
+
+개발 시연은 [로컬 허브 서버](../../tools/hub-preview/)를 시작하고 USB로 연결한 폰에 개발 APK를 설치한다. 설치가 끝난 뒤 같은 Android SDK의 `adb reverse tcp:18786 tcp:18786`을 실행하고, `adb reverse --list`에서 18786 포트를 확인한 다음 앱을 연다. Editor와 개발 APK는 루프백 서버에서 더미 로그인 세션을 발급받는다. 화면의 ‘테스트 재화’는 개발 지갑 잔액이며, 우편과 알림은 해당 기획사의 개발 DB 행을 매번 집계한다.
 
 ## Android APK 빌드
 
-Build Profiles에서 Android로 전환한 뒤 **Music Tycoon → Build Android APK**를 선택한다. 결과물은 `Builds/MusicTycoon.apk`다. 현재 빌드에 등록한 씬은 Hub 한 개다. Boot·Login을 연결할 때는 Build Profiles의 씬 순서를 갱신한다.
+Build Profiles에서 Android로 전환한다. **Music Tycoon → Build Development Android APK**로 개발 시연용 `Builds/MusicTycoon-development.apk`를, **Build Android APK**로 일반 `Builds/MusicTycoon.apk`를 만든다. 현재 시작 씬은 Hub다.

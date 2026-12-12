@@ -122,7 +122,8 @@ namespace MusicTycoon.Features.Hub
         private void RefreshHud()
         {
             HubHudSnapshot? state = HubHudState.Current;
-            balance.text = "재화  " + (state?.Balance.ToString("N0", CultureInfo.InvariantCulture) ?? "—");
+            string label = HubReadClient.IsPreviewSession ? "테스트 재화  " : "재화  ";
+            balance.text = label + (state?.Balance.ToString("N0", CultureInfo.InvariantCulture) ?? "—");
             mailCount.text = "우편  " + (state?.UnclaimedMail.ToString() ?? "—");
             notificationCount.text = "알림  " + (state?.Notifications.ToString() ?? "—");
         }
@@ -131,6 +132,7 @@ namespace MusicTycoon.Features.Hub
         {
             while (UIRouter.Close()) { }
             ShowRoom(-1);
+            GetComponent<HubHudSync>().RefreshSoon();
         }
 
         private void OpenRoute(string route, string label)
@@ -203,7 +205,7 @@ namespace MusicTycoon.Features.Hub
             float h = canvasRect.height * (max.y - min.y);
             bool wide = w >= h;
             float gap = Mathf.Clamp(w * .014f, 10, 20);
-            float bar = wide ? 62 : 112;
+            float bar = HudHeight(wide);
             Place(header, 0, 0, w, bar);
             ArrangeHeader(w, gap, wide);
             float y = bar + gap;

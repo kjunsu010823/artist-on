@@ -19,6 +19,8 @@ namespace MusicTycoon.Features.Hub
 
         internal HubWidgets(Font font) => this.font = font;
 
+        internal static float HudHeight(bool landscape) => landscape ? 62f : 112f;
+
         internal static RectTransform Node(Transform parent, string name)
         {
             var node = new GameObject(name, typeof(RectTransform));
@@ -73,7 +75,8 @@ namespace MusicTycoon.Features.Hub
             image.raycastTarget = true;
             Button button = node.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
-            button.onClick.AddListener(click);
+            if (click != null)
+                button.onClick.AddListener(click);
             ColorBlock colors = button.colors;
             colors.highlightedColor = Color.white;
             colors.selectedColor = Color.white;

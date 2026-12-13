@@ -3,11 +3,14 @@ package com.musictycoon.admin;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Optional;
 
+import com.musictycoon.common.ItemNames;
+import com.musictycoon.common.config.GameConfig;
 import com.musictycoon.common.error.ApiException;
 import com.musictycoon.common.time.GameClock;
+import com.musictycoon.mail.MailQuery;
 import com.musictycoon.mail.MailService;
 import com.musictycoon.wallet.WalletService;
 import org.springframework.http.HttpStatus;
@@ -49,12 +52,17 @@ class AdminUserService {
     private final GameClock clock;
     private final WalletService wallet;
     private final MailService mail;
+    private final MailQuery mailbox;
+    private final GameConfig config;
 
-    AdminUserService(JdbcClient jdbc, GameClock clock, WalletService wallet, MailService mail) {
+    AdminUserService(JdbcClient jdbc, GameClock clock, WalletService wallet, MailService mail,
+                     MailQuery mailbox, GameConfig config) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.wallet = wallet;
         this.mail = mail;
+        this.mailbox = mailbox;
+        this.config = config;
     }
 
     /** A number finds that user id; text finds agency names containing it. Blank lists the newest 50. */
@@ -81,7 +89,7 @@ class AdminUserService {
                 count("SELECT COUNT(*) FROM unlocked_song WHERE agency_id = ?", agency),
                 jdbc.sql("SELECT true_ending_at FROM agency WHERE id = ?").param(agency)
                         .query((rs, n) -> instant(rs.getTimestamp(1))).list().get(0),
-                count("SELECT COUNT(*) FROM mail WHERE agency_id = ? AND claimed_at IS NULL", agency),
+                mailbox.countUnclaimed(agency),
                 jdbc.sql("""
                                 SELECT id, delta, balance_after, reason, ref_type, ref_id, created_at FROM currency_ledger
                                 WHERE agency_id = ? ORDER BY id DESC LIMIT 30
@@ -100,15 +108,18 @@ class AdminUserService {
                                 WHERE v.agency_id = ? AND v.quantity > 0 ORDER BY i.id
                                 """)
                         .param(agency)
-                        .query((rs, n) -> new Holding(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getInt(4)))
+                        .query((rs, n) -> new Holding(rs.getLong(1), rs.getString(2),
+                                ItemNames.display(rs.getString(2), rs.getString(3)), rs.getInt(4)))
                         .list());
     }
 
     /** Sends the money as a mail the player claims (FR-007). The audit's after value is what the claim will give. */
     @Transactional
     Audit grant(long adminId, long userId, long amount, String reason) {
-        long agency = agencyOf(userId);
+        long agency = lockAgencyOf(userId);
         long before = wallet.balance(agency);
+        if (amount > Long.MAX_VALUE - before)
+            throw new ApiException(HttpStatus.CONFLICT, "MAIL_OVERFLOW", "지급 후 재화가 보유 한도를 초과합니다.");
         long auditId = audit(adminId, agency, "GRANT", amount, reason, before, before + amount);
         mail.send(agency, MailService.MailType.ADMIN_GRANT, amount, "admin_audit_log", auditId);
         return audit(auditId);
@@ -117,7 +128,7 @@ class AdminUserService {
     /** Takes the money at once; refuses (409) when the balance is short. */
     @Transactional
     Audit revoke(long adminId, long userId, long amount, String reason) {
-        long agency = agencyOf(userId);
+        long agency = lockAgencyOf(userId);
         long before = wallet.balance(agency);
         if (before < amount)
             throw new ApiException(HttpStatus.CONFLICT, "INSUFFICIENT_CURRENCY", "보유 재화(" + before + ")보다 많이 회수할 수 없습니다.");
@@ -174,33 +185,31 @@ class AdminUserService {
 
     private static final String AUDIT_COLUMNS = """
             SELECT l.id, l.action, l.currency_delta, i.name, l.item_qty, l.reason, l.before_value, l.after_value,
-                   au.login_id, l.created_at
+                   au.login_id, l.created_at, i.code
             FROM admin_audit_log l JOIN admin_user au ON au.id = l.admin_id LEFT JOIN item i ON i.id = l.item_id
             """;
 
     private Audit auditRow(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
-        return new Audit(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4), rs.getInt(5), rs.getString(6),
-                rs.getLong(7), rs.getLong(8), rs.getString(9), instant(rs.getTimestamp(10)));
+        return new Audit(rs.getLong(1), rs.getString(2), rs.getLong(3), ItemNames.display(rs.getString(11), rs.getString(4)),
+                rs.getInt(5), rs.getString(6), rs.getLong(7), rs.getLong(8), rs.getString(9), instant(rs.getTimestamp(10)));
     }
 
     // ---------- items (D-44: for now items exist only to be granted and revoked by operators) ----------
 
-    /**
-     * Sends items in a mail the player claims. The mail row is written here because Seyoung's MailService contract
-     * only carries currency; her mail claim adds item_inventory for mails with item_id (erd.md 5.4).
-     */
+    /** Item and currency mail use the same clock and configured lifetime, fixed at the time of the grant. */
     @Transactional
     Audit grantItem(long adminId, long userId, long itemId, int qty, String reason) {
-        long agency = agencyOf(userId);
+        long agency = lockAgencyOf(userId);
         String name = itemName(itemId);
         int before = quantity(agency, itemId);
-        long auditId = itemAudit(adminId, agency, "GRANT", itemId, qty, reason, before, before + qty);
+        long auditId = itemAudit(adminId, agency, "GRANT", itemId, qty, reason, before, (long) before + qty);
+        Instant now = clock.now().truncatedTo(ChronoUnit.SECONDS);
         jdbc.sql("""
-                        INSERT INTO mail (agency_id, type, title, item_id, item_qty, source_type, source_id, expires_at)
-                        VALUES (?, 'ADMIN_GRANT', ?, ?, ?, 'admin_audit_log', ?, ?)
+                        INSERT INTO mail (agency_id, type, title, item_id, item_qty, source_type, source_id, created_at, expires_at)
+                        VALUES (?, 'ADMIN_GRANT', ?, ?, ?, 'admin_audit_log', ?, ?, ?)
                         """)
-                .params(agency, "운영자 지급 · " + name, itemId, qty, auditId,
-                        Timestamp.from(clock.now().plus(Duration.ofDays(30))))
+                .params(agency, "운영자 지급 · " + name, itemId, qty, auditId, Timestamp.from(now),
+                        Timestamp.from(now.plus(config.getInt("mail.expire.days"), ChronoUnit.DAYS)))
                 .update();
         return audit(auditId);
     }
@@ -208,7 +217,7 @@ class AdminUserService {
     /** Takes items at once; refuses (409) when the player holds fewer. */
     @Transactional
     Audit revokeItem(long adminId, long userId, long itemId, int qty, String reason) {
-        long agency = agencyOf(userId);
+        long agency = lockAgencyOf(userId);
         itemName(itemId);
         int before = quantity(agency, itemId);
         int changed = jdbc.sql("""
@@ -238,7 +247,8 @@ class AdminUserService {
     }
 
     private String itemName(long itemId) {
-        return jdbc.sql("SELECT name FROM item WHERE id = ?").param(itemId).query(String.class).optional()
+        return jdbc.sql("SELECT code, name FROM item WHERE id = ?").param(itemId)
+                .query((rs, n) -> ItemNames.display(rs.getString(1), rs.getString(2))).optional()
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ITEM_NOT_FOUND", "아이템을 찾을 수 없습니다."));
     }
 
@@ -259,9 +269,13 @@ class AdminUserService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "유저를 찾을 수 없습니다."));
     }
 
-    private long agencyOf(long userId) {
-        return Optional.ofNullable(user(userId).agencyId()).orElseThrow(
-                () -> new ApiException(HttpStatus.CONFLICT, "NO_AGENCY", "기획사를 만들지 않은 유저입니다."));
+    // Match mail claims: lock the agency before reading balances or touching inventory and audit rows.
+    private long lockAgencyOf(long userId) {
+        return jdbc.sql("SELECT id FROM agency WHERE user_id = ? FOR UPDATE").param(userId).query(Long.class)
+                .optional().orElseThrow(() -> {
+                    user(userId); // Keep USER_NOT_FOUND distinct from NO_AGENCY.
+                    return new ApiException(HttpStatus.CONFLICT, "NO_AGENCY", "기획사를 만들지 않은 유저입니다.");
+                });
     }
 
     private int count(String sql, long id) {

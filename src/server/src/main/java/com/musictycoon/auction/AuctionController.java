@@ -1,6 +1,7 @@
 package com.musictycoon.auction;
 
 import com.musictycoon.common.auth.CurrentAgency;
+import com.musictycoon.mail.MailClaims;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -23,11 +24,13 @@ class AuctionController {
     private final CurrentAgency current;
     private final AuctionRounds rounds;
     private final AuctionService auctions;
+    private final MailClaims claims;
 
-    AuctionController(CurrentAgency current, AuctionRounds rounds, AuctionService auctions) {
+    AuctionController(CurrentAgency current, AuctionRounds rounds, AuctionService auctions, MailClaims claims) {
         this.current = current;
         this.rounds = rounds;
         this.auctions = auctions;
+        this.claims = claims;
     }
 
     // Commit due settlements separately. A late bid must not undo a just-finished round.
@@ -52,7 +55,7 @@ class AuctionController {
     @PostMapping("/refunds/{mailId}/claim")
     ResponseEntity<AuctionService.Board> claim(@PathVariable long mailId) {
         long agency = sync();
-        auctions.claim(agency, mailId);
+        claims.claimRefund(agency, mailId);
         return view(agency);
     }
 

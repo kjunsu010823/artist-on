@@ -54,13 +54,18 @@ namespace MusicTycoon.Core.UI
                 if (route == null || route.id != screenId || route.prefab == null)
                     continue;
 
-                if (screens.TryPeek(out var current) && current.view != null)
+                // The persistent HUD can reopen Settings from its own Showcase.
+                // Return to that instance without activating the intervening screens.
+                foreach (var existing in screens)
                 {
-                    if (current.id == screenId)
-                        return true;
-
-                    current.view.SetActive(false);
+                    if (existing.id != screenId || existing.view == null) continue;
+                    while (screens.Peek().view != existing.view) PopScreen();
+                    existing.view.SetActive(true);
+                    return true;
                 }
+
+                if (screens.TryPeek(out var current) && current.view != null)
+                    current.view.SetActive(false);
 
                 Transform parent = screenRoot != null ? screenRoot : transform;
                 GameObject view = Instantiate(route.prefab, parent, false);
@@ -72,18 +77,27 @@ namespace MusicTycoon.Core.UI
             return false;
         }
 
-        /// <summary>Closes the top screen and restores the previous one, or the Hub.</summary>
-        public static bool Close()
+        private void PopScreen()
         {
-            if (activeRouter == null || !activeRouter.screens.TryPop(out var current))
-                return false;
-
+            var current = screens.Pop();
             if (current.view != null)
             {
                 current.view.SetActive(false);
                 Destroy(current.view);
             }
+        }
 
+        public static void CloseAll()
+        {
+            if (activeRouter == null) return;
+            while (activeRouter.screens.Count > 0) activeRouter.PopScreen();
+        }
+
+        /// <summary>Closes the top screen and restores the previous one, or the Hub.</summary>
+        public static bool Close()
+        {
+            if (activeRouter == null || activeRouter.screens.Count == 0) return false;
+            activeRouter.PopScreen();
             if (activeRouter.screens.TryPeek(out var previous) && previous.view != null)
                 previous.view.SetActive(true);
 

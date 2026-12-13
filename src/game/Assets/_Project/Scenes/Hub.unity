@@ -377,6 +377,12 @@ MonoBehaviour:
   - id: Recruit
     prefab: {fileID: 100000, guid: 92afac638a7e43c3a47b0c08bbade9b1, type: 3}
   - id: Production
+    prefab: {fileID: 100000, guid: f90fa8600ce5419a82d2417d8467252d, type: 3}
+  - id: Settings
+    prefab: {fileID: 100000, guid: 0283bfd0f27c4a589a182664bf030107, type: 3}
+  - id: Showcase
+    prefab: {fileID: 100000, guid: 7d72e9eb17404826b0995df6510abd2f, type: 3}
+  - id: ProductionPreview
     prefab: {fileID: 100000, guid: d42f1e611d5243608e99823add24609e, type: 3}
 --- !u!114 &1881834631
 MonoBehaviour:

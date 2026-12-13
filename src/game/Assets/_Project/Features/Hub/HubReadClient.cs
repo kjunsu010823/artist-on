@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using MusicTycoon.Core.Net;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -54,9 +55,6 @@ namespace MusicTycoon.Features.Hub
 
         public static void ClearSession()
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            previewAllowed = false;
-#endif
             ReplaceSession(null, null, false);
         }
 
@@ -76,11 +74,14 @@ namespace MusicTycoon.Features.Hub
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         [Serializable] private sealed class PreviewLogin { public string accessToken; }
         private static readonly Uri PreviewServer = new("http://127.0.0.1:18786/");
-        private static bool previewAllowed = true;
+        internal static void BeginPreview()
+        {
+            if (!GameSession.IsLoggedIn) ReplaceSession(null, null, true);
+        }
 
         internal static IEnumerator ConnectPreview()
         {
-            if (!previewAllowed || HasSession) yield break;
+            if (!IsPreviewSession || HasSession) yield break;
             int version = sessionVersion;
             using var request = Request(new Uri(PreviewServer, "dev/session"));
             yield return request.SendWebRequest();
@@ -149,16 +150,21 @@ namespace MusicTycoon.Features.Hub
                 yield break;
             }
             int version = sessionVersion;
+            // Share renewal and account restrictions with all other authenticated screens.
+            if (!IsPreviewSession && GameSession.IsLoggedIn)
+            {
+                yield return ApiClient.Get<T>("api/v1/hub/" + path,
+                    value => { if (version == sessionVersion) success(value); },
+                    error => { if (version == sessionVersion) failure(error.message); });
+                yield break;
+            }
             using var request = Request(new Uri(server, "api/v1/hub/" + path));
             request.SetRequestHeader("Authorization", "Bearer " + bearer);
             yield return request.SendWebRequest();
             if (version != sessionVersion) yield break;
             if (request.responseCode == 401)
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                previewAllowed = IsPreviewSession;
-#endif
-                ReplaceSession(null, null, false);
+                ReplaceSession(null, null, IsPreviewSession);
                 yield break;
             }
             if (request.result != UnityWebRequest.Result.Success || request.responseCode != 200)
@@ -179,9 +185,6 @@ namespace MusicTycoon.Features.Hub
             sessionVersion = 0;
             IsPreviewSession = false;
             SessionChanged = null;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            previewAllowed = true;
-#endif
         }
     }
 }

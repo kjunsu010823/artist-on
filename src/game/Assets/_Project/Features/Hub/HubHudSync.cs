@@ -1,4 +1,5 @@
 using System.Collections;
+using MusicTycoon.Core.Net;
 using UnityEngine;
 
 namespace MusicTycoon.Features.Hub
@@ -34,7 +35,8 @@ namespace MusicTycoon.Features.Hub
 
         private void Update()
         {
-            if (!paused && !fetching && Time.unscaledTime >= nextRefresh)
+            if (!paused && !fetching && (GameSession.HasAgency || HubReadClient.IsPreviewSession)
+                && Time.unscaledTime >= nextRefresh)
                 StartCoroutine(Refresh());
         }
 

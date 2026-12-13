@@ -161,7 +161,7 @@ namespace MusicTycoon.Features.Settings
 
         private void Logout()
         {
-            while (UIRouter.Close()) { }
+            UIRouter.CloseAll();
             GameSession.SignOut();
             LoginOverlay.Open();
         }

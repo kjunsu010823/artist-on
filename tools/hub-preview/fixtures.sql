@@ -23,7 +23,7 @@ INSERT INTO genre (id, code, name, released, sort_order) VALUES
     (701, 'BALLAD', '발라드', TRUE, 1), (702, 'RNB', 'R&B', TRUE, 2);
 INSERT INTO session (id, code, name) VALUES
     (801, 'VOCAL', '보컬'), (802, 'PIANO', '피아노'), (803, 'STRINGS', '스트링'),
-    (804, 'DRUMS', '드럼'), (805, 'GUITAR', '기타'), (806, 'BASS', '베이스');
+    (804, 'DRUM', '드럼'), (805, 'SYNTH_PAD', '신스패드'), (806, 'BASS', '베이스');
 INSERT INTO genre_session (genre_id, session_id, slot_order) VALUES
     (701, 801, 1), (701, 802, 2), (701, 803, 3), (701, 804, 4),
     (702, 801, 1), (702, 805, 2), (702, 806, 3), (702, 804, 4);

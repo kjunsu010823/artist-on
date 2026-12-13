@@ -221,6 +221,7 @@ CREATE TABLE `training` (
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_training_active_artist` (`active_artist_id`),
+    KEY `idx_training_due` (`status`, `ends_at`),
     CONSTRAINT `fk_training_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
     CONSTRAINT `fk_training_session` FOREIGN KEY (`session_id`) REFERENCES `session` (`id`),
     CONSTRAINT `ck_training_status` CHECK (`status` IN ('IN_PROGRESS', 'COMPLETED')),

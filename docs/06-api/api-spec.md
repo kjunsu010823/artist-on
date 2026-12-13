@@ -102,6 +102,63 @@
 
 건너뛰어도 첫 무료 영입과 첫 제작의 무료·10초 혜택은 유지된다. 이미 진행 중인 제작도 계속된다. 두 요청 모두 첫 발매 이력이 있으면 실제 발매 시각을 `agency.tutorial_done_at`에 한 번만 기록한다. 발매 응답을 받기 전에 앱을 종료해도 다음 `open`에서 복구한다. 발매 수익은 기존 발매 API에서만 지급한다.
 
+## 훈련 · 시설 개선 (세영, FR-004 · FR-002)
+
+로그인한 기획사에만 적용한다. 네 요청 모두 성공하면 HTTP 200과 `Cache-Control: no-store`를 반환한다. POST 성공 응답에는 비용을 차감한 뒤의 최신 조회 결과가 담긴다.
+
+| 메서드·경로 | 요청 본문 예시 | 처리 |
+| --- | --- | --- |
+| `GET /api/v1/trainings` | 없음 | 소속 멤버의 세션별 성장 상태, 진행 중인 훈련과 최근 결과를 조회한다. |
+| `POST /api/v1/trainings` | `{"artistId":5,"sessionId":1,"expectedCost":50}` | 대기 중인 멤버 한 명을 선택한 세션에 배정하고 훈련비를 한 번 차감한다. |
+| `GET /api/v1/facilities` | 없음 | 세 시설의 현재·다음 단계 효과, 개선 조건과 비용을 조회한다. |
+| `POST /api/v1/facilities/upgrade` | `{"type":"PRACTICE","expectedLevel":1,"expectedCost":900}` | 선택한 시설을 한 단계 올리고 개선 비용을 한 번 차감한다. |
+
+POST의 모든 필드는 필수이며 숫자는 양의 정수다. `expectedCost`는 사용자가 확인한 비용, `expectedLevel`은 개선 **전** 시설 레벨이다. 서버가 같은 기획사의 요청을 순서대로 처리하며 상태 변경과 재화 원장 기록을 한 트랜잭션에 반영한다. 원장 사유는 훈련 `TRAINING_COST`, 시설 `FACILITY_UPGRADE`다. 응답이 끊기거나 비용·단계가 바뀌면 해당 GET을 다시 호출해 결과를 확인한다.
+
+### 훈련 조회 결과 (SCR-008 · SCR-023)
+
+| 필드 | 의미 |
+| --- | --- |
+| `practiceLevel`, `seatCapacity`, `balance` | 연습실 레벨, 전체 좌석 수, 현재 잔액. 빈 좌석 수는 전체 좌석 수에서 `active` 건수를 뺀 값이다. |
+| `cost`, `durationSeconds`, `expGain` | 새 훈련 1회의 비용, 소요 시간(초), 최대 획득 경험치. 기본 비용은 재화 50, 소요 시간은 300초다. 최대 획득 경험치는 기본 경험치 80에 연습실 배율을 곱한 뒤 소수점을 버린 값이다. |
+| `artists[]` | 소속 멤버의 `id`, `name`, `status`, `skills[]`. `IDLE`일 때 배정할 수 있고 훈련 중에는 `TRAINING`이 된다. |
+| `artists[].skills[]` | 세션의 `id`, `name`, 누적 경험치 `exp`, 랭크 `rank`, 다음 랭크의 누적 기준 `nextRankExp`(전문은 0), 추가 경험치 획득이 불가능한지 나타내는 `capped`. |
+| `active[]` | 종료가 빠른 순으로 훈련 `id`, `artistId`, `artistName`, `sessionName`, 남은 초 `remainingSeconds`, 시작 시 확정한 `expGain`을 반환한다. |
+| `recent[]` | 현재 소속 멤버가 마친 훈련 중 종료 시각이 최신인 **최대 4건**. 같은 시각이면 훈련 번호가 큰 순이다. `id`, `artistName`, `sessionName`, `beforeExp`, `afterExp`, `beforeRank`, `afterRank`를 담고 승급했을 때만 `nextRankPossible`을 추가한다. |
+
+- 랭크는 입문(0) → 실무(1) → 숙련(2) → 전문(3)이다. 기본 승급 기준은 누적 경험치 120·480·1,200이다. 비공개 성장 한계가 실무인 경우 479까지 쌓인다. 경험치 450에서 최대 +80 훈련을 마치면 실제 증가량은 29다.
+- `nextRankPossible=false`는 마지막으로 도달할 수 있는 랭크에 올랐다는 뜻이다. 해당 랭크 안에서 경험치를 더 얻을 수 있는지는 `capped`로 확인한다. 한계 랭크 값은 응답에 포함하지 않는다.
+- 서버 시각이 훈련 종료 시각과 같거나 늦으면 정산 대상이다. 서버 배치가 기본 15초 간격으로 정산한다. 배치 실행 전이라도 훈련 조회·시작, 시설 조회·개선, 제작 보드 조회(`GET /api/v1/productions/board`)와 제작 시작(`POST /api/v1/productions`) 요청이 오면 종료된 훈련을 먼저 정산한다.
+- 정산 시 해당 세션에 경험치를 한 번 반영하고 좌석을 비운다. 멤버는 `IDLE`로 돌아와 바로 재배정할 수 있다. `TRAINING_DONE` 알림을 남기고 승급하면 `RANK_UP` 알림도 남긴다. 두 알림의 `linkTarget`은 `Training`이다.
+
+### 시설 조회 결과 (SCR-003)
+
+응답의 `agencyLevel`은 기획사 레벨, `balance`는 잔액이다. `facilities[]`에는 기획실·연습실·녹음실 순으로 각 시설의 `type`, `level`, `maxLevel`, `requiredLevel`, `cost`, `trainingBlocked`, `current`, `next`가 담긴다. `requiredLevel`과 `cost`는 다음 단계에 필요한 기획사 레벨과 비용이다. 최고 단계에서는 두 값이 0이고 `next`는 생략한다.
+
+`current`와 `next`는 각각 현재·다음 단계의 `capacity`와 `multiplier`를 담는다. 아래 수치는 `game_config`의 기본값이다.
+
+| 시설 `type` | `capacity` (Lv.1 → 2 → 3) | `multiplier` (Lv.1 → 2 → 3) | Lv.2 조건·비용 | Lv.3 조건·비용 |
+| --- | --- | --- | --- | --- |
+| 기획실 `OFFICE` | 보유 정원 3 → 4 → 6명 | 1 고정 | 기획사 Lv.2 · 600 | 기획사 Lv.3 · 1,800 |
+| 연습실 `PRACTICE` | 좌석 2 → 3 → 4개 | 훈련 경험치 1 → 1.25 → 1.5배 | 기획사 Lv.3 · 900 | 기획사 Lv.4 · 2,200 |
+| 녹음실 `STUDIO` | 부스 1 → 1 → 2개 | 제작 시간 1 → 0.8 → 0.6배 | 기획사 Lv.3 · 1,000 | 기획사 Lv.4 · 2,500 |
+
+훈련이 한 건이라도 진행 중이면 **연습실만** `trainingBlocked=true`가 된다. 마지막 훈련이 끝나면 연습실도 개선할 수 있다. 기획실 정원과 녹음실 부스 수는 개선 직후 반영한다. 녹음실 시간 배율은 새로 시작하는 일반 제작에 적용하며 진행 중인 곡의 종료 시각과 첫 무료 제작 10초는 그대로 유지한다.
+
+### 훈련·시설 오류
+
+| HTTP | 코드 | 상황 |
+| --- | --- | --- |
+| 400 | `INVALID_REQUEST` | 필수 값 누락, 0 이하 숫자 또는 지원하지 않는 시설 종류 |
+| 400 | `ARTIST_NOT_OWNED` · `TRAINING_SESSION_INVALID` | 소속 멤버가 아니거나 해당 멤버에게 없는 세션 |
+| 401 · 403 | 공통 인증 오류 | 유효한 토큰이 없으면 401, 기획사가 없거나 계정 이용이 제한되면 403 |
+| 409 | `TRAINING_PRICE_CHANGED` · `FACILITY_PRICE_CHANGED` | 확인한 비용과 서버의 현재 비용이 다름 |
+| 409 | `ARTIST_BUSY` · `TRAINING_FULL` | 멤버가 다른 작업 중이거나 빈 훈련 좌석이 없음 |
+| 409 | `TRAINING_CAPPED` | 선택한 세션이 더 이상 경험치를 얻을 수 없음 |
+| 409 | `TRAINING_IN_PROGRESS` | 훈련 진행 중에 연습실 개선을 요청함 |
+| 409 | `FACILITY_LEVEL_CHANGED` · `FACILITY_MAX_LEVEL` | 확인한 시설 단계가 바뀌었거나 이미 최고 단계임 |
+| 409 | `FACILITY_LEVEL_REQUIRED` · `INSUFFICIENT_CURRENCY` | 기획사 레벨이 부족하거나 지갑 잔액이 부족함 |
+
 ## 제작 · 발매 (준수)
 
 | 메서드·경로 | 하는 일 |

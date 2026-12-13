@@ -44,7 +44,7 @@ namespace MusicTycoon.Features.Hub
         private RectTransform body, hudSafe, header, view, controls, notice;
         private Text heading, balance, mailCount, notificationCount, settingsLabel, noticeText, actionLabel;
         private RawImage art;
-        private RectTransform upgrade, gigs;
+        private RectTransform upgrade, gigs, auction;
         private Text upgradeLabel;
         private RectTransform home, mail, notification, settings, overview, showcase, action;
         private readonly Button[] shortcuts = new Button[Rooms.Length];
@@ -97,6 +97,8 @@ namespace MusicTycoon.Features.Hub
             }
             action = (RectTransform)ui.CaptionButton(controls, "Room action", "", Accent, CanvasColor,
                 () => OpenRoute(Rooms[selected].Route, Rooms[selected].Action), out actionLabel).transform;
+            auction = (RectTransform)ui.CaptionButton(controls, "Auction entry", "FA 시장  ·  경매", Accent, CanvasColor,
+                () => OpenRoute("Auction", "스토브리그 경매"), out _).transform;
 
             // Keep the HUD reachable above registered feature screens. Only its buttons intercept touches.
             hudSafe = Node(transform, "Safe HUD area");
@@ -231,6 +233,9 @@ namespace MusicTycoon.Features.Hub
 
         private void RefreshUpgrade()
         {
+            bool showAuction = selected < 0 && GameSession.HasAgency && !HubReadClient.IsPreviewSession;
+            if (auction.gameObject.activeSelf != showAuction) layoutDirty = true;
+            auction.gameObject.SetActive(showAuction);
             bool inRoom = selected >= 0 && GameSession.HasAgency && !HubReadClient.IsPreviewSession;
             bool visible = inRoom && Rooms[selected].Id != HubRoomId.Lounge;
             gigs.gameObject.SetActive(inRoom && Rooms[selected].Id == HubRoomId.Lounge);
@@ -307,7 +312,7 @@ namespace MusicTycoon.Features.Hub
             else
             {
                 cw = vw;
-                ch = Mathf.Min(vh * .36f, selected < 0 ? 216 : 275);
+                ch = Mathf.Min(vh * .36f, selected < 0 && !auction.gameObject.activeSelf ? 216 : 275);
                 vh -= ch + gap;
                 cx = gap;
                 cy = y + vh + gap;
@@ -349,13 +354,14 @@ namespace MusicTycoon.Features.Hub
             float navY = top + 50;
             int columns = wide ? 1 : 2;
             int rows = Rooms.Length / columns;
-            float available = h - navY - pad - (selected < 0 ? 0 : 52);
+            float available = h - navY - pad - (selected < 0 && !auction.gameObject.activeSelf ? 0 : 52);
             float rowHeight = Mathf.Clamp((available - (rows - 1) * gutter) / rows, 32, 65);
             float buttonWidth = (w - 2 * pad - (columns - 1) * gutter) / columns;
             for (int i = 0; i < Rooms.Length; i++)
                 Place((RectTransform)shortcuts[i].transform, pad + (i % columns) * (buttonWidth + gutter),
                     navY + (i / columns) * (rowHeight + gutter), buttonWidth, rowHeight);
             Place(action, pad, navY + rows * (rowHeight + gutter), w - pad * 2, 44);
+            Place(auction, pad, navY + rows * (rowHeight + gutter), w - pad * 2, 44);
         }
 
         private void ArrangeRoomArt(float w, float h, bool wide)

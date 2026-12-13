@@ -384,6 +384,8 @@ MonoBehaviour:
     prefab: {fileID: 100000, guid: 1866606304f4443d86d50132bff1adb2, type: 3}
   - id: Gig
     prefab: {fileID: 100000, guid: ae4a8bd6d4614b06b6ad3a391d7a0f31, type: 3}
+  - id: Auction
+    prefab: {fileID: 100000, guid: 13f192c77a7945de8eec8c3d5e3ffb2a, type: 3}
   - id: Facilities
     prefab: {fileID: 100000, guid: ba76949ca19384ccff640076f4a05f2f, type: 3}
   - id: Production

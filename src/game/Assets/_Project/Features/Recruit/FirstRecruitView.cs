@@ -19,6 +19,7 @@ namespace MusicTycoon.Features.Recruit
         private readonly HubWidgets ui;
         private readonly float w, h;
         private const float Gap = 12;
+        internal RectTransform Choices { get; private set; }
 
         internal FirstRecruitView(RectTransform page, HubWidgets ui, Vector2 size)
         {
@@ -47,26 +48,30 @@ namespace MusicTycoon.Features.Recruit
             return button;
         }
 
-        internal void Status(string message, bool loading, UnityAction reload)
+        internal RectTransform Status(string message, bool loading, UnityAction reload)
         {
             Label(page, message, 22, Ink, Gap, h / 2 - 58, w, 58, TextAnchor.MiddleCenter);
-            if (!loading)
-                ActionButton(page, "기록 다시 확인", Selected, Accent, reload, Gap + (w - 220) / 2, h / 2 + 14, 220, 56);
+            return loading ? null : (RectTransform)ActionButton(page, "기록 다시 확인", Selected,
+                Accent, reload, Gap + (w - 220) / 2, h / 2 + 14, 220, 56).transform;
         }
 
-        internal void Actions(string left, UnityAction secondary, string right, UnityAction primary,
+        internal RectTransform Actions(string left, UnityAction secondary, string right, UnityAction primary,
             bool canUseLeft = true, bool canUseRight = true)
         {
             float a = (w - Gap) * .44f;
             ActionButton(page, left, Control, Ink, secondary, Gap, h - 72, a, 60).interactable = canUseLeft;
-            ActionButton(page, right, Accent, CanvasColor, primary, 2 * Gap + a, h - 72, w - Gap - a, 60)
-                .interactable = canUseRight;
+            var button = ActionButton(page, right, Accent, CanvasColor, primary, 2 * Gap + a, h - 72, w - Gap - a, 60);
+            button.interactable = canUseRight;
+            return (RectTransform)button.transform;
         }
 
         internal void Draw(FirstRecruitApi.Result data, Texture2D art, int selected, bool busy,
             string message, Action<int> choose)
         {
             bool wide = w > h;
+            // The roll columns, reroll and confirm buttons form one free recruitment choice.
+            Choices = Node(page, "Free recruitment choices");
+            Place(Choices, Gap, 72, w, h - 84);
             float body = h - 156;
             float heroW = wide ? (w - Gap) * .38f : w;
             float heroH = wide ? body : Mathf.Min(body * .42f, body - 380);

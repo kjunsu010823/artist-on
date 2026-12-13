@@ -2,6 +2,7 @@ using System.Globalization;
 using MusicTycoon.Core.Net;
 using MusicTycoon.Core.UI;
 using MusicTycoon.Features.Account;
+using MusicTycoon.Features.Tutorial;
 using UnityEngine;
 using UnityEngine.UI;
 using static MusicTycoon.Features.Hub.HubWidgets;
@@ -106,6 +107,7 @@ namespace MusicTycoon.Features.Hub
             Fill(noticeText.rectTransform);
             notice.gameObject.SetActive(false);
             ShowRoom(-1);
+            gameObject.AddComponent<FirstReleaseTutorial>();
         }
 
         private void OnEnable()
@@ -164,6 +166,15 @@ namespace MusicTycoon.Features.Hub
         {
             UIRouter.CloseAll();
             ShowRoom(System.Array.FindIndex(Rooms, room => room.Id == HubRoomId.Studio));
+        }
+
+        internal RectTransform HomeButton => home;
+
+        internal RectTransform GuideTarget(HubRoomId room, out bool inside)
+        {
+            int index = System.Array.FindIndex(Rooms, item => item.Id == room);
+            inside = selected == index;
+            return inside ? action : (RectTransform)shortcuts[index].transform;
         }
 
         private void OpenRoute(string route, string label)

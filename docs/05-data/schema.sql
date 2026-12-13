@@ -101,6 +101,7 @@ CREATE TABLE `agency` (
     `current_bgm_song_id` BIGINT DEFAULT NULL,
     `game_started_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `tutorial_done_at` TIMESTAMP NULL DEFAULT NULL,
+    `tutorial_skipped_at` TIMESTAMP NULL DEFAULT NULL COMMENT '첫 발매 안내를 건너뛴 시각',
     `true_ending_at` TIMESTAMP NULL DEFAULT NULL,
     `best_chart_rank` INT DEFAULT NULL,
     `version` INT NOT NULL DEFAULT 0,

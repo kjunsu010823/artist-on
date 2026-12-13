@@ -20,6 +20,9 @@ namespace MusicTycoon.Core.UI
         private static UIRouter activeRouter;
         private readonly Stack<(string id, GameObject view)> screens = new();
 
+        internal static GameObject Current =>
+            activeRouter != null && activeRouter.screens.TryPeek(out var top) ? top.view : null;
+
         private void OnEnable()
         {
             if (activeRouter != null && activeRouter != this)

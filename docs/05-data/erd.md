@@ -115,7 +115,8 @@
 | currency | BIGINT | NOT NULL, CHECK ≥ 0 | **사용 가능 재화**. 경매에 묶인 재화는 포함하지 않는다 |
 | current_bgm_song_id | BIGINT | FK → song, NULL | 현재 BGM. NULL이면 기본 테마 |
 | game_started_at | TIMESTAMP | NOT NULL | 게임을 시작한 시각. 게임 날짜는 없다 (D-20) |
-| tutorial_done_at | TIMESTAMP | | 튜토리얼 완료 시각 |
+| tutorial_done_at | TIMESTAMP | | 첫 발매로 튜토리얼을 완료한 시각 |
+| tutorial_skipped_at | TIMESTAMP | | 첫 발매 안내를 건너뛴 시각 |
 | true_ending_at | TIMESTAMP | | 진엔딩 달성 시각 (모든 곡 해금) |
 | best_chart_rank | INT | NULL | 내 발매곡의 역대 최고 순위 (전체 차트). 진엔딩 화면의 "최고 순위"에 사용 |
 | version | INT | NOT NULL | 낙관적 잠금용. 재화를 바꿀 때마다 1 증가 |
@@ -804,7 +805,8 @@ flowchart LR
 | currency | **사용 가능** 재화 (경매에 묶인 금액 제외) | HUD, 모든 비용 차감·수익 반영. 0 미만 불가 |
 | current_bgm_song_id | 현재 BGM 곡 (비면 기본 테마) | HUD 미니 BGM, SCR-013 · SCR-014 "BGM으로 설정" |
 | game_started_at | 게임 시작 시각 | 통계. 게임 날짜는 없다 (D-20) |
-| tutorial_done_at | 튜토리얼 완료 시각 | 비어 있으면 SCR-020 튜토리얼 시작 |
+| tutorial_done_at | 첫 발매 완료 시각 | 실제 발매 이력으로 복구한다. 두 시각이 모두 비어 있으면 SCR-020 안내를 이어간다. |
+| tutorial_skipped_at | 튜토리얼을 건너뛴 시각 | 안내만 종료한다. 첫 무료 영입과 첫 무료 제작 혜택은 유지된다. |
 | true_ending_at | 진엔딩 달성 시각 | SCR-015 1회 재생 판단, 허브 "진엔딩 달성" 배지, SCR-014 다시 보기 |
 | best_chart_rank | 역대 최고 순위 (전체 차트) | 전광판 방 "내 최고 순위", 진엔딩 기록. 차트 배치가 갱신 |
 | version | 수정 횟수 | 동시에 두 요청이 재화를 바꿀 때 충돌 감지 |
@@ -1294,6 +1296,7 @@ CREATE TABLE `agency` (
     `current_bgm_song_id` BIGINT DEFAULT NULL,
     `game_started_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `tutorial_done_at` TIMESTAMP NULL DEFAULT NULL,
+    `tutorial_skipped_at` TIMESTAMP NULL DEFAULT NULL COMMENT '첫 발매 안내를 건너뛴 시각',
     `true_ending_at` TIMESTAMP NULL DEFAULT NULL,
     `best_chart_rank` INT DEFAULT NULL,
     `version` INT NOT NULL DEFAULT 0,

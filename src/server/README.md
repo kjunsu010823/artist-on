@@ -101,6 +101,14 @@ Docker 실행 후 `src/server`에서 `.\gradlew.bat test --tests "*GigTest"`로 
 - `GET /api/v1/auctions`, `POST /api/v1/auctions/bids`, `POST /api/v1/auctions/refunds/{mailId}/claim`은 로그인한 기획사를 기준으로 동작한다. 가격 또는 출품 버전이 바뀌면 새로 조회해 사용자가 다시 확인한다.
 - `./gradlew test --tests '*AuctionTest'`로 격리된 MySQL에서 두 계정의 동시 입찰, 정원 경합, 30초 경계와 5회 연장, 반환·정산 재시도, 복귀 직후 결과와 훈련 후 출품 기록을 검사한다.
 
+### 우편함과 보유 아이템 (FR-007 · FR-015)
+
+운영자 지급은 우편을 생성한다. 사용자가 받으면 `MailClaims`가 기획사 → 우편 순으로 잠그고 `claimed_at`, 재화 원장(`MAIL_CLAIM`, `mail`, 우편 번호), `item_inventory`를 함께 반영한다. 경매 화면과 [우편함 API](../../docs/06-api/api-spec.md)는 같은 반환금을 중복 지급하지 않는다. 운영자 회수도 같은 기획사를 먼저 잠그며 보유량이 부족하면 거절한다.
+
+- 일반 우편은 발송 시 `mail.expire.days`(기본 30일)를 적용한다. 경매 반환은 무기한으로 유지한다. HUD, 복귀 요약과 운영자 상세의 미수령 수는 같은 `MailQuery`를 사용한다.
+- 기존 테이블을 사용하므로 추가 마이그레이션은 없다. 아이템 등록 시 공백 이름을 거절하며 기존 공백 이름은 코드로 표시한다.
+- Docker를 실행하고 `src/server`에서 `.\gradlew.bat test --tests "*MailboxTest" --tests "*AuctionTest"`로 30일 경계, 누적과 회수, 재접속, 일반·경매 경로의 동시 수령, 전체 수령 실패 시 원복을 확인한다.
+
 ## 준수 담당 공용 기능
 
 | 쓰는 곳 | 클래스 | 하는 일 |

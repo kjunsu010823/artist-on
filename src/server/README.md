@@ -25,15 +25,27 @@ $env:MUSIC_TYCOON_DEV_FIXTURES = "true"; .\gradlew.bat bootRun
 
 - 8080이 이미 쓰이고 있으면 `$env:MUSIC_TYCOON_API_PORT = "18080"` (컨테이너) 또는 `$env:PORT = "18080"` (bootRun)
 - **Swagger UI** `http://127.0.0.1:8080/swagger-ui.html`. `POST /api/v1/auth/guest`로 받은 `accessToken`을 Authorize에 넣으면 바로 호출해 볼 수 있다
-- **개발용 테스트 밴드** (`MUSIC_TYCOON_DEV_FIXTURES=true`일 때만): 로그인한 게스트로 `POST /api/v1/dev/agency?full=true` → 기획사가 없으면 진짜 기획사 만들기로 `개발<유저번호>`를 만들고, 하람 + 세션별 실무 5명을 넣는다. 영입(세영)이 연결되면 지운다. 컨테이너 실행은 기본으로 켜져 있다
+- **개발용 테스트 밴드**는 `MUSIC_TYCOON_DEV_FIXTURES=true`일 때 `POST /api/v1/dev/agency?full=true`로 편성한다. 처음부터 6명을 보유하므로 첫 영입을 시험할 때는 일반 기획사를 만든다.
 - 컨테이너 실행의 첫 운영자는 `admin` / `local-admin-1234` (로컬 전용 기본값)
 - 폰에서 붙을 때 `adb reverse tcp:8080 tcp:8080`
 
-- 처음 시작할 때 Flyway가 `src/main/resources/db/migration`을 적용한다. 테이블 32개와 장르 2개 · 세션 6개가 생긴다
+- 처음 시작할 때 Flyway가 `src/main/resources/db/migration`을 적용한다. 테이블 33개와 장르 2개 · 세션 6개가 생긴다
 - `MUSIC_TYCOON_JWT_SECRET`(32바이트 이상)을 비워 두면 시작할 때마다 임의 키를 쓴다. 재시작하면 기존 토큰은 401이 된다
 - AWS RDS는 `MUSIC_TYCOON_DB_URL` · `MUSIC_TYCOON_DB_USER` · `MUSIC_TYCOON_DB_PASSWORD`로 연결한다. URL에 `connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true`를 붙인다
 - 첫 운영자: `MUSIC_TYCOON_ADMIN_BOOTSTRAP_PASSWORD`(10자 이상)를 주고 한 번 시작하면 `admin`(ADMIN)이 생긴다. 운영자가 한 명이라도 있으면 아무 일도 하지 않는다
 - Google 로그인: `MUSIC_TYCOON_GOOGLE_CLIENT_IDS`에 Android · 웹 OAuth 클라이언트 ID를 쉼표로. 비우면 503 `GOOGLE_NOT_CONFIGURED`
+
+## 기획실 첫 아티스트 무료 영입 (안세영)
+
+로그인한 기획사의 첫 후보와 회차별 초기 경험치를 서버에서 관리한다. 모든 요청은 `POST /api/v1/artists/first-recruit/` 아래에 있으며 공용 로그인 토큰을 사용한다.
+
+| 경로 | 요청 본문 | 처리 |
+| --- | --- | --- |
+| `open` | 없음 | 최초 한 번 후보와 1번 결과를 생성한다. 다시 열면 기존 결과를 반환한다. |
+| `reroll` | `{"expectedRollCount":1}` | 현재 저장된 결과 수가 요청과 일치할 때만 새 결과를 추가한다. 기본 3회까지 가능하다. |
+| `confirm` | `{"rollNumber":1}` | 선택한 회차의 6개 경험치를 반영하고 소유권을 한 번 부여한다. 같은 회차 재요청은 기존 결과를 반환한다. |
+
+`AVAILABLE`은 선택 가능, `RECRUITED`는 영입 완료, `INELIGIBLE`은 기존 밴드 등 지급 대상이 아닌 기획사다. 응답에는 잠재력 등급과 초기 세션별 경험치·랭크가 들어간다. 성장 한계는 `artist_skill`에만 저장한다. 응답 유실·충돌 시 `open`으로 현재 상태를 다시 읽는다.
 
 ## 기능 (준수)
 

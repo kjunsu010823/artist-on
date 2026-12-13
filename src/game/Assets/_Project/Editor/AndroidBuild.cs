@@ -16,7 +16,11 @@ namespace MusicTycoon.Editor
         [MenuItem("Music Tycoon/Build Development Android APK")]
         public static void BuildDevelopment() => BuildApk(development: true);
 
-        private static void BuildApk(bool development)
+        // Keep a separate Android data directory for first-run tests without erasing the main guest.
+        [MenuItem("Music Tycoon/Build Guest QA Android APK")]
+        public static void BuildGuestQA() => BuildApk(development: true, guestQA: true);
+
+        private static void BuildApk(bool development, bool guestQA = false)
         {
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
                 throw new InvalidOperationException("Switch the active build target to Android first.");
@@ -28,12 +32,20 @@ namespace MusicTycoon.Editor
 
             var buildDirectory = Path.Combine(Application.dataPath, "..", "Builds");
             Directory.CreateDirectory(buildDirectory);
-            var filename = development ? "MusicTycoon-development.apk" : "MusicTycoon.apk";
+            var filename = guestQA ? "MusicTycoon-guest-qa.apk"
+                : development ? "MusicTycoon-development.apk" : "MusicTycoon.apk";
             var output = Path.GetFullPath(Path.Combine(buildDirectory, filename));
+            var previousId = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
+            var previousName = PlayerSettings.productName;
             var previousHttpOption = PlayerSettings.insecureHttpOption;
             var previousAppBundle = EditorUserBuildSettings.buildAppBundle;
             try
             {
+                if (guestQA)
+                {
+                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, previousId + ".recruitqa");
+                    PlayerSettings.productName = previousName + " QA";
+                }
                 PlayerSettings.insecureHttpOption = development ? InsecureHttpOption.DevelopmentOnly : InsecureHttpOption.NotAllowed;
                 EditorUserBuildSettings.buildAppBundle = false;
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
@@ -49,6 +61,11 @@ namespace MusicTycoon.Editor
             }
             finally
             {
+                if (guestQA)
+                {
+                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, previousId);
+                    PlayerSettings.productName = previousName;
+                }
                 PlayerSettings.insecureHttpOption = previousHttpOption;
                 EditorUserBuildSettings.buildAppBundle = previousAppBundle;
             }

@@ -72,3 +72,19 @@ Hub의 `UIRouter.Routes`에 위 프리팹을 등록하면 연결된다 (`Product
 | 보상 영상 | `Video/Resources/Video/video/rnb/3.mp4` | 「불 꺼진 방」 1절 뮤직비디오 최종본 |
 
 스템 `_1`은 서툰 연주(입문 · 실무), `_2`는 능숙한 연주(숙련 · 전문)다. 같은 곡의 스템은 길이 · BPM · 시작점을 맞춘다 (발라드 72, R&B 90). 빠진 파일과 임시 파일은 `python tools/asset-check/check.py`로 본다. 진짜 파일로 바꾸는 방법은 `tools/asset-check/README.md`. 파일을 넣으면 Unity가 `.meta`를 만들고, 음원 · 영상은 Git LFS로 올라간다.
+
+### Google 로그인 (Android)
+
+- `Features/Account/Android/GoogleSignIn.androidlib`: Credential Manager로 Google ID 토큰을 받는 Android 라이브러리. Unity가 빌드할 때 함께 컴파일한다
+- `Features/Account/Resources/GoogleWebClientId.txt`에 **웹 OAuth 클라이언트 ID**를 넣으면 로그인 · 설정 화면의 Google 버튼이 켜진다. 비어 있으면 "준비 중"
+- Google Cloud에는 Android 클라이언트(패키지 `com.musictycoon.game` + 빌드한 PC의 서명 SHA-1)도 있어야 한다. 서버는 같은 웹 클라이언트 ID를 `MUSIC_TYCOON_GOOGLE_CLIENT_IDS`로 받는다
+
+### 에디터에서 API 점검
+
+서버를 띄운 뒤 (`MUSIC_TYCOON_DEV_FIXTURES=true`) 메뉴 **Music Tycoon → API Smoke Test** 또는 배치 모드로 게스트 → 기획사 → 제작 → 발매 → 재접속을 실제 서버와 주고받으며 확인한다. 화면 배치는 보지 않는다.
+
+```powershell
+Unity -batchmode -projectPath src/game -executeMethod MusicTycoon.Features.Production.EditorTools.ApiSmoke.Run -smokeServer http://127.0.0.1:8080/
+```
+
+Windows 11 스마트 앱 컨트롤이 켜져 있으면 Unity 빌드 도구(서명 없는 DLL)가 막혀 스크립트가 컴파일되지 않는다.

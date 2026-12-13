@@ -50,7 +50,7 @@ class ServerContractsTest extends IntegrationTest {
         long id = player.agencyId();
         mail.send(id, REWARD, 100, "reward", id);
         mail.send(id, ADMIN_GRANT, 200, "grant", id);
-        mail.send(id, AUCTION_REFUND, 300, "fixture_bid", id);
+        mail.send(id, AUCTION_REFUND, 300, "BID", -id); // Keep synthetic ids separate from live auction bids.
         jdbc.sql("UPDATE mail SET claimed_at = ? WHERE agency_id = ? AND type = 'ADMIN_GRANT'")
                 .params(Timestamp.from(clock.instant()), id).update();
         assertMail(player, 2);
@@ -63,7 +63,7 @@ class ServerContractsTest extends IntegrationTest {
         clock.advance(Duration.ofSeconds(1));
         assertMail(back, 1);
         mail.send(id, REWARD, 100, "reward", id);
-        mail.send(id, AUCTION_REFUND, 300, "fixture_bid", id);
+        mail.send(id, AUCTION_REFUND, 300, "BID", -id);
         assertMail(back, 1);
         assertThat(jdbc.sql("SELECT COUNT(*) FROM mail WHERE agency_id = ?").param(id).query(Long.class).single())
                 .isEqualTo(3);
@@ -77,7 +77,7 @@ class ServerContractsTest extends IntegrationTest {
         mail.send(id, REWARD, 10, "first", id);
         jdbc.sql("UPDATE game_config SET `value` = '2' WHERE `key` = 'mail.expire.days'").update();
         mail.send(id, ADMIN_GRANT, 20, "second", id);
-        mail.send(id, AUCTION_REFUND, 30, "fixture_bid", id);
+        mail.send(id, AUCTION_REFUND, 30, "BID", -id);
         assertThat(jdbc.sql("""
                         SELECT TIMESTAMPDIFF(DAY, created_at, expires_at) FROM mail WHERE agency_id = ? ORDER BY id
                         """).param(id).query(Integer.class).list()).containsExactly(30, 2, null);

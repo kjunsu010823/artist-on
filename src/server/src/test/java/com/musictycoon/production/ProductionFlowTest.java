@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import com.musictycoon.mail.MailService;
 import com.musictycoon.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +16,7 @@ import tools.jackson.databind.JsonNode;
 class ProductionFlowTest extends IntegrationTest {
     @Autowired
     ProductionService productions;
+    @Autowired MailService mail;
 
     @Test
     void tutorialCountdownDoesNotExceedPlanWhenStartingBetweenSeconds() {
@@ -262,10 +264,7 @@ class ProductionFlowTest extends IntegrationTest {
         productions.completeDue(); // once only
         assertThat(jdbc.sql("SELECT COUNT(*) FROM notification WHERE agency_id = ? AND type = 'PRODUCTION_DONE'")
                 .param(p.agencyId()).query(Long.class).single()).isEqualTo(1);
-        jdbc.sql("""
-                        INSERT INTO mail (agency_id, type, title, currency_amount, source_type, source_id)
-                        VALUES (?, 'REWARD', 'test', 10, 'TEST', ?)
-                        """).params(p.agencyId(), p.agencyId()).update();
+        mail.send(p.agencyId(), MailService.MailType.REWARD, 10, "TEST", p.agencyId());
 
         JsonNode summary = get("/api/v1/summary?since=" + since, p.token()).body();
         assertThat(summary.get("show").asBoolean()).isTrue();

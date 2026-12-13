@@ -43,6 +43,20 @@ Unity -batchmode -nographics -projectPath src/game -executeMethod MusicTycoon.Fe
 
 시설 개선의 비용과 효과는 서버가 처리한다. 기획실은 보유 정원, 연습실은 좌석·훈련 효율, 녹음실은 부스·제작 시간에 영향을 준다. 화면에 새 세션을 연결할 때 기존 시설 상태는 `HubFacilityLevels.Clear()`로 비운다.
 
+### 연습실 훈련과 시설 개선 (FR-004 · FR-002)
+
+- 연습실의 **훈련 배정**에서 대기 중인 멤버와 세션을 고른다. 훈련비와 남을 재화, 시간을 확인한 뒤 확정한다. 5분 뒤 자동 완료되며 **훈련 기록**에서 최근 4건의 경험치와 승급 결과를 확인한다.
+- 기획실·연습실·녹음실의 **시설 개선**에서 세 방의 현재 효과와 다음 레벨, 비용, 필요 기획사 레벨을 비교한다. 훈련이 끝날 때까지 연습실 개선만 잠긴다. 녹음실의 시간 단축 효과는 다음 제작부터 적용한다.
+- 로그인과 앱 복귀 시 서버에서 방 레벨을 읽고 개선 직후 다시 반영한다. 상위 레벨 그림이 비어 있는 방은 등록된 기존 그림을 유지한다.
+
+전용 로컬 서버에서 `MUSIC_TYCOON_DEV_FIXTURES=true`를 설정한 뒤 아래 명령을 실행한다. 새 게스트로 빈 연습실을 확인한 뒤 테스트 밴드 6명을 추가해 배정·좌석 제한·시설 비교·재접속을 검증한다. 실행 중 Play Mode가 필요하므로 `-quit`은 붙이지 않는다. 화면을 저장하려면 `-nographics`를 빼고 `-smokeScreens <절대경로>`를 추가한다.
+
+```sh
+Unity -batchmode -nographics -projectPath src/game -executeMethod MusicTycoon.Features.Tutorial.EditorTools.TutorialSmoke.Run -smokeTraining -smokeServer http://127.0.0.1:18081/
+```
+
+Android에서는 `MusicTycoon.Editor.AndroidBuild.BuildGuestQA`에 `-guestVariant training`을 넘겨 `Builds/MusicTycoon-training-qa.apk`를 만든다. 별도 패키지 `com.musictycoon.game.trainingqa`로 설치하고 테스트 서버가 18081 포트에서 실행 중이면 `adb reverse tcp:8080 tcp:18081`로 연결한다.
+
 ### HUD와 기능 화면 연결
 
 공용 로그인과 토큰 갱신 시 `GameSession`이 `HubReadClient.BindSession`을 호출한다. 기획사가 준비되면 공용 `ApiClient`로 HUD를 읽는다. 새 기획사의 초기값은 재화 600, 미수령 우편 0건, 읽지 않은 알림 0건이다. 앱 복귀, 홈 이동, 제작 시작·발매 시와 15초마다 갱신한다. 아직 받지 못한 값은 대시로 표시한다. 로그아웃하면 화면과 시설 레벨, HUD를 초기화하고 로그인 선택 화면에 머문다.
@@ -76,6 +90,20 @@ Unity -batchmode -nographics -projectPath src/game -executeMethod MusicTycoon.Fe
 Build Profiles에서 Android로 전환한다. **Music Tycoon → Build Development Android APK**로 개발 시연용 `Builds/MusicTycoon-development.apk`를, **Build Android APK**로 일반 `Builds/MusicTycoon.apk`를 만든다. 현재 시작 씬은 Hub다.
 
 기존 게스트를 유지하며 신규 가입부터 확인할 때는 **Music Tycoon → Build Guest QA Android APK**를 사용한다. `Builds/MusicTycoon-guest-qa.apk`는 패키지명 `com.musictycoon.game.recruitqa`로 별도 설치된다. 같은 QA 앱을 다시 설치하면 QA 게스트가 유지된다.
+
+### USB 개발·QA APK의 시작 로그 (TS-008)
+
+Unity 6000.6.11f1의 Android 플레이어는 단일 APK에서도 시작 시 `AssetPackManager`를 조회한다. [UnityPlayAssetDelivery.androidlib](Assets/_Project/Core/UnityPlayAssetDelivery.androidlib/build.gradle)는 기본 두 모듈(`launcher`, `unityLibrary`)로 `assembleDebug`를 실행할 때만 Play Asset Delivery 2.2.2와 로컬 테스트용 매니페스트를 적용한다. 에셋은 APK에 들어 있다. Google Play에 게시하지 않은 패키지를 스토어에 조회하지 않도록 `local_testing_dir`을 사용한다.
+
+- 시작 검사 시 기기에서 QA 앱을 완전히 종료하고 다시 연다. 아래 명령은 해당 앱의 현재 프로세스 로그를 읽는다. `FakeAssetPackService`의 두 팩 상태 조회가 보이고, `ClassNotFoundException`, `onError(-1)`와 앱 종료가 없어야 한다.
+- 서비스 선언을 삭제하면 SDK 초기화가 실패한다. 단일 개발 APK에서는 팩을 내려받거나 추출하지 않으므로 두 포그라운드 서비스 권한을 병합에서 제외한다. 이후 다른 SDK가 이 권한을 필요로 하거나 별도 모듈을 추가하면 이 설정과 최종 매니페스트를 다시 확인한다.
+- 배포용 빌드와 AAB에는 이 로컬 테스트 설정을 사용하지 않는다. Unity 버전 변경 시 [UUM-143152](https://unity.com/releases/editor/beta/6000.7.0b4) 대응을 확인하고 우회 설정이 여전히 필요한지 재검토한다.
+
+```powershell
+$qaProcess = adb shell pidof com.musictycoon.game.trainingqa
+if (-not $qaProcess) { throw "훈련 QA 앱이 실행 중인지 확인하세요." }
+adb logcat -d "--pid=$qaProcess" -s Unity:E PlayCore:I AndroidRuntime:E
+```
 
 ## 준수 담당 화면 연결
 

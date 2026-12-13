@@ -327,6 +327,7 @@
 | status | VARCHAR(20) | NOT NULL | `IN_PROGRESS`, `COMPLETED` |
 
 - 아티스트당 진행 중 훈련은 1건(부분 유니크). 기획사 동시 훈련 수는 연습실 레벨의 좌석 수를 넘지 않게 서버에서 검사한다(기획사는 아티스트 소유자로 찾는다).
+- `idx_training_due(status, ends_at)`로 완료 시각이 지난 훈련을 찾는다. 기획사 단위로 잠그고 한 번만 정산한다.
 - 완료 처리 시 `artist_skill.exp = after_exp`로 바꾸고, 랭크가 올랐으면 다음 랭크 가능 여부와 함께 알림을 만든다.
 
 ### ENT-17 auction_round
@@ -1416,6 +1417,7 @@ CREATE TABLE `training` (
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_training_active_artist` (`active_artist_id`),
+    KEY `idx_training_due` (`status`, `ends_at`),
     CONSTRAINT `fk_training_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
     CONSTRAINT `fk_training_session` FOREIGN KEY (`session_id`) REFERENCES `session` (`id`),
     CONSTRAINT `ck_training_status` CHECK (`status` IN ('IN_PROGRESS', 'COMPLETED')),

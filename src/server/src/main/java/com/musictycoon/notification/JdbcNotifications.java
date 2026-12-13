@@ -35,6 +35,16 @@ class JdbcNotifications implements NotificationService, NotificationQuery {
             case "AUCTION_UNSOLD" -> "입찰 없이 경매가 끝났어요.";
             default -> type;
         };
+        insert(agencyId, event, message, linkTarget);
+    }
+
+    @Override
+    public void pushRankUp(long agencyId, String artist, String session, boolean nextRankPossible, String linkTarget) {
+        String outlook = nextRankPossible ? "다음 랭크에도 도전할 수 있어요." : "이 세션의 마지막 랭크에 도달했어요.";
+        insert(agencyId, "RANK_UP", artist + " · " + session + " 랭크가 올랐어요. " + outlook, linkTarget);
+    }
+
+    private void insert(long agencyId, String event, String message, String linkTarget) {
         jdbc.sql("""
                         INSERT INTO notification (agency_id, type, message, link_target, created_at)
                         VALUES (?, ?, ?, ?, ?)

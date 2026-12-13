@@ -160,11 +160,19 @@ namespace MusicTycoon.Features.Hub
             GetComponent<HubHudSync>().RefreshSoon();
         }
 
+        public void GoToStudio()
+        {
+            UIRouter.CloseAll();
+            ShowRoom(System.Array.FindIndex(Rooms, room => room.Id == HubRoomId.Studio));
+        }
+
         private void OpenRoute(string route, string label)
         {
             notice.gameObject.SetActive(false);
             if (route == "Production" && HubReadClient.IsPreviewSession)
                 route = "ProductionPreview";
+            if (route == "Recruit" && HubReadClient.IsPreviewSession)
+                route = "RecruitCatalog";
             if (UIRouter.Open(route))
                 return;
             noticeText.text = label + " 화면 연결 대기 중";

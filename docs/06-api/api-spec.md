@@ -6,7 +6,7 @@
 
 | 메서드·경로 | 응답 예시 | 조회 기준 |
 | --- | --- | --- |
-| `GET /api/v1/hub/hud` | `{"balance":4200,"unclaimedMail":2,"notifications":3}` | 지갑 잔액, 지금 수령 가능한 우편 수, 읽지 않은 알림 수를 반환한다. 우편은 `claimed_at IS NULL AND (expires_at IS NULL OR expires_at > 서버 시각)`, 알림은 `read_at IS NULL`로 집계한다. |
+| `GET /api/v1/hub/hud` | `{"balance":4200,"unclaimedMail":2,"notifications":3}` | 지갑 잔액, 우편함과 같은 기준으로 지금 수령 가능한 우편 수, `read_at IS NULL`인 알림 수를 반환한다. |
 | `GET /api/v1/hub/recruit-candidates` | `{"items":[{"id":1,"name":"윤하람","cost":0,"requiredLevel":1}]}` | 자기 기획사에 열려 있고 만료되지 않은 미소유 후보를 반환한다. |
 | `GET /api/v1/hub/production-genres` | `{"items":[{"id":1,"name":"발라드","sessions":["보컬","피아노","스트링","드럼"]}]}` | 공개 장르만 반환하며 장르별 세션은 편성 슬롯 순서로 정렬한다. |
 
@@ -241,6 +241,43 @@ POST의 모든 필드는 필수이며 숫자는 양의 정수다. `expectedCost`
 | 409 | `REFUND_CLAIMED` | 이미 수령한 우편이다. 다시 지급하지 않고 잔액과 반환 목록을 갱신한다. |
 
 **12월 13일 검증** · MySQL 8.4 기반 서버 테스트 121건이 모두 통과했다. 경매 21건에는 마감 직후의 복귀 요약과 낙찰 후 다른 세션을 훈련해도 출품 기록이 유지되는지 확인하는 검사가 포함된다. 두 게스트로 같은 출품에 동시 입찰하고, 일반 영입과 마지막 한 자리를 두고 경합했다. 5회 연장 경계, 31일 뒤 반환 우편 수령, 중복 수령 차단과 정산 재시도를 확인했다.
+
+## 일반 우편과 아이템 수령 (세영 · FR-007 · SCR-018)
+
+인증된 플레이어의 기획사만 조회한다. 성공하면 HTTP 200과 `Cache-Control: no-store`로 최신 우편 목록, 보유 아이템과 잔액을 반환한다. 지급 대상, 기한, 수량은 서버가 판단한다.
+
+| 요청 | 본문 | 동작 |
+| --- | --- | --- |
+| `GET /api/v1/mail` | 없음 | 미수령 우편 전체와 기한이 남은 최근 수령 내역 최대 30건을 조회한다. |
+| `POST /api/v1/mail/{mailId}/claim` | `{}` | 운영자 지급, 일반 보상 또는 경매 반환금 한 건을 받는다. |
+| `POST /api/v1/mail/claim-all` | `{}` | 수령 가능한 전체 우편을 한 트랜잭션으로 받는다. 남은 우편이 없으면 `claimedCount=0`이다. |
+
+### 수령 응답 예시
+
+```json
+{
+  "currency": 600, "unclaimedCount": 0, "claimedCount": 1,
+  "mails": [
+    {"mailId": 12, "type": "ADMIN_GRANT", "title": "운영자 지급 · 첫 공연 기념 배지",
+     "currencyAmount": 0, "itemId": 4, "itemName": "첫 공연 기념 배지", "itemQty": 2,
+     "createdAt": "12.13 23:13", "expiresAt": "01.12 23:13", "remainingSeconds": 2591940, "claimed": true}
+  ],
+  "inventory": [{"itemId": 4, "name": "첫 공연 기념 배지", "quantity": 2}]
+}
+```
+
+- `unclaimedCount`는 아직 받을 수 있는 우편 수, `claimedCount`는 이번 요청에서 받은 건수다. 조회 시 후자는 0이다. 미수령은 발송 시각, 받은 우편은 수령 시각 내림차순이며 같은 시각에는 큰 우편 번호가 먼저 온다.
+- `ADMIN_GRANT`와 `REWARD`는 발송 당시 설정한 기한(기본 30일) 정각부터 목록·집계·수령에서 제외한다. 기한이 비어 있는 구형 일반 우편은 발송 후 30일로 계산한다. 표시는 한국 시각이며 만료 갱신에는 서버가 보낸 `remainingSeconds`를 쓴다.
+- `AUCTION_REFUND`는 `BID`에서 발생한 재화 반환금이다. `expiresAt=""`, `remainingSeconds=-1`로 표시한다. 경매 화면의 반환 API와 우편함은 같은 지급 상태를 쓴다. 아이템이 없으면 `itemId=0`, `itemName=""`, `itemQty=0`이다.
+- 보유량이 양수인 아이템만 `inventory`에 표시한다. 운영자가 회수하면 즉시 차감된다. 과거에 이름이 비어 있는 상태로 등록한 아이템은 코드로 표시한다.
+
+| HTTP | 코드 | 처리 |
+| --- | --- | --- |
+| 404 | `MAIL_NOT_FOUND` | 없는 번호, 다른 기획사의 우편 또는 유효하지 않은 지급품이다. |
+| 409 | `MAIL_CLAIMED` · `MAIL_EXPIRED` | 각각 이미 받은 우편과 기한이 지난 우편이다. 목록을 다시 조회한다. |
+| 409 | `MAIL_OVERFLOW` | 보유 한도를 초과한다. 모두 받기 중 발생하면 해당 요청의 모든 지급과 수령 표시를 되돌린다. |
+
+경매 전용 경로는 기존 `REFUND_NOT_FOUND`와 `REFUND_CLAIMED`를 유지한다. 수령 응답을 받지 못하면 먼저 목록과 HUD를 조회한다. 재시도해도 이미 받은 우편의 잔액·보유량은 늘지 않는다.
 
 ## 제작 · 발매 (준수)
 

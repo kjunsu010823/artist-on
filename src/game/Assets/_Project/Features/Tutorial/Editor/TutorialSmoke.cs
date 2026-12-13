@@ -25,8 +25,9 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
     /// Add -smokeTraining to exercise training and facilities instead, with the local development fixture.
     /// Add -smokeGigs for lounge eligibility, parallel assignments, booth use and reconnect.
     /// Add -smokeAuction for the next preview or a live auction with a fresh B-grade lot on an isolated server.
+    /// Add -smokeMail on a local QA server with MUSIC_TYCOON_MAIL_QA_PASSWORD set in the editor environment.
     /// </summary>
-    public static class TutorialSmoke
+    public static partial class TutorialSmoke
     {
         private const string Prefix = "TutorialSmoke.";
         private const string Guest = "musictycoon.guestKey";
@@ -133,6 +134,12 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) directory = null;
             if (directory != null) Directory.CreateDirectory(directory);
             Debug.Log($"[TutorialSmoke] Hub {Screen.width}x{Screen.height}");
+            if (Environment.GetCommandLineArgs().Contains("-smokeMail"))
+            {
+                yield return MailSteps();
+                passed = true;
+                yield break;
+            }
             if (Environment.GetCommandLineArgs().Contains("-smokeAuction"))
             {
                 yield return AuctionSteps();

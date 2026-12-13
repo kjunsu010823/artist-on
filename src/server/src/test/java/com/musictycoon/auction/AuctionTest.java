@@ -11,6 +11,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
+import com.musictycoon.mail.MailService;
 import com.musictycoon.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,6 +26,7 @@ class AuctionTest extends IntegrationTest {
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
     @Autowired AuctionRounds rounds;
+    @Autowired MailService mailbox;
 
     @ParameterizedTest
     @ValueSource(ints = {0, 9, 14, 19})
@@ -230,16 +232,59 @@ class AuctionTest extends IntegrationTest {
     void refundEndpointCannotClaimOtherMailEvenForTheRecipient() {
         openRound();
         Player p = started(600);
-        jdbc.sql("""
-                        INSERT INTO mail (agency_id, type, title, currency_amount, source_type, source_id)
-                        VALUES (?, 'ADMIN_GRANT', '운영자 지급', 900, 'auction_test_grant', ?)
-                        """).params(p.agencyId(), p.agencyId()).update();
+        mailbox.send(p.agencyId(), MailService.MailType.ADMIN_GRANT, 900, "auction_test_grant", p.agencyId());
         long mail = jdbc.sql("SELECT id FROM mail WHERE agency_id = ?").param(p.agencyId()).query(Long.class).single();
         assertThat(board(p).get("refunds").size()).isZero();
         assertThat(claim(p, mail).status()).isEqualTo(404);
         assertThat(balance(p.agencyId())).isEqualTo(600);
         assertThat(ledger(p)).isEmpty();
         assertThat(unclaimed(p)).isOne();
+    }
+
+    @Test
+    void competingMailboxAndAuctionClaimsReturnTheSameBidOnlyOnce() throws Exception {
+        openRound();
+        Player a = started(3000);
+        Player b = started(3000);
+        ok(bid(a, board(a), 0, 1600));
+        ok(bid(b, board(b), 0, 1680));
+        long mail = refund(board(a), 1600);
+
+        List<Reply> replies = race(() -> claim(a, mail),
+                () -> post("/api/v1/mail/" + mail + "/claim", a.token(), "{}"));
+        assertThat(replies).extracting(Reply::status).containsExactlyInAnyOrder(200, 409);
+        assertThat(claim(a, mail).code()).isEqualTo("REFUND_CLAIMED");
+        assertThat(post("/api/v1/mail/" + mail + "/claim", a.token(), "{}").code()).isEqualTo("MAIL_CLAIMED");
+        assertThat(ledger(a)).containsExactly(-1600L, 1600L);
+        assertThat(balance(a.agencyId())).isEqualTo(3000);
+        assertThat(board(a).get("refunds").size()).isZero();
+        assertThat(unclaimed(a)).isZero();
+    }
+
+    @Test
+    void claimAllIncludesOldRefundsAndNewRewardsButSkipsExpiredGrants() {
+        openRound();
+        Player a = started(3000);
+        Player b = started(3000);
+        ok(bid(a, board(a), 0, 1600));
+        ok(bid(b, board(b), 0, 1680));
+        long mail = refund(board(a), 1600);
+        mailbox.send(a.agencyId(), MailService.MailType.ADMIN_GRANT, 100, "old_grant", a.agencyId());
+        clock.advance(Duration.ofDays(31));
+        Player back = relogin(a);
+        JsonNode refund = ok(get("/api/v1/mail", back.token())).get("mails").get(0);
+        assertThat(refund.get("mailId").asLong()).isEqualTo(mail);
+        assertThat(refund.get("remainingSeconds").asLong()).isEqualTo(-1);
+        assertThat(refund.get("expiresAt").asString()).isEmpty();
+
+        mailbox.send(a.agencyId(), MailService.MailType.REWARD, 35, "new_reward", a.agencyId());
+        JsonNode result = ok(post("/api/v1/mail/claim-all", back.token(), "{}"));
+        assertThat(result.get("claimedCount").asInt()).isEqualTo(2);
+        assertThat(result.get("unclaimedCount").asInt()).isZero();
+        assertThat(result.get("currency").asLong()).isEqualTo(3035);
+        assertThat(ledger(a)).containsExactlyInAnyOrder(-1600L, 1600L, 35L);
+        assertThat(board(back).get("refunds").size()).isZero();
+        assertThat(claim(back, mail).code()).isEqualTo("REFUND_CLAIMED");
     }
 
     @Test

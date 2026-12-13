@@ -107,7 +107,7 @@ class AuctionService {
                         JOIN bid b ON b.id = m.source_id AND b.agency_id = m.agency_id
                         JOIN auction_lot l ON l.id = b.lot_id JOIN artist a ON a.id = l.artist_id
                         WHERE m.agency_id = ? AND m.type = 'AUCTION_REFUND' AND m.source_type = 'BID'
-                        AND m.claimed_at IS NULL ORDER BY m.id DESC
+                        AND m.item_id IS NULL AND m.currency_amount > 0 AND m.claimed_at IS NULL ORDER BY m.id DESC
                         """).param(agency).query((r, n) -> new Refund(r.getLong(1), r.getString(2), r.getLong(3))).list();
         return new Board(last.id(), last.status(), remaining,
                 DateTimeFormatter.ofPattern("MM.dd HH:mm").withZone(clock.zone()).format(next.time()),
@@ -190,22 +190,6 @@ class AuctionService {
                     .params(Timestamp.from(round.closesAt().plusSeconds(config.getInt("auction.extend.seconds"))),
                             roundId).update();
         }
-    }
-
-    @Transactional
-    public void claim(long agency, long mailId) {
-        lockAgency(agency);
-        record Payment(long amount, boolean claimed) {}
-        Payment refund = jdbc.sql("""
-                        SELECT currency_amount, claimed_at IS NOT NULL FROM mail
-                        WHERE id = ? AND agency_id = ? AND type = 'AUCTION_REFUND'
-                        AND source_type = 'BID' AND item_id IS NULL FOR UPDATE
-                        """).params(mailId, agency).query((r, n) -> new Payment(r.getLong(1), r.getBoolean(2)))
-                .optional().orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "REFUND_NOT_FOUND",
-                        "반환 우편을 찾을 수 없어요."));
-        if (refund.claimed()) throw conflict("REFUND_CLAIMED", "이미 받은 반환금이에요.");
-        jdbc.sql("UPDATE mail SET claimed_at = ? WHERE id = ?").params(Timestamp.from(clock.now()), mailId).update();
-        wallet.earn(agency, refund.amount(), "MAIL_CLAIM", new WalletService.Ref("mail", mailId));
     }
 
     private void lockAgency(long agency) {

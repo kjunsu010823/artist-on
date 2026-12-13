@@ -111,6 +111,23 @@ Android는 `MusicTycoon.Editor.AndroidBuild.BuildGuestQA`에 `-guestVariant gig`
 Unity -batchmode -projectPath src/game -executeMethod MusicTycoon.Features.Tutorial.EditorTools.TutorialSmoke.Run -smokeAuction -smokeServer http://127.0.0.1:18083/ -smokeScreens C:/Temp/auction-qa
 ```
 
+### 일반 우편과 아이템 수령 (FR-007 · SCR-018)
+
+HUD의 **우편** 또는 복귀 요약의 **우편 도착 → 받기**에서 우편함을 연다. 미수령 우편 다음에 기한 내 받은 최근 30건을 표시한다. **모두 받기**는 경매 반환금도 포함한다. 경매에서 먼저 받으면 우편함에 **받음**으로 표시된다. **보유 아이템**에서 수량을 확인하며 아이템 사용 효과는 후속 범위다.
+
+**Unity 검증**은 기획사와 아이템을 새로 만들고 실제 운영자 API로 지급·회수한다. 격리된 로컬 서버를 사용한다. 에디터 프로세스의 환경 변수 `MUSIC_TYCOON_MAIL_QA_PASSWORD`에 해당 서버의 로컬 운영자 암호를 설정한다. 아래 예시는 API 포트가 18084인 경우다.
+
+```powershell
+Unity -batchmode -projectPath src/game -executeMethod MusicTycoon.Features.Tutorial.EditorTools.TutorialSmoke.Run -smokeMail -smokeServer http://127.0.0.1:18084/ -smokeScreens C:/Temp/mail-qa
+```
+
+**Android 검증**은 `MusicTycoon.Editor.AndroidBuild.BuildGuestQA -guestVariant mail`로 별도 패키지 `com.musictycoon.game.mailqa`와 `Builds/MusicTycoon-mail-qa.apk`를 만든다. USB 테스트 시 빌드가 끝난 뒤 Unity SDK의 adb로 `adb reverse tcp:8080 tcp:18084`를 연결한다.
+
+1. 새 기획사에서 빈 우편함을 확인한다. 하람 영입 후 500을 입찰하고 다른 계정에서 550을 입찰한다.
+2. 같은 아이템 3개, 재화 120, 같은 아이템 2개를 차례로 지급한다. 재접속하면 반환금과 합쳐 미수령 4건이다.
+3. 최신 아이템 2개를 개별 수령하고 나머지를 모두 받는다. 시작 잔액 600 기준으로 최종 잔액은 720, 보유량은 5개다. 경매 화면에서도 미수령 반환금이 사라져야 한다.
+4. 운영자가 1개를 회수한 뒤 앱을 다시 실행한다. 보유량 4개와 잔액 720이 유지되고, 받은 우편으로 추가 지급되지 않아야 한다.
+
 ## Android APK 빌드
 
 Build Profiles에서 Android로 전환한다. **Music Tycoon → Build Development Android APK**로 개발 시연용 `Builds/MusicTycoon-development.apk`를, **Build Android APK**로 일반 `Builds/MusicTycoon.apk`를 만든다. 현재 시작 씬은 Hub다.

@@ -2,8 +2,10 @@ package com.musictycoon.admin;
 
 import java.util.List;
 
+import com.musictycoon.common.ItemNames;
 import com.musictycoon.common.error.ApiException;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.dao.DuplicateKeyException;
@@ -25,9 +27,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/admin/api/items")
 class AdminItemController {
-    record Item(long id, String code, String name, String type) {}
+    record Item(long id, String code, String name, String type) {
+        Item {
+            name = ItemNames.display(code, name);
+        }
+    }
 
-    record Create(@Pattern(regexp = "[A-Z0-9_]{2,64}") String code, @Size(min = 1, max = 100) String name,
+    record Create(@NotBlank @Pattern(regexp = "[A-Z0-9_]{2,64}") String code, @NotBlank @Size(max = 100) String name,
                   @Size(max = 40) String type) {}
 
     private final JdbcClient jdbc;

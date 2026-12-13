@@ -17,6 +17,22 @@ Unity Hub에서 `src/game`을 연다. 기준 에디터는 `6000.6.11f1`이며 An
 | 2층 | 녹음실 · Studio | 기획실 · Office |
 | 1층 | 대기실 · Lounge | 연습실 · Practice |
 
+### 첫 발매 튜토리얼 (FR-017)
+
+기획사 생성 후 기획실 → 무료 영입 → 녹음실 → 장르 → 보컬 슬롯 → 제작 → 수동 발매 순서로 안내한다. 하람의 초기 능력치를 다시 굴리거나 확정 전에 다시 고를 수 있다. 진행 중에는 강조된 목표와 **건너뛰기**만 누를 수 있다. 건너뛰어도 첫 영입은 무료이며 첫 제작은 무료·10초다. 미리보기에는 안내가 뜨지 않는다.
+
+- `Features/Tutorial/FirstReleaseTutorial`은 기획사 생성이나 로그인 후 [튜토리얼 API](../../docs/06-api/api-spec.md)로 진행 상태를 읽는다. 서버에서 확정한 영입, 제작, 발매가 복구 기준이다. 저장 전의 장르 선택과 슬롯 편성은 다시 선택한다.
+- `ProductionEvents.Started`와 `Released`를 구독한다. 수익은 발매 응답에서 읽는다. 제작 화면을 수정하거나 추가 발매·지급을 요청하지 않는다.
+- 장르와 슬롯에 별도 이벤트가 없어 `StudioGuide`가 현재 녹음실의 장르 버튼 행, 보컬 첫 슬롯, 진행 표시줄과 하단 기본 버튼을 찾는다. 제작 화면의 배치나 세션 순서가 변경되면 아래 테스트로 동선을 다시 확인한다.
+
+로컬 API와 빈 기획사를 만들 수 있는 개발 DB를 사용한다. 아래 명령은 에디터에서 신규 게스트 둘을 만들고, 실제 UI의 터치 판정과 발매·잔액, 완료 및 건너뛰기 후 재로그인을 점검한다. 종료 시 에디터의 로그인 설정을 복원한다. 테스트가 끝나면 스스로 종료하므로 `-quit`은 생략한다.
+
+```powershell
+Unity -batchmode -nographics -projectPath src/game -executeMethod MusicTycoon.Features.Tutorial.EditorTools.TutorialSmoke.Run -smokeServer http://127.0.0.1:18080/
+```
+
+실기기에서는 `MusicTycoon.Editor.AndroidBuild.BuildGuestQA` 실행 시 `-guestVariant tutorial` 또는 `-guestVariant skip`을 붙여 완료와 건너뛰기를 별도 패키지로 검증한다. 각 패키지는 기존 앱과 별도 저장소를 사용한다. API가 PC의 18080에서 실행되면 마지막 빌드와 설치 뒤 `adb reverse tcp:8080 tcp:18080`으로 연결한다.
+
 ### 방별 테스트 배경과 시설 레벨
 
 전경과 방 그림은 2층 4실 동선 검증용 테스트 에셋이다. [기존 원화](https://app.notion.com/p/4285a8be18fd81e683c6d5f349363ce5)의 건물·연습실·녹음실을 사용하며 기획실과 대기실은 건물 그림에서 추출했다. 각 방의 `RoomBackground` 에셋은 `Assets/_Project/Art/Hub/Resources/Hub/Rooms/`에 있다.

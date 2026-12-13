@@ -20,7 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Base for tests against the running server and the MySQL container. Rows are shared, so names stay unique. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "musictycoon.jobs.enabled=false")
+        properties = {"musictycoon.jobs.enabled=false", "musictycoon.dev.fixtures=true"})
 @Import(TestInfra.class)
 public abstract class IntegrationTest {
     private static final AtomicInteger SEQ = new AtomicInteger();

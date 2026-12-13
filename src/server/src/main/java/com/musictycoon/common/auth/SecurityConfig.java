@@ -71,6 +71,7 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/guest", "/api/v1/auth/guest/session",
                                 "/api/v1/auth/google").permitAll()
                         .requestMatchers("/actuator/health", "/error").permitAll()
+                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt
                         .decoder(decoder(accessTokenKey, clock, AccessTokens.PLAYER))));

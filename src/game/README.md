@@ -59,7 +59,9 @@ Hub의 `UIRouter.Routes`에 위 프리팹을 등록하면 연결된다 (`Product
 - **자리 비운 사이 요약** (SCR-027), **해금 보상** (SCR-013), **진엔딩 커밍순** (SCR-015): 별도 캔버스
 - **튜토리얼 연결**: `ProductionEvents.Started` · `ProductionEvents.Released`를 구독한다
 
-서버 주소는 개발 빌드에서 `http://127.0.0.1:8080/`이다. 폰은 `adb reverse tcp:8080 tcp:8080`. 다른 주소는 `GameSession.SetServer(url)`.
+서버 주소는 개발 빌드에서 `http://127.0.0.1:8080/`이다. 폰은 `adb reverse tcp:8080 tcp:8080`. 다른 주소는 `GameSession.SetServer(url)`. 서버는 `src/server`에서 `docker compose --profile api up -d --build --wait` 한 줄로 뜬다.
+
+기획사 만들기 화면이 생기기 전에는 로그인 화면의 **[개발용 기획사 만들기]** (개발 빌드만)로 테스트 기획사와 6인 밴드를 받아 제작 흐름을 끝까지 시험할 수 있다.
 
 음원 · 영상은 `Resources` 아래에 서버가 주는 키 그대로 둔다. 없으면 건너뛰고 화면에 "준비 중"을 띄운다.
 

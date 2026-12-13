@@ -15,11 +15,19 @@ spring:
 server:
   port: ${PORT:8080}
 
+springdoc:
+  # Swagger UI at /swagger-ui.html. Turn off in production with MUSIC_TYCOON_API_DOCS=false.
+  api-docs.enabled: ${MUSIC_TYCOON_API_DOCS:true}
+  swagger-ui.enabled: ${MUSIC_TYCOON_API_DOCS:true}
+
 management:
   endpoints.web.exposure.include: health
 
 musictycoon:
   zone: Asia/Seoul
+  dev:
+    # POST /api/v1/dev/agency makes a test agency and band. Local development only, never in production.
+    fixtures: ${MUSIC_TYCOON_DEV_FIXTURES:false}
   auth:
     # HS256 key, at least 32 bytes. Empty means a random key per start (local only: tokens die on restart).
     jwt-secret: ${MUSIC_TYCOON_JWT_SECRET:}

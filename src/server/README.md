@@ -13,10 +13,21 @@ Spring Boot 4 · Java 21 · Gradle · MySQL 8.4 · Flyway
 Docker Desktop을 켠 상태에서 `src/server`에서 실행한다.
 
 ```powershell
-docker compose up -d --wait          # MySQL 8.4, 127.0.0.1:13306
-.\gradlew.bat bootRun                 # API, 기본 8080. 다른 포트는 $env:PORT=18080
-.\gradlew.bat test                    # MySQL 8.4 컨테이너를 따로 띄워 통합 테스트
+# 1) Java 없이: DB + API를 컨테이너로 (Unity · 어드민 웹 작업할 때)
+docker compose --profile api up -d --build --wait    # API http://127.0.0.1:8080
+docker compose --profile api down                    # 끄기 (DB 데이터는 남는다)
+
+# 2) 서버 코드 작업할 때: DB만 컨테이너, API는 Gradle로
+docker compose up -d --wait                          # MySQL 8.4, 127.0.0.1:13306
+$env:MUSIC_TYCOON_DEV_FIXTURES = "true"; .\gradlew.bat bootRun
+.\gradlew.bat test                                  # MySQL 8.4 컨테이너를 따로 띄워 통합 테스트
 ```
+
+- 8080이 이미 쓰이고 있으면 `$env:MUSIC_TYCOON_API_PORT = "18080"` (컨테이너) 또는 `$env:PORT = "18080"` (bootRun)
+- **Swagger UI** `http://127.0.0.1:8080/swagger-ui.html`. `POST /api/v1/auth/guest`로 받은 `accessToken`을 Authorize에 넣으면 바로 호출해 볼 수 있다
+- **개발용 테스트 기획사** (`MUSIC_TYCOON_DEV_FIXTURES=true`일 때만): 로그인한 게스트로 `POST /api/v1/dev/agency?full=true` → 재화 600, 시설 3개, 하람 + 세션별 실무 5명. 진짜 기획사 만들기(SCR-020)가 생기면 지운다. 컨테이너 실행은 기본으로 켜져 있다
+- 컨테이너 실행의 첫 운영자는 `admin` / `local-admin-1234` (로컬 전용 기본값)
+- 폰에서 붙을 때 `adb reverse tcp:8080 tcp:8080`
 
 - 처음 시작할 때 Flyway가 `src/main/resources/db/migration`을 적용한다. 테이블 32개와 장르 2개 · 세션 6개가 생긴다
 - `MUSIC_TYCOON_JWT_SECRET`(32바이트 이상)을 비워 두면 시작할 때마다 임의 키를 쓴다. 재시작하면 기존 토큰은 401이 된다

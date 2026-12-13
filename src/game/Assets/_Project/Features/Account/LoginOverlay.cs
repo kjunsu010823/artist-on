@@ -136,8 +136,25 @@ namespace MusicTycoon.Features.Account
             // Agency creation (name, SCR-020) belongs to the agency feature; until it is connected say so.
             status.text = "기획사 만들기 화면이 연결되면 이어서 진행돼요.";
             ScreenKit.Clear(buttons);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Server started with MUSIC_TYCOON_DEV_FIXTURES=true: a test agency with a full band.
+            kit.Button(buttons, "개발용 기획사 만들기", HubWidgets.Selected, HubWidgets.Accent, CreateDevAgency, 0, 56);
+#endif
             kit.Button(buttons, "확인", HubWidgets.Accent, HubWidgets.CanvasColor, Close, 0, 60);
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        [System.Serializable] private sealed class DevAgency { public long agencyId; public int artists; }
+
+        private void CreateDevAgency() =>
+            Run(ApiClient.Post<DevAgency>("api/v1/dev/agency?full=true", null, created =>
+            {
+                busy = false;
+                GameSession.MarkAgencyCreated();
+                SessionStartup.Run(GameSession.PreviousLoginAt);
+                Close();
+            }, Failed), "테스트 기획사를 만들고 있어요.");
+#endif
 
         private void Close()
         {

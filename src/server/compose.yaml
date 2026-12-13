@@ -1,4 +1,6 @@
-# Local MySQL 8.4 for the API. Run from src/server: docker compose up -d --wait
+# Local development. Run from src/server.
+#   docker compose up -d --wait                       MySQL 8.4 only (run the API with gradlew bootRun)
+#   docker compose --profile api up -d --build --wait  MySQL 8.4 + the API in a container (no Java needed)
 name: musictycoon
 
 services:
@@ -18,6 +20,28 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 3s
+      timeout: 3s
+      retries: 30
+
+  api:
+    profiles: ["api"]
+    build: .
+    environment:
+      MUSIC_TYCOON_DB_URL: jdbc:mysql://db:3306/music_tycoon?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+      MUSIC_TYCOON_DB_USER: music_tycoon
+      MUSIC_TYCOON_DB_PASSWORD: ${MUSIC_TYCOON_DB_PASSWORD:-music_tycoon_local}
+      MUSIC_TYCOON_JWT_SECRET: ${MUSIC_TYCOON_JWT_SECRET:-local-development-secret-change-me-0001}
+      MUSIC_TYCOON_DEV_FIXTURES: ${MUSIC_TYCOON_DEV_FIXTURES:-true}
+      MUSIC_TYCOON_ADMIN_BOOTSTRAP_PASSWORD: ${MUSIC_TYCOON_ADMIN_BOOTSTRAP_PASSWORD:-local-admin-1234}
+      MUSIC_TYCOON_GOOGLE_CLIENT_IDS: ${MUSIC_TYCOON_GOOGLE_CLIENT_IDS:-}
+    ports:
+      - "127.0.0.1:${MUSIC_TYCOON_API_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /actuator/health HTTP/1.0\r\n\r\n\" >&3 && grep -q UP <&3'"]
+      interval: 5s
       timeout: 3s
       retries: 30
 

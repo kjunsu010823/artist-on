@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -13,9 +14,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.Customizer;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtClaimValidator;
@@ -24,25 +30,72 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * Player API authentication: {@code Authorization: Bearer <access token>} signed by this server (HS256).
- * The token subject is user_account.id. Login endpoints under /api/v1/auth/** are open.
+ * Two stateless APIs with {@code Authorization: Bearer <token>} signed by this server (HS256):
+ * <ul>
+ *   <li>/admin/api/** — operator tokens; roles VIEWER &lt; OPERATOR &lt; ADMIN (D-53)</li>
+ *   <li>everything else — player tokens; the subject is user_account.id</li>
+ * </ul>
  */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
     private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
 
     @Bean
-    SecurityFilterChain playerApi(HttpSecurity http) throws Exception {
+    @Order(1)
+    SecurityFilterChain adminApi(HttpSecurity http, SecretKey accessTokenKey, Clock clock) throws Exception {
+        http.securityMatcher("/admin/api/**")
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(requests -> requests
+                        .requestMatchers(HttpMethod.POST, "/admin/api/auth/login").permitAll()
+                        .requestMatchers("/admin/api/admins/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/admin/api/**").hasRole("VIEWER")
+                        .anyRequest().hasRole("OPERATOR"))
+                .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt
+                        .decoder(decoder(accessTokenKey, clock, AccessTokens.ADMIN))
+                        .jwtAuthenticationConverter(token -> new JwtAuthenticationToken(token,
+                                roles(token.getClaimAsString(AccessTokens.ROLE_CLAIM)), token.getSubject()))));
+        return http.build();
+    }
+
+    @Bean
+    @Order(2)
+    SecurityFilterChain playerApi(HttpSecurity http, SecretKey accessTokenKey, Clock clock) throws Exception {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/api/v1/auth/**", "/actuator/health", "/error").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/guest", "/api/v1/auth/guest/session",
+                                "/api/v1/auth/google").permitAll()
+                        .requestMatchers("/actuator/health", "/error").permitAll()
                         .anyRequest().authenticated())
-                .oauth2ResourceServer(resource -> resource.jwt(Customizer.withDefaults()));
+                .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt
+                        .decoder(decoder(accessTokenKey, clock, AccessTokens.PLAYER))));
         return http.build();
+    }
+
+    /** A higher role includes the lower ones. */
+    static List<GrantedAuthority> roles(String role) {
+        List<String> chain = switch (role == null ? "" : role) {
+            case "ADMIN" -> List.of("ADMIN", "OPERATOR", "VIEWER");
+            case "OPERATOR" -> List.of("OPERATOR", "VIEWER");
+            case "VIEWER" -> List.of("VIEWER");
+            default -> List.of();
+        };
+        return chain.stream().<GrantedAuthority>map(r -> new SimpleGrantedAuthority("ROLE_" + r)).toList();
+    }
+
+    /** Expiry is judged with the same server clock that issued the token; the kind must match the API. */
+    private static JwtDecoder decoder(SecretKey key, Clock clock, String kind) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+        JwtTimestampValidator expiry = new JwtTimestampValidator(Duration.ZERO);
+        expiry.setClock(clock);
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                expiry, new JwtClaimValidator<String>(AccessTokens.KIND_CLAIM, kind::equals)));
+        return decoder;
     }
 
     @Bean
@@ -65,15 +118,8 @@ class SecurityConfig {
         return new NimbusJwtEncoder(new ImmutableSecret<>(accessTokenKey));
     }
 
-    /** Expiry is judged with the same server clock that issued the token. */
     @Bean
-    JwtDecoder jwtDecoder(SecretKey accessTokenKey, Clock clock) {
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(accessTokenKey).macAlgorithm(MacAlgorithm.HS256).build();
-        JwtTimestampValidator expiry = new JwtTimestampValidator(Duration.ZERO);
-        expiry.setClock(clock);
-        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                expiry,
-                new JwtClaimValidator<String>(AccessTokens.KIND_CLAIM, AccessTokens.PLAYER::equals)));
-        return decoder;
+    PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
     }
 }

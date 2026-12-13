@@ -2,6 +2,7 @@ package com.musictycoon.account;
 
 import java.time.Instant;
 
+import com.musictycoon.common.auth.CurrentAgency;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -18,6 +19,10 @@ import org.springframework.web.bind.annotation.RestController;
 class AuthController {
     record GuestLogin(@NotBlank @Size(max = 100) String guestKey) {}
 
+    record GoogleLogin(@NotBlank @Size(max = 4096) String idToken) {}
+
+    record Linked(boolean linked) {}
+
     /** guestKey only comes back once, on creation. previousLoginAt feeds the away summary (FR-019). */
     record SessionResponse(long userId, String accessToken, Instant expiresAt, String guestKey,
                            Instant previousLoginAt, boolean hasAgency) {
@@ -28,9 +33,13 @@ class AuthController {
     }
 
     private final AccountService accounts;
+    private final GoogleIdTokens google;
+    private final CurrentAgency current;
 
-    AuthController(AccountService accounts) {
+    AuthController(AccountService accounts, GoogleIdTokens google, CurrentAgency current) {
         this.accounts = accounts;
+        this.google = google;
+        this.current = current;
     }
 
     @PostMapping("/guest")
@@ -43,5 +52,18 @@ class AuthController {
     ResponseEntity<SessionResponse> loginGuest(@Valid @RequestBody GuestLogin body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(SessionResponse.of(accounts.loginGuest(body.guestKey())));
+    }
+
+    @PostMapping("/google")
+    ResponseEntity<SessionResponse> loginGoogle(@Valid @RequestBody GoogleLogin body) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(SessionResponse.of(accounts.loginGoogle(google.verify(body.idToken()))));
+    }
+
+    /** Needs the guest's own access token. */
+    @PostMapping("/google/link")
+    ResponseEntity<Linked> link(@Valid @RequestBody GoogleLogin body) {
+        accounts.linkGoogle(current.userId(), google.verify(body.idToken()));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Linked(true));
     }
 }

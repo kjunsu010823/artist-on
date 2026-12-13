@@ -1,0 +1,223 @@
+package com.musictycoon.production;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import com.musictycoon.support.IntegrationTest;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import tools.jackson.databind.JsonNode;
+
+class ProductionFlowTest extends IntegrationTest {
+    @Autowired
+    ProductionService productions;
+
+    @Test
+    void tutorialProductionIsFreeShortAndReleasedOnce() {
+        Player p = newPlayer(600);
+        long vocal = createArtist(p.agencyId(), Map.of("VOCAL", 120)); // 실무
+
+        JsonNode board = get("/api/v1/productions/board", p.token()).body();
+        assertThat(board.get("tutorial").asBoolean()).isTrue();
+        assertThat(board.get("plans").get(0).get("cost").asLong()).isZero();
+        assertThat(board.get("genres").size()).isEqualTo(2);
+        assertThat(board.get("genres").get(0).get("stems").size()).isEqualTo(8);
+        assertThat(board.get("artists").get(0).get("skills").size()).isEqualTo(6);
+
+        Reply started = post("/api/v1/productions", p.token(), start("BALLAD", Map.of("VOCAL", vocal)));
+        assertThat(started.status()).isEqualTo(201);
+        long id = started.body().get("productionId").asLong();
+        JsonNode current = started.body().get("current");
+        assertThat(current.get("secondsLeft").asLong()).isEqualTo(10);
+        assertThat(current.get("stems").get(0).get("audioKey").asString()).isEqualTo("stems/ballad/1/vocal_1");
+        assertThat(artistStatus(vocal)).isEqualTo("PRODUCING");
+        assertThat(balance(p.agencyId())).isEqualTo(600);
+
+        assertThat(post("/api/v1/productions/" + id + "/release", p.token(), null).code()).isEqualTo("PRODUCTION_NOT_DONE");
+        clock.advance(Duration.ofSeconds(11));
+        Reply released = post("/api/v1/productions/" + id + "/release", p.token(), null);
+        assertThat(released.status()).isEqualTo(200);
+        assertThat(released.body().get("score").asInt()).isEqualTo(18);      // 15 + 실무 3
+        assertThat(released.body().get("revenue").asLong()).isEqualTo(180);  // 18 x 10
+        assertThat(released.body().get("balance").asLong()).isEqualTo(780);
+        assertThat(released.body().get("unlockPassed").asBoolean()).isFalse();
+        assertThat(released.body().get("songTitle").asString()).isEqualTo("발라드 짧은 곡 1 (가제)");
+        assertThat(artistStatus(vocal)).isEqualTo("IDLE");
+        assertThat(exp(vocal, "VOCAL")).isEqualTo(140);
+        assertThat(jdbc.sql("SELECT exp FROM agency WHERE id = ?").param(p.agencyId()).query(Integer.class).single()).isEqualTo(18);
+
+        assertThat(post("/api/v1/productions/" + id + "/release", p.token(), null).code()).isEqualTo("ALREADY_RELEASED");
+        assertThat(get("/api/v1/productions/current", p.token()).status()).isEqualTo(404);
+    }
+
+    @Test
+    void paidProductionCostsAndSameGenreStreakCutsRevenue() {
+        Player p = newPlayer(1000);
+        finishTutorial(p);
+        long vocal = createArtist(p.agencyId(), Map.of("VOCAL", 120));
+        long piano = createArtist(p.agencyId(), Map.of());
+
+        long first = startAndFinish(p, "BALLAD", Map.of("VOCAL", vocal, "PIANO", piano), Duration.ofMinutes(4));
+        assertThat(balance(p.agencyId())).isEqualTo(1000 - 180);
+        JsonNode one = release(p, first);
+        assertThat(one.get("revenue").asLong()).isEqualTo(330);                // (18 + 15) x 10
+        assertThat(one.get("streakPenaltyPercent").asInt()).isZero();
+
+        long second = startAndFinish(p, "BALLAD", Map.of("VOCAL", vocal, "PIANO", piano), Duration.ofMinutes(4));
+        JsonNode two = release(p, second);
+        assertThat(two.get("streakPenaltyPercent").asInt()).isEqualTo(10);
+        assertThat(two.get("revenue").asLong()).isEqualTo(297);
+
+        clock.advance(Duration.ofMinutes(21));
+        long third = startAndFinish(p, "BALLAD", Map.of("VOCAL", vocal), Duration.ofMinutes(3));
+        assertThat(release(p, third).get("streakPenaltyPercent").asInt()).isZero();
+    }
+
+    @Test
+    void songsUnlockInOrderAndTheLastOneReachesTheEnding() {
+        Player p = newPlayer(10_000);
+        finishTutorial(p);
+        jdbc.sql("UPDATE agency SET level = 10 WHERE id = ?").param(p.agencyId()).update(); // revenue x1.45
+        List<Long> band = new ArrayList<>();
+        for (String code : List.of("VOCAL", "PIANO", "STRINGS", "DRUM", "SYNTH_PAD", "BASS"))
+            band.add(createArtist(p.agencyId(), Map.of(code, 1200))); // 전문
+
+        assertThat(put("/api/v1/songs/bgm", p.token(), "{\"songId\":" + songId("그대 눈에 눈이 와요") + "}").code())
+                .isEqualTo("SONG_LOCKED");
+
+        List<String> unlocked = new ArrayList<>();
+        boolean ending = false;
+        for (String genre : List.of("BALLAD", "RNB")) {
+            Map<String, Long> slots = genre.equals("BALLAD")
+                    ? Map.of("VOCAL", band.get(0), "PIANO", band.get(1), "STRINGS", band.get(2), "DRUM", band.get(3))
+                    : Map.of("VOCAL", band.get(0), "SYNTH_PAD", band.get(4), "BASS", band.get(5), "DRUM", band.get(3));
+            for (int i = 0; i < 3; i++) {
+                p = relogin(p);
+                long id = startAndFinish(p, genre, slots, Duration.ofMinutes(30));
+                JsonNode result = release(p, id);
+                assertThat(result.get("score").asInt()).isEqualTo(100);
+                assertThat(result.get("unlockPassed").asBoolean()).isTrue();
+                unlocked.add(result.get("unlockedSong").get("title").asString());
+                ending = result.get("trueEnding").asBoolean();
+            }
+        }
+        assertThat(unlocked).containsExactly("발라드 짧은 곡 1 (가제)", "발라드 짧은 곡 2 (가제)", "그대 눈에 눈이 와요",
+                "R&B 짧은 곡 1 (가제)", "R&B 짧은 곡 2 (가제)", "불 꺼진 방");
+        assertThat(ending).isTrue();
+
+        p = relogin(p);
+        JsonNode showcase = get("/api/v1/songs", p.token()).body();
+        assertThat(showcase.get("unlockedCount").asInt()).isEqualTo(6);
+        assertThat(showcase.get("trueEnding").asBoolean()).isTrue();
+        assertThat(showcase.get("songs").get(5).get("rewardVideoKey").asString()).isEqualTo("video/rnb/3");
+
+        long flagship = songId("그대 눈에 눈이 와요");
+        assertThat(put("/api/v1/songs/bgm", p.token(), "{\"songId\":" + flagship + "}").body()
+                .get("currentBgmSongId").asLong()).isEqualTo(flagship);
+
+        // all unlocked: the board offers the flagship again and a release gives no second reward
+        JsonNode board = get("/api/v1/productions/board", p.token()).body();
+        assertThat(board.get("genres").get(0).get("target").get("allUnlocked").asBoolean()).isTrue();
+        long again = startAndFinish(p, "BALLAD", Map.of("VOCAL", band.get(0)), Duration.ofMinutes(30));
+        p = relogin(p);
+        assertThat(release(p, again).has("unlockedSong")).isFalse();
+    }
+
+    @Test
+    void rulesRefuseBadStartsAndLeaveNothingBehind() {
+        Player p = newPlayer(100);
+        finishTutorial(p);
+        long mine = createArtist(p.agencyId(), Map.of("VOCAL", 0));
+        long theirs = createArtist(newPlayer(0).agencyId(), Map.of());
+        long ballad = genreId("BALLAD");
+
+        assertThat(post("/api/v1/productions", p.token(), start("BALLAD", Map.of("VOCAL", theirs))).code())
+                .isEqualTo("ARTIST_NOT_OWNED");
+        assertThat(post("/api/v1/productions", p.token(), start("BALLAD", Map.of("BASS", mine))).code())
+                .isEqualTo("SLOTS_INVALID");
+        assertThat(post("/api/v1/productions", p.token(),
+                "{\"genreId\":" + ballad + ",\"slots\":[{\"sessionId\":" + sessionId("VOCAL") + ",\"artistId\":" + mine
+                        + "},{\"sessionId\":" + sessionId("PIANO") + ",\"artistId\":" + mine + "}]}").code())
+                .isEqualTo("SLOTS_INVALID");
+
+        // 2 parts cost 180 > 100: refused, and the artist is not left PRODUCING
+        long other = createArtist(p.agencyId(), Map.of());
+        assertThat(post("/api/v1/productions", p.token(), start("BALLAD", Map.of("VOCAL", mine, "PIANO", other))).code())
+                .isEqualTo("INSUFFICIENT_CURRENCY");
+        assertThat(artistStatus(mine)).isEqualTo("IDLE");
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM production WHERE agency_id = ?").param(p.agencyId())
+                .query(Long.class).single()).isZero();
+
+        assertThat(post("/api/v1/productions", p.token(), start("BALLAD", Map.of("VOCAL", mine))).status()).isEqualTo(201);
+        assertThat(post("/api/v1/productions", p.token(), start("RNB", Map.of("DRUM", other))).code())
+                .isEqualTo("PRODUCTION_ACTIVE");
+    }
+
+    @Test
+    void finishedProductionsNotifyAndShowInTheAwaySummary() {
+        Player p = newPlayer(1000);
+        finishTutorial(p);
+        long vocal = createArtist(p.agencyId(), Map.of());
+        java.time.Instant since = clock.instant();
+        post("/api/v1/productions", p.token(), start("RNB", Map.of("VOCAL", vocal)));
+        assertThat(get("/api/v1/summary?since=" + since, p.token()).body().get("show").asBoolean()).isFalse();
+
+        clock.advance(Duration.ofMinutes(4));
+        productions.completeDue();
+        productions.completeDue(); // once only
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM notification WHERE agency_id = ? AND type = 'PRODUCTION_DONE'")
+                .param(p.agencyId()).query(Long.class).single()).isEqualTo(1);
+        jdbc.sql("""
+                        INSERT INTO mail (agency_id, type, title, currency_amount, source_type, source_id)
+                        VALUES (?, 'REWARD', 'test', 10, 'TEST', ?)
+                        """).params(p.agencyId(), p.agencyId()).update();
+
+        JsonNode summary = get("/api/v1/summary?since=" + since, p.token()).body();
+        assertThat(summary.get("show").asBoolean()).isTrue();
+        List<String> kinds = new ArrayList<>();
+        summary.get("items").forEach(item -> kinds.add(item.get("kind").asString() + ":" + item.get("count").asLong()));
+        assertThat(kinds).containsExactly("PRODUCTION:1", "MAIL:1");
+    }
+
+    private void finishTutorial(Player p) {
+        jdbc.sql("UPDATE agency SET tutorial_done_at = CURRENT_TIMESTAMP WHERE id = ?").param(p.agencyId()).update();
+    }
+
+    private long startAndFinish(Player p, String genre, Map<String, Long> slots, Duration wait) {
+        Reply started = post("/api/v1/productions", p.token(), start(genre, slots));
+        assertThat(started.status()).as(String.valueOf(started.body())).isEqualTo(201);
+        clock.advance(wait);
+        return started.body().get("productionId").asLong();
+    }
+
+    private JsonNode release(Player p, long productionId) {
+        Reply reply = post("/api/v1/productions/" + productionId + "/release", p.token(), null);
+        assertThat(reply.status()).as(String.valueOf(reply.body())).isEqualTo(200);
+        return reply.body();
+    }
+
+    private String start(String genre, Map<String, Long> slots) {
+        StringBuilder json = new StringBuilder("{\"genreId\":" + genreId(genre) + ",\"slots\":[");
+        slots.forEach((code, artist) -> json.append("{\"sessionId\":").append(sessionId(code))
+                .append(",\"artistId\":").append(artist).append("},"));
+        json.setLength(json.length() - 1);
+        return json.append("]}").toString();
+    }
+
+    private String artistStatus(long artistId) {
+        return jdbc.sql("SELECT status FROM artist WHERE id = ?").param(artistId).query(String.class).single();
+    }
+
+    private int exp(long artistId, String session) {
+        return jdbc.sql("SELECT exp FROM artist_skill WHERE artist_id = ? AND session_id = ?")
+                .params(artistId, sessionId(session)).query(Integer.class).single();
+    }
+
+    private long songId(String title) {
+        return jdbc.sql("SELECT id FROM song WHERE title = ?").param(title).query(Long.class).single();
+    }
+}

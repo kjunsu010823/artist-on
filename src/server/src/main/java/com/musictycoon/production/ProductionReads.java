@@ -1,0 +1,182 @@
+package com.musictycoon.production;
+
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import com.musictycoon.agency.FacilityQuery;
+import com.musictycoon.artist.ArtistGrowth;
+import com.musictycoon.common.time.GameClock;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/**
+ * What the recording-studio screens show (SCR-009 ~ 011). Artist rows belong to Seyoung's feature and are only read
+ * here; ranks come through her ArtistGrowth contract. Unity's JsonUtility cannot read null objects, so optional
+ * parts come with a flag ({@code hasCurrent}).
+ */
+@Component
+class ProductionReads {
+    record Board(boolean tutorial, boolean hasCurrent, Current current, List<Genre> genres, List<Artist> artists,
+                 List<Plan> plans) {}
+
+    record Genre(long id, String code, String name, List<Session> sessions, Target target, List<Stem> stems) {}
+
+    record Session(long id, String code, String name, int slotOrder) {}
+
+    record Target(long songId, String title, int unlockOrder, boolean flagship, int requiredScore, long requiredRevenue,
+                  boolean allUnlocked) {}
+
+    record Stem(long sessionId, int soundLevel, String audioKey) {}
+
+    record Artist(long id, String name, String potentialGrade, String status, List<Skill> skills) {}
+
+    record Skill(long sessionId, int rank) {}
+
+    record Plan(int parts, long cost, long seconds) {}
+
+    record Current(long id, long genreId, String genreName, String songTitle, String status, Instant startedAt,
+                   Instant endsAt, long secondsLeft, long cost, List<CurrentSlot> slots, List<Stem> stems) {}
+
+    record CurrentSlot(long sessionId, String sessionName, long artistId, String artistName, int rank) {}
+
+    private final JdbcClient jdbc;
+    private final GameClock clock;
+    private final ProductionRules rules;
+    private final ArtistGrowth artistGrowth;
+    private final FacilityQuery facilities;
+
+    ProductionReads(JdbcClient jdbc, GameClock clock, ProductionRules rules, ArtistGrowth artistGrowth,
+                    FacilityQuery facilities) {
+        this.jdbc = jdbc;
+        this.clock = clock;
+        this.rules = rules;
+        this.artistGrowth = artistGrowth;
+        this.facilities = facilities;
+    }
+
+    Board board(long agencyId) {
+        boolean tutorial = isTutorial(agencyId);
+        Optional<Current> current = current(agencyId);
+        BigDecimal studio = facilities.studio(agencyId).productionTimeMultiplier();
+        List<Plan> plans = new ArrayList<>();
+        for (int parts = 1; parts <= 4; parts++) {
+            Duration duration = tutorial ? rules.tutorialDuration() : rules.duration(parts, studio);
+            plans.add(new Plan(parts, tutorial ? 0 : rules.cost(parts), duration.toSeconds()));
+        }
+        return new Board(tutorial, current.isPresent(), current.orElse(null), genres(agencyId), artists(agencyId), plans);
+    }
+
+    Optional<Current> current(long agencyId) {
+        record Head(long id, long genreId, String genreName, String songTitle, long songId, String status,
+                    Instant startedAt, Instant endsAt, long cost) {}
+        Optional<Head> head = jdbc.sql("""
+                        SELECT p.id, p.genre_id, g.name, s.title, s.id, p.status, p.started_at, p.ends_at, p.cost
+                        FROM production p JOIN genre g ON g.id = p.genre_id JOIN song s ON s.id = p.target_song_id
+                        WHERE p.agency_id = ? AND p.status IN ('IN_PROGRESS', 'DONE')
+                        """)
+                .param(agencyId)
+                .query((rs, n) -> new Head(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getLong(5),
+                        rs.getString(6), rs.getTimestamp(7).toInstant(), rs.getTimestamp(8).toInstant(), rs.getLong(9)))
+                .optional();
+        return head.map(h -> {
+            List<CurrentSlot> slots = jdbc.sql("""
+                            SELECT ps.session_id, se.name, ps.artist_id, a.name, ps.rank_snapshot
+                            FROM production_slot ps JOIN session se ON se.id = ps.session_id JOIN artist a ON a.id = ps.artist_id
+                            JOIN genre_session gs ON gs.session_id = ps.session_id AND gs.genre_id = ?
+                            WHERE ps.production_id = ? ORDER BY gs.slot_order
+                            """)
+                    .params(h.genreId(), h.id())
+                    .query((rs, n) -> new CurrentSlot(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4), rs.getInt(5)))
+                    .list();
+            List<Stem> stems = new ArrayList<>();
+            for (CurrentSlot slot : slots) {
+                int level = soundLevel(slot.rank());
+                jdbc.sql("SELECT audio_key FROM song_stem WHERE song_id = ? AND session_id = ? AND sound_level = ?")
+                        .params(h.songId(), slot.sessionId(), level).query(String.class).optional()
+                        .ifPresent(key -> stems.add(new Stem(slot.sessionId(), level, key)));
+            }
+            long left = Math.max(0, Duration.between(clock.now(), h.endsAt()).toSeconds());
+            String status = left == 0 ? "DONE" : h.status();
+            return new Current(h.id(), h.genreId(), h.genreName(), h.songTitle(), status, h.startedAt(), h.endsAt(),
+                    left, h.cost(), slots, stems);
+        });
+    }
+
+    /** Rank 0~1 (입문 · 실무) plays the rough stem, 2~3 (숙련 · 전문) the skilled one (D-42). */
+    static int soundLevel(int rank) {
+        return rank >= 2 ? 2 : 1;
+    }
+
+    private List<Genre> genres(long agencyId) {
+        List<Genre> genres = new ArrayList<>();
+        record G(long id, String code, String name) {}
+        for (G g : jdbc.sql("SELECT id, code, name FROM genre WHERE released = TRUE ORDER BY sort_order, id")
+                .query((rs, n) -> new G(rs.getLong(1), rs.getString(2), rs.getString(3))).list()) {
+            List<Session> sessions = jdbc.sql("""
+                            SELECT s.id, s.code, s.name, gs.slot_order FROM genre_session gs JOIN session s ON s.id = gs.session_id
+                            WHERE gs.genre_id = ? ORDER BY gs.slot_order
+                            """)
+                    .param(g.id())
+                    .query((rs, n) -> new Session(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getInt(4)))
+                    .list();
+            Optional<Target> next = jdbc.sql("""
+                            SELECT s.id, s.title, s.unlock_order, s.is_flagship, s.required_score, s.required_revenue
+                            FROM song s WHERE s.genre_id = ? AND NOT EXISTS (
+                                SELECT 1 FROM unlocked_song u WHERE u.agency_id = ? AND u.song_id = s.id)
+                            ORDER BY s.unlock_order LIMIT 1
+                            """)
+                    .params(g.id(), agencyId)
+                    .query((rs, n) -> new Target(rs.getLong(1), rs.getString(2), rs.getInt(3), rs.getBoolean(4),
+                            rs.getInt(5), rs.getLong(6), false))
+                    .optional();
+            Target target = next.orElseGet(() -> jdbc.sql("""
+                            SELECT id, title, unlock_order, is_flagship, required_score, required_revenue FROM song
+                            WHERE genre_id = ? ORDER BY is_flagship DESC, unlock_order DESC LIMIT 1
+                            """)
+                    .param(g.id())
+                    .query((rs, n) -> new Target(rs.getLong(1), rs.getString(2), rs.getInt(3), rs.getBoolean(4),
+                            rs.getInt(5), rs.getLong(6), true))
+                    .optional().orElse(null));
+            List<Stem> stems = target == null ? List.of() : jdbc.sql("""
+                            SELECT session_id, sound_level, audio_key FROM song_stem WHERE song_id = ?
+                            ORDER BY session_id, sound_level
+                            """)
+                    .param(target.songId())
+                    .query((rs, n) -> new Stem(rs.getLong(1), rs.getInt(2), rs.getString(3)))
+                    .list();
+            if (target != null) genres.add(new Genre(g.id(), g.code(), g.name(), sessions, target, stems));
+        }
+        return genres;
+    }
+
+    private List<Artist> artists(long agencyId) {
+        record A(long id, String name, String grade, String status) {}
+        List<Artist> artists = new ArrayList<>();
+        for (A a : jdbc.sql("""
+                        SELECT id, name, potential_grade, status FROM artist
+                        WHERE owner_agency_id = ? AND status <> 'DISCARDED' ORDER BY id
+                        """)
+                .param(agencyId)
+                .query((rs, n) -> new A(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4))).list()) {
+            List<Skill> skills = jdbc.sql("SELECT session_id FROM artist_skill WHERE artist_id = ? ORDER BY session_id")
+                    .param(a.id()).query(Long.class).list().stream()
+                    .map(session -> new Skill(session, artistGrowth.rankOf(a.id(), session)))
+                    .toList();
+            artists.add(new Artist(a.id(), a.name(), a.grade(), a.status(), skills));
+        }
+        return artists;
+    }
+
+    private boolean isTutorial(long agencyId) {
+        List<Timestamp> done = jdbc.sql("SELECT tutorial_done_at FROM agency WHERE id = ?").param(agencyId)
+                .query((rs, n) -> rs.getTimestamp(1)).list();
+        if (done.isEmpty() || done.get(0) != null) return false;
+        return jdbc.sql("SELECT COUNT(*) FROM production WHERE agency_id = ?").param(agencyId)
+                .query(Long.class).single() == 0;
+    }
+}

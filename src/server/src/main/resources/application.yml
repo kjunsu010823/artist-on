@@ -24,3 +24,9 @@ musictycoon:
     # HS256 key, at least 32 bytes. Empty means a random key per start (local only: tokens die on restart).
     jwt-secret: ${MUSIC_TYCOON_JWT_SECRET:}
     access-token-minutes: 60
+    # Google OAuth client ids (Android, web), comma separated. Empty turns Google login off.
+    google-client-ids: ${MUSIC_TYCOON_GOOGLE_CLIENT_IDS:}
+  admin:
+    access-token-minutes: 120
+    # Creates operator "admin" (role ADMIN) on start when there is no operator yet. Leave empty after the first run.
+    bootstrap-password: ${MUSIC_TYCOON_ADMIN_BOOTSTRAP_PASSWORD:}

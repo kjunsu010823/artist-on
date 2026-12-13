@@ -56,16 +56,12 @@ class FoundationTest extends IntegrationTest {
     void onlyRunningProductionsHoldABooth() {
         long agency = createAgency(createUser(), 0);
         long genre = jdbc.sql("SELECT id FROM genre WHERE code = 'BALLAD'").query(Long.class).single();
-        KeyHolder song = new GeneratedKeyHolder();
-        jdbc.sql("""
-                        INSERT INTO song (genre_id, unlock_order, title, required_score, required_revenue, full_mix_key)
-                        VALUES (?, ?, '테스트 곡', 66, 650, 'mix/test.ogg')
-                        """)
-                .params(genre, 1).update(song);
+        long song = jdbc.sql("SELECT id FROM song WHERE genre_id = ? AND unlock_order = 1").param(genre)
+                .query(Long.class).single();
         KeyHolder production = new GeneratedKeyHolder();
         Timestamp ends = Timestamp.from(clock.instant().plus(Duration.ofMinutes(6)));
         jdbc.sql("INSERT INTO production (agency_id, genre_id, target_song_id, cost, ends_at) VALUES (?, ?, ?, 320, ?)")
-                .params(agency, genre, song.getKey().longValue(), ends).update(production);
+                .params(agency, genre, song, ends).update(production);
 
         assertThat(productions.countBoothUse(agency)).isEqualTo(1);
         jdbc.sql("UPDATE production SET status = 'DONE' WHERE id = ?").param(production.getKey().longValue()).update();

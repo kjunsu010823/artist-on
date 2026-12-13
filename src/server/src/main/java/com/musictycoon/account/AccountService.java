@@ -63,16 +63,52 @@ public class AccountService {
 
     @Transactional
     public Session loginGuest(String guestKey) {
-        Account account = jdbc.sql("""
+        Account account = find("GUEST", hash(guestKey)).orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED,
+                "GUEST_KEY_INVALID", "게스트 정보를 찾을 수 없습니다. 새로 시작해 주세요."));
+        return login(account);
+    }
+
+    /** Google login (FR-001): the first login with a Google account creates it. */
+    @Transactional
+    public Session loginGoogle(String googleSubject) {
+        Optional<Account> existing = find("GOOGLE", googleSubject);
+        if (existing.isPresent()) return login(existing.get());
+        KeyHolder keys = new GeneratedKeyHolder();
+        jdbc.sql("INSERT INTO user_account (provider, provider_uid, linked_at) VALUES ('GOOGLE', ?, ?)")
+                .params(googleSubject, Timestamp.from(clock.now()))
+                .update(keys);
+        long userId = keys.getKey().longValue();
+        startSession(userId);
+        AccessTokens.Issued issued = tokens.issue(userId);
+        return new Session(userId, issued.accessToken(), issued.expiresAt(), null, null, false);
+    }
+
+    /** Moves a guest account to Google so the progress follows the Google account to another device. */
+    @Transactional
+    public void linkGoogle(long userId, String googleSubject) {
+        String provider = jdbc.sql("SELECT provider FROM user_account WHERE id = ? FOR UPDATE").param(userId)
+                .query(String.class).single();
+        if ("GOOGLE".equals(provider))
+            throw new ApiException(HttpStatus.CONFLICT, "ALREADY_LINKED", "이미 Google 계정과 연결되어 있습니다.");
+        if (find("GOOGLE", googleSubject).isPresent())
+            throw new ApiException(HttpStatus.CONFLICT, "GOOGLE_ALREADY_USED", "이 Google 계정은 다른 진행 데이터와 연결되어 있습니다.");
+        jdbc.sql("UPDATE user_account SET provider = 'GOOGLE', provider_uid = ?, linked_at = ? WHERE id = ?")
+                .params(googleSubject, Timestamp.from(clock.now()), userId)
+                .update();
+    }
+
+    private Optional<Account> find(String provider, String providerUid) {
+        return jdbc.sql("""
                         SELECT id, status, last_login_at FROM user_account
-                        WHERE provider = 'GUEST' AND provider_uid = ? FOR UPDATE
+                        WHERE provider = ? AND provider_uid = ? FOR UPDATE
                         """)
-                .param(hash(guestKey))
+                .params(provider, providerUid)
                 .query((rs, n) -> new Account(rs.getLong("id"), rs.getString("status"),
                         instant(rs.getTimestamp("last_login_at"))))
-                .optional()
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "GUEST_KEY_INVALID",
-                        "게스트 정보를 찾을 수 없습니다. 새로 시작해 주세요."));
+                .optional();
+    }
+
+    private Session login(Account account) {
         requireActive(account);
         startSession(account.id());
         AccessTokens.Issued issued = tokens.issue(account.id());

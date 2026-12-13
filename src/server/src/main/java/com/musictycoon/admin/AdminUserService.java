@@ -1,0 +1,213 @@
+package com.musictycoon.admin;
+
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import com.musictycoon.common.error.ApiException;
+import com.musictycoon.common.time.GameClock;
+import com.musictycoon.mail.MailService;
+import com.musictycoon.wallet.WalletService;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * User search, grant (by mail), revoke (at once) and sanctions for operators (FR-015, SCR-101 · 102).
+ * Every money action writes admin_audit_log with its reason and the balance before and after.
+ */
+@Service
+class AdminUserService {
+    record UserRow(long userId, String provider, String status, Instant createdAt, Instant lastLoginAt, Long agencyId,
+                   String agencyName, Integer level, Long currency) {}
+
+    record Detail(UserRow user, int artists, int releases, int unlockedSongs, Instant trueEndingAt, long unclaimedMail,
+                  List<Ledger> ledger, List<Sanction> sanctions, List<Audit> audits) {}
+
+    record Ledger(long id, long delta, long balanceAfter, String reason, String refType, Long refId, Instant at) {}
+
+    record Sanction(long id, String kind, String reason, Instant startsAt, Instant endsAt, String adminLoginId,
+                    Instant createdAt) {}
+
+    record Audit(long id, String action, long currencyDelta, String reason, long beforeValue, long afterValue,
+                 String adminLoginId, Instant createdAt) {}
+
+    private static final String USER_COLUMNS = """
+            SELECT u.id, u.provider, u.status, u.created_at, u.last_login_at, a.id, a.name, a.level, a.currency
+            FROM user_account u LEFT JOIN agency a ON a.user_id = u.id
+            """;
+
+    private final JdbcClient jdbc;
+    private final GameClock clock;
+    private final WalletService wallet;
+    private final MailService mail;
+
+    AdminUserService(JdbcClient jdbc, GameClock clock, WalletService wallet, MailService mail) {
+        this.jdbc = jdbc;
+        this.clock = clock;
+        this.wallet = wallet;
+        this.mail = mail;
+    }
+
+    /** A number finds that user id; text finds agency names containing it. Blank lists the newest 50. */
+    List<UserRow> search(String query) {
+        String q = query == null ? "" : query.trim();
+        if (q.isEmpty())
+            return jdbc.sql(USER_COLUMNS + " ORDER BY u.id DESC LIMIT 50").query(this::userRow).list();
+        if (q.chars().allMatch(Character::isDigit) && q.length() < 18)
+            return jdbc.sql(USER_COLUMNS + " WHERE u.id = ? OR a.id = ? ORDER BY u.id DESC LIMIT 50")
+                    .params(Long.parseLong(q), Long.parseLong(q)).query(this::userRow).list();
+        String like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        return jdbc.sql(USER_COLUMNS + " WHERE a.name LIKE ? ORDER BY u.id DESC LIMIT 50")
+                .param(like).query(this::userRow).list();
+    }
+
+    Detail detail(long userId) {
+        UserRow user = user(userId);
+        Long agency = user.agencyId();
+        if (agency == null)
+            return new Detail(user, 0, 0, 0, null, 0, List.of(), sanctions(userId), List.of());
+        return new Detail(user,
+                count("SELECT COUNT(*) FROM artist WHERE owner_agency_id = ? AND status <> 'DISCARDED'", agency),
+                count("SELECT COUNT(*) FROM `release` WHERE agency_id = ?", agency),
+                count("SELECT COUNT(*) FROM unlocked_song WHERE agency_id = ?", agency),
+                jdbc.sql("SELECT true_ending_at FROM agency WHERE id = ?").param(agency)
+                        .query((rs, n) -> instant(rs.getTimestamp(1))).list().get(0),
+                count("SELECT COUNT(*) FROM mail WHERE agency_id = ? AND claimed_at IS NULL", agency),
+                jdbc.sql("""
+                                SELECT id, delta, balance_after, reason, ref_type, ref_id, created_at FROM currency_ledger
+                                WHERE agency_id = ? ORDER BY id DESC LIMIT 30
+                                """)
+                        .param(agency)
+                        .query((rs, n) -> new Ledger(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getString(4),
+                                rs.getString(5), rs.getObject(6, Long.class), instant(rs.getTimestamp(7))))
+                        .list(),
+                sanctions(userId),
+                jdbc.sql("""
+                                SELECT l.id, l.action, l.currency_delta, l.reason, l.before_value, l.after_value, au.login_id,
+                                       l.created_at
+                                FROM admin_audit_log l JOIN admin_user au ON au.id = l.admin_id
+                                WHERE l.target_agency_id = ? ORDER BY l.id DESC LIMIT 30
+                                """)
+                        .param(agency)
+                        .query((rs, n) -> new Audit(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4),
+                                rs.getLong(5), rs.getLong(6), rs.getString(7), instant(rs.getTimestamp(8))))
+                        .list());
+    }
+
+    /** Sends the money as a mail the player claims (FR-007). The audit's after value is what the claim will give. */
+    @Transactional
+    Audit grant(long adminId, long userId, long amount, String reason) {
+        long agency = agencyOf(userId);
+        long before = wallet.balance(agency);
+        long auditId = audit(adminId, agency, "GRANT", amount, reason, before, before + amount);
+        mail.send(agency, MailService.MailType.ADMIN_GRANT, amount, "admin_audit_log", auditId);
+        return audit(auditId);
+    }
+
+    /** Takes the money at once; refuses (409) when the balance is short. */
+    @Transactional
+    Audit revoke(long adminId, long userId, long amount, String reason) {
+        long agency = agencyOf(userId);
+        long before = wallet.balance(agency);
+        if (before < amount)
+            throw new ApiException(HttpStatus.CONFLICT, "INSUFFICIENT_CURRENCY", "보유 재화(" + before + ")보다 많이 회수할 수 없습니다.");
+        long auditId = audit(adminId, agency, "REVOKE", -amount, reason, before, before - amount);
+        wallet.spend(agency, amount, "ADMIN_REVOKE", new WalletService.Ref("admin_audit_log", auditId));
+        return audit(auditId);
+    }
+
+    /** WARNING keeps the status; SUSPEND for some days, BAN for good, LIFT back to ACTIVE (D-53). */
+    @Transactional
+    Sanction sanction(long adminId, long userId, String kind, String reason, Integer days) {
+        user(userId);
+        Instant now = clock.now();
+        Instant ends = null;
+        String status = switch (kind) {
+            case "WARNING" -> null;
+            case "SUSPEND" -> {
+                if (days == null || days < 1 || days > 3650)
+                    throw new ApiException(HttpStatus.BAD_REQUEST, "DAYS_INVALID", "정지 기간은 1~3650일입니다.");
+                ends = now.plus(Duration.ofDays(days));
+                yield "SUSPENDED";
+            }
+            case "BAN" -> "BANNED";
+            case "LIFT" -> "ACTIVE";
+            default -> throw new ApiException(HttpStatus.BAD_REQUEST, "KIND_INVALID", "제재 종류가 올바르지 않습니다.");
+        };
+        KeyHolder keys = new GeneratedKeyHolder();
+        jdbc.sql("""
+                        INSERT INTO account_sanction (user_id, admin_id, kind, reason, starts_at, ends_at)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                        """)
+                .params(userId, adminId, kind, reason.trim(), Timestamp.from(now), ends == null ? null : Timestamp.from(ends))
+                .update(keys);
+        if (status != null)
+            jdbc.sql("UPDATE user_account SET status = ? WHERE id = ?").params(status, userId).update();
+        long id = keys.getKey().longValue();
+        return sanctions(userId).stream().filter(s -> s.id() == id).findFirst().orElseThrow();
+    }
+
+    private long audit(long adminId, long agency, String action, long delta, String reason, long before, long after) {
+        KeyHolder keys = new GeneratedKeyHolder();
+        jdbc.sql("""
+                        INSERT INTO admin_audit_log (admin_id, target_agency_id, action, currency_delta, reason, before_value, after_value)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                        """)
+                .params(adminId, agency, action, delta, reason.trim(), before, after)
+                .update(keys);
+        return keys.getKey().longValue();
+    }
+
+    private Audit audit(long id) {
+        return jdbc.sql("""
+                        SELECT l.id, l.action, l.currency_delta, l.reason, l.before_value, l.after_value, au.login_id, l.created_at
+                        FROM admin_audit_log l JOIN admin_user au ON au.id = l.admin_id WHERE l.id = ?
+                        """)
+                .param(id)
+                .query((rs, n) -> new Audit(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4), rs.getLong(5),
+                        rs.getLong(6), rs.getString(7), instant(rs.getTimestamp(8))))
+                .single();
+    }
+
+    private List<Sanction> sanctions(long userId) {
+        return jdbc.sql("""
+                        SELECT s.id, s.kind, s.reason, s.starts_at, s.ends_at, au.login_id, s.created_at
+                        FROM account_sanction s JOIN admin_user au ON au.id = s.admin_id
+                        WHERE s.user_id = ? ORDER BY s.id DESC
+                        """)
+                .param(userId)
+                .query((rs, n) -> new Sanction(rs.getLong(1), rs.getString(2), rs.getString(3), instant(rs.getTimestamp(4)),
+                        instant(rs.getTimestamp(5)), rs.getString(6), instant(rs.getTimestamp(7))))
+                .list();
+    }
+
+    private UserRow user(long userId) {
+        return jdbc.sql(USER_COLUMNS + " WHERE u.id = ?").param(userId).query(this::userRow).optional()
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "유저를 찾을 수 없습니다."));
+    }
+
+    private long agencyOf(long userId) {
+        return Optional.ofNullable(user(userId).agencyId()).orElseThrow(
+                () -> new ApiException(HttpStatus.CONFLICT, "NO_AGENCY", "기획사를 만들지 않은 유저입니다."));
+    }
+
+    private int count(String sql, long id) {
+        return jdbc.sql(sql).param(id).query(Long.class).single().intValue();
+    }
+
+    private UserRow userRow(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+        return new UserRow(rs.getLong(1), rs.getString(2), rs.getString(3), instant(rs.getTimestamp(4)),
+                instant(rs.getTimestamp(5)), rs.getObject(6, Long.class), rs.getString(7), rs.getObject(8, Integer.class),
+                rs.getObject(9, Long.class));
+    }
+
+    private static Instant instant(Timestamp value) {
+        return value == null ? null : value.toInstant();
+    }
+}

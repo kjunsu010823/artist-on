@@ -3,6 +3,7 @@ package com.musictycoon.agency;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.sql.Timestamp;
 import java.util.Map;
 
 import com.musictycoon.artist.ArtistLock;
@@ -140,8 +141,9 @@ class AgencyContractsTest extends IntegrationTest {
                         VALUES (?, ?, ?, ?, 5, 100, ?)
                         """).params(code, kind, kind, sessionId("VOCAL"), usesBooth).update();
         jdbc.sql("""
-                        INSERT INTO gig_assignment (agency_id, artist_id, gig_id, pay, ends_at)
-                        SELECT ?, ?, id, pay, CURRENT_TIMESTAMP + INTERVAL 5 MINUTE FROM gig WHERE code = ?
-                        """).params(agency, artist, code).update();
+                        INSERT INTO gig_assignment (agency_id, artist_id, gig_id, pay, started_at, ends_at)
+                        SELECT ?, ?, id, pay, ?, ? FROM gig WHERE code = ?
+                        """).params(agency, artist, Timestamp.from(clock.instant()),
+                        Timestamp.from(clock.instant().plusSeconds(300)), code).update();
     }
 }

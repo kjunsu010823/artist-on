@@ -5,6 +5,7 @@ import java.util.List;
 import com.musictycoon.artist.TrainingCompletion;
 import com.musictycoon.common.auth.CurrentAgency;
 import com.musictycoon.common.error.ApiException;
+import com.musictycoon.gig.GigCompletion;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -31,21 +32,24 @@ class ProductionController {
     private final ProductionService productions;
     private final ProductionReads reads;
     private final TrainingCompletion training;
+    private final GigCompletion gigs;
 
     ProductionController(CurrentAgency currentAgency, ProductionService productions, ProductionReads reads,
-                         TrainingCompletion training) {
+                         TrainingCompletion training, GigCompletion gigs) {
         this.currentAgency = currentAgency;
         this.productions = productions;
         this.reads = reads;
         this.training = training;
+        this.gigs = gigs;
     }
 
     /** Everything the studio needs in one call: genres with next song and stems, own artists, cost table, current. */
     @GetMapping("/board")
     ResponseEntity<ProductionReads.Board> board() {
         long agencyId = currentAgency.id();
-        // A player may enter the studio before the next training scheduler tick.
+        // A player may enter the studio before the next scheduler tick.
         training.completeDue(agencyId);
+        gigs.completeDue(agencyId);
         return noStore(reads.board(agencyId));
     }
 
@@ -59,6 +63,7 @@ class ProductionController {
     ResponseEntity<Started> start(@Valid @RequestBody StartRequest body) {
         long agencyId = currentAgency.id();
         training.completeDue(agencyId);
+        gigs.completeDue(agencyId);
         long id = productions.start(agencyId, body.genreId(),
                 body.slots().stream().map(s -> new ProductionService.SlotRequest(s.sessionId(), s.artistId())).toList());
         return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())

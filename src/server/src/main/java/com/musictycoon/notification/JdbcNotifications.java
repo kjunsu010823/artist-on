@@ -39,6 +39,11 @@ class JdbcNotifications implements NotificationService, NotificationQuery {
     }
 
     @Override
+    public void pushGigDone(long agencyId, String artist, String gig, long pay) {
+        insert(agencyId, "GIG_DONE", artist + " · " + gig + " · 보수 +" + pay, "Gig");
+    }
+
+    @Override
     public void pushRankUp(long agencyId, String artist, String session, boolean nextRankPossible, String linkTarget) {
         String outlook = nextRankPossible ? "다음 랭크에도 도전할 수 있어요." : "이 세션의 마지막 랭크에 도달했어요.";
         insert(agencyId, "RANK_UP", artist + " · " + session + " 랭크가 올랐어요. " + outlook, linkTarget);

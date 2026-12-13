@@ -246,6 +246,17 @@ public class ProductionService {
         return new Cancelled(productionId, refund, balance);
     }
 
+    /** Free this agency's booth before a delivery checks capacity. Artists stay occupied until release. */
+    @Transactional
+    public void completeDueForAgency(long agencyId) {
+        jdbc.sql("""
+                        SELECT id FROM production
+                        WHERE agency_id = ? AND status = 'IN_PROGRESS' AND ends_at <= ?
+                        """)
+                .params(agencyId, Timestamp.from(clock.now())).query(Long.class).list()
+                .forEach(id -> finish(id, agencyId));
+    }
+
     /** Marks finished productions DONE (frees the booth) and notifies once. Called by the scheduler. */
     @Transactional
     public int completeDue() {
@@ -258,14 +269,20 @@ public class ProductionService {
                 .query((rs, n) -> Map.entry(rs.getLong(1), rs.getLong(2)))
                 .list();
         int done = 0;
-        for (Map.Entry<Long, Long> row : due) {
-            if (jdbc.sql("UPDATE production SET status = 'DONE' WHERE id = ? AND status = 'IN_PROGRESS'")
-                    .param(row.getKey()).update() == 1) {
-                notifications.push(row.getValue(), "PRODUCTION_DONE", "Production");
-                done++;
-            }
-        }
+        // A batch can span multiple agencies. Take their locks in a consistent order.
+        due.sort(Map.Entry.comparingByValue());
+        for (Map.Entry<Long, Long> row : due)
+            if (finish(row.getKey(), row.getValue())) done++;
         return done;
+    }
+
+    private boolean finish(long id, long agencyId) {
+        // Match release/cancel and avoid taking the notification FK's agency lock after production.
+        jdbc.sql("SELECT id FROM agency WHERE id = ? FOR UPDATE").param(agencyId).query(Long.class).single();
+        if (jdbc.sql("UPDATE production SET status = 'DONE' WHERE id = ? AND status = 'IN_PROGRESS'")
+                .param(id).update() != 1) return false;
+        notifications.push(agencyId, "PRODUCTION_DONE", "Production");
+        return true;
     }
 
     /** True when every song of every released genre is unlocked; records the moment once (FR-010). */

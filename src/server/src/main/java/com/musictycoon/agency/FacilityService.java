@@ -8,6 +8,7 @@ import com.musictycoon.agency.FacilityRules.Card;
 import com.musictycoon.agency.FacilityRules.Type;
 import com.musictycoon.artist.TrainingCompletion;
 import com.musictycoon.common.error.ApiException;
+import com.musictycoon.gig.GigCompletion;
 import com.musictycoon.wallet.WalletService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -22,12 +23,14 @@ class FacilityService {
     private final FacilityRules rules;
     private final WalletService wallet;
     private final TrainingCompletion training;
+    private final GigCompletion gigs;
 
-    FacilityService(JdbcClient jdbc, FacilityRules rules, WalletService wallet, TrainingCompletion training) {
+    FacilityService(JdbcClient jdbc, FacilityRules rules, WalletService wallet, TrainingCompletion training, GigCompletion gigs) {
         this.jdbc = jdbc;
         this.rules = rules;
         this.wallet = wallet;
         this.training = training;
+        this.gigs = gigs;
     }
 
     @Transactional
@@ -66,11 +69,10 @@ class FacilityService {
     }
 
     private int lockAndSettle(long agencyId) {
-        // Match recruitment and training lock order before InnoDB establishes a read snapshot.
-        int level = jdbc.sql("SELECT level FROM agency WHERE id = ? FOR UPDATE")
-                .param(agencyId).query(Integer.class).single();
+        // Settlement locks this agency first. A gig payout may also unlock a new facility level.
         training.completeDue(agencyId);
-        return level;
+        gigs.completeDue(agencyId);
+        return jdbc.sql("SELECT level FROM agency WHERE id = ?").param(agencyId).query(Integer.class).single();
     }
 
     private Board snapshot(long agencyId, int agencyLevel) {

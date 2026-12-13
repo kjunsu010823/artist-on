@@ -116,7 +116,7 @@ namespace MusicTycoon.Features.Recruit
             }
 
             if (!busy)
-                message = data.Recruited ? "영입한 결과예요. 녹음실에서 첫 곡을 제작해 보세요."
+                message = data.Recruited ? "영입 당시의 경험치예요. 확정한 결과는 바꿀 수 없어요."
                     : "원하는 결과를 누르세요. 다시 굴려도 이전 결과는 남아요.";
             Label(board, message, 18, Muted, 12, height - 43, width - 24, 41, TextAnchor.MiddleCenter);
         }
@@ -142,7 +142,8 @@ namespace MusicTycoon.Features.Recruit
             Label(card, data.Recruited ? "영입 완료" : "첫 영입  ·  무료", 21, Mint, x, start, space, line);
             Label(card, data.name, 42, Ink, x, start + line, space, line * 1.25f);
             var lead = Array.Find(data.rolls[0].skills, skill => skill.code == "VOCAL");
-            Label(card, lead.name + "   ·   " + Ranks[lead.rank], 22, Ink, x, start + line * 2.35f, space, line);
+            if (lead != null && lead.rank >= 0 && lead.rank < Ranks.Length)
+                Label(card, lead.name + "   ·   " + Ranks[lead.rank], 22, Ink, x, start + line * 2.35f, space, line);
             var badge = Surface(card, "Potential", Selected);
             Place(badge, x, start + line * 3.6f, Mathf.Min(space, 132), line * .8f);
             Fill(ui.Text(badge, "Grade", "잠재력  " + data.potentialGrade, 19, Accent, TextAnchor.MiddleCenter).rectTransform);

@@ -25,7 +25,7 @@ $env:MUSIC_TYCOON_DEV_FIXTURES = "true"; .\gradlew.bat bootRun
 
 - 8080이 이미 쓰이고 있으면 `$env:MUSIC_TYCOON_API_PORT = "18080"` (컨테이너) 또는 `$env:PORT = "18080"` (bootRun)
 - **Swagger UI** `http://127.0.0.1:8080/swagger-ui.html`. `POST /api/v1/auth/guest`로 받은 `accessToken`을 Authorize에 넣으면 바로 호출해 볼 수 있다
-- **개발용 테스트 기획사** (`MUSIC_TYCOON_DEV_FIXTURES=true`일 때만): 로그인한 게스트로 `POST /api/v1/dev/agency?full=true` → 재화 600, 시설 3개, 하람 + 세션별 실무 5명. 진짜 기획사 만들기(SCR-020)가 생기면 지운다. 컨테이너 실행은 기본으로 켜져 있다
+- **개발용 테스트 밴드** (`MUSIC_TYCOON_DEV_FIXTURES=true`일 때만): 로그인한 게스트로 `POST /api/v1/dev/agency?full=true` → 기획사가 없으면 진짜 기획사 만들기로 `개발<유저번호>`를 만들고, 하람 + 세션별 실무 5명을 넣는다. 영입(세영)이 연결되면 지운다. 컨테이너 실행은 기본으로 켜져 있다
 - 컨테이너 실행의 첫 운영자는 `admin` / `local-admin-1234` (로컬 전용 기본값)
 - 폰에서 붙을 때 `adb reverse tcp:8080 tcp:8080`
 
@@ -39,7 +39,7 @@ $env:MUSIC_TYCOON_DEV_FIXTURES = "true"; .\gradlew.bat bootRun
 
 | 패키지 | API | 내용 |
 | --- | --- | --- |
-| `account` | `/api/v1/auth/**`, `/api/v1/settings` | 게스트 · Google 로그인, 게스트 → Google 연동, 정지 · 차단, 볼륨 |
+| `account` | `/api/v1/auth/**`, `/api/v1/agency`, `/api/v1/settings` | 게스트 · Google 로그인, 게스트 → Google 연동, 기획사 만들기, 정지 · 차단, 볼륨 |
 | `production` | `/api/v1/productions/**` | 녹음실 보드, 제작 시작 · 완료 · 발매, 평점 · 매출 · 연속 발매 감소, 해금, 진엔딩 |
 | `music` | `/api/v1/songs/**` | 진열장, BGM 지정 |
 | `summary` | `/api/v1/summary` | 자리 비운 사이 요약 |

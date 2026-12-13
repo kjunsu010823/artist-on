@@ -133,27 +133,88 @@ namespace MusicTycoon.Features.Account
                 Close();
                 return;
             }
-            // Agency creation (name, SCR-020) belongs to the agency feature; until it is connected say so.
-            status.text = "기획사 만들기 화면이 연결되면 이어서 진행돼요.";
+            ShowAgencyForm();
+        }
+
+        // ---------- agency name (SCR-020) ----------
+
+        private InputField nameField;
+
+        private void ShowAgencyForm()
+        {
+            status.text = "기획사 이름을 정해 주세요. 한 번 정하면 바꿀 수 없어요.";
             ScreenKit.Clear(buttons);
+            nameField = NameField(buttons);
+            nameField.onEndEdit.AddListener(_ => CheckName());
+            kit.Button(buttons, "기획사 만들기", HubWidgets.Accent, HubWidgets.CanvasColor, CreateAgency, 0, 60);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            // Server started with MUSIC_TYCOON_DEV_FIXTURES=true: a test agency with a full band.
-            kit.Button(buttons, "개발용 기획사 만들기", HubWidgets.Selected, HubWidgets.Accent, CreateDevAgency, 0, 56);
+            // Server started with MUSIC_TYCOON_DEV_FIXTURES=true: an agency named 개발<id> with a full test band.
+            kit.Button(buttons, "개발용: 테스트 밴드와 바로 시작", HubWidgets.Panel, HubWidgets.Muted, CreateDevAgency, 0, 48);
 #endif
-            kit.Button(buttons, "확인", HubWidgets.Accent, HubWidgets.CanvasColor, Close, 0, 60);
+        }
+
+        private InputField NameField(Transform parent)
+        {
+            var box = HubWidgets.Surface(parent, "Agency name", HubWidgets.Control);
+            box.GetComponent<Image>().raycastTarget = true;
+            box.gameObject.AddComponent<LayoutElement>().preferredHeight = 60;
+            Text Inner(string name, string copy, Color color)
+            {
+                var text = kit.Label(box, copy, 26, color);
+                text.name = name;
+                HubWidgets.Fill(text.rectTransform);
+                text.rectTransform.offsetMin = new Vector2(16, 4);
+                text.rectTransform.offsetMax = new Vector2(-16, -4);
+                return text;
+            }
+            var placeholder = Inner("Placeholder", "기획사 이름 (2~12자)", HubWidgets.Muted);
+            var value = Inner("Text", "", HubWidgets.Ink);
+            var field = box.gameObject.AddComponent<InputField>();
+            field.textComponent = value;
+            field.placeholder = placeholder;
+            field.characterLimit = 12;
+            field.lineType = InputField.LineType.SingleLine;
+            field.targetGraphic = box.GetComponent<Image>();
+            return field;
+        }
+
+        private void CheckName()
+        {
+            string name = nameField.text.Trim();
+            if (busy || name.Length == 0) return;
+            StartCoroutine(AgencyApi.CheckName(name, check =>
+            {
+                if (!busy) status.text = check.message;
+            }, _ => { }));
+        }
+
+        private void CreateAgency()
+        {
+            string name = nameField.text.Trim();
+            if (name.Length == 0)
+            {
+                status.text = "기획사 이름을 입력해 주세요.";
+                return;
+            }
+            Run(AgencyApi.Create(name, created => AgencyReady(), Failed), "기획사를 만들고 있어요.");
+        }
+
+        private void AgencyReady()
+        {
+            busy = false;
+            GameSession.MarkAgencyCreated();
+            SessionStartup.Run(GameSession.PreviousLoginAt);
+            var hud = Object.FindAnyObjectByType<HubHudSync>();
+            if (hud != null) hud.RefreshSoon();
+            Close();
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         [System.Serializable] private sealed class DevAgency { public long agencyId; public int artists; }
 
         private void CreateDevAgency() =>
-            Run(ApiClient.Post<DevAgency>("api/v1/dev/agency?full=true", null, created =>
-            {
-                busy = false;
-                GameSession.MarkAgencyCreated();
-                SessionStartup.Run(GameSession.PreviousLoginAt);
-                Close();
-            }, Failed), "테스트 기획사를 만들고 있어요.");
+            Run(ApiClient.Post<DevAgency>("api/v1/dev/agency?full=true", null, _ => AgencyReady(), Failed),
+                "테스트 기획사를 만들고 있어요.");
 #endif
 
         private void Close()

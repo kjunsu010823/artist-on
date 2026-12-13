@@ -3,8 +3,8 @@ package com.musictycoon.common.dev;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import com.musictycoon.account.AgencyOnboarding;
 import com.musictycoon.common.auth.CurrentAgency;
-import com.musictycoon.common.error.ApiException;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,11 +18,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * LOCAL DEVELOPMENT ONLY (musictycoon.dev.fixtures=true). Gives the logged-in player a test agency so the studio flow
- * can be tried before the real agency creation (Seyoung's feature, SCR-020) exists. It writes agency, facility and
- * artist rows the way that feature is expected to: start money 600, three facilities at Lv.1 and the free starter
- * artist from economy.md. {@code full=true} adds one 실무 member per remaining session so all four slots can be filled.
- * Delete this class once agency creation is in place.
+ * LOCAL DEVELOPMENT ONLY (musictycoon.dev.fixtures=true). Gives the logged-in player artists to test the studio
+ * with, before recruiting (Seyoung's feature) is connected: the free starter artist from economy.md and, with
+ * {@code full=true}, one 실무 member per remaining session so all four slots can be filled. Without an agency it first
+ * makes one through the real agency creation ("개발" + user id).
  */
 @RestController
 @RequestMapping("/api/v1/dev")
@@ -44,24 +43,19 @@ class DevFixtureController {
 
     private final JdbcClient jdbc;
     private final CurrentAgency current;
+    private final AgencyOnboarding onboarding;
 
-    DevFixtureController(JdbcClient jdbc, CurrentAgency current) {
+    DevFixtureController(JdbcClient jdbc, CurrentAgency current, AgencyOnboarding onboarding) {
         this.jdbc = jdbc;
         this.current = current;
+        this.onboarding = onboarding;
     }
 
     @PostMapping("/agency")
     @Transactional
     ResponseEntity<Created> agency(@RequestParam(defaultValue = "false") boolean full) {
         long userId = current.userId();
-        if (current.find().isPresent())
-            throw new ApiException(HttpStatus.CONFLICT, "AGENCY_EXISTS", "이미 기획사가 있습니다.");
-        KeyHolder keys = new GeneratedKeyHolder();
-        jdbc.sql("INSERT INTO agency (user_id, name, currency) VALUES (?, ?, 600)")
-                .params(userId, "개발" + userId).update(keys);
-        long agencyId = keys.getKey().longValue();
-        for (String type : new String[] {"OFFICE", "STUDIO", "PRACTICE"})
-            jdbc.sql("INSERT INTO facility (agency_id, type) VALUES (?, ?)").params(agencyId, type).update();
+        long agencyId = current.find().orElseGet(() -> onboarding.create(userId, "개발" + userId).agencyId());
 
         int artists = 1;
         artist(agencyId, "하람", "A", STARTER);

@@ -25,7 +25,7 @@
 
 - `guestKey`는 생성할 때 한 번만 내려준다. 기기에 저장하고, 앱을 다시 열 때 이 키로 로그인한다. 서버는 해시만 보관한다
 - `previousLoginAt`은 이번 로그인 직전의 마지막 접속 시각이다. 자리 비운 사이 요약(FR-019)에 쓴다
-- `hasAgency`가 false면 기획사 만들기 화면으로 보낸다
+- `hasAgency`가 false면 기획사 만들기(`POST /api/v1/agency`)로 보낸다
 
 | 오류 | 코드 | 상황 |
 | --- | --- | --- |
@@ -44,6 +44,26 @@
 | `POST /api/v1/auth/google/link` | `{"idToken":"…"}` + 게스트의 토큰 | `{"linked":true}`. 이후 게스트 키는 쓸 수 없고 Google로 로그인한다 |
 
 서버가 Google 공개키로 서명 · 만료 · 발급자 · 대상(우리 클라이언트 ID)을 검사한다. 이미 다른 계정에 연결된 Google 계정은 409 `GOOGLE_ALREADY_USED`, 이미 연동한 계정은 409 `ALREADY_LINKED`.
+
+## 기획사 만들기 (준수, SCR-020)
+
+로그인 응답의 `hasAgency`가 false면 이름을 받아 기획사를 만든다. 이름은 바꿀 수 없다.
+
+| 메서드·경로 | 요청 | 응답 |
+| --- | --- | --- |
+| `GET /api/v1/agency/name-check?name=` | 이름 | `{"name":"별빛 기획","available":true,"message":"사용할 수 있는 이름이에요."}` |
+| `POST /api/v1/agency` | `{"name":"별빛 기획"}` | 201 `{"agencyId":3,"name":"별빛 기획","currency":600}` |
+
+- 앞뒤 공백은 지운다. 한글 · 영문 · 숫자, 단어 사이 띄어쓰기 한 칸만, 2~12자
+- 시작 재화(`agency.start.currency`, 600)는 원장에 `START_FUNDS`로 남는다. 기획실 · 녹음실 · 연습실을 Lv.1로 만든다
+- 금칙어는 `game_config`의 `agency.name.banned` (쉼표 목록, 대소문자 · 띄어쓰기 무시). D-54가 정해지면 바꾼다
+- 첫 무료 아티스트는 튜토리얼 영입(세영)이 준다
+
+| 오류 | 코드 |
+| --- | --- |
+| 400 | `NAME_LENGTH` · `NAME_CHARACTERS` · `NAME_BANNED` |
+| 409 | `NAME_TAKEN` · `AGENCY_EXISTS` |
+| 403 | `ACCOUNT_SUSPENDED` |
 
 ## 제작 · 발매 (준수)
 

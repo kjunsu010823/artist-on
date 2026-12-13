@@ -34,3 +34,78 @@
 | 403 | `ACCOUNT_BANNED` | 영구 정지 |
 | 403 | `ACCOUNT_SUSPENDED` | 기간 정지. 메시지에 끝나는 시각이 들어 있다. 기간이 지나면 다음 로그인에서 자동으로 풀린다 |
 | 409 | `INSUFFICIENT_CURRENCY` | (재화를 쓰는 모든 API) 재화 부족 |
+| 503 | `GOOGLE_NOT_CONFIGURED` | 서버에 Google 클라이언트 ID가 설정되지 않음 |
+
+### Google 로그인 · 연동
+
+| 메서드·경로 | 요청 | 응답 |
+| --- | --- | --- |
+| `POST /api/v1/auth/google` | `{"idToken":"…"}` | 게스트 로그인과 같은 형식. 처음이면 계정을 만든다 |
+| `POST /api/v1/auth/google/link` | `{"idToken":"…"}` + 게스트의 토큰 | `{"linked":true}`. 이후 게스트 키는 쓸 수 없고 Google로 로그인한다 |
+
+서버가 Google 공개키로 서명 · 만료 · 발급자 · 대상(우리 클라이언트 ID)을 검사한다. 이미 다른 계정에 연결된 Google 계정은 409 `GOOGLE_ALREADY_USED`, 이미 연동한 계정은 409 `ALREADY_LINKED`.
+
+## 제작 · 발매 (준수)
+
+| 메서드·경로 | 하는 일 |
+| --- | --- |
+| `GET /api/v1/productions/board` | 녹음실 한 번에: 장르별 세션 순서 · 이번 곡 · 해금 기준 · 스템 키, 내 아티스트와 세션별 랭크, 파트 수별 제작비 · 시간, 진행 중 제작 (`hasCurrent`) |
+| `GET /api/v1/productions/current` | 진행 중이거나 발매를 기다리는 제작. 없으면 404 `NO_PRODUCTION` |
+| `POST /api/v1/productions` | `{"genreId":1,"slots":[{"sessionId":1,"artistId":5}]}` → 201 `{"productionId","current"}` |
+| `POST /api/v1/productions/{id}/release` | 끝난 제작을 발매. 평점 · 매출 · 연속 발매 감소 · 잔액 · 해금 · 진엔딩 |
+
+발매 응답 예시
+
+```json
+{"releaseId":3,"productionId":7,"songTitle":"그대 눈에 눈이 와요","filledSessions":4,"score":92,"revenue":1334,
+ "streakPenaltyPercent":0,"balance":2210,"unlockPassed":true,
+ "unlockedSong":{"id":3,"title":"그대 눈에 눈이 와요","unlockOrder":3,"flagship":true,"fullMixKey":"mix/ballad/3"},
+ "trueEnding":false,"coverKey":"cover/ballad/1"}
+```
+
+| 오류 | 코드 | 상황 |
+| --- | --- | --- |
+| 400 | `SLOTS_INVALID` | 슬롯 0개 · 5개 이상, 같은 세션 두 명, 한 아티스트 두 세션, 장르에 없는 세션 |
+| 400 | `ARTIST_NOT_OWNED` | 우리 기획사 아티스트가 아님 |
+| 409 | `PRODUCTION_ACTIVE` | 진행 중이거나 발매를 기다리는 곡이 있음 (동시 제작 1건) |
+| 409 | `BOOTH_BUSY` | 녹음 부스가 모두 사용 중 (파트 납품 일감 포함) |
+| 409 | `ARTIST_BUSY` | 훈련 · 제작 · 일감 중인 아티스트 |
+| 409 | `PRODUCTION_NOT_DONE` · `ALREADY_RELEASED` | 아직 제작 중 · 이미 발매 |
+
+- 첫 제작(튜토리얼, 아직 `tutorial_done_at` 없음)은 무료 · 10초
+- 제작 대상 곡은 그 장르에서 아직 해금하지 않은 가장 앞 곡. 모두 해금했으면 대표곡
+- 스템 키 `stems/<장르>/<순서>/<세션>_<단계>`, 단계 1은 입문 · 실무, 2는 숙련 · 전문. 완성 믹스 `mix/<장르>/<순서>`, 보상 영상 `video/rnb/3`
+- 제작이 끝나면 서버가 15초 안에 완료 처리하고 `PRODUCTION_DONE` 알림을 남긴다
+
+## 진열장 · BGM · 진엔딩 (준수)
+
+| 메서드·경로 | 하는 일 |
+| --- | --- |
+| `GET /api/v1/songs` | 모든 곡과 해금 여부, `currentBgmSongId`, `trueEnding`, `unlockedCount/totalCount` |
+| `PUT /api/v1/songs/bgm` | `{"songId":3}` 해금한 곡만. `0`이면 BGM 끔. 잠긴 곡은 409 `SONG_LOCKED` |
+
+## 자리 비운 사이 요약 · 설정 (준수)
+
+| 메서드·경로 | 하는 일 |
+| --- | --- |
+| `GET /api/v1/summary?since=<previousLoginAt>` | `{"show":true,"items":[{"kind":"PRODUCTION","label":"끝난 곡 제작","count":1,"linkTarget":"Production"}]}`. 새 소식이 없으면 `show:false` |
+| `GET /api/v1/settings` | `{"sfxVolume":80,"bgmVolume":80,"provider":"GUEST","googleLinked":false}` |
+| `PUT /api/v1/settings` | `{"sfxVolume":30,"bgmVolume":55}` (0~100) |
+
+요약 항목 `kind`: `PRODUCTION` (끝난 제작), `NEWS` (훈련 · 일감 · 경매 알림), `MAIL` (받지 않은 우편). `linkTarget`은 Unity `UIRouter` 경로 이름이다.
+
+## 운영자 API (준수, 웹 어드민)
+
+운영자 계정(admin_user)으로 `POST /admin/api/auth/login {"loginId","password"}` → 120분짜리 운영자 토큰. 플레이어 토큰과 섞어 쓸 수 없다 (서로 401).
+
+| 메서드·경로 | 역할 | 하는 일 |
+| --- | --- | --- |
+| `GET /admin/api/users?query=` | VIEWER | 숫자는 유저 · 기획사 번호, 글자는 기획사 이름. 비우면 최근 50명 |
+| `GET /admin/api/users/{userId}` | VIEWER | 기획사 · 재화 · 아티스트 · 발매 · 해금 수, 재화 원장 30건, 제재 · 지급 이력 |
+| `POST /admin/api/users/{userId}/grant` | OPERATOR | `{"amount","reason"}` 우편으로 지급 (수령 때 반영) |
+| `POST /admin/api/users/{userId}/revoke` | OPERATOR | `{"amount","reason"}` 즉시 회수. 잔액보다 많으면 409 |
+| `POST /admin/api/users/{userId}/sanctions` | OPERATOR | `{"kind":"WARNING · SUSPEND · BAN · LIFT","reason","days"}` (SUSPEND만 days 1~3650) |
+| `GET /admin/api/stats?days=7` | VIEWER | 날짜(한국)별 DAU · 신규 · 발매 · 재화 발행 · 소모 · 낙찰 수 · 평균 · 최고 낙찰가 |
+| `GET · POST /admin/api/admins`, `PUT /admin/api/admins/{id}/role` | ADMIN | 운영자 계정 목록 · 추가 · 역할 변경 |
+
+지급 · 회수는 모두 `admin_audit_log`에 사유와 전 · 후 잔액을 남긴다. 사유는 필수다.

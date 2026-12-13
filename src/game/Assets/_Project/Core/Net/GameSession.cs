@@ -1,0 +1,99 @@
+using System;
+using MusicTycoon.Features.Hub;
+using UnityEngine;
+
+namespace MusicTycoon.Core.Net
+{
+    /// <summary>
+    /// The logged-in player. The access token lives only in memory; the guest key is kept on the device so the
+    /// same guest can log in again (the server stores only its hash).
+    /// </summary>
+    public static class GameSession
+    {
+        private const string GuestKeyPref = "musictycoon.guestKey";
+        private const string ServerPref = "musictycoon.server";
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        // Development: the local API through `adb reverse tcp:8080 tcp:8080` on a USB phone.
+        private const string DefaultServer = "http://127.0.0.1:8080/";
+#else
+        // Release builds need the deployed HTTPS address (set when deployment is decided).
+        private const string DefaultServer = "https://api.musictycoon.invalid/";
+#endif
+
+        public static Uri Server { get; private set; } = new(DefaultServer);
+        public static string AccessToken { get; private set; }
+        public static long UserId { get; private set; }
+        public static bool HasAgency { get; private set; }
+        /// <summary>Last visit before this login (ISO-8601), empty on the first one. Feeds the away summary.</summary>
+        public static string PreviousLoginAt { get; private set; }
+        public static bool IsLoggedIn => !string.IsNullOrEmpty(AccessToken);
+        /// <summary>Changes on every login and logout so late responses of an old session are dropped.</summary>
+        public static int Version { get; private set; }
+
+        public static event Action SignedIn;
+        public static event Action SignedOut;
+
+        public static string StoredGuestKey => PlayerPrefs.GetString(GuestKeyPref, "");
+
+        /// <summary>Overrides the API address on this device (for example a test server). Empty restores the default.</summary>
+        public static void SetServer(string baseUrl)
+        {
+            if (string.IsNullOrWhiteSpace(baseUrl)) PlayerPrefs.DeleteKey(ServerPref);
+            else PlayerPrefs.SetString(ServerPref, baseUrl.TrimEnd('/') + "/");
+            PlayerPrefs.Save();
+            Server = new Uri(PlayerPrefs.GetString(ServerPref, DefaultServer));
+        }
+
+        internal static void Begin(AuthApi.SessionResponse session)
+        {
+            Version++;
+            AccessToken = session.accessToken;
+            UserId = session.userId;
+            HasAgency = session.hasAgency;
+            PreviousLoginAt = session.previousLoginAt ?? "";
+            if (!string.IsNullOrEmpty(session.guestKey))
+            {
+                PlayerPrefs.SetString(GuestKeyPref, session.guestKey);
+                PlayerPrefs.Save();
+            }
+            // Seyoung's Hub HUD reads with the same token.
+            try { HubReadClient.BindSession(Server.AbsoluteUri, AccessToken); }
+            catch (ArgumentException e) { Debug.LogWarning("Hub session not bound: " + e.Message); }
+            SignedIn?.Invoke();
+        }
+
+        /// <summary>Linking to Google retires the guest key; the next login goes through Google.</summary>
+        internal static void ForgetGuestKey()
+        {
+            PlayerPrefs.DeleteKey(GuestKeyPref);
+            PlayerPrefs.Save();
+        }
+
+        internal static void MarkAgencyCreated() => HasAgency = true;
+
+        public static void SignOut()
+        {
+            Version++;
+            AccessToken = null;
+            UserId = 0;
+            HasAgency = false;
+            PreviousLoginAt = "";
+            HubReadClient.ClearSession();
+            SignedOut?.Invoke();
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Reset()
+        {
+            Server = new Uri(PlayerPrefs.GetString(ServerPref, DefaultServer));
+            AccessToken = null;
+            UserId = 0;
+            HasAgency = false;
+            PreviousLoginAt = "";
+            Version = 0;
+            SignedIn = null;
+            SignedOut = null;
+        }
+    }
+}

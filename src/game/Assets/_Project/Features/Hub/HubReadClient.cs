@@ -41,8 +41,12 @@ namespace MusicTycoon.Features.Hub
         // Called by the account owner on login or token renewal. Never persist the bearer in Unity.
         public static void BindSession(string baseUrl, string accessToken)
         {
-            if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
-                || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
+            bool secure = Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Development only: the local API server over `adb reverse` (http://127.0.0.1:8080). Added by Junsu.
+            secure |= uri != null && uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback;
+#endif
+            if (!secure || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
                 throw new ArgumentException("An HTTPS API base URL is required.", nameof(baseUrl));
             if (!ValidToken(accessToken)) throw new ArgumentException("An access token is required.", nameof(accessToken));
             ReplaceSession(new Uri(uri.AbsoluteUri.TrimEnd('/') + "/"), accessToken, false);

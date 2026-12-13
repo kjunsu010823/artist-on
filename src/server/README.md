@@ -21,6 +21,24 @@ docker compose up -d --wait          # MySQL 8.4, 127.0.0.1:13306
 - 처음 시작할 때 Flyway가 `src/main/resources/db/migration`을 적용한다. 테이블 32개와 장르 2개 · 세션 6개가 생긴다
 - `MUSIC_TYCOON_JWT_SECRET`(32바이트 이상)을 비워 두면 시작할 때마다 임의 키를 쓴다. 재시작하면 기존 토큰은 401이 된다
 - AWS RDS는 `MUSIC_TYCOON_DB_URL` · `MUSIC_TYCOON_DB_USER` · `MUSIC_TYCOON_DB_PASSWORD`로 연결한다. URL에 `connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true`를 붙인다
+- 첫 운영자: `MUSIC_TYCOON_ADMIN_BOOTSTRAP_PASSWORD`(10자 이상)를 주고 한 번 시작하면 `admin`(ADMIN)이 생긴다. 운영자가 한 명이라도 있으면 아무 일도 하지 않는다
+- Google 로그인: `MUSIC_TYCOON_GOOGLE_CLIENT_IDS`에 Android · 웹 OAuth 클라이언트 ID를 쉼표로. 비우면 503 `GOOGLE_NOT_CONFIGURED`
+
+## 기능 (준수)
+
+| 패키지 | API | 내용 |
+| --- | --- | --- |
+| `account` | `/api/v1/auth/**`, `/api/v1/settings` | 게스트 · Google 로그인, 게스트 → Google 연동, 정지 · 차단, 볼륨 |
+| `production` | `/api/v1/productions/**` | 녹음실 보드, 제작 시작 · 완료 · 발매, 평점 · 매출 · 연속 발매 감소, 해금, 진엔딩 |
+| `music` | `/api/v1/songs/**` | 진열장, BGM 지정 |
+| `summary` | `/api/v1/summary` | 자리 비운 사이 요약 |
+| `admin` | `/admin/api/**` | 운영자 로그인, 유저 검색 · 상세, 지급 · 회수, 제재, 통계, 운영자 계정 |
+
+수치는 모두 `game_config`(가안, `V20261213_1100`)에서 읽는다. 짧은 곡 4곡 제목은 가제다 (D-41).
+
+### 세영 님 인터페이스의 임시 구현
+
+`common/interim/InterimContracts`가 `ArtistLock` · `ArtistGrowth` · `AgencyGrowth` · `FacilityQuery` · `BoothService` · `MailService` · `MailQuery` · `NotificationService` · `NotificationQuery`를 economy.md 가안대로 임시 구현한다. 자동 설정(`@ConditionalOnMissingBean`)이라 세영 님이 같은 인터페이스의 `@Component`를 올리면 그 빈이 쓰이고 임시 구현은 저절로 빠진다. 지울 필요 없다.
 
 ## 준수 담당 공용 기능
 

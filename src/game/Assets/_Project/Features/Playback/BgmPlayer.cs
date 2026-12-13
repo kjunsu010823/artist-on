@@ -1,0 +1,69 @@
+using UnityEngine;
+
+namespace MusicTycoon.Features.Playback
+{
+    /// <summary>
+    /// The agency BGM (FR-009): an unlocked song's full mix, looping, chosen in the showcase. It steps aside while
+    /// stems or a reward scene play. Clips load from Resources/Audio/&lt;fullMixKey&gt;.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class BgmPlayer : MonoBehaviour
+    {
+        private static BgmPlayer instance;
+        private AudioSource source;
+        private string currentKey;
+        private int ducks;
+
+        private static BgmPlayer Instance
+        {
+            get
+            {
+                if (instance != null) return instance;
+                var go = new GameObject("BGM player");
+                DontDestroyOnLoad(go);
+                instance = go.AddComponent<BgmPlayer>();
+                instance.source = go.AddComponent<AudioSource>();
+                instance.source.loop = true;
+                instance.source.playOnAwake = false;
+                return instance;
+            }
+        }
+
+        /// <summary>Empty or null stops the BGM.</summary>
+        public static void PlayMix(string fullMixKey)
+        {
+            var player = Instance;
+            if (fullMixKey == player.currentKey) return;
+            player.currentKey = fullMixKey;
+            player.source.Stop();
+            if (string.IsNullOrEmpty(fullMixKey)) return;
+            var clip = Resources.Load<AudioClip>("Audio/" + fullMixKey);
+            if (clip == null)
+            {
+                Debug.LogWarning("BGM clip missing: Audio/" + fullMixKey);
+                return;
+            }
+            player.source.clip = clip;
+            player.Apply();
+            if (player.ducks == 0) player.source.Play();
+        }
+
+        /// <summary>Counted pause: every Duck(true) needs a Duck(false).</summary>
+        public static void Duck(bool on)
+        {
+            if (instance == null) return;
+            instance.ducks = Mathf.Max(0, instance.ducks + (on ? 1 : -1));
+            if (instance.source.clip == null) return;
+            if (instance.ducks > 0) instance.source.Pause();
+            else if (instance.source.time > 0) instance.source.UnPause();
+            else instance.source.Play(); // chosen while ducked, never started
+        }
+
+        private void OnEnable() => AudioPrefs.Changed += Apply;
+        private void OnDisable() => AudioPrefs.Changed -= Apply;
+        private void Apply() => source.volume = AudioPrefs.Bgm;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Reset() => instance = null;
+    }
+}

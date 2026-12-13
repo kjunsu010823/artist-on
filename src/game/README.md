@@ -44,3 +44,27 @@ Unity Hub에서 `src/game`을 연다. 기준 에디터는 `6000.6.11f1`이며 An
 ## Android APK 빌드
 
 Build Profiles에서 Android로 전환한다. **Music Tycoon → Build Development Android APK**로 개발 시연용 `Builds/MusicTycoon-development.apk`를, **Build Android APK**로 일반 `Builds/MusicTycoon.apk`를 만든다. 현재 시작 씬은 Hub다.
+
+## 준수 담당 화면 연결
+
+| 경로 (UIRouter) | 프리팹 | 화면 |
+| --- | --- | --- |
+| `Production` | `Features/Production/ProductionScreen.prefab` | 장르 · 슬롯 편성 · 미리듣기 · 제작 진행 · 발매 결과 (SCR-009 ~ 012) |
+| `Showcase` | `Features/Unlock/Showcase.prefab` | 음반 진열장 · 듣기 · BGM 지정 (SCR-025) |
+| `Settings` | `Features/Settings/Settings.prefab` | 볼륨 · Google 연동 · 로그아웃 (SCR-019) |
+
+Hub의 `UIRouter.Routes`에 위 프리팹을 등록하면 연결된다 (`Production`은 지금의 조회용 화면을 바꾼다). 아래는 코드가 스스로 띄운다.
+
+- **로그인** (SCR-001): 첫 씬이 열리면 위에 덮인다. 게스트 시작 · 이어하기 · Google. 로그인하면 `HubReadClient.BindSession`까지 부른다. 개발 빌드에는 [로그인 없이 보기]가 있어 미리보기 서버로도 볼 수 있다
+- **자리 비운 사이 요약** (SCR-027), **해금 보상** (SCR-013), **진엔딩 커밍순** (SCR-015): 별도 캔버스
+- **튜토리얼 연결**: `ProductionEvents.Started` · `ProductionEvents.Released`를 구독한다
+
+서버 주소는 개발 빌드에서 `http://127.0.0.1:8080/`이다. 폰은 `adb reverse tcp:8080 tcp:8080`. 다른 주소는 `GameSession.SetServer(url)`.
+
+음원 · 영상은 `Resources` 아래에 서버가 주는 키 그대로 둔다. 없으면 건너뛰고 화면에 "준비 중"을 띄운다.
+
+| 종류 | 경로 |
+| --- | --- |
+| 스템 48개 | `Resources/Audio/stems/<ballad·rnb>/<1~3>/<vocal·piano·strings·drum·synth_pad·bass>_<1·2>` |
+| 완성 믹스 6개 | `Resources/Audio/mix/<ballad·rnb>/<1~3>` |
+| 보상 영상 | `Resources/Video/video/rnb/3` (「불 꺼진 방」) |

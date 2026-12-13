@@ -12,6 +12,7 @@ namespace MusicTycoon.Core.Net
     {
         private const string GuestKeyPref = "musictycoon.guestKey";
         private const string ServerPref = "musictycoon.server";
+        private const string GooglePref = "musictycoon.google";
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         // Development: the local API through `adb reverse tcp:8080 tcp:8080` on a USB phone.
@@ -32,6 +33,10 @@ namespace MusicTycoon.Core.Net
         public static DateTimeOffset ExpiresAt { get; private set; }
         /// <summary>Logged in with the stored guest key, so the token can be renewed without asking the player.</summary>
         public static bool ViaGuestKey { get; private set; }
+        /// <summary>Logged in with Google, so the token is renewed by a silent Google sign-in.</summary>
+        public static bool ViaGoogle { get; private set; }
+        /// <summary>This device last logged in with Google: start-up tries a silent Google sign-in first.</summary>
+        public static bool RemembersGoogle => PlayerPrefs.GetInt(GooglePref, 0) == 1;
         /// <summary>Changes on every login and logout so late responses of an old session are dropped.</summary>
         public static int Version { get; private set; }
 
@@ -49,10 +54,12 @@ namespace MusicTycoon.Core.Net
             Server = new Uri(PlayerPrefs.GetString(ServerPref, DefaultServer));
         }
 
-        internal static void Begin(AuthApi.SessionResponse session, bool viaGuestKey)
+        internal static void Begin(AuthApi.SessionResponse session, bool viaGuestKey, bool viaGoogle = false)
         {
             Version++;
             ViaGuestKey = viaGuestKey;
+            ViaGoogle = viaGoogle;
+            if (viaGoogle) RememberGoogle();
             ExpiresAt = ParseTime(session.expiresAt);
             AccessToken = session.accessToken;
             UserId = session.userId;
@@ -91,6 +98,22 @@ namespace MusicTycoon.Core.Net
             PlayerPrefs.Save();
         }
 
+        /// <summary>After a Google login or link: this session and later start-ups renew through Google.</summary>
+        internal static void RememberGoogle()
+        {
+            ViaGoogle = true;
+            PlayerPrefs.SetInt(GooglePref, 1);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>The silent Google sign-in no longer works (account removed, access revoked): show the buttons.</summary>
+        internal static void ForgetGoogle()
+        {
+            ViaGoogle = false;
+            PlayerPrefs.DeleteKey(GooglePref);
+            PlayerPrefs.Save();
+        }
+
         internal static void MarkAgencyCreated() => HasAgency = true;
 
         public static void SignOut()
@@ -100,6 +123,7 @@ namespace MusicTycoon.Core.Net
             UserId = 0;
             HasAgency = false;
             ViaGuestKey = false;
+            ViaGoogle = false;
             PreviousLoginAt = "";
             HubReadClient.ClearSession();
             SignedOut?.Invoke();
@@ -115,6 +139,7 @@ namespace MusicTycoon.Core.Net
             PreviousLoginAt = "";
             Version = 0;
             ViaGuestKey = false;
+            ViaGoogle = false;
             SignedIn = null;
             SignedOut = null;
         }

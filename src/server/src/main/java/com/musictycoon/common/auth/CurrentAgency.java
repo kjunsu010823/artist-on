@@ -54,8 +54,17 @@ public class CurrentAgency {
                 .optional();
     }
 
+    /**
+     * 403 ACCOUNT_RESTRICTED when an operator suspended or banned the account after this token was issued (the client
+     * logs in again and shows why), 403 NO_AGENCY when the agency is not created yet.
+     */
     public long id() {
-        return find().orElseThrow(
-                () -> new ApiException(HttpStatus.FORBIDDEN, "NO_AGENCY", "기획사가 없거나 이용이 제한된 계정입니다."));
+        return find().orElseThrow(() -> {
+            String status = jdbc.sql("SELECT status FROM user_account WHERE id = ?").param(userId())
+                    .query(String.class).optional().orElse("ACTIVE");
+            return "ACTIVE".equals(status)
+                    ? new ApiException(HttpStatus.FORBIDDEN, "NO_AGENCY", "기획사를 먼저 만들어 주세요.")
+                    : new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_RESTRICTED", "이용이 제한된 계정입니다.");
+        });
     }
 }

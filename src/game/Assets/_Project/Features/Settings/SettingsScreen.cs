@@ -146,6 +146,7 @@ namespace MusicTycoon.Features.Settings
             {
                 if (mine != version) return;
                 GameSession.ForgetGuestKey();
+                GameSession.RememberGoogle();
                 values.googleLinked = true;
                 Build();
                 notice.text = "Google 계정과 연결했어요.";

@@ -78,6 +78,8 @@ Hub의 `UIRouter.Routes`에 위 프리팹을 등록하면 연결된다 (`Product
 - `Features/Account/Android/GoogleSignIn.androidlib`: Credential Manager로 Google ID 토큰을 받는 Android 라이브러리. Unity가 빌드할 때 함께 컴파일한다
 - `Features/Account/Resources/GoogleWebClientId.txt`에 **웹 OAuth 클라이언트 ID**를 넣으면 로그인 · 설정 화면의 Google 버튼이 켜진다. 비어 있으면 "준비 중"
 - Google Cloud에는 Android 클라이언트(패키지 `com.musictycoon.game` + 빌드한 PC의 서명 SHA-1)도 있어야 한다. 서버는 같은 웹 클라이언트 ID를 `MUSIC_TYCOON_GOOGLE_CLIENT_IDS`로 받는다
+- 한 번 Google로 들어온 기기는 다음 실행 때 계정 선택 없이 이어서 들어간다(`requestSilent`). 토큰이 끝나기 5분 전에도 같은 방법으로 새 토큰을 받는다. 계정이 기기에서 지워졌거나 권한을 거둔 경우에만 버튼을 다시 보여 준다
+- 현재 웹 클라이언트 ID는 프로젝트 `music-tycoon`(준수 Google 계정)의 것이다. 테스트 중에는 콘솔 **대상 → 테스트 사용자**에 넣은 계정만 로그인된다
 
 ### 에디터에서 API 점검
 

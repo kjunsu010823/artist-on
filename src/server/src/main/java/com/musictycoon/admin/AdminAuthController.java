@@ -62,6 +62,9 @@ class AdminAuthController {
                 .optional()
                 .filter(a -> passwords.matches(body.password(), a.passwordHash()));
         if (found.isEmpty()) {
+            // Random login ids must not grow the map without end: drop finished entries once it gets large.
+            if (failures.size() > 10_000)
+                failures.values().removeIf(f -> f.lockedUntil() == null || !f.lockedUntil().isAfter(now));
             failures.compute(key, (k, f) -> {
                 int count = (f == null || (f.lockedUntil() != null && !f.lockedUntil().isAfter(now))) ? 1 : f.count() + 1;
                 return new Failures(count, count >= MAX_FAILURES ? now.plus(LOCK) : null);

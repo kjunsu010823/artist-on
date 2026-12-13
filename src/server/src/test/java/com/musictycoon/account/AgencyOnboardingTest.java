@@ -67,7 +67,7 @@ class AgencyOnboardingTest extends IntegrationTest {
     void suspendedAccountsCannotCreateOne() {
         JsonNode guest = post("/api/v1/auth/guest", null, null).body();
         jdbc.sql("UPDATE user_account SET status = 'SUSPENDED' WHERE id = ?").param(guest.get("userId").asLong()).update();
-        assertThat(create(guest.get("accessToken").asString(), "정지된곳").code()).isEqualTo("ACCOUNT_SUSPENDED");
+        assertThat(create(guest.get("accessToken").asString(), "정지된곳").code()).isEqualTo("ACCOUNT_RESTRICTED");
     }
 
     private static String enc(String s) {

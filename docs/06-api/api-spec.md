@@ -34,6 +34,8 @@
 | 401 | `GUEST_KEY_INVALID` | 없는 게스트 키 |
 | 403 | `ACCOUNT_BANNED` | 영구 정지 |
 | 403 | `ACCOUNT_SUSPENDED` | 기간 정지. 메시지에 끝나는 시각이 들어 있다. 기간이 지나면 다음 로그인에서 자동으로 풀린다 |
+| 403 | `ACCOUNT_RESTRICTED` | (로그인한 뒤의 모든 기획사 API) 토큰을 받은 뒤 운영자가 정지 · 영구 정지했다. 클라이언트는 다시 로그인하고, 그 응답이 사유를 알려 준다 |
+| 403 | `NO_AGENCY` | (기획사 API) 아직 기획사를 만들지 않았다 |
 | 409 | `INSUFFICIENT_CURRENCY` | (재화를 쓰는 모든 API) 재화 부족 |
 | 503 | `GOOGLE_NOT_CONFIGURED` | 서버에 Google 클라이언트 ID가 설정되지 않음 |
 
@@ -64,7 +66,7 @@
 | --- | --- |
 | 400 | `NAME_LENGTH` · `NAME_CHARACTERS` · `NAME_BANNED` |
 | 409 | `NAME_TAKEN` · `AGENCY_EXISTS` |
-| 403 | `ACCOUNT_SUSPENDED` |
+| 403 | `ACCOUNT_RESTRICTED` |
 
 ## 제작 · 발매 (준수)
 
@@ -95,7 +97,7 @@
 | 409 | `ARTIST_BUSY` | 훈련 · 제작 · 일감 중인 아티스트 |
 | 409 | `PRODUCTION_NOT_DONE` · `ALREADY_RELEASED` | 아직 제작 중 · 이미 발매 |
 
-- 첫 제작(튜토리얼, 아직 `tutorial_done_at` 없음)은 무료 · 10초
+- 첫 제작(튜토리얼, 아직 `tutorial_done_at` 없음)은 무료 · 10초. 튜토리얼 곡을 취소해도 다음 제작이 다시 튜토리얼이다
 - 제작 대상 곡은 그 장르에서 아직 해금하지 않은 가장 앞 곡. 모두 해금했으면 대표곡
 - 스템 키 `stems/<장르>/<순서>/<세션>_<단계>`, 단계 1은 입문 · 실무, 2는 숙련 · 전문. 완성 믹스 `mix/<장르>/<순서>`, 보상 영상 `video/rnb/3`
 - 제작이 끝나면 서버가 15초 안에 완료 처리하고 `PRODUCTION_DONE` 알림을 남긴다

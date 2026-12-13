@@ -191,7 +191,8 @@ class ProductionReads {
         List<Timestamp> done = jdbc.sql("SELECT tutorial_done_at FROM agency WHERE id = ?").param(agencyId)
                 .query((rs, n) -> rs.getTimestamp(1)).list();
         if (done.isEmpty() || done.get(0) != null) return false;
-        return jdbc.sql("SELECT COUNT(*) FROM production WHERE agency_id = ?").param(agencyId)
-                .query(Long.class).single() == 0;
+        // Same rule as ProductionService.lockAgency: a cancelled tutorial song does not use up the tutorial.
+        return jdbc.sql("SELECT COUNT(*) FROM production WHERE agency_id = ? AND status <> 'CANCELLED'")
+                .param(agencyId).query(Long.class).single() == 0;
     }
 }

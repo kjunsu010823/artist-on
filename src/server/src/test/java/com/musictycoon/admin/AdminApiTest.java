@@ -111,6 +111,8 @@ class AdminApiTest extends IntegrationTest {
         assertThat(post("/admin/api/users/" + p.userId() + "/sanctions", operator,
                 "{\"kind\":\"SUSPEND\",\"reason\":\"도배\",\"days\":3}").status()).isEqualTo(200);
         assertThat(post("/api/v1/auth/guest/session", null, login).code()).isEqualTo("ACCOUNT_SUSPENDED");
+        // the token issued before the suspension stops working at once, with a code the client logs in again on
+        assertThat(get("/api/v1/settings", p.token()).code()).isEqualTo("ACCOUNT_RESTRICTED");
 
         post("/admin/api/users/" + p.userId() + "/sanctions", operator, "{\"kind\":\"LIFT\",\"reason\":\"오판\"}");
         assertThat(post("/api/v1/auth/guest/session", null, login).status()).isEqualTo(200);

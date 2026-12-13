@@ -23,8 +23,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Guest accounts (FR-001). The client keeps the guest key on the device and sends it to log in again;
- * the server stores only its SHA-256 hash in user_account.provider_uid. Google linking comes next.
+ * Guest and Google accounts (FR-001). The client keeps the guest key on the device and sends it to log in again;
+ * the server stores only its SHA-256 hash in user_account.provider_uid. A guest can move to Google (linkGoogle).
  */
 @Service
 public class AccountService {
@@ -32,6 +32,8 @@ public class AccountService {
                           Instant previousLoginAt, boolean hasAgency) {}
 
     private record Account(long id, String status, Instant lastLoginAt) {}
+
+    private record Linkable(Account account, String provider) {}
 
     private static final DateTimeFormatter UNTIL = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
@@ -86,14 +88,12 @@ public class AccountService {
     /** Moves a guest account to Google so the progress follows the Google account to another device. */
     @Transactional
     public void linkGoogle(long userId, String googleSubject) {
-        Account account = jdbc.sql("SELECT id, status, provider FROM user_account WHERE id = ? FOR UPDATE")
+        Linkable row = jdbc.sql("SELECT id, status, provider FROM user_account WHERE id = ? FOR UPDATE")
                 .param(userId)
-                .query((rs, n) -> new Account(rs.getLong(1), rs.getString(2), null))
+                .query((rs, n) -> new Linkable(new Account(rs.getLong(1), rs.getString(2), null), rs.getString(3)))
                 .single();
-        requireActive(account);
-        String provider = jdbc.sql("SELECT provider FROM user_account WHERE id = ?").param(userId)
-                .query(String.class).single();
-        if ("GOOGLE".equals(provider))
+        requireActive(row.account());
+        if ("GOOGLE".equals(row.provider()))
             throw new ApiException(HttpStatus.CONFLICT, "ALREADY_LINKED", "이미 Google 계정과 연결되어 있습니다.");
         if (find("GOOGLE", googleSubject).isPresent())
             throw new ApiException(HttpStatus.CONFLICT, "GOOGLE_ALREADY_USED", "이 Google 계정은 다른 진행 데이터와 연결되어 있습니다.");

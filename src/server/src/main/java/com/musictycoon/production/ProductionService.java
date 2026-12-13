@@ -305,7 +305,8 @@ public class ProductionService {
 
     /**
      * Locks the agency row for this transaction.
-     * @return true for the tutorial production: the first one, before the tutorial is finished
+     * @return true for the tutorial production: the first one, before the tutorial is finished. A cancelled
+     *         production does not count, so cancelling the tutorial song keeps the short tutorial timer.
      */
     private boolean lockAgency(long agencyId) {
         List<Timestamp> tutorialDone = jdbc.sql("SELECT tutorial_done_at FROM agency WHERE id = ? FOR UPDATE")
@@ -314,8 +315,8 @@ public class ProductionService {
                 .list();
         if (tutorialDone.isEmpty()) throw new ApiException(HttpStatus.FORBIDDEN, "NO_AGENCY", "기획사가 없습니다.");
         if (tutorialDone.get(0) != null) return false;
-        return jdbc.sql("SELECT COUNT(*) FROM production WHERE agency_id = ?").param(agencyId)
-                .query(Long.class).single() == 0;
+        return jdbc.sql("SELECT COUNT(*) FROM production WHERE agency_id = ? AND status <> 'CANCELLED'")
+                .param(agencyId).query(Long.class).single() == 0;
     }
 
     private static String placeholders(int n) {

@@ -72,12 +72,14 @@ namespace MusicTycoon.Core.Net
                 fail?.Invoke(ApiError.Network());
                 yield break;
             }
-            if (request.responseCode == 401 && !string.IsNullOrEmpty(token))
-                Unauthorized?.Invoke();
             if (request.responseCode < 200 || request.responseCode >= 300)
             {
                 var error = Parse<ApiError>(text) ?? new ApiError();
                 error.status = request.responseCode;
+                // An expired token, or an account an operator restricted meanwhile: log in again (that shows why).
+                if (!string.IsNullOrEmpty(token)
+                    && (request.responseCode == 401 || (request.responseCode == 403 && error.code == "ACCOUNT_RESTRICTED")))
+                    Unauthorized?.Invoke();
                 if (string.IsNullOrEmpty(error.message))
                     error.message = request.responseCode == 401 ? "다시 로그인해 주세요." : "요청을 처리하지 못했습니다.";
                 fail?.Invoke(error);

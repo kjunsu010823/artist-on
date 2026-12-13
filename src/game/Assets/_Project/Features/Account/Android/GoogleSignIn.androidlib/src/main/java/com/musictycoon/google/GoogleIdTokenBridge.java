@@ -35,11 +35,25 @@ public final class GoogleIdTokenBridge {
     private GoogleIdTokenBridge() {
     }
 
+    /** Lets the player pick any Google account on the device (the login and link buttons). */
     public static void request(final Activity activity, final String webClientId, final Callback callback) {
+        run(activity, webClientId, false, callback);
+    }
+
+    /**
+     * Signs back in without asking when the player already used this app with one Google account: start-up and
+     * token renewal. Fails (NoCredentialException) when there is no such account; the game then shows its buttons.
+     */
+    public static void requestSilent(final Activity activity, final String webClientId, final Callback callback) {
+        run(activity, webClientId, true, callback);
+    }
+
+    private static void run(final Activity activity, final String webClientId, final boolean silent,
+                            final Callback callback) {
         GetGoogleIdOption option = new GetGoogleIdOption.Builder()
                 .setServerClientId(webClientId)
-                .setFilterByAuthorizedAccounts(false)
-                .setAutoSelectEnabled(false)
+                .setFilterByAuthorizedAccounts(silent)
+                .setAutoSelectEnabled(silent)
                 .build();
         GetCredentialRequest request = new GetCredentialRequest.Builder().addCredentialOption(option).build();
         CredentialManager.create(activity).getCredentialAsync(activity, request, new CancellationSignal(), EXECUTOR,

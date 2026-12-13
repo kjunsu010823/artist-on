@@ -206,6 +206,21 @@ class ProductionFlowTest extends IntegrationTest {
     }
 
     @Test
+    void cancellingTheTutorialSongKeepsTheTutorialTimer() {
+        Player p = newPlayer(600);
+        long vocal = createArtist(p.agencyId(), Map.of("VOCAL", 120));
+        long first = post("/api/v1/productions", p.token(), start("BALLAD", Map.of("VOCAL", vocal))).body()
+                .get("productionId").asLong();
+        Reply cancelled = post("/api/v1/productions/" + first + "/cancel", p.token(), null);
+        assertThat(cancelled.body().get("refund").asLong()).isZero();      // it was free
+
+        assertThat(get("/api/v1/productions/board", p.token()).body().get("tutorial").asBoolean()).isTrue();
+        Reply again = post("/api/v1/productions", p.token(), start("BALLAD", Map.of("VOCAL", vocal)));
+        assertThat(again.body().get("current").get("secondsLeft").asLong()).isEqualTo(10);
+        assertThat(balance(p.agencyId())).isEqualTo(600);
+    }
+
+    @Test
     void finishedProductionsNotifyAndShowInTheAwaySummary() {
         Player p = newPlayer(1000);
         finishTutorial(p);

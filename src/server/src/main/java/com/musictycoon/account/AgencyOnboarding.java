@@ -67,7 +67,7 @@ public class AgencyOnboarding {
         String status = jdbc.sql("SELECT status FROM user_account WHERE id = ? FOR UPDATE").param(userId)
                 .query(String.class).single();
         if (!"ACTIVE".equals(status))
-            throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_SUSPENDED", "이용이 제한된 계정입니다.");
+            throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_RESTRICTED", "이용이 제한된 계정입니다.");
         if (jdbc.sql("SELECT COUNT(*) FROM agency WHERE user_id = ?").param(userId).query(Long.class).single() > 0)
             throw new ApiException(HttpStatus.CONFLICT, "AGENCY_EXISTS", "이미 기획사가 있습니다.");
 

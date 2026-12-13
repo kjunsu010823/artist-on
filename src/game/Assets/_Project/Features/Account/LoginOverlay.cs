@@ -72,7 +72,9 @@ namespace MusicTycoon.Features.Account
             kit.Label(page, "게스트 데이터는 기기를 바꾸면 사라질 수 있어요.\n설정에서 언제든 Google 계정과 연동할 수 있어요.", 17,
                 HubWidgets.Muted, TextAnchor.MiddleCenter).gameObject.AddComponent<LayoutElement>().preferredHeight = 48;
             ShowChoices();
-            if (!string.IsNullOrEmpty(GameSession.StoredGuestKey)) ContinueGuest(); // returning guest: no tap needed
+            // Returning players need no tap: the stored guest key, or the Google account used here before.
+            if (!string.IsNullOrEmpty(GameSession.StoredGuestKey)) ContinueGuest();
+            else if (GameSession.RemembersGoogle && GoogleSignIn.SilentProvider != null) ContinueGoogle();
         }
 
         private void ShowChoices()
@@ -103,8 +105,27 @@ namespace MusicTycoon.Features.Account
         private void Google()
         {
             if (busy) return;
-            GoogleSignIn.RequestIdToken(token => Run(AuthApi.LoginGoogle(token, s => Done(s, false), Failed), "Google 계정을 확인하고 있어요."),
+            GoogleSignIn.RequestIdToken(token => Run(AuthApi.LoginGoogle(token, s => Done(s, false, true), Failed),
+                    "Google 계정을 확인하고 있어요."),
                 message => status.text = message);
+        }
+
+        private void ContinueGoogle()
+        {
+            if (busy) return;
+            busy = true;
+            status.text = "Google 계정으로 이어서 접속하고 있어요.";
+            GoogleSignIn.RequestIdTokenSilently(token =>
+            {
+                busy = false;
+                Run(AuthApi.LoginGoogle(token, s => Done(s, false, true), Failed), "Google 계정을 확인하고 있어요.");
+            }, _ =>
+            {
+                // The account is gone or no longer allowed: the player picks one again with the button.
+                busy = false;
+                GameSession.ForgetGoogle();
+                status.text = "";
+            });
         }
 
         private void Run(IEnumerator call, string message)
@@ -121,10 +142,10 @@ namespace MusicTycoon.Features.Account
             status.text = error.message;
         }
 
-        private void Done(AuthApi.SessionResponse session, bool viaGuestKey)
+        private void Done(AuthApi.SessionResponse session, bool viaGuestKey, bool viaGoogle = false)
         {
             busy = false;
-            GameSession.Begin(session, viaGuestKey);
+            GameSession.Begin(session, viaGuestKey, viaGoogle);
             // The start-up calls outlive this overlay on their own runner.
             SessionStartup.Run(session.previousLoginAt);
             if (session.hasAgency)

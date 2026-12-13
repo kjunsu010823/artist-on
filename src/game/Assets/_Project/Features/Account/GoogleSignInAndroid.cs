@@ -24,22 +24,25 @@ namespace MusicTycoon.Features.Account
             var go = new GameObject("Google sign-in");
             DontDestroyOnLoad(go);
             go.AddComponent<GoogleSignInAndroid>();
-            GoogleSignIn.Provider = (ok, fail) =>
-            {
-                try
-                {
-                    using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
-                    var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
-                    using var bridge = new AndroidJavaClass("com.musictycoon.google.GoogleIdTokenBridge");
-                    bridge.CallStatic("request", activity, clientId, new Callback(ok, fail));
-                }
-                catch (Exception e)
-                {
-                    Debug.LogWarning("Google sign-in failed to start: " + e.Message);
-                    fail?.Invoke("Google 로그인을 시작하지 못했어요.");
-                }
-            };
+            GoogleSignIn.Provider = (ok, fail) => Call("request", clientId, ok, fail);
+            GoogleSignIn.SilentProvider = (ok, fail) => Call("requestSilent", clientId, ok, fail);
 #endif
+        }
+
+        private static void Call(string method, string clientId, Action<string> ok, Action<string> fail)
+        {
+            try
+            {
+                using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+                using var bridge = new AndroidJavaClass("com.musictycoon.google.GoogleIdTokenBridge");
+                bridge.CallStatic(method, activity, clientId, new Callback(ok, fail));
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("Google sign-in failed to start: " + e.Message);
+                fail?.Invoke("Google 로그인을 시작하지 못했어요.");
+            }
         }
 
         // The Java callbacks arrive on a background thread; Unity objects are touched only here.

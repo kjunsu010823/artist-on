@@ -18,9 +18,22 @@ namespace MusicTycoon.Editor
 
         // Keep a separate Android data directory for first-run tests without erasing the main guest.
         [MenuItem("Music Tycoon/Build Guest QA Android APK")]
-        public static void BuildGuestQA() => BuildApk(development: true, guestQA: true);
+        public static void BuildGuestQA()
+        {
+            // Completion and skip are permanent, so each path needs its own guest across restarts.
+            var args = Environment.GetCommandLineArgs();
+            var index = Application.isBatchMode ? Array.IndexOf(args, "-guestVariant") : -1;
+            var variant = index < 0 ? "recruit" : args.ElementAtOrDefault(index + 1);
+            BuildApk(development: true, guest: variant switch
+            {
+                "recruit" => (".recruitqa", " QA", "MusicTycoon-guest-qa.apk"),
+                "tutorial" => (".tutorialqa", " Tutorial QA", "MusicTycoon-tutorial-qa.apk"),
+                "skip" => (".tutorialskipqa", " Tutorial Skip QA", "MusicTycoon-tutorial-skip-qa.apk"),
+                _ => throw new BuildFailedException("Expected -guestVariant recruit, tutorial or skip.")
+            });
+        }
 
-        private static void BuildApk(bool development, bool guestQA = false)
+        private static void BuildApk(bool development, (string idSuffix, string nameSuffix, string filename)? guest = null)
         {
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
                 throw new InvalidOperationException("Switch the active build target to Android first.");
@@ -32,8 +45,7 @@ namespace MusicTycoon.Editor
 
             var buildDirectory = Path.Combine(Application.dataPath, "..", "Builds");
             Directory.CreateDirectory(buildDirectory);
-            var filename = guestQA ? "MusicTycoon-guest-qa.apk"
-                : development ? "MusicTycoon-development.apk" : "MusicTycoon.apk";
+            var filename = guest?.filename ?? (development ? "MusicTycoon-development.apk" : "MusicTycoon.apk");
             var output = Path.GetFullPath(Path.Combine(buildDirectory, filename));
             var previousId = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
             var previousName = PlayerSettings.productName;
@@ -41,10 +53,10 @@ namespace MusicTycoon.Editor
             var previousAppBundle = EditorUserBuildSettings.buildAppBundle;
             try
             {
-                if (guestQA)
+                if (guest.HasValue)
                 {
-                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, previousId + ".recruitqa");
-                    PlayerSettings.productName = previousName + " QA";
+                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, previousId + guest.Value.idSuffix);
+                    PlayerSettings.productName = previousName + guest.Value.nameSuffix;
                 }
                 PlayerSettings.insecureHttpOption = development ? InsecureHttpOption.DevelopmentOnly : InsecureHttpOption.NotAllowed;
                 EditorUserBuildSettings.buildAppBundle = false;
@@ -61,7 +73,7 @@ namespace MusicTycoon.Editor
             }
             finally
             {
-                if (guestQA)
+                if (guest.HasValue)
                 {
                     PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, previousId);
                     PlayerSettings.productName = previousName;

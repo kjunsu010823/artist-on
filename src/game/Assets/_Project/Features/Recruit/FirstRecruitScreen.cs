@@ -21,6 +21,10 @@ namespace MusicTycoon.Features.Recruit
         private bool dirty, busy;
         private string message;
 
+        internal bool Recruited => result?.Recruited == true;
+        internal bool Confirming => dialog != null;
+        internal RectTransform GuideTarget { get; private set; }
+
         private void Awake()
         {
             kit = new ScreenKit();
@@ -113,7 +117,9 @@ namespace MusicTycoon.Features.Recruit
 
         private void CloseDialog()
         {
-            if (dialog != null) Destroy(dialog.gameObject);
+            if (dialog == null) return;
+            Destroy(dialog.gameObject);
+            dirty = true;
             dialog = null;
         }
 
@@ -125,6 +131,7 @@ namespace MusicTycoon.Features.Recruit
             Fill(shade);
             shade.GetComponent<Image>().raycastTarget = true;
             var card = Surface(shade, "Contract", Panel);
+            GuideTarget = card;
             card.anchorMin = card.anchorMax = card.pivot = new Vector2(.5f, .5f);
             card.sizeDelta = new Vector2(484, 268);
             var title = kit.Ui.Text(card, "Title", $"{result.name} · 무료 영입", 30, Accent);
@@ -149,11 +156,12 @@ namespace MusicTycoon.Features.Recruit
             if (size.x <= 0 || size.y <= 0 || (!dirty && size == lastSize)) return;
             lastSize = size;
             dirty = false;
+            if (dialog == null) GuideTarget = null;
             ScreenKit.Clear(page);
             var view = new FirstRecruitView(page, kit.Ui, size);
             if (result == null)
             {
-                view.Status(message, busy, Reload);
+                GuideTarget = view.Status(message, busy, Reload);
                 return;
             }
             view.Draw(result, portrait, selected, busy, message, number =>
@@ -163,10 +171,13 @@ namespace MusicTycoon.Features.Recruit
                 dirty = true;
             });
             if (result.Recruited)
-                view.Actions("일반 영입", ShowCatalog, "녹음실로", () => FindAnyObjectByType<AgencyHub>().GoToStudio());
+                GuideTarget = view.Actions("일반 영입", ShowCatalog, "녹음실로", () => FindAnyObjectByType<AgencyHub>().GoToStudio());
             else
+            {
                 view.Actions($"다시 굴리기   {result.remainingRerolls}회 남음", Reroll,
                     $"{selected}번으로 무료 영입", AskToRecruit, !busy && result.remainingRerolls > 0, !busy);
+                if (dialog == null) GuideTarget = view.Choices;
+            }
         }
     }
 }

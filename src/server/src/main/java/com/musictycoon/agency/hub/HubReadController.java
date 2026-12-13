@@ -29,7 +29,7 @@ public final class HubReadController {
     }
 
     @GetMapping("/hud")
-    public ResponseEntity<HubHudService.Hud> hud() {
+    public ResponseEntity<HubHudService.Hud> hud() throws SQLException {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(hudService.read());
     }
 

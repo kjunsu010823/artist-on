@@ -30,8 +30,9 @@ namespace MusicTycoon.Editor
                 "tutorial" => (".tutorialqa", " Tutorial QA", "MusicTycoon-tutorial-qa.apk"),
                 "training" => (".trainingqa", " Training QA", "MusicTycoon-training-qa.apk"),
                 "gig" => (".gigqa", " Gig QA", "MusicTycoon-gig-qa.apk"),
+                "auction" => (".auctionqa", " Auction QA", "MusicTycoon-auction-qa.apk"),
                 "skip" => (".tutorialskipqa", " Tutorial Skip QA", "MusicTycoon-tutorial-skip-qa.apk"),
-                _ => throw new BuildFailedException("Expected -guestVariant recruit, training, gig, tutorial or skip.")
+                _ => throw new BuildFailedException("Expected -guestVariant recruit, training, gig, auction, tutorial or skip.")
             });
         }
 

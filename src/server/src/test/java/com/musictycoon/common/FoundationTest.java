@@ -23,12 +23,12 @@ class FoundationTest extends IntegrationTest {
     ProductionQuery productions;
 
     @Test
-    void migrationsBuildAll32TablesAndTheMusicMaster() {
+    void migrationsBuildAll33TablesAndTheMusicMaster() {
         long tables = jdbc.sql("""
                         SELECT COUNT(*) FROM information_schema.tables
                         WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'
                         """).query(Long.class).single();
-        assertThat(tables).isEqualTo(32);
+        assertThat(tables).isEqualTo(33);
         assertThat(jdbc.sql("SELECT COUNT(*) FROM genre_session").query(Long.class).single()).isEqualTo(8);
     }
 

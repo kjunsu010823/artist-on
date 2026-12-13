@@ -10,7 +10,7 @@ Unity 6 · Android (IL2CPP · ARM64) · 패키지명 `com.musictycoon.game`
 
 ## Hub 실행
 
-Unity Hub에서 `src/game`을 연다. 기준 에디터는 `6000.6.11f1`이며 Android Build Support, SDK/NDK, OpenJDK가 필요하다. `Assets/_Project/Scenes/Hub.unity`를 열고 Play를 누르면 기획사 전경으로 시작한다. 건물 안의 방이나 방 이름을 누르면 실내로 들어간다. 실내에서는 다른 방으로 바로 이동하거나 전경으로 돌아갈 수 있다.
+Unity Hub에서 `src/game`을 연다. 기준 에디터는 `6000.6.11f1`이며 Android Build Support, SDK/NDK, OpenJDK가 필요하다. `Assets/_Project/Scenes/Hub.unity`를 열고 Play를 누른다. 게스트로 시작해 기획사를 만들면 전경이 열린다. 다음 실행에서는 저장된 게스트로 이어서 접속한다. 건물 안의 방이나 방 이름을 누르면 실내로 들어간다. 실내에서는 다른 방으로 바로 이동하거나 전경으로 돌아갈 수 있다.
 
 | 층 | 왼쪽 방 | 오른쪽 방 |
 | --- | --- | --- |
@@ -29,9 +29,9 @@ Unity Hub에서 `src/game`을 연다. 기준 에디터는 `6000.6.11f1`이며 An
 
 ### HUD와 기능 화면 연결
 
-일반 빌드에서는 공용 로그인 기능이 발급한 토큰과 HTTPS 서버 주소를 메인 스레드에서 `HubReadClient.BindSession(baseUrl, accessToken)`에 전달한다. 토큰 갱신 때도 같은 메서드를 호출하고 로그아웃 때는 `HubReadClient.ClearSession()`을 호출한다. 허브는 로그인 이후, 앱 복귀, 홈 버튼을 누를 때, 화면이 열려 있는 동안 15초 간격으로 HUD를 조회한다. 계정을 전환하면 이전 계정의 값과 대기 중인 응답을 폐기한다. 아직 값을 받지 못했을 때는 대시, 확인한 값이 0이면 숫자 0을 표시한다.
+공용 로그인과 토큰 갱신 시 `GameSession`이 `HubReadClient.BindSession`을 호출한다. 기획사가 준비되면 공용 `ApiClient`로 HUD를 읽는다. 새 기획사의 초기값은 재화 600, 미수령 우편 0건, 읽지 않은 알림 0건이다. 앱 복귀, 홈 이동, 제작 시작·발매 시와 15초마다 갱신한다. 아직 받지 못한 값은 대시로 표시한다. 로그아웃하면 화면과 시설 레벨, HUD를 초기화하고 로그인 선택 화면에 머문다.
 
-`Hub UI`의 `UIRouter.Routes`에는 기획실의 `Recruit`와 녹음실의 `Production` 프리팹을 등록했다. 영입 화면은 후보를 선택해 계약금과 필요 레벨을 확인하는 곳이다. 제작 화면에서는 공개 장르를 선택해 편성할 세션 순서를 본다. 두 화면에서 뒤로 가면 원래 방으로 돌아간다. 계약 체결과 실제 곡 제작은 각 담당 기능이 연결할 다음 단계다.
+기획실의 `Recruit`에서는 후보별 계약금과 필요 레벨을 조회한다. 첫 무료 영입과 계약 체결은 후속 작업이다. 녹음실의 **곡 제작**에서 장르·세션을 편성해 제작하고 직접 발매한다. HUD **설정**에서 음반 진열장을 열거나 전경의 **진열장**으로 바로 들어간다. 뒤로 가면 이전 화면이나 원래 방으로 돌아온다. HUD **기획사**는 열려 있는 화면을 모두 닫고 전경으로 이동한다.
 
 | 조회 경로 | 표시 내용 |
 | --- | --- |
@@ -39,7 +39,7 @@ Unity Hub에서 `src/game`을 연다. 기준 에디터는 `6000.6.11f1`이며 An
 | `GET /api/v1/hub/recruit-candidates` | 기획사에 열린 영입 후보, 계약금, 필요 레벨 |
 | `GET /api/v1/hub/production-genres` | 공개 장르 목록과 장르별 슬롯 순서 |
 
-개발 시연은 [로컬 허브 서버](../../tools/hub-preview/)를 시작하고 USB로 연결한 폰에 개발 APK를 설치한다. 설치가 끝난 뒤 같은 Android SDK의 `adb reverse tcp:18786 tcp:18786`을 실행하고, `adb reverse --list`에서 18786 포트를 확인한 다음 앱을 연다. Editor와 개발 APK는 루프백 서버에서 더미 로그인 세션을 발급받는다. 화면의 ‘테스트 재화’는 개발 지갑 잔액이며, 우편과 알림은 해당 기획사의 개발 DB 행을 매번 집계한다.
+기본 경로는 아래의 공용 개발 서버(8080)다. 별도로 [허브 시연 서버](../../tools/hub-preview/)만 사용할 경우 개발 빌드에서 **로그인 없이 보기**를 선택한다. 이때만 18786 포트로 접속해 테스트 재화와 조회용 `ProductionPreview`를 표시한다. HUD의 **로그인**을 누르면 공용 로그인 화면으로 돌아온다.
 
 ## Android APK 빌드
 
@@ -53,13 +53,15 @@ Build Profiles에서 Android로 전환한다. **Music Tycoon → Build Developme
 | `Showcase` | `Features/Unlock/Showcase.prefab` | 음반 진열장 · 듣기 · BGM 지정 (SCR-025) |
 | `Settings` | `Features/Settings/Settings.prefab` | 볼륨 · Google 연동 · 로그아웃 (SCR-019) |
 
-Hub의 `UIRouter.Routes`에 위 프리팹을 등록하면 연결된다 (`Production`은 지금의 조회용 화면을 바꾼다). 아래는 코드가 스스로 띄운다.
+위 프리팹 3개는 Hub의 `UIRouter.Routes`에 등록되어 있다. 다음 화면은 별도 캔버스로 열린다.
 
 - **로그인 · 기획사 만들기** (SCR-001 · 020): 첫 씬이 열리면 위에 덮인다. 게스트 시작 · 이어하기 · Google, 기획사가 없으면 이름 입력. 로그인하면 `HubReadClient.BindSession`까지 부른다. 개발 빌드에는 [로그인 없이 보기]가 있어 미리보기 서버로도 볼 수 있다
 - **자리 비운 사이 요약** (SCR-027), **해금 보상** (SCR-013), **진엔딩 커밍순** (SCR-015): 별도 캔버스
 - **튜토리얼 연결**: `ProductionEvents.Started` · `ProductionEvents.Released`를 구독한다
 
-서버 주소는 개발 빌드에서 `http://127.0.0.1:8080/`이다. 폰은 `adb reverse tcp:8080 tcp:8080`. 다른 주소는 `GameSession.SetServer(url)`. 서버는 `src/server`에서 `docker compose --profile api up -d --build --wait` 한 줄로 뜬다.
+서버는 `src/server`에서 `docker compose --profile api up -d --build --wait`로 실행한다. 개발 빌드의 기본 주소는 `http://127.0.0.1:8080/`이다. USB로 연결한 폰은 **APK 설치 후** 같은 SDK의 `adb reverse tcp:8080 tcp:8080`을 실행하고 `adb reverse --list`에서 8080 포트를 확인한다. 다른 서버는 `GameSession.SetServer(url)`로 지정한다. 일반 빌드에는 배포용 HTTPS 주소를 설정해야 한다.
+
+Unity 배치 작업이 끝날 때 ADB 서버가 종료되면 USB 포트 연결도 해제된다. 빌드나 API 점검 뒤 기기에서 연결 오류가 뜨면 `adb reverse --list`로 확인한 뒤 사용하는 포트만 다시 연결한다.
 
 로그인했는데 기획사가 없으면 로그인 화면이 기획사 이름 입력(SCR-020)으로 바뀐다. 영입이 연결되기 전에는 개발 빌드의 **[개발용: 테스트 밴드와 바로 시작]**으로 6인 밴드를 받아 제작 흐름을 끝까지 시험할 수 있다.
 
@@ -83,7 +85,7 @@ Hub의 `UIRouter.Routes`에 위 프리팹을 등록하면 연결된다 (`Product
 
 ### 에디터에서 API 점검
 
-서버를 띄운 뒤 (`MUSIC_TYCOON_DEV_FIXTURES=true`) 메뉴 **Music Tycoon → API Smoke Test** 또는 배치 모드로 게스트 → 기획사 → 제작 → 발매 → 재접속을 실제 서버와 주고받으며 확인한다. 화면 배치는 보지 않는다.
+서버를 띄운 뒤 (`MUSIC_TYCOON_DEV_FIXTURES=true`) Play 모드 밖에서 **Music Tycoon → API Smoke Test** 또는 배치 모드로 게스트 → 기획사 → HUD → 제작 → 발매 → 재접속을 확인한다. 테스트는 서버에 새 게스트와 밴드를 생성한다. 에디터의 기존 게스트 키와 서버 주소는 종료 시 복구한다. 화면 배치와 뒤로가기는 실기기에서 확인한다.
 
 ```powershell
 Unity -batchmode -projectPath src/game -executeMethod MusicTycoon.Features.Production.EditorTools.ApiSmoke.Run -smokeServer http://127.0.0.1:8080/

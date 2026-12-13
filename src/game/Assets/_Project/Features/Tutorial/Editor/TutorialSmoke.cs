@@ -20,6 +20,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
     /// Run with -batchmode -executeMethod MusicTycoon.Features.Tutorial.EditorTools.TutorialSmoke.Run
     /// [-smokeServer http://127.0.0.1:18080/] [-smokeScreens absoluteFolder]. Do not pass -quit.
     /// Creates two new guests on the local development server. No fixture or device required.
+    /// Add -smokeTraining to exercise training and facilities instead, with the local development fixture.
     /// </summary>
     public static class TutorialSmoke
     {
@@ -128,6 +129,12 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) directory = null;
             if (directory != null) Directory.CreateDirectory(directory);
             Debug.Log($"[TutorialSmoke] Hub {Screen.width}x{Screen.height}");
+            if (Environment.GetCommandLineArgs().Contains("-smokeTraining"))
+            {
+                yield return TrainingSteps();
+                passed = true;
+                yield break;
+            }
             yield return NewGuest("Play");
             yield return Tap("Recruit room", "office", "Production room");
             yield return Tap("아티스트 영입", "recruit");
@@ -172,6 +179,63 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return Tap("건너뛰기", "skip", "Production room");
             yield return Reconnect("SKIPPED", 600);
             passed = true;
+        }
+
+        [Serializable] private sealed class Band { public int artists; }
+
+        private static IEnumerator TrainingSteps()
+        {
+            yield return NewGuest("Room");
+            yield return Tap("건너뛰기", "skip");
+            yield return Wait("guide dismissed", () => !GuideVisible());
+            yield return Tap("Training room", "practice");
+            yield return Tap("훈련 배정", "open-empty");
+            yield return Wait("empty roster", () => Reachable(Find("영입하기")));
+            yield return Tap("뒤로", "empty");
+
+            Band band = null;
+            yield return ApiClient.Post<Band>("api/v1/dev/agency?full=true", null, data => band = data,
+                error => failure = error.code);
+            Check(band?.artists == 6, "six test artists");
+            yield return Tap("훈련 배정", "open-training");
+            yield return Tap("Skill 드럼", "select-session");
+            yield return Tap("훈련 시작", "quote");
+            yield return Tap("취소", "cancel-before-start", "Skill 보컬");
+            Check(Balance(600), "closing confirmation leaves balance unchanged");
+            yield return Tap("훈련 시작", "start");
+            yield return Tap("훈련 확정", "confirm");
+            yield return Wait("training debit", () => Balance(550) && Find("훈련 시작") == null);
+            yield return Tap("Member 세이지", "second-artist");
+            yield return Tap("Skill 피아노", "second-session");
+            yield return Tap("훈련 시작", "second-start");
+            yield return Tap("훈련 확정", "second-confirm");
+            yield return Wait("second debit", () => Balance(500));
+            yield return Tap("Member 플럼", "third-artist");
+            Check(Find("훈련 시작") == null, "no third seat");
+            yield return Tap("시설 개선", "facilities");
+            yield return Wait("training blocks upgrade", () => GameObject.Find("모든 훈련 종료 후 가능") != null);
+            Check(Find("모든 훈련 종료 후 가능") == null, "practice upgrade disabled");
+            yield return Tap("뒤로", "locked");
+            yield return Wait("return to training", () => Find("Member 플럼") != null);
+            yield return Tap("뒤로", "return");
+            foreach (string room in new[] { "Training room", "Recruit room", "Production room" })
+            {
+                yield return Tap(room, "enter-" + room);
+                yield return Tap("Room upgrade", "upgrade-" + room);
+                yield return Wait("all facility cards", () => GameObject.Find("Facility OFFICE") != null &&
+                    GameObject.Find("Facility PRACTICE") != null && GameObject.Find("Facility STUDIO") != null);
+                yield return Tap("뒤로", "compare-" + room);
+            }
+            yield return Tap("Artist room", "lounge");
+            Check(Find("Room upgrade") == null, "lounge has no upgrades");
+            yield return Tap("Hub home", "home");
+            yield return Reconnect("SKIPPED", 500);
+            yield return Tap("Training room", "reconnected");
+            yield return Tap("훈련 배정", "reopen");
+            yield return Wait("both seats restored", () => Object.FindObjectsByType<Text>()
+                .Any(t => t.text == "훈련 좌석   2 / 2"));
+            Check(Balance(500) && Find("훈련 시작") == null, "two trainings persist without a repeat charge");
+            yield return Capture("restored");
         }
 
         private static IEnumerator NewGuest(string prefix)
@@ -274,9 +338,57 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
         {
             yield return null;
             if (directory == null) yield break;
-            ScreenCapture.CaptureScreenshot(Path.Combine(directory, $"{++sequence:D2}-{name}.png"));
+            string path = Path.Combine(directory, $"{++sequence:D2}-{name}.png");
+            if (Application.isBatchMode) CaptureOverlays(path);
+            else ScreenCapture.CaptureScreenshot(path);
             yield return null;
             yield return null;
+        }
+
+        // Batch editors do not present the back buffer. Render the current overlay canvases to a camera instead.
+        private static void CaptureOverlays(string path)
+        {
+            var layers = Object.FindObjectsByType<Canvas>().Where(c => c.isRootCanvas &&
+                c.renderMode == RenderMode.ScreenSpaceOverlay && c.isActiveAndEnabled).ToArray();
+            var scales = layers.Select(c => c.scaleFactor).ToArray();
+            var target = RenderTexture.GetTemporary(Screen.width * 2, Screen.height * 2, 24);
+            var previous = RenderTexture.active;
+            var camera = new GameObject("QA capture").AddComponent<Camera>();
+            camera.enabled = false;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.black;
+            camera.targetTexture = target;
+            var image = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            try
+            {
+                for (int i = 0; i < layers.Length; i++)
+                {
+                    layers[i].renderMode = RenderMode.ScreenSpaceCamera;
+                    layers[i].worldCamera = camera;
+                    layers[i].scaleFactor = scales[i] * 2;
+                }
+                Canvas.ForceUpdateCanvases();
+                camera.Render();
+                RenderTexture.active = target;
+                image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                image.Apply();
+                File.WriteAllBytes(path, image.EncodeToPNG());
+            }
+            finally
+            {
+                for (int i = 0; i < layers.Length; i++)
+                {
+                    layers[i].renderMode = RenderMode.ScreenSpaceOverlay;
+                    layers[i].worldCamera = null;
+                    layers[i].scaleFactor = scales[i];
+                }
+                RenderTexture.active = previous;
+                camera.targetTexture = null;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(camera.gameObject);
+                Object.Destroy(image);
+                Canvas.ForceUpdateCanvases();
+            }
         }
 
         private static void Check(bool success, string what)

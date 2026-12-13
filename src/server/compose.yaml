@@ -1,0 +1,25 @@
+# Local MySQL 8.4 for the API. Run from src/server: docker compose up -d --wait
+name: musictycoon
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: music_tycoon
+      MYSQL_USER: music_tycoon
+      MYSQL_PASSWORD: ${MUSIC_TYCOON_DB_PASSWORD:-music_tycoon_local}
+      MYSQL_ROOT_PASSWORD: ${MUSIC_TYCOON_DB_ROOT_PASSWORD:-music_tycoon_root_local}
+      TZ: Asia/Seoul
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+    ports:
+      - "127.0.0.1:${MUSIC_TYCOON_DB_PORT:-13306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  mysql_data:

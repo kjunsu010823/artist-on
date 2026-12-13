@@ -24,6 +24,9 @@ import org.springframework.web.bind.annotation.RestController;
 class AdminUserController {
     record Money(@Min(1) @Max(1_000_000) long amount, @NotBlank @Size(max = 500) String reason) {}
 
+    record ItemMoney(@jakarta.validation.constraints.NotNull Long itemId, @Min(1) @Max(10_000) int quantity,
+                     @NotBlank @Size(max = 500) String reason) {}
+
     record SanctionRequest(@Pattern(regexp = "WARNING|SUSPEND|BAN|LIFT") String kind,
                            @NotBlank @Size(max = 500) String reason, Integer days) {}
 
@@ -53,6 +56,16 @@ class AdminUserController {
     @PostMapping("/{userId}/revoke")
     ResponseEntity<AdminUserService.Audit> revoke(@PathVariable long userId, @Valid @RequestBody Money body) {
         return noStore(users.revoke(admin.id(), userId, body.amount(), body.reason()));
+    }
+
+    @PostMapping("/{userId}/grant-item")
+    ResponseEntity<AdminUserService.Audit> grantItem(@PathVariable long userId, @Valid @RequestBody ItemMoney body) {
+        return noStore(users.grantItem(admin.id(), userId, body.itemId(), body.quantity(), body.reason()));
+    }
+
+    @PostMapping("/{userId}/revoke-item")
+    ResponseEntity<AdminUserService.Audit> revokeItem(@PathVariable long userId, @Valid @RequestBody ItemMoney body) {
+        return noStore(users.revokeItem(admin.id(), userId, body.itemId(), body.quantity(), body.reason()));
     }
 
     @PostMapping("/{userId}/sanctions")

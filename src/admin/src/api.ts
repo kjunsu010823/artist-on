@@ -46,6 +46,8 @@ export interface Audit {
   id: number
   action: 'GRANT' | 'REVOKE'
   currencyDelta: number
+  itemName?: string
+  itemQty: number
   reason: string
   beforeValue: number
   afterValue: number
@@ -63,6 +65,21 @@ export interface Detail {
   ledger: Ledger[]
   sanctions: Sanction[]
   audits: Audit[]
+  items: Holding[]
+}
+
+export interface Holding {
+  itemId: number
+  code: string
+  name: string
+  quantity: number
+}
+
+export interface Item {
+  id: number
+  code: string
+  name: string
+  type?: string
 }
 
 export interface Day {
@@ -154,6 +171,12 @@ export const api = {
     call<Audit>('POST', `/users/${userId}/grant`, { amount, reason }),
   revoke: (userId: number, amount: number, reason: string) =>
     call<Audit>('POST', `/users/${userId}/revoke`, { amount, reason }),
+  grantItem: (userId: number, itemId: number, quantity: number, reason: string) =>
+    call<Audit>('POST', `/users/${userId}/grant-item`, { itemId, quantity, reason }),
+  revokeItem: (userId: number, itemId: number, quantity: number, reason: string) =>
+    call<Audit>('POST', `/users/${userId}/revoke-item`, { itemId, quantity, reason }),
+  items: () => call<Item[]>('GET', '/items'),
+  createItem: (code: string, name: string, type: string) => call<Item>('POST', '/items', { code, name, type }),
   sanction: (userId: number, kind: Sanction['kind'], reason: string, days?: number) =>
     call<Sanction>('POST', `/users/${userId}/sanctions`, { kind, reason, days }),
   stats: (days: number) => call<Stats>('GET', `/stats?days=${days}`),

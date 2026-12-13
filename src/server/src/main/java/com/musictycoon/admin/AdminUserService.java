@@ -27,15 +27,18 @@ class AdminUserService {
                    String agencyName, Integer level, Long currency) {}
 
     record Detail(UserRow user, int artists, int releases, int unlockedSongs, Instant trueEndingAt, long unclaimedMail,
-                  List<Ledger> ledger, List<Sanction> sanctions, List<Audit> audits) {}
+                  List<Ledger> ledger, List<Sanction> sanctions, List<Audit> audits, List<Holding> items) {}
+
+    record Holding(long itemId, String code, String name, int quantity) {}
 
     record Ledger(long id, long delta, long balanceAfter, String reason, String refType, Long refId, Instant at) {}
 
     record Sanction(long id, String kind, String reason, Instant startsAt, Instant endsAt, String adminLoginId,
                     Instant createdAt) {}
 
-    record Audit(long id, String action, long currencyDelta, String reason, long beforeValue, long afterValue,
-                 String adminLoginId, Instant createdAt) {}
+    /** Item actions carry itemName and itemQty; before and after are then the item quantity, not currency. */
+    record Audit(long id, String action, long currencyDelta, String itemName, int itemQty, String reason,
+                 long beforeValue, long afterValue, String adminLoginId, Instant createdAt) {}
 
     private static final String USER_COLUMNS = """
             SELECT u.id, u.provider, u.status, u.created_at, u.last_login_at, a.id, a.name, a.level, a.currency
@@ -71,7 +74,7 @@ class AdminUserService {
         UserRow user = user(userId);
         Long agency = user.agencyId();
         if (agency == null)
-            return new Detail(user, 0, 0, 0, null, 0, List.of(), sanctions(userId), List.of());
+            return new Detail(user, 0, 0, 0, null, 0, List.of(), sanctions(userId), List.of(), List.of());
         return new Detail(user,
                 count("SELECT COUNT(*) FROM artist WHERE owner_agency_id = ? AND status <> 'DISCARDED'", agency),
                 count("SELECT COUNT(*) FROM `release` WHERE agency_id = ?", agency),
@@ -88,15 +91,16 @@ class AdminUserService {
                                 rs.getString(5), rs.getObject(6, Long.class), instant(rs.getTimestamp(7))))
                         .list(),
                 sanctions(userId),
+                jdbc.sql(AUDIT_COLUMNS + " WHERE l.target_agency_id = ? ORDER BY l.id DESC LIMIT 30")
+                        .param(agency)
+                        .query(this::auditRow)
+                        .list(),
                 jdbc.sql("""
-                                SELECT l.id, l.action, l.currency_delta, l.reason, l.before_value, l.after_value, au.login_id,
-                                       l.created_at
-                                FROM admin_audit_log l JOIN admin_user au ON au.id = l.admin_id
-                                WHERE l.target_agency_id = ? ORDER BY l.id DESC LIMIT 30
+                                SELECT i.id, i.code, i.name, v.quantity FROM item_inventory v JOIN item i ON i.id = v.item_id
+                                WHERE v.agency_id = ? AND v.quantity > 0 ORDER BY i.id
                                 """)
                         .param(agency)
-                        .query((rs, n) -> new Audit(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4),
-                                rs.getLong(5), rs.getLong(6), rs.getString(7), instant(rs.getTimestamp(8))))
+                        .query((rs, n) -> new Holding(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getInt(4)))
                         .list());
     }
 
@@ -165,14 +169,77 @@ class AdminUserService {
     }
 
     private Audit audit(long id) {
-        return jdbc.sql("""
-                        SELECT l.id, l.action, l.currency_delta, l.reason, l.before_value, l.after_value, au.login_id, l.created_at
-                        FROM admin_audit_log l JOIN admin_user au ON au.id = l.admin_id WHERE l.id = ?
+        return jdbc.sql(AUDIT_COLUMNS + " WHERE l.id = ?").param(id).query(this::auditRow).single();
+    }
+
+    private static final String AUDIT_COLUMNS = """
+            SELECT l.id, l.action, l.currency_delta, i.name, l.item_qty, l.reason, l.before_value, l.after_value,
+                   au.login_id, l.created_at
+            FROM admin_audit_log l JOIN admin_user au ON au.id = l.admin_id LEFT JOIN item i ON i.id = l.item_id
+            """;
+
+    private Audit auditRow(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+        return new Audit(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4), rs.getInt(5), rs.getString(6),
+                rs.getLong(7), rs.getLong(8), rs.getString(9), instant(rs.getTimestamp(10)));
+    }
+
+    // ---------- items (D-44: for now items exist only to be granted and revoked by operators) ----------
+
+    /**
+     * Sends items in a mail the player claims. The mail row is written here because Seyoung's MailService contract
+     * only carries currency; her mail claim adds item_inventory for mails with item_id (erd.md 5.4).
+     */
+    @Transactional
+    Audit grantItem(long adminId, long userId, long itemId, int qty, String reason) {
+        long agency = agencyOf(userId);
+        String name = itemName(itemId);
+        int before = quantity(agency, itemId);
+        long auditId = itemAudit(adminId, agency, "GRANT", itemId, qty, reason, before, before + qty);
+        jdbc.sql("""
+                        INSERT INTO mail (agency_id, type, title, item_id, item_qty, source_type, source_id, expires_at)
+                        VALUES (?, 'ADMIN_GRANT', ?, ?, ?, 'admin_audit_log', ?, ?)
                         """)
-                .param(id)
-                .query((rs, n) -> new Audit(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4), rs.getLong(5),
-                        rs.getLong(6), rs.getString(7), instant(rs.getTimestamp(8))))
-                .single();
+                .params(agency, "운영자 지급 · " + name, itemId, qty, auditId,
+                        Timestamp.from(clock.now().plus(Duration.ofDays(30))))
+                .update();
+        return audit(auditId);
+    }
+
+    /** Takes items at once; refuses (409) when the player holds fewer. */
+    @Transactional
+    Audit revokeItem(long adminId, long userId, long itemId, int qty, String reason) {
+        long agency = agencyOf(userId);
+        itemName(itemId);
+        int before = quantity(agency, itemId);
+        int changed = jdbc.sql("""
+                        UPDATE item_inventory SET quantity = quantity - ? WHERE agency_id = ? AND item_id = ? AND quantity >= ?
+                        """).params(qty, agency, itemId, qty).update();
+        if (changed == 0)
+            throw new ApiException(HttpStatus.CONFLICT, "INSUFFICIENT_ITEM", "보유 수량(" + before + ")보다 많이 회수할 수 없습니다.");
+        return audit(itemAudit(adminId, agency, "REVOKE", itemId, qty, reason, before, before - qty));
+    }
+
+    private long itemAudit(long adminId, long agency, String action, long itemId, int qty, String reason, long before,
+                           long after) {
+        KeyHolder keys = new GeneratedKeyHolder();
+        jdbc.sql("""
+                        INSERT INTO admin_audit_log (admin_id, target_agency_id, action, currency_delta, item_id, item_qty,
+                                                     reason, before_value, after_value)
+                        VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?)
+                        """)
+                .params(adminId, agency, action, itemId, qty, reason.trim(), before, after)
+                .update(keys);
+        return keys.getKey().longValue();
+    }
+
+    private int quantity(long agency, long itemId) {
+        return jdbc.sql("SELECT quantity FROM item_inventory WHERE agency_id = ? AND item_id = ?")
+                .params(agency, itemId).query(Integer.class).optional().orElse(0);
+    }
+
+    private String itemName(long itemId) {
+        return jdbc.sql("SELECT name FROM item WHERE id = ?").param(itemId).query(String.class).optional()
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ITEM_NOT_FOUND", "아이템을 찾을 수 없습니다."));
     }
 
     private List<Sanction> sanctions(long userId) {

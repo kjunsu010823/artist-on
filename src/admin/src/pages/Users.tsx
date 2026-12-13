@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { api, ApiError, can, fmt, label, type Detail, type Role, type Sanction, type UserRow } from '../api'
+import { api, ApiError, can, fmt, label, type Detail, type Item, type Role, type Sanction, type UserRow } from '../api'
 
 export default function Users({ role }: { role: Role }) {
   const [query, setQuery] = useState('')
@@ -129,6 +129,24 @@ function UserDetail({ userId, role, onChanged }: { userId: number; role: Role; o
       </dl>
 
       {can.operate(role) && u.agencyId && <MoneyForm userId={userId} onDone={refresh} />}
+      {can.operate(role) && u.agencyId && <ItemForm userId={userId} onDone={refresh} />}
+
+      <h3>보유 아이템</h3>
+      {detail.items.length === 0 ? (
+        <p className="muted">없음</p>
+      ) : (
+        <table>
+          <tbody>
+            {detail.items.map((i) => (
+              <tr key={i.itemId}>
+                <td>{i.name}</td>
+                <td className="muted">{i.code}</td>
+                <td className="num">{fmt.number(i.quantity)}개</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       {can.operate(role) && <SanctionForm userId={userId} onDone={refresh} />}
 
       <h3>지급 · 회수 이력</h3>
@@ -147,8 +165,11 @@ function UserDetail({ userId, role, onChanged }: { userId: number; role: Role; o
           {detail.audits.map((a) => (
             <tr key={a.id}>
               <td>{fmt.time(a.createdAt)}</td>
-              <td>{a.action === 'GRANT' ? '지급 (우편)' : '회수'}</td>
-              <td className="num">{fmt.number(a.currencyDelta)}</td>
+              <td>
+                {a.action === 'GRANT' ? '지급 (우편)' : '회수'}
+                {a.itemName && <span className="muted"> · {a.itemName}</span>}
+              </td>
+              <td className="num">{a.itemName ? `${a.action === 'GRANT' ? '+' : '−'}${a.itemQty}개` : fmt.number(a.currencyDelta)}</td>
               <td className="num">
                 {fmt.number(a.beforeValue)} → {fmt.number(a.afterValue)}
               </td>
@@ -246,6 +267,64 @@ function MoneyForm({ userId, onDone }: { userId: number; onDone: () => void }) {
           회수 (즉시)
         </button>
       </div>
+      {note && <p className="note">{note}</p>}
+    </fieldset>
+  )
+}
+
+function ItemForm({ userId, onDone }: { userId: number; onDone: () => void }) {
+  const [items, setItems] = useState<Item[]>([])
+  const [itemId, setItemId] = useState('')
+  const [quantity, setQuantity] = useState('1')
+  const [reason, setReason] = useState('')
+  const [note, setNote] = useState('')
+
+  useEffect(() => {
+    api.items().then(setItems, (err) => setNote(message(err)))
+  }, [])
+
+  async function run(kind: 'grant' | 'revoke') {
+    const id = Number(itemId)
+    const qty = Number(quantity)
+    if (!id || !Number.isInteger(qty) || qty < 1 || !reason.trim()) {
+      setNote('아이템 · 수량(1 이상) · 사유를 입력해 주세요.')
+      return
+    }
+    const verb = kind === 'grant' ? '우편으로 지급' : '즉시 회수'
+    if (!confirm(`아이템 ${qty}개를 ${verb}합니다. 계속할까요?`)) return
+    try {
+      const audit = kind === 'grant' ? await api.grantItem(userId, id, qty, reason) : await api.revokeItem(userId, id, qty, reason)
+      setNote(`${verb} 완료: ${audit.itemName} ${audit.beforeValue} → ${audit.afterValue}개`)
+      setReason('')
+      onDone()
+    } catch (err) {
+      setNote(message(err))
+    }
+  }
+
+  return (
+    <fieldset>
+      <legend>아이템 지급 · 회수</legend>
+      {items.length === 0 ? (
+        <p className="muted">등록된 아이템이 없습니다. 아이템 탭에서 먼저 만드세요.</p>
+      ) : (
+        <div className="row">
+          <select value={itemId} onChange={(e) => setItemId(e.target.value)}>
+            <option value="">아이템 선택</option>
+            {items.map((i) => (
+              <option key={i.id} value={i.id}>
+                {i.name} ({i.code})
+              </option>
+            ))}
+          </select>
+          <input type="number" min={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} title="수량" />
+          <input placeholder="사유 (필수)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+          <button onClick={() => void run('grant')}>지급 (우편)</button>
+          <button className="danger" onClick={() => void run('revoke')}>
+            회수 (즉시)
+          </button>
+        </div>
+      )}
       {note && <p className="note">{note}</p>}
     </fieldset>
   )

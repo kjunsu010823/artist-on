@@ -71,6 +71,36 @@ class AdminApiTest extends IntegrationTest {
     }
 
     @Test
+    void operatorsDefineItemsAndGrantByMailOrRevokeAtOnce() {
+        Player p = newPlayer(0);
+        String viewer = createOperator("VIEWER");
+        String operator = createOperator("OPERATOR");
+        assertThat(post("/admin/api/items", viewer, "{\"code\":\"TICKET_10\",\"name\":\"10분 단축권\"}").status()).isEqualTo(403);
+        Reply item = post("/admin/api/items", operator, "{\"code\":\"TICKET_10\",\"name\":\"10분 단축권\"}");
+        assertThat(item.status()).isEqualTo(201);
+        long itemId = item.body().get("id").asLong();
+        assertThat(post("/admin/api/items", operator, "{\"code\":\"TICKET_10\",\"name\":\"x\"}").code()).isEqualTo("ITEM_CODE_TAKEN");
+        assertThat(get("/admin/api/items", viewer).body().size()).isGreaterThanOrEqualTo(1);
+
+        Reply grant = post("/admin/api/users/" + p.userId() + "/grant-item", operator,
+                "{\"itemId\":" + itemId + ",\"quantity\":3,\"reason\":\"점검 보상\"}");
+        assertThat(grant.status()).isEqualTo(200);
+        assertThat(grant.body().get("itemName").asString()).isEqualTo("10분 단축권");
+        assertThat(jdbc.sql("SELECT item_qty FROM mail WHERE agency_id = ? AND item_id = ?").params(p.agencyId(), itemId)
+                .query(Integer.class).single()).isEqualTo(3);
+
+        assertThat(post("/admin/api/users/" + p.userId() + "/revoke-item", operator,
+                "{\"itemId\":" + itemId + ",\"quantity\":1,\"reason\":\"x\"}").code()).isEqualTo("INSUFFICIENT_ITEM");
+        jdbc.sql("INSERT INTO item_inventory (agency_id, item_id, quantity) VALUES (?, ?, 5)").params(p.agencyId(), itemId).update();
+        Reply revoke = post("/admin/api/users/" + p.userId() + "/revoke-item", operator,
+                "{\"itemId\":" + itemId + ",\"quantity\":2,\"reason\":\"오지급\"}");
+        assertThat(revoke.body().get("afterValue").asLong()).isEqualTo(3);
+        JsonNode detail = get("/admin/api/users/" + p.userId(), viewer).body();
+        assertThat(detail.get("items").get(0).get("quantity").asInt()).isEqualTo(3);
+        assertThat(detail.get("audits").size()).isEqualTo(2);
+    }
+
+    @Test
     void sanctionsChangeWhoCanLogIn() {
         Player p = newPlayer(0);
         String operator = createOperator("OPERATOR");

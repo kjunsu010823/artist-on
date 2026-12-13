@@ -74,6 +74,7 @@
 | `GET /api/v1/productions/current` | 진행 중이거나 발매를 기다리는 제작. 없으면 404 `NO_PRODUCTION` |
 | `POST /api/v1/productions` | `{"genreId":1,"slots":[{"sessionId":1,"artistId":5}]}` → 201 `{"productionId","current"}` |
 | `POST /api/v1/productions/{id}/release` | 끝난 제작을 발매. 평점 · 매출 · 연속 발매 감소 · 잔액 · 해금 · 진엔딩 |
+| `POST /api/v1/productions/{id}/cancel` | 진행 중인 제작 취소. 제작비 절반 환불 `{"refund","balance"}`, 아티스트는 대기실로. 끝난 제작은 409 `CANNOT_CANCEL` |
 
 발매 응답 예시
 
@@ -127,6 +128,8 @@
 | `POST /admin/api/users/{userId}/grant` | OPERATOR | `{"amount","reason"}` 우편으로 지급 (수령 때 반영) |
 | `POST /admin/api/users/{userId}/revoke` | OPERATOR | `{"amount","reason"}` 즉시 회수. 잔액보다 많으면 409 |
 | `POST /admin/api/users/{userId}/sanctions` | OPERATOR | `{"kind":"WARNING · SUSPEND · BAN · LIFT","reason","days"}` (SUSPEND만 days 1~3650) |
+| `POST /admin/api/users/{userId}/grant-item` · `revoke-item` | OPERATOR | `{"itemId","quantity","reason"}` 아이템 지급 (우편) · 회수 (즉시). 보유보다 많이 회수하면 409 `INSUFFICIENT_ITEM` |
+| `GET · POST /admin/api/items` | VIEWER · OPERATOR | 아이템 목록 · 등록 `{"code","name","type"}` (이번 범위에서 아이템은 지급 · 회수용, D-44) |
 | `GET /admin/api/stats?days=7` | VIEWER | 날짜(한국)별 DAU · 신규 · 발매 · 재화 발행 · 소모 · 낙찰 수 · 평균 · 최고 낙찰가 |
 | `GET · POST /admin/api/admins`, `PUT /admin/api/admins/{id}/role` | ADMIN | 운영자 계정 목록 · 추가 · 역할 변경 |
 

@@ -29,7 +29,7 @@ class JdbcNotifications implements NotificationService, NotificationQuery {
             case "RANK_UP" -> "아티스트의 세션 랭크가 올랐어요.";
             case "AUCTION_NOTICE" -> "곧 경매가 시작돼요.";
             case "AUCTION_OPEN" -> "경매가 시작됐어요.";
-            case "AUCTION_OUTBID" -> "더 높은 입찰가가 나왔어요. 우편함에서 반환금을 받아 주세요.";
+            case "AUCTION_OUTBID" -> "더 높은 입찰가가 나왔어요. 경매 화면의 반환 우편에서 받아 주세요.";
             case "AUCTION_WON" -> "경매에서 아티스트를 낙찰받았어요.";
             case "AUCTION_LOST" -> "다른 기획사가 아티스트를 낙찰받았어요.";
             case "AUCTION_UNSOLD" -> "입찰 없이 경매가 끝났어요.";

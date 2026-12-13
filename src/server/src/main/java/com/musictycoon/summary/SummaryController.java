@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import com.musictycoon.auction.AuctionRounds;
 import com.musictycoon.common.auth.CurrentAgency;
 import com.musictycoon.common.time.GameClock;
 import com.musictycoon.gig.GigCompletion;
@@ -49,19 +50,23 @@ class SummaryController {
     private final GameClock clock;
     private final MailQuery mail;
     private final GigCompletion gigs;
+    private final AuctionRounds auctions;
 
-    SummaryController(JdbcClient jdbc, CurrentAgency currentAgency, GameClock clock, MailQuery mail, GigCompletion gigs) {
+    SummaryController(JdbcClient jdbc, CurrentAgency currentAgency, GameClock clock, MailQuery mail,
+                      GigCompletion gigs, AuctionRounds auctions) {
         this.jdbc = jdbc;
         this.currentAgency = currentAgency;
         this.clock = clock;
         this.mail = mail;
         this.gigs = gigs;
+        this.auctions = auctions;
     }
 
     @GetMapping
     ResponseEntity<Summary> summary(@RequestParam(required = false) Instant since) {
         long agencyId = currentAgency.id();
         // A returning player can reconnect between the deadline and the next scheduler tick.
+        auctions.settleExpired();
         gigs.completeDue(agencyId);
         Instant now = clock.now();
         List<Item> items = new ArrayList<>();

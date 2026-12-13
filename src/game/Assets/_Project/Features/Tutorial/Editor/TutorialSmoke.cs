@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using MusicTycoon.Core.Net;
 using MusicTycoon.Features.Account;
+using MusicTycoon.Features.Auction;
 using MusicTycoon.Features.Gig;
 using MusicTycoon.Features.Hub;
 using MusicTycoon.Features.Production;
@@ -23,6 +24,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
     /// Creates two new guests on the local development server. No fixture or device required.
     /// Add -smokeTraining to exercise training and facilities instead, with the local development fixture.
     /// Add -smokeGigs for lounge eligibility, parallel assignments, booth use and reconnect.
+    /// Add -smokeAuction for the next preview or a live auction with a fresh B-grade lot on an isolated server.
     /// </summary>
     public static class TutorialSmoke
     {
@@ -131,6 +133,12 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) directory = null;
             if (directory != null) Directory.CreateDirectory(directory);
             Debug.Log($"[TutorialSmoke] Hub {Screen.width}x{Screen.height}");
+            if (Environment.GetCommandLineArgs().Contains("-smokeAuction"))
+            {
+                yield return AuctionSteps();
+                passed = true;
+                yield break;
+            }
             if (Environment.GetCommandLineArgs().Contains("-smokeGigs"))
             {
                 yield return GigSteps();
@@ -190,6 +198,90 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
         }
 
         [Serializable] private sealed class Band { public int artists; }
+
+        private static IEnumerator AuctionSteps()
+        {
+            AuctionApi.Board board = null;
+            IEnumerator ReadMarket()
+            {
+                board = null;
+                yield return AuctionApi.Get(data => board = data, error => failure = error.code);
+                Check(board != null && board.Valid, "valid auction response");
+            }
+            bool Visible(string text) => Object.FindObjectsByType<Text>().Any(t => t.text.Contains(text));
+            bool Ready() => GameObject.Find("Auction clock") != null && Reachable(Find("새로고침"));
+
+            yield return NewGuest("Bid");
+            yield return Tap("건너뛰기", "skip");
+            yield return Wait("guide dismissed", () => !GuideVisible());
+            yield return Tap("Auction entry", "market-entry");
+            yield return Wait("market clock", Ready);
+            yield return Tap("새로고침", "market-refresh");
+            yield return ReadMarket();
+            Check(board.currency == 600 && board.held == 0 && board.ownedCount == 0, "new guest has no bids or artists");
+            if (!board.Open)
+            {
+                Check(board.preview?.Length == 3 && board.preview.All(l => Visible(l.name)) &&
+                    Object.FindObjectsByType<Text>().Count(t => t.text == "다음 회차 출품 예정") == 3 &&
+                    Visible("다음 개장까지") && Find("Auction bid 0") == null, "closed market shows three previews, no bids");
+                yield return Tap("뒤로", "market-closed-preview");
+                yield return Wait("back from preview", () => Reachable(Find("Auction entry")) && Balance(600));
+                yield break;
+            }
+
+            Check(Visible("마감까지") && board.lots.All(l => !l.CanBid && !string.IsNullOrEmpty(l.blockedReason)
+                    && Visible(l.blockedReason)) && Enumerable.Range(0, 3).All(i => Find("Auction bid " + i) == null),
+                "no bidding before first recruitment");
+            yield return Tap("뒤로", "first-recruit-required");
+            yield return Tap("Recruit room", "office");
+            yield return Tap("아티스트 영입", "recruit");
+            yield return Tap("1번으로 무료 영입", "haram");
+            yield return Tap("영입 확정", "confirm-recruit");
+            yield return Wait("free first artist", () => Reachable(Find("일반 영입")) && Balance(600));
+            yield return Tap("기획실로", "recruited");
+            yield return Tap("Hub home", "return-home");
+            yield return Tap("Auction entry", "market-reopen");
+            yield return Wait("eligible market", Ready);
+            yield return ReadMarket();
+            int index = Array.FindIndex(board.lots, l => l.CanBid && !l.hasBid && l.minimumBid == 500);
+            Check(board.Open && board.ownedCount == 1 && index >= 0, "open QA round with at least one unbid B artist");
+            var lot = board.lots[index];
+            string offer = "Auction bid " + index;
+            yield return Tap(offer, "choose-lot");
+            yield return Tap("Auction increase", "initial-quote", "뒤로");
+            Check(Visible("입찰 후 사용 가능   50"), "raising the quote updates remaining funds");
+            yield return Tap("Auction decrease", "raised-quote");
+            yield return Tap("취소", "cancel-bid");
+            yield return ReadMarket();
+            Check(Balance(600) && board.currency == 600 && board.held == 0 &&
+                board.lots.Any(l => l.id == lot.id && l.version == lot.version && !l.hasBid),
+                "cancel leaves both the public price and guest balance unchanged");
+
+            yield return Tap(offer, "choose-again");
+            yield return Tap("입찰 확정", "confirm-500");
+            yield return Wait("500 held", () => Balance(100) && Reachable(Find("Auction held")) && Visible("내가 최고가"));
+            Check(Enumerable.Range(0, 3).All(i => (Find("Auction bid " + i) != null) == (i == index)),
+                "only the leading card permits a raise");
+            yield return Tap("Auction held", "held-500");
+            Check(Visible(lot.name) && Visible("한 자리 예약 중"), "holding reserves one roster seat");
+            yield return Tap("닫기", "reservation");
+            yield return Tap(offer, "raise");
+            yield return Wait("raise confirmation", () => Reachable(Find("입찰 확정")));
+            Check(Visible("기존 입찰   500") && Visible("추가 차액   50") && Visible("입찰 후 사용 가능   50"),
+                "550 rebid only costs another 50");
+            yield return Tap("입찰 확정", "confirm-550");
+            yield return Wait("550 held", () => Balance(50) && Visible("묶인 재화   550"));
+            yield return Tap("뒤로", "held-550");
+            yield return Wait("hub after bid", () => Balance(50) && Reachable(Find("Auction entry")));
+            yield return Capture("hub-after-bid");
+            yield return Reconnect("SKIPPED", 50);
+            yield return Tap("Auction entry", "restore-entry");
+            yield return Wait("restored bid", () => Ready() && Visible("묶인 재화   550"));
+            yield return ReadMarket();
+            Check(board.Open && board.currency == 50 && board.held == 550 && board.refunds.Length == 0 &&
+                board.lots.Single(l => l.mine).id == lot.id && Balance(50), "same top bid after login, no second charge");
+            yield return Capture("bid-restored");
+        }
 
         private static IEnumerator GigSteps()
         {
@@ -336,7 +428,9 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
                 && Reachable(Find("Production room")), expected + " survives login, no guide, HUD " + balance);
         }
 
-        private static Button Find(string label) => Object.FindObjectsByType<Button>().FirstOrDefault(button =>
+        // The hub and an overlay may both have an active button with the same caption.
+        // Prefer the raycast target, retaining a covered match for assertions about blocked input.
+        private static Button Find(string label) => Object.FindObjectsByType<Button>().Where(button =>
         {
             if (!button.IsInteractable() || !button.isActiveAndEnabled) return false;
             var text = button.GetComponentInChildren<Text>()?.text.Trim();
@@ -345,7 +439,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             if (label == "+ 아티스트 투입")
                 return text == label && button.transform.parent.GetComponentInChildren<Text>().text.Contains("보컬");
             return button.name == label || text == label || (label == "하람  ·  보컬" && text?.StartsWith(label) == true);
-        });
+        }).OrderByDescending(Reachable).FirstOrDefault();
 
         private static bool Reachable(Button button)
         {

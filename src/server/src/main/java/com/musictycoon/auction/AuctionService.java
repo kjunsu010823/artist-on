@@ -1,0 +1,222 @@
+package com.musictycoon.auction;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+
+import com.musictycoon.artist.OfficeRoster;
+import com.musictycoon.common.config.GameConfig;
+import com.musictycoon.common.error.ApiException;
+import com.musictycoon.common.time.GameClock;
+import com.musictycoon.mail.MailService;
+import com.musictycoon.notification.NotificationService;
+import com.musictycoon.wallet.WalletService;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** FR-012. The round serializes all bids and settlement. The agency serializes signing and spending. */
+@Service
+class AuctionService {
+    record Board(long roundId, String status, int remainingSeconds, String nextOpen, int extendCount,
+                 long currency, long held, int ownedCount, int capacity, boolean firstWinGuest,
+                 List<Lot> lots, List<Lot> preview, List<Refund> refunds) {}
+    record Lot(long id, int version, long artistId, String name, String potentialGrade, String session, int rank,
+               long startPrice, long currentPrice, long minimumBid, String status, boolean mine, boolean outbid,
+               boolean hasBid, String blockedReason) {}
+    record Refund(long mailId, String name, long amount) {}
+    private record Round(long id, Instant closesAt, int extensions, String status) {}
+    private record Price(long floor, long percent) {
+        long minimum(long current, boolean hasBid) {
+            if (!hasBid) return current;
+            // ceil without multiplying the entire balance by the percentage.
+            long step = Math.max(floor, (current / 100) * percent + (current % 100 * percent + 99) / 100);
+            return Math.addExact(current, step);
+        }
+    }
+    private record Player(long id, long balance, int owned, int capacity, long topLot, long held, boolean guest) {
+        String restriction(long lotId) {
+            if (owned == 0) return "하람을 먼저 무료로 영입해 주세요.";
+            if (topLot != 0 && topLot != lotId) return "다른 출품에 최고 입찰 중이에요.";
+            if (owned >= capacity) return "기획실 정원이 가득 찼어요.";
+            return "";
+        }
+    }
+
+    private final JdbcClient jdbc;
+    private final GameClock clock;
+    private final GameConfig config;
+    private final WalletService wallet;
+    private final MailService mail;
+    private final NotificationService notifications;
+
+    AuctionService(JdbcClient jdbc, GameClock clock, GameConfig config, WalletService wallet,
+                   MailService mail, NotificationService notifications) {
+        this.jdbc = jdbc;
+        this.clock = clock;
+        this.config = config;
+        this.wallet = wallet;
+        this.mail = mail;
+        this.notifications = notifications;
+    }
+
+    private Player player(long agency) {
+        return jdbc.sql("""
+                        SELECT a.currency, COALESCE(f.level, 1), u.provider, b.lot_id, b.amount,
+                               (SELECT COUNT(*) FROM artist WHERE owner_agency_id = a.id AND status <> 'DISCARDED')
+                        FROM agency a JOIN user_account u ON u.id = a.user_id
+                        LEFT JOIN facility f ON f.agency_id = a.id AND f.type = 'OFFICE'
+                        LEFT JOIN bid b ON b.agency_id = a.id AND b.status = 'TOP'
+                        WHERE a.id = ?
+                        """).param(agency).query((r, n) -> new Player(agency, r.getLong(1), r.getInt(6),
+                        OfficeRoster.capacity(config, r.getInt(2)), r.getLong(4), r.getLong(5),
+                        "GUEST".equals(r.getString(3)))).single();
+    }
+
+    private Price prices() {
+        return new Price(config.getLong("auction.bid.min"), config.getLong("auction.bid.percent"));
+    }
+
+    @Transactional(readOnly = true)
+    public Board board(long agency) {
+        Instant now = clock.now();
+        Player p = player(agency);
+        Round last = jdbc.sql("""
+                        SELECT id, closes_at, extend_count, status FROM auction_round
+                        WHERE status IN ('OPEN', 'CLOSED') AND opens_at <= ? ORDER BY opens_at DESC LIMIT 1
+                        """).param(Timestamp.from(now)).query((r, n) -> new Round(r.getLong(1),
+                        r.getTimestamp(2).toInstant(), r.getInt(3), r.getString(4))).optional()
+                .orElse(new Round(0, Instant.EPOCH, 0, "CLOSED"));
+        record Upcoming(long id, Instant time) {}
+        Upcoming next = jdbc.sql("""
+                        SELECT id, opens_at FROM auction_round WHERE status = 'SCHEDULED' ORDER BY opens_at LIMIT 1
+                        """).query((r, n) -> new Upcoming(r.getLong(1), r.getTimestamp(2).toInstant())).single();
+        boolean open = last.status().equals("OPEN");
+        Instant deadline = open ? last.closesAt() : next.time();
+        int remaining = Math.toIntExact(Math.max(0, deadline.getEpochSecond() - now.getEpochSecond()));
+        Price price = prices();
+        List<Lot> lots = last.id() == 0 ? List.of() : lots(last.id(), p, price, open);
+        boolean firstWin = p.guest() && !open && lots.stream().anyMatch(Lot::mine)
+                && jdbc.sql("SELECT COUNT(*) FROM auction_lot WHERE winner_agency_id = ?")
+                        .param(agency).query(Long.class).single() == 1;
+        List<Refund> refunds = jdbc.sql("""
+                        SELECT m.id, a.name, m.currency_amount FROM mail m
+                        JOIN bid b ON b.id = m.source_id AND b.agency_id = m.agency_id
+                        JOIN auction_lot l ON l.id = b.lot_id JOIN artist a ON a.id = l.artist_id
+                        WHERE m.agency_id = ? AND m.type = 'AUCTION_REFUND' AND m.source_type = 'BID'
+                        AND m.claimed_at IS NULL ORDER BY m.id DESC
+                        """).param(agency).query((r, n) -> new Refund(r.getLong(1), r.getString(2), r.getLong(3))).list();
+        return new Board(last.id(), last.status(), remaining,
+                DateTimeFormatter.ofPattern("MM.dd HH:mm").withZone(clock.zone()).format(next.time()),
+                last.extensions(), p.balance(), p.held(), p.owned(), p.capacity(), firstWin, lots,
+                open ? List.of() : lots(next.id(), p, price, false), refunds);
+    }
+
+    private List<Lot> lots(long roundId, Player p, Price price, boolean open) {
+        return jdbc.sql("""
+                        SELECT l.id, l.version, a.id, a.name, a.potential_grade, s.name, l.start_price,
+                               l.current_price, l.status, l.top_bid_id, b.agency_id,
+                               EXISTS(SELECT 1 FROM bid past WHERE past.lot_id = l.id
+                                      AND past.agency_id = ? AND past.status = 'OUTBID')
+                        FROM auction_lot l JOIN artist a ON a.id = l.artist_id
+                        JOIN session s ON s.id = l.main_session_id
+                        LEFT JOIN bid b ON b.id = l.top_bid_id WHERE l.round_id = ? ORDER BY l.id
+                        """).params(p.id(), roundId).query((r, n) -> {
+                    long id = r.getLong(1);
+                    boolean hasBid = r.getLong(10) != 0;
+                    boolean mine = r.getLong(11) == p.id();
+                    long min = open ? price.minimum(r.getLong(8), hasBid) : 0;
+                    String reason = open ? p.restriction(id) : "입찰 시간이 아니에요.";
+                    if (reason.isEmpty() && min - (mine ? p.held() : 0) > p.balance()) reason = "재화가 부족해요.";
+                    return new Lot(id, r.getInt(2), r.getLong(3), r.getString(4), r.getString(5), r.getString(6),
+                            "S".equals(r.getString(5)) ? 2 : 1, r.getLong(7), r.getLong(8), min, r.getString(9),
+                            mine, !mine && r.getBoolean(12), hasBid, reason);
+                }).list();
+    }
+
+    @Transactional
+    public void bid(long agency, long roundId, long lotId, int expectedVersion, long amount) {
+        Round round = jdbc.sql("""
+                        SELECT id, closes_at, extend_count, status FROM auction_round
+                        WHERE id = ? AND status = 'OPEN' FOR UPDATE
+                        """).param(roundId).query((r, n) -> new Round(r.getLong(1), r.getTimestamp(2).toInstant(),
+                        r.getInt(3), r.getString(4))).optional().orElseThrow(AuctionService::closed);
+        lockAgency(agency);
+        Instant now = clock.now();
+        if (!now.isBefore(round.closesAt())) throw closed();
+        // Take the first consistent read only after acquiring both locks, including on MySQL REPEATABLE READ.
+        Player p = player(agency);
+        record Current(long price, int version, long bidId, long bidder) {}
+        Current top = jdbc.sql("""
+                        SELECT l.current_price, l.version, l.top_bid_id, b.agency_id FROM auction_lot l
+                        LEFT JOIN bid b ON b.id = l.top_bid_id
+                        WHERE l.id = ? AND l.round_id = ? AND l.status = 'OPEN'
+                        """).params(lotId, roundId).query((r, n) -> new Current(r.getLong(1), r.getInt(2),
+                        r.getLong(3), r.getLong(4))).optional().orElseThrow(AuctionService::closed);
+        if (expectedVersion != top.version())
+            throw conflict("BID_CHANGED", "현재가가 바뀌었어요. 새 가격을 확인해 주세요.");
+        String restriction = p.restriction(lotId);
+        if (!restriction.isEmpty()) throw conflict("BID_BLOCKED", restriction);
+        long minimum = prices().minimum(top.price(), top.bidId() != 0);
+        if (amount < minimum) throw conflict("BID_TOO_LOW", "최소 입찰가는 " + minimum + "이에요.");
+        long bidId = top.bidId();
+        boolean raise = top.bidder() == agency;
+        if (raise) {
+            jdbc.sql("UPDATE bid SET amount = ?, raised_at = ? WHERE id = ? AND status = 'TOP'")
+                    .params(amount, Timestamp.from(now), bidId).update();
+        } else {
+            if (bidId != 0) {
+                jdbc.sql("UPDATE bid SET status = 'OUTBID', outbid_at = ? WHERE id = ? AND status = 'TOP'")
+                        .params(Timestamp.from(now), bidId).update();
+                mail.send(top.bidder(), MailService.MailType.AUCTION_REFUND, top.price(), "BID", bidId);
+                notifications.push(top.bidder(), "AUCTION_OUTBID", "Auction");
+            }
+            var key = new GeneratedKeyHolder();
+            jdbc.sql("""
+                            INSERT INTO bid (lot_id, round_id, agency_id, amount, status, created_at)
+                            VALUES (?, ?, ?, ?, 'TOP', ?)
+                            """).params(lotId, roundId, agency, amount, Timestamp.from(now)).update(key);
+            bidId = key.getKey().longValue();
+        }
+        wallet.spend(agency, raise ? amount - top.price() : amount, "BID_HOLD", new WalletService.Ref("bid", bidId));
+        jdbc.sql("UPDATE auction_lot SET top_bid_id = ?, current_price = ?, version = version + 1 WHERE id = ?")
+                .params(bidId, amount, lotId).update();
+        if (round.extensions() < config.getInt("auction.extend.max") &&
+                !now.isBefore(round.closesAt().minusSeconds(config.getInt("auction.extend.window.seconds")))) {
+            jdbc.sql("UPDATE auction_round SET closes_at = ?, extend_count = extend_count + 1 WHERE id = ?")
+                    .params(Timestamp.from(round.closesAt().plusSeconds(config.getInt("auction.extend.seconds"))),
+                            roundId).update();
+        }
+    }
+
+    @Transactional
+    public void claim(long agency, long mailId) {
+        lockAgency(agency);
+        record Payment(long amount, boolean claimed) {}
+        Payment refund = jdbc.sql("""
+                        SELECT currency_amount, claimed_at IS NOT NULL FROM mail
+                        WHERE id = ? AND agency_id = ? AND type = 'AUCTION_REFUND'
+                        AND source_type = 'BID' AND item_id IS NULL FOR UPDATE
+                        """).params(mailId, agency).query((r, n) -> new Payment(r.getLong(1), r.getBoolean(2)))
+                .optional().orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "REFUND_NOT_FOUND",
+                        "반환 우편을 찾을 수 없어요."));
+        if (refund.claimed()) throw conflict("REFUND_CLAIMED", "이미 받은 반환금이에요.");
+        jdbc.sql("UPDATE mail SET claimed_at = ? WHERE id = ?").params(Timestamp.from(clock.now()), mailId).update();
+        wallet.earn(agency, refund.amount(), "MAIL_CLAIM", new WalletService.Ref("mail", mailId));
+    }
+
+    private void lockAgency(long agency) {
+        jdbc.sql("SELECT id FROM agency WHERE id = ? FOR UPDATE").param(agency).query(Long.class).single();
+    }
+
+    private static ApiException closed() {
+        return conflict("AUCTION_CLOSED", "지금은 입찰할 수 없어요. 경매 상태를 다시 확인해 주세요.");
+    }
+
+    private static ApiException conflict(String code, String message) {
+        return new ApiException(HttpStatus.CONFLICT, code, message);
+    }
+}

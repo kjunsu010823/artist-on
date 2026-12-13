@@ -117,7 +117,8 @@ namespace MusicTycoon.Features.Recruit
             else Label(page, "지금은 영입할 후보가 없어요.", 24, Muted, Gap, top, w, h - top - 78, TextAnchor.MiddleCenter);
 
             if (string.IsNullOrEmpty(notice))
-                notice = board.Full ? "정원이 찼어요. 기획실을 개선해 주세요."
+                notice = board.reserved > 0 ? $"경매 최고 입찰로 {board.reserved}자리가 예약됐어요."
+                    : board.Full ? "정원이 찼어요. 기획실을 개선해 주세요."
                     : board.balance < board.refreshCost ? "즉시 교체에 필요한 재화가 부족해요."
                     : filter > 0 && board.items.Length > 0 ? $"{board.items[0].skills[filter - 1].name} 경험치가 높은 순서예요."
                     : "카드를 누르면 여섯 세션을 확인할 수 있어요.";

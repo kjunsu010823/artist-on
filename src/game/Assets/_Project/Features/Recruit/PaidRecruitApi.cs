@@ -25,15 +25,15 @@ namespace MusicTycoon.Features.Recruit
         [Serializable] internal sealed class Board
         {
             public long boardId, balance;
-            public int remainingSeconds, refreshCost, agencyLevel, ownedCount, capacity;
+            public int remainingSeconds, refreshCost, agencyLevel, ownedCount, capacity, reserved;
             public Candidate[] items;
             public Artist[] roster;
-            public bool Full => ownedCount >= capacity;
+            public bool Full => ownedCount + reserved >= capacity;
 
             public string Blocked(Candidate option)
             {
                 if (option.recruited) return "영입 완료";
-                if (Full) return "정원 가득 참";
+                if (Full) return reserved > 0 ? "경매 자리 예약 중" : "정원 가득 참";
                 if (agencyLevel < option.requiredLevel) return $"기획사 Lv.{option.requiredLevel} 필요";
                 if (balance < option.cost) return $"재화 {option.cost - balance} 부족";
                 return null;

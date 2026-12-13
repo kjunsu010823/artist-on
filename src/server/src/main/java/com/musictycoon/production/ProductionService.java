@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -119,7 +120,8 @@ public class ProductionService {
         long cost = tutorial ? 0 : rules.cost(parts);
         Duration duration = tutorial ? rules.tutorialDuration()
                 : rules.duration(parts, facilities.studio(agencyId).productionTimeMultiplier());
-        Instant now = clock.now();
+        // The production columns store whole seconds. Avoid MySQL rounding a late start into the next second.
+        Instant now = clock.now().truncatedTo(ChronoUnit.SECONDS);
 
         KeyHolder keys = new GeneratedKeyHolder();
         jdbc.sql("""

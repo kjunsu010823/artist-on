@@ -253,7 +253,7 @@ namespace MusicTycoon.Features.Production
             {
                 if (mine != version) return;
                 busy = false;
-                if (error.code == "ALREADY_RELEASED") Reload();
+                if (error.code == "ALREADY_RELEASED" || error.code == "PRODUCTION_NOT_DONE") Reload();
                 Notice(error.message);
             }));
         }

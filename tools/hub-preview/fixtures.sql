@@ -10,6 +10,8 @@ INSERT INTO mail (id, agency_id, type, title, source_type, source_id, claimed_at
     (302, 201, 'REWARD', '두 번째 우편', 'PREVIEW', 2, NULL),
     (303, 201, 'REWARD', '수령한 우편', 'PREVIEW', 3, CURRENT_TIMESTAMP),
     (304, 202, 'REWARD', '별도 계정의 우편', 'PREVIEW', 4, NULL);
+INSERT INTO mail (id, agency_id, type, title, source_type, source_id, expires_at) VALUES
+    (305, 201, 'REWARD', '만료된 우편', 'PREVIEW', 5, CURRENT_TIMESTAMP - INTERVAL 1 DAY);
 INSERT INTO notification (id, agency_id, type, message, read_at) VALUES
     (401, 201, 'TRAINING_DONE', '첫 번째 알림', NULL),
     (402, 201, 'TRAINING_DONE', '두 번째 알림', NULL),

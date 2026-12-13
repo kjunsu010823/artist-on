@@ -68,9 +68,22 @@ $env:MUSIC_TYCOON_DEV_FIXTURES = "true"; .\gradlew.bat bootRun
 
 수치는 모두 `game_config`(가안, `V20261213_1100`)에서 읽는다. 짧은 곡 4곡 제목은 가제다 (D-41).
 
-### 세영 님 인터페이스의 임시 구현
+### 안세영 담당 서버 연동
 
-`common/interim/InterimContracts`가 `ArtistLock` · `ArtistGrowth` · `AgencyGrowth` · `FacilityQuery` · `BoothService` · `MailService` · `MailQuery` · `NotificationService` · `NotificationQuery`를 economy.md 가안대로 임시 구현한다. 자동 설정(`@ConditionalOnMissingBean`)이라 세영 님이 같은 인터페이스의 `@Component`를 올리면 그 빈이 쓰이고 임시 구현은 저절로 빠진다. 지울 필요 없다.
+`artist`, `agency`, `mail`, `notification`에서 9개 인터페이스를 구현한다. 공용 `InterimContracts`는 같은 타입의 빈이 없을 때만 동작한다. `ServerContractsTest`에서 각 인터페이스가 담당 패키지의 빈 하나만 사용하는지 검사한다.
+
+| 영역 | 동작 |
+| --- | --- |
+| 아티스트 점유·성장 | 소속이 있는 대기 멤버만 배정한다. 영입과 제작에서 같은 랭크 기준을 읽고, 경험치는 한계 랭크의 끝까지 쌓인다. 기본값은 입문 119, 실무 479, 숙련 1,199다. 전문은 계속 누적한다. |
+| 기획사 성장·시설·부스 | 기획사 경험치와 레벨을 함께 갱신한다. 녹음실 단계별 부스에서 진행 중인 제작과 부스를 쓰는 일감을 합산한다. 배정할 때 호출자가 기획사 행을 먼저 잠근다. 제작이 끝나면 부스가 비고, 발매 또는 취소 때 아티스트가 복귀한다. |
+| 우편 | 같은 출처와 번호의 우편은 한 번만 만든다. 발송 시 잔액은 그대로다. 기본 기한은 30일이며 경매 반환금은 기한이 없다. HUD와 복귀 요약은 같은 서버 시각 기준으로 수령 가능한 우편만 센다. |
+| 알림 | HUD는 읽지 않은 알림을 센다. `countSince`는 지정 시각을 초과한 알림 중 경매 예고·개장을 제외한다. 복귀 요약 화면에서는 제작 완료를 제작 기록으로 표시해 알림과 중복되지 않게 한다. |
+
+연동 테스트 세 묶음을 따로 실행하려면 Docker를 켜고 `src/server`에서 다음 명령을 실행한다.
+
+```powershell
+.\gradlew.bat test --tests "*ContractsTest"
+```
 
 ## 준수 담당 공용 기능
 

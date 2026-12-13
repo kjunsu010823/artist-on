@@ -138,7 +138,7 @@ class PaidRecruitPool {
                         """).params(price("C", agency.roster().size()), price("B", agency.roster().size()),
                         agency.id(), batch.id()).update();
 
-        int[] rankExp = PaidRecruitService.values(config.get("artist.rank.exp"));
+        ArtistRanks ranks = ArtistRanks.load(config);
         List<Item> result = new ArrayList<>();
         jdbc.sql("""
                         SELECT c.id, a.id, a.name, a.potential_grade, c.required_level, c.cost,
@@ -152,9 +152,8 @@ class PaidRecruitPool {
                         result.add(new Item(r.getLong(1), r.getLong(2), r.getString(3), r.getString(4),
                                 r.getInt(5), r.getInt(6), r.getBoolean(7), new ArrayList<>()));
                     }
-                    int exp = r.getInt(10), rank = 0;
-                    while (rank + 1 < rankExp.length && exp >= rankExp[rank + 1]) rank++;
-                    result.getLast().skills().add(new Skill(r.getString(8), r.getString(9), exp, rank));
+                    int exp = r.getInt(10);
+                    result.getLast().skills().add(new Skill(r.getString(8), r.getString(9), exp, ranks.rankOf(exp)));
                 });
         return result;
     }

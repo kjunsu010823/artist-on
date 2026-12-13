@@ -18,17 +18,19 @@ import org.springframework.web.server.ResponseStatusException;
 public final class HubReadController {
     private final HubAccountIdentity identity;
     private final HubReadRepository repository;
+    private final HubHudService hudService;
 
     public record Items<T>(List<T> items) {}
 
-    public HubReadController(HubAccountIdentity identity, HubReadRepository repository) {
+    public HubReadController(HubAccountIdentity identity, HubReadRepository repository, HubHudService hudService) {
         this.identity = identity;
         this.repository = repository;
+        this.hudService = hudService;
     }
 
     @GetMapping("/hud")
-    public ResponseEntity<HubReadRepository.Hud> hud(Principal caller) throws SQLException {
-        return privateResponse(repository.hud(userId(caller)));
+    public ResponseEntity<HubHudService.Hud> hud() throws SQLException {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(hudService.read());
     }
 
     @GetMapping("/recruit-candidates")

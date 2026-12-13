@@ -22,11 +22,13 @@ adb reverse tcp:18786 tcp:18786
 
 | GET 경로 | 조회 결과 |
 | --- | --- |
-| `/api/v1/hub/hud` | 기획사의 사용 가능 재화 `balance`, 미수령 우편 `unclaimedMail`, 안 읽은 알림 `notifications` |
+| `/api/v1/hub/hud` | 기획사의 사용 가능 재화 `balance`, 기한이 남았거나 기한이 없는 미수령 우편 `unclaimedMail`, 안 읽은 알림 `notifications` |
 | `/api/v1/hub/recruit-candidates` | 그 기획사의 유효한 공개 후보 목록. 각 항목은 후보 번호, 이름, 계약금, 요구 레벨을 포함한다. |
 | `/api/v1/hub/production-genres` | 출시된 장르 목록과 슬롯 순서의 세션 이름 |
 
-세 조회 컨트롤러는 본 프로젝트의 `src/server/src/main/java/com/musictycoon/agency/hub` 코드를 사용한다. 공용 로그인을 연결할 때는 서버에서 인증한 `Principal`을 게임의 `user_account.id`로 바꾸는 `HubAccountIdentity` 빈과 프로젝트 `DataSource`를 제공한다. 각 조회에서 활성 계정과 기획사를 확인한다. `PreviewSessions`와 시연 지갑 데이터는 이 로컬 도구에서만 제공한다.
+시연 서버의 Gradle 빌드는 공용 서버에서 `com.musictycoon.agency.hub` 패키지만 가져온다. 이 패키지에는 공유 컨트롤러와 `HubHudService` 인터페이스를 둔다. 공용 서버는 `LiveHubHudService`를 통해 인증·지갑·우편을 조회하고, 시연 서버는 `PreviewHudService`로 시연 세션과 읽기 전용 DB를 사용한다.
+
+공유 코드를 바꾼 뒤에는 `tools/hub-preview`에서 `.\gradlew.bat bootJar`를 실행한다. 새 시연 DB 기준으로 만료된 우편과 이미 수령한 우편은 집계에서 빠져야 한다. HUD에서 기본 계정은 재화 4,200·우편 2·알림 3, 두 번째 계정은 재화 120·우편 1·알림 0이 표시되며 토큰 없는 요청은 401을 반환한다.
 
 ### 종료
 

@@ -95,9 +95,9 @@ src/
 | `FacilityQuery.studio(agencyId)` | 부스 수 · 제작 시간 배율 |
 | `BoothService.hasFree(agencyId)` | 제작 + 일감을 합쳐 빈 부스가 있는지 |
 | `MailService.send(agencyId, type, amount, sourceType, sourceId)` | 우편 보내기. 어드민 지급도 이것을 씀 |
-| `MailQuery.countUnclaimed(agencyId)` | 받지 않은 우편 수 |
+| `MailQuery.countUnclaimed(agencyId)` | 아직 수령할 수 있는 우편 수. 만료 시각부터 제외하고 경매 반환금은 수령 전까지 포함 |
 | `NotificationService.push(agencyId, type, linkTarget)` | 알림 만들기 |
-| `NotificationQuery.countSince(agencyId, time)` | 그 뒤에 생긴 알림 수 |
+| `NotificationQuery.countSince(agencyId, time)` | 지정한 시각 이후에 생긴 알림 수. 읽음 여부와 관계없이 경매 개장 예고와 개장은 제외 |
 
 ## 5. 서버 패키지
 

@@ -14,6 +14,20 @@
 
 개발용 로그인과 지갑은 [로컬 시연 서버](../../tools/hub-preview/)에서 더미 계정과 테스트 재화로 제공한다. 공용 인증 연동 시 서버에서 확인한 사용자와 `HubAccountIdentity`를 연결한다.
 
+## 일반 유료 영입
+
+기본 경로는 `/api/v1/artists/recruit`이다. 인증된 기획사가 하람을 영입했거나 기존 밴드를 보유한 뒤 사용할 수 있다. 세 요청 모두 현재 후보와 보유 명단을 반환한다.
+
+| 메서드·경로 | 요청 본문 | 처리 |
+| --- | --- | --- |
+| `POST /open` | 없음 | 최초 조회 또는 30분 만료 시 무료로 다음 후보를 만든다. 나머지는 기존 목록을 유지한다. |
+| `POST /confirm` | `{"candidateId":12,"expectedCost":250}` | 현재 목록의 후보를 한 번만 영입한다. 같은 목록에서 같은 금액으로 재요청하면 계약된 상태를 반환한다. |
+| `POST /refresh` | `{"boardId":8,"expectedCost":50}` | 현재 목록과 교체 비용이 일치할 때 미계약 후보를 교체한다. 같은 목록 번호로 두 번 결제할 수 없다. |
+
+- `boardId`는 교체 전까지 고정된 목록 번호다. `remainingSeconds`, `refreshCost`는 무료 교체까지 남은 초와 즉시 교체 비용이다. `balance`, `agencyLevel`, `ownedCount`, `capacity`로 현재 잔액, 기획사 레벨, 보유 인원과 정원을 확인한다.
+- `roster[]`는 소속 아티스트의 `artistId`, `name`, `potentialGrade`를 담는다. `items[]`는 이 세 필드에 후보 번호 `id`, `cost`, `requiredLevel`, `recruited`, 여섯 세션의 `skills[]`를 추가한다. 각 세션은 `code`, `name`, `exp`, `rank`를 제공한다. 성장 한계는 비공개다.
+- `expectedCost`는 사용자가 확인한 금액이다. 서버는 실제 가격과 레벨·정원·잔액을 다시 확인한다. `RECRUIT_BOARD_CHANGED`, `RECRUIT_PRICE_CHANGED`가 오거나 응답을 놓치면 `open`으로 다시 조회한다. 이전 계약을 자동으로 재전송하지 않는다.
+
 ## 계정 · 로그인
 
 로그인 없이 부른다. 응답의 `accessToken`을 다른 모든 요청의 `Authorization: Bearer <access-token>`에 넣는다. 토큰은 서버 시각으로 60분 뒤 만료되며, 만료되면 게스트 키로 다시 로그인한다. 오류 본문은 모두 `{"code":"...","message":"..."}`이고 `message`는 화면에 그대로 띄울 수 있다.

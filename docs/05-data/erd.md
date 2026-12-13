@@ -7,7 +7,7 @@
 | 상태 | 초안 |
 | 최종 수정일 | 2026-12-13 |
 
-12월 13일 첫 무료 영입 반영 후 [실행용 스키마](schema.sql)는 테이블 33개, 외래키 53개다. 아래 Workbench 모델과 그림은 12월 11일 버전이다. 변경된 영입 후보와 회차별 결과는 ENT-06, ENT-34를 참고한다.
+12월 13일 첫 무료 영입과 일반 유료 영입을 반영한 [실행용 스키마](schema.sql)는 테이블 33개, 외래키 53개다. 아래 Workbench 모델과 그림은 12월 11일 버전이다. 변경된 영입 후보와 회차별 결과는 ENT-06, ENT-34를 참고한다.
 
 음악 타이쿤 데이터 구조의 상세다. 대표 산출물은 저장소 맨 앞의 [ERD.mwb](../../ERD.mwb)(MySQL Workbench 8.0 모델)이다. 테이블 32개, 외래키 51개, MySQL 8.4 (AWS RDS) 기준. 요구사항정의서의 12/11 결정 (D-xx)을 반영했다. Workbench가 그린 화면은 [ERD-workbench.png](erd/ERD-workbench.png)이다. 선을 굵게 그린 전체 ERD는 [ERD.png](erd/ERD.png)(위: 전체 ERD, 아래: 도메인 지도)이고, 같은 그림의 [ERD.svg](erd/ERD.svg)는 내려받아 크롬 · 엣지로 열면 휠로 확대 · 축소, 드래그로 이동하고, 테이블을 누르면 그 테이블의 연결선만 강조된다.
 
@@ -164,7 +164,7 @@
 - 아티스트 1명당 6행이다. 여러 세션이 고르게 높은 아티스트와 한 세션에 특화된 아티스트를 모두 표현할 수 있다.
 - 경험치는 한계 랭크의 끝을 넘지 않는다. 한계 랭크에 닿으면 연습실에 "더 이상 성장하지 않습니다"를 보여 준다.
 - 랭크가 오를 때 서버는 "다음 랭크까지 갈 수 있는지"(`rank < limit_rank`)만 응답에 넣는다. `limit_rank` 값 자체는 보내지 않는다 (D-02).
-- 경매 아티스트는 일반 영입보다 높은 한계 랭크를 뽑는다. 분포 가안은 economy.md (D-33).
+- 일반 영입과 경매의 등급별 한계 랭크 분포는 [경제 설계 D-33](../02-game-design/economy.md)에 따른다.
 - `artist.potential_grade`는 아티스트를 만들 때 한계 랭크 분포로 한 번 정해 저장한다.
 
 ### ENT-06 recruit_candidate
@@ -179,7 +179,12 @@
 | status | VARCHAR(16) | NOT NULL | `FIRST_OPEN`, `OPEN`, `RECRUITED`, `EXPIRED` |
 | selected_roll | SMALLINT UNSIGNED | NULL | 일반 후보는 NULL, 첫 무료 후보는 선택 전 0, 확정 후 선택한 회차 |
 | first_agency_id | BIGINT | GENERATED, UNIQUE | 첫 영입 후보일 때만 기획사 번호를 저장해 중복 지급 방지 |
-| expires_at | TIMESTAMP | | 후보 갱신 주기 (⬜ TBD) |
+| board_id | BIGINT | NULL | 일반 후보 3명이 공유하는 번호. 첫 무료 영입에는 쓰지 않는다 |
+| expires_at | TIMESTAMP | NULL | 일반 후보 묶음의 교체 시각. 발급 시 서버 시각에서 30분 뒤 |
+
+- 같은 기획사의 후보 조회·즉시 교체·계약은 `agency` 행을 잠근 뒤 처리한다. 일반 후보 묶음은 첫 번째로 생성한 아티스트 번호를 식별값으로 사용한다. 기획사별로 가장 큰 묶음 번호의 유효 기간만 인정한다.
+- 후보 목록을 열 때 만료됐다면 무료로 새로 발급한다. 유효 기간 중 즉시 교체는 재화 50을 받는다. 교체할 때 미계약·미소유 후보와 해당 아티스트·숙련도만 정리하고, 계약한 후보와 그때의 가격을 보존한다.
+- 계약 직전에 서버가 기획사 레벨과 정원, 보유 인원에 따른 가격을 다시 확인한다. 화면에서 확인한 가격과 다르면 차감하지 않는다. 재화 차감과 소유권 부여는 한 트랜잭션에서 처리한다.
 
 ### ENT-07 session (마스터)
 
@@ -416,7 +421,8 @@
 | `PRODUCTION_COST` | 제작 시작 |
 | `TRAINING_COST` | 훈련 시작 |
 | `FACILITY_UPGRADE` | 시설 업그레이드 |
-| `RECRUIT` | 일반 영입 |
+| `RECRUIT_COST` | 일반 영입 계약금. 참조값은 `recruit_candidate`와 후보 번호 |
+| `RECRUIT_REFRESH` | 후보 즉시 교체. 참조값은 `recruit_board`와 교체 전 묶음 번호 |
 | `BID_HOLD` | 입찰 (재화 묶음) |
 | `MAIL_CLAIM` | 우편 수령 (경매 반환, 운영자 지급 포함) |
 | `ADMIN_REVOKE` | 운영자 회수 (즉시 차감) |
@@ -619,7 +625,7 @@
 | 항목 | 상태 |
 | --- | --- |
 | 랭크 기준 · 훈련 · 일감 · 시설 · 해금 기준값 | 🟡 가안 (docs/02-game-design/economy.md) |
-| 일반 영입 후보 갱신 주기, 성장 한계 분포 | 🟡 가안 |
+| 일반 영입 후보 갱신 주기, 성장 한계 분포 | ✅ 12월 13일 확정 (D-32 · D-33) |
 | 아이템 종류 (D-44) | ⬜ |
 | 차트 "전체" 탭의 genre_id 표현 방식 | ⏸ 차트 보류 |
 
@@ -730,7 +736,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    G["배치: 영입 후보 생성"] --> RC[("recruit_candidate<br/>artist · artist_skill")]
+    G["기획실 후보 첫 조회 · 만료 후 조회 · 즉시 교체"] --> RC[("recruit_candidate<br/>artist · artist_skill")]
     A["SCR-004 일반 영입<br/>[영입]"] --> A1[("recruit_candidate = RECRUITED<br/>artist.owner_agency_id")]
     B["SCR-008 훈련<br/>[훈련]"] --> B1[("training · artist.status = TRAINING")]
     TD["배치: 훈련 시간 끝"] --> B2[("artist_skill.exp<br/>training = COMPLETED<br/>notification TRAINING_DONE")]
@@ -867,7 +873,8 @@ flowchart LR
 | required_level | 필요 기획사 레벨 | 미달이면 카드 잠금 "Lv.3 필요" |
 | status | FIRST_OPEN / OPEN / RECRUITED / EXPIRED | 첫 무료 영입은 일반 후보 목록에서 제외 |
 | selected_roll · first_agency_id | 확정한 회차 · 첫 영입 기획사 | 첫 영입 중복 방지와 재접속 복원 |
-| expires_at | 후보 만료 시각 | 🔸 후보 갱신 주기가 정해지면 사용 |
+| board_id | 함께 교체되는 일반 영입 후보 3명의 묶음 번호 | 즉시 교체 중복 차감 방지, 최신 목록 조회 |
+| expires_at | 후보 만료 시각 | 30분 타이머, 만료 후 무료 교체와 이전 목록의 계약 차단 |
 
 ##### training · 훈련 (FR-004)
 
@@ -1165,11 +1172,11 @@ ERD는 지금 구조로 진행하고, 아래는 구현하면서 정한다.
 
 | 구분 | 항목 | 관련 |
 | --- | --- | --- |
-| 🔸 예비 컬럼 | `user_account.status`(계정 제재), `admin_user.role`(권한), `recruit_candidate.expires_at`(후보 갱신), `bid.outbid_at`, `item.type` | 기능이 정해지면 사용 |
+| 🔸 예비 컬럼 | `user_account.status`(계정 제재), `admin_user.role`(권한), `bid.outbid_at`, `item.type` | 기능이 정해지면 사용 |
 | 쓰임새 미정 | 아이템은 지급 · 회수만 있고 게임 안에서 쓸 곳이 없음 | C3 시간 단축 아이템 결정 |
 | 규칙 필요 | 경험치 획득량 · 레벨 기준 · 레벨 보상 | `agency.exp`, 밸런스 문서 |
 | 처리 주체 | 제작 · 훈련 완료 알림을 언제 만들지 (배치 / 접속 시) | `notification`, SCR-027 |
-| 처리 주체 | 만료된 영입 후보 · 유찰된 경매 아티스트 행 정리 | `artist` |
+| 처리 주체 | 유찰된 경매 아티스트 행 정리 | `artist` |
 | 통계 기준 | 재화 발행 · 소모에서 입찰 묶음(BID_HOLD) · 반환 수령을 뺄지 | `currency_ledger`, SCR-103 |
 | 기록 의미 | 지급(GRANT)은 우편으로 가므로 `before_value · after_value`를 언제 기준으로 적을지 | `admin_audit_log`, SCR-102 |
 | 화면과 차이 | SCR-101 "닉네임" 검색 (닉네임 컬럼 없음 → 기획사명으로 검색) | `agency.name` |
@@ -1355,15 +1362,21 @@ CREATE TABLE `recruit_candidate` (
     `selected_roll` SMALLINT UNSIGNED DEFAULT NULL COMMENT '일반 영입 NULL, 첫 무료 영입 선택 전 0, 선택 후 회차 번호',
     `first_agency_id` BIGINT GENERATED ALWAYS AS
         (CASE WHEN `selected_roll` IS NOT NULL THEN `agency_id` ELSE NULL END) STORED,
-    `expires_at` TIMESTAMP NULL DEFAULT NULL COMMENT '후보 갱신 주기가 정해지면 사용',
+    `board_id` BIGINT DEFAULT NULL COMMENT '같이 교체되는 일반 후보 묶음 번호',
+    `expires_at` TIMESTAMP NULL DEFAULT NULL COMMENT '일반 영입 후보의 교체 시각',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_recruit_candidate_artist` (`artist_id`),
     UNIQUE KEY `uq_recruit_first_agency` (`first_agency_id`),
+    KEY `ix_recruit_board` (`agency_id`, `board_id`),
     CONSTRAINT `fk_recruit_candidate_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
     CONSTRAINT `fk_recruit_candidate_agency` FOREIGN KEY (`agency_id`) REFERENCES `agency` (`id`),
     CONSTRAINT `ck_recruit_cost` CHECK (`cost` >= 0),
     CONSTRAINT `ck_recruit_status` CHECK (`status` IN ('OPEN', 'FIRST_OPEN', 'RECRUITED', 'EXPIRED')),
+    CONSTRAINT `ck_recruit_board` CHECK (
+        `board_id` IS NULL OR
+        (`selected_roll` IS NULL AND `expires_at` IS NOT NULL AND `cost` > 0)
+    ),
     CONSTRAINT `ck_recruit_first` CHECK (
         (`selected_roll` IS NULL AND `status` <> 'FIRST_OPEN') OR
         (`selected_roll` IS NOT NULL AND `cost` = 0 AND

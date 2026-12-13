@@ -169,15 +169,21 @@ CREATE TABLE `recruit_candidate` (
     `selected_roll` SMALLINT UNSIGNED DEFAULT NULL COMMENT '일반 영입 NULL, 첫 무료 영입 선택 전 0, 선택 후 회차 번호',
     `first_agency_id` BIGINT GENERATED ALWAYS AS
         (CASE WHEN `selected_roll` IS NOT NULL THEN `agency_id` ELSE NULL END) STORED,
-    `expires_at` TIMESTAMP NULL DEFAULT NULL COMMENT '후보 갱신 주기가 정해지면 사용',
+    `board_id` BIGINT DEFAULT NULL COMMENT '같이 교체되는 일반 후보 묶음 번호',
+    `expires_at` TIMESTAMP NULL DEFAULT NULL COMMENT '일반 영입 후보의 교체 시각',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_recruit_candidate_artist` (`artist_id`),
     UNIQUE KEY `uq_recruit_first_agency` (`first_agency_id`),
+    KEY `ix_recruit_board` (`agency_id`, `board_id`),
     CONSTRAINT `fk_recruit_candidate_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
     CONSTRAINT `fk_recruit_candidate_agency` FOREIGN KEY (`agency_id`) REFERENCES `agency` (`id`),
     CONSTRAINT `ck_recruit_cost` CHECK (`cost` >= 0),
     CONSTRAINT `ck_recruit_status` CHECK (`status` IN ('OPEN', 'FIRST_OPEN', 'RECRUITED', 'EXPIRED')),
+    CONSTRAINT `ck_recruit_board` CHECK (
+        `board_id` IS NULL OR
+        (`selected_roll` IS NULL AND `expires_at` IS NOT NULL AND `cost` > 0)
+    ),
     CONSTRAINT `ck_recruit_first` CHECK (
         (`selected_roll` IS NULL AND `status` <> 'FIRST_OPEN') OR
         (`selected_roll` IS NOT NULL AND `cost` = 0 AND

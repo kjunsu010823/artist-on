@@ -45,6 +45,6 @@ P = {
     "starter": {"exp": {"보컬": 120, "피아노": 40, "스트링": 0, "드럼": 30, "신스패드": 20, "베이스": 0},
                 "limit": {"보컬": 3, "피아노": 2, "스트링": 1, "드럼": 2, "신스패드": 3, "베이스": 1}},
     # D-32 general recruits (agency Lv.1 shows grade C; price rises with roster size)
-    "recruit": {"C": {"main_exp": 60, "cost": {2: 250, 3: 300, 4: 350, 5: 400}},
-                "B": {"main_exp": 120, "cost": {2: 450, 3: 500, 4: 550, 5: 600}, "agency_lv": 2}},
+    "recruit": {"C": {"main_exp": 60, "cost": {2: 250, 3: 300, 4: 350, 5: 400, 6: 400}},
+                "B": {"main_exp": 120, "cost": {2: 450, 3: 500, 4: 550, 5: 600, 6: 600}, "agency_lv": 2}},
 }

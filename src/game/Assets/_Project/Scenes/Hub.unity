@@ -376,6 +376,8 @@ MonoBehaviour:
   routes:
   - id: Recruit
     prefab: {fileID: 100000, guid: 8e25e4e696084027be3e84f797aef0c5, type: 3}
+  - id: PaidRecruit
+    prefab: {fileID: 100000, guid: bb9b9a0524e443cc9f30beff435d9c30, type: 3}
   - id: RecruitCatalog
     prefab: {fileID: 100000, guid: 92afac638a7e43c3a47b0c08bbade9b1, type: 3}
   - id: Production

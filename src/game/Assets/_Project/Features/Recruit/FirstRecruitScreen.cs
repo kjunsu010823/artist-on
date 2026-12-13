@@ -95,7 +95,7 @@ namespace MusicTycoon.Features.Recruit
         private static void ShowCatalog()
         {
             UIRouter.Close();
-            UIRouter.Open("RecruitCatalog");
+            UIRouter.Open("PaidRecruit");
         }
 
         private void Reroll()
@@ -163,7 +163,7 @@ namespace MusicTycoon.Features.Recruit
                 dirty = true;
             });
             if (result.Recruited)
-                view.Actions("다른 후보 보기", ShowCatalog, "녹음실로", () => FindAnyObjectByType<AgencyHub>().GoToStudio());
+                view.Actions("일반 영입", ShowCatalog, "녹음실로", () => FindAnyObjectByType<AgencyHub>().GoToStudio());
             else
                 view.Actions($"다시 굴리기   {result.remainingRerolls}회 남음", Reroll,
                     $"{selected}번으로 무료 영입", AskToRecruit, !busy && result.remainingRerolls > 0, !busy);

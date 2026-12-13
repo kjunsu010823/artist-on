@@ -1,6 +1,6 @@
 package com.musictycoon.mail;
 
 public interface MailQuery {
-    /** 해당 기획사의 우편함에서 claimed_at이 비어 있는 우편 수를 반환한다. */
+    /** 아직 수령하지 않았고 만료 시각이 지나지 않은 우편 수. 기한 없는 경매 반환금도 포함한다. */
     long countUnclaimed(long agencyId);
 }

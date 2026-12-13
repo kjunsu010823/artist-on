@@ -1,0 +1,34 @@
+package com.musictycoon.agency.hub;
+
+import com.musictycoon.common.auth.CurrentAgency;
+import com.musictycoon.mail.MailQuery;
+import com.musictycoon.wallet.WalletService;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+class HubHudService {
+    record Hud(long balance, long unclaimedMail, long notifications) {}
+
+    private final CurrentAgency currentAgency;
+    private final WalletService wallet;
+    private final MailQuery mail;
+    private final JdbcClient jdbc;
+
+    HubHudService(CurrentAgency currentAgency, WalletService wallet, MailQuery mail, JdbcClient jdbc) {
+        this.currentAgency = currentAgency;
+        this.wallet = wallet;
+        this.mail = mail;
+        this.jdbc = jdbc;
+    }
+
+    @Transactional(readOnly = true)
+    public Hud read() {
+        long agencyId = currentAgency.id();
+        // The HUD shows all unread events, including auction notices omitted from the away summary.
+        long unread = jdbc.sql("SELECT COUNT(*) FROM notification WHERE agency_id = ? AND read_at IS NULL")
+                .param(agencyId).query(Long.class).single();
+        return new Hud(wallet.balance(agencyId), mail.countUnclaimed(agencyId), unread);
+    }
+}

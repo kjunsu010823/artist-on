@@ -6,13 +6,13 @@
 
 | 메서드·경로 | 응답 예시 | 조회 기준 |
 | --- | --- | --- |
-| `GET /api/v1/hub/hud` | `{"balance":4200,"unclaimedMail":2,"notifications":3}` | 사용 가능 재화, 미수령 우편, 읽지 않은 알림. 우편은 `claimed_at IS NULL`, 알림은 `read_at IS NULL`로 집계한다. |
+| `GET /api/v1/hub/hud` | `{"balance":4200,"unclaimedMail":2,"notifications":3}` | 지갑 잔액, 지금 수령 가능한 우편 수, 읽지 않은 알림 수를 반환한다. 우편은 `claimed_at IS NULL AND (expires_at IS NULL OR expires_at > 서버 시각)`, 알림은 `read_at IS NULL`로 집계한다. |
 | `GET /api/v1/hub/recruit-candidates` | `{"items":[{"id":1,"name":"윤하람","cost":0,"requiredLevel":1}]}` | 자기 기획사에 열려 있고 만료되지 않은 미소유 후보를 반환한다. |
 | `GET /api/v1/hub/production-genres` | `{"items":[{"id":1,"name":"발라드","sessions":["보컬","피아노","스트링","드럼"]}]}` | 공개 장르만 반환하며 장르별 세션은 편성 슬롯 순서로 정렬한다. |
 
 목록 조회 결과가 비어 있으면 `{"items":[]}`를 반환한다. 금액과 건수는 정수이며, 실제 0과 조회 실패는 구분한다.
 
-개발용 로그인과 지갑은 [로컬 시연 서버](../../tools/hub-preview/)에서 더미 계정과 테스트 재화로 제공한다. 공용 인증 연동 시 서버에서 확인한 사용자와 `HubAccountIdentity`를 연결한다.
+공용 서버에서 HUD는 `CurrentAgency`로 기획사를 확인하고 `WalletService`와 `MailQuery`로 잔액과 우편 수를 읽는다. 나머지 두 목록은 `HubAccountIdentity`로 인증된 사용자를 확인한다. [로컬 시연 서버](../../tools/hub-preview/)는 더미 계정과 테스트 재화를 사용한다.
 
 ## 일반 유료 영입
 
@@ -151,7 +151,7 @@
 | `GET /api/v1/settings` | `{"sfxVolume":80,"bgmVolume":80,"provider":"GUEST","googleLinked":false,"currentBgmTitle":""}` |
 | `PUT /api/v1/settings` | `{"sfxVolume":30,"bgmVolume":55}` (0~100) |
 
-요약 항목 `kind`: `PRODUCTION` (끝난 제작), `NEWS` (훈련 · 일감 · 경매 알림, 한 줄씩 최대 5개 + "그 밖의 소식"), `MAIL` (받지 않은 우편). `linkTarget`은 Unity `UIRouter` 경로 이름, `action`은 버튼 글자다.
+요약 항목 `kind`: `PRODUCTION` (끝난 제작), `NEWS` (훈련 · 일감 · 경매 알림, 한 줄씩 최대 5개 + "그 밖의 소식"), `MAIL` (HUD와 동일한 수령 가능 우편 수). 일반 우편은 설정된 기한에 도달하는 순간부터 제외하고, 기한 없는 경매 반환금은 수령 전까지 포함한다. `linkTarget`은 Unity `UIRouter` 경로 이름, `action`은 버튼 글자다.
 
 ## 운영자 API (준수, 웹 어드민)
 

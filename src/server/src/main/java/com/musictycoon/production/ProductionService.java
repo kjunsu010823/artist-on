@@ -34,8 +34,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProductionService {
     public record SlotRequest(long sessionId, long artistId) {}
 
-    public record ReleaseResult(long releaseId, long productionId, String songTitle, int filledSessions, int score,
-                                long revenue, int streakPenaltyPercent, long balance, boolean unlockPassed,
+    /**
+     * Everything SCR-012 compares: the release against the song's requirements, money and agency experience gained.
+     * {@code alreadyUnlocked}: passed, but the song was unlocked before, so only the badge shows.
+     */
+    public record ReleaseResult(long releaseId, long productionId, String genreName, String songTitle, int filledSessions,
+                                int score, long revenue, int streakPenaltyPercent, long balance, int requiredScore,
+                                long requiredRevenue, int agencyExp, boolean unlockPassed, boolean alreadyUnlocked,
                                 UnlockedSong unlockedSong, boolean trueEnding, String coverKey) {}
 
     public record UnlockedSong(long id, String title, int unlockOrder, boolean flagship, String fullMixKey,
@@ -203,8 +208,11 @@ public class ProductionService {
                 ending = reachEnding(agencyId, now);
             }
         }
-        return new ReleaseResult(releaseId, productionId, target.title(), slots.size(), score, revenue,
-                penalty.movePointRight(2).intValue(), balance, passed, unlocked, ending, cover);
+        String genreName = jdbc.sql("SELECT name FROM genre WHERE id = ?").param(production.genreId())
+                .query(String.class).single();
+        return new ReleaseResult(releaseId, productionId, genreName, target.title(), slots.size(), score, revenue,
+                penalty.movePointRight(2).intValue(), balance, target.requiredScore(), target.requiredRevenue(), score,
+                passed, passed && unlocked == null, unlocked, ending, cover);
     }
 
     /** Marks finished productions DONE (frees the booth) and notifies once. Called by the scheduler. */

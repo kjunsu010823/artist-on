@@ -73,9 +73,14 @@ class GuestLoginTest extends IntegrationTest {
 
     @Test
     void tokenExpiresAfterAnHourOfServerTime() {
-        String token = post("/api/v1/auth/guest", null, null).body().get("accessToken").asString();
+        JsonNode created = post("/api/v1/auth/guest", null, null).body();
+        String token = created.get("accessToken").asString();
         clock.advance(Duration.ofMinutes(61));
         assertThat(get("/api/v1/hub/hud", token).status()).isEqualTo(401);
+        // renewing with the guest key works even if the client still sends the expired token
+        Reply renewed = post("/api/v1/auth/guest/session", token,
+                "{\"guestKey\":\"" + created.get("guestKey").asString() + "\"}");
+        assertThat(renewed.status()).isEqualTo(200);
     }
 
     @Test

@@ -59,6 +59,18 @@ class ProductionRules {
                 .longValueExact();
     }
 
+    int scoreBase() {
+        return config.getInt("score.base");
+    }
+
+    List<Integer> rankBonus() {
+        return Arrays.stream(longs("score.rank.bonus")).mapToObj(v -> (int) v).toList();
+    }
+
+    long revenuePerPoint() {
+        return config.getLong("revenue.per.point");
+    }
+
     int releaseArtistExp() {
         return config.getInt("release.artist.exp");
     }

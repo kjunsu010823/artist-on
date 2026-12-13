@@ -73,10 +73,18 @@ class SecurityConfig {
                         .requestMatchers("/actuator/health", "/error").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .anyRequest().authenticated())
-                .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt
-                        .decoder(decoder(accessTokenKey, clock, AccessTokens.PLAYER))));
+                .oauth2ResourceServer(resource -> resource
+                        .bearerTokenResolver(request -> LOGIN_PATHS.contains(request.getRequestURI()) ? null
+                                : DEFAULT_RESOLVER.resolve(request))
+                        .jwt(jwt -> jwt.decoder(decoder(accessTokenKey, clock, AccessTokens.PLAYER))));
         return http.build();
     }
+
+    /** Login calls ignore any old bearer in the header, so an expired token never blocks getting a new one. */
+    private static final java.util.Set<String> LOGIN_PATHS =
+            java.util.Set.of("/api/v1/auth/guest", "/api/v1/auth/guest/session", "/api/v1/auth/google");
+    private static final org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver DEFAULT_RESOLVER =
+            new org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver();
 
     /** A higher role includes the lower ones. */
     static List<GrantedAuthority> roles(String role) {

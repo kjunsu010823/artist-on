@@ -23,6 +23,7 @@
 | `POST /api/v1/auth/guest` | 없음 | 201 `{"userId":1,"accessToken":"…","expiresAt":"2026-12-13T03:00:00Z","guestKey":"…","hasAgency":false}` |
 | `POST /api/v1/auth/guest/session` | `{"guestKey":"…"}` | 200 `{"userId":1,"accessToken":"…","expiresAt":"…","previousLoginAt":"2026-12-12T09:00:00Z","hasAgency":true}` |
 
+- 로그인 API는 헤더에 남은 옛 토큰을 무시한다. 만료된 토큰이 있어도 게스트 키로 새 토큰을 받을 수 있다
 - `guestKey`는 생성할 때 한 번만 내려준다. 기기에 저장하고, 앱을 다시 열 때 이 키로 로그인한다. 서버는 해시만 보관한다
 - `previousLoginAt`은 이번 로그인 직전의 마지막 접속 시각이다. 자리 비운 사이 요약(FR-019)에 쓴다
 - `hasAgency`가 false면 기획사 만들기(`POST /api/v1/agency`)로 보낸다
@@ -69,7 +70,7 @@
 
 | 메서드·경로 | 하는 일 |
 | --- | --- |
-| `GET /api/v1/productions/board` | 녹음실 한 번에: 장르별 세션 순서 · 이번 곡 · 해금 기준 · 스템 키, 내 아티스트와 세션별 랭크, 파트 수별 제작비 · 시간, 진행 중 제작 (`hasCurrent`) |
+| `GET /api/v1/productions/board` | 녹음실 한 번에: 장르별 세션 순서 · 이번 곡 · 해금 기준 · 스템 키 · 지금 연속 발매 감소율(`streakPenaltyPercent`), 내 아티스트와 세션별 랭크 · 상태, 파트 수별 제작비 · 시간, 예상 평점 · 매출 계산값(`scoring`: base · rankBonus · revenuePerPoint · agencyMultiplier), 진행 중 제작 (`hasCurrent`) |
 | `GET /api/v1/productions/current` | 진행 중이거나 발매를 기다리는 제작. 없으면 404 `NO_PRODUCTION` |
 | `POST /api/v1/productions` | `{"genreId":1,"slots":[{"sessionId":1,"artistId":5}]}` → 201 `{"productionId","current"}` |
 | `POST /api/v1/productions/{id}/release` | 끝난 제작을 발매. 평점 · 매출 · 연속 발매 감소 · 잔액 · 해금 · 진엔딩 |
@@ -77,8 +78,9 @@
 발매 응답 예시
 
 ```json
-{"releaseId":3,"productionId":7,"songTitle":"그대 눈에 눈이 와요","filledSessions":4,"score":92,"revenue":1334,
- "streakPenaltyPercent":0,"balance":2210,"unlockPassed":true,
+{"releaseId":3,"productionId":7,"genreName":"발라드","songTitle":"그대 눈에 눈이 와요","filledSessions":4,"score":92,
+ "revenue":1334,"streakPenaltyPercent":0,"balance":2210,"requiredScore":90,"requiredRevenue":1300,"agencyExp":92,
+ "unlockPassed":true,"alreadyUnlocked":false,
  "unlockedSong":{"id":3,"title":"그대 눈에 눈이 와요","unlockOrder":3,"flagship":true,"fullMixKey":"mix/ballad/3"},
  "trueEnding":false,"coverKey":"cover/ballad/1"}
 ```
@@ -101,22 +103,22 @@
 
 | 메서드·경로 | 하는 일 |
 | --- | --- |
-| `GET /api/v1/songs` | 모든 곡과 해금 여부, `currentBgmSongId`, `trueEnding`, `unlockedCount/totalCount` |
+| `GET /api/v1/songs` | 모든 곡과 해금 여부 · 해금 날짜 · 기준(`requiredScore` · `requiredRevenue`), 장르마다 다음에 해금할 곡 표시(`next`, 힌트용), `currentBgmSongId`, `trueEnding`, `unlockedCount/totalCount` |
 | `PUT /api/v1/songs/bgm` | `{"songId":3}` 해금한 곡만. `0`이면 BGM 끔. 잠긴 곡은 409 `SONG_LOCKED` |
 
 ## 자리 비운 사이 요약 · 설정 (준수)
 
 | 메서드·경로 | 하는 일 |
 | --- | --- |
-| `GET /api/v1/summary?since=<previousLoginAt>` | `{"show":true,"items":[{"kind":"PRODUCTION","label":"끝난 곡 제작","count":1,"linkTarget":"Production"}]}`. 새 소식이 없으면 `show:false` |
-| `GET /api/v1/settings` | `{"sfxVolume":80,"bgmVolume":80,"provider":"GUEST","googleLinked":false}` |
+| `GET /api/v1/summary?since=<previousLoginAt>` | `{"show":true,"awayMinutes":192,"items":[{"kind":"PRODUCTION","label":"제작 완료","detail":"R&B 곡 제작이 끝났어요","count":1,"linkTarget":"Production","action":"발매하기"}],"inProgress":"진행 중: 녹음실 제작 1건 · 0:45 남음"}`. 새 소식이 없으면 `show:false` |
+| `GET /api/v1/settings` | `{"sfxVolume":80,"bgmVolume":80,"provider":"GUEST","googleLinked":false,"currentBgmTitle":""}` |
 | `PUT /api/v1/settings` | `{"sfxVolume":30,"bgmVolume":55}` (0~100) |
 
-요약 항목 `kind`: `PRODUCTION` (끝난 제작), `NEWS` (훈련 · 일감 · 경매 알림), `MAIL` (받지 않은 우편). `linkTarget`은 Unity `UIRouter` 경로 이름이다.
+요약 항목 `kind`: `PRODUCTION` (끝난 제작), `NEWS` (훈련 · 일감 · 경매 알림, 한 줄씩 최대 5개 + "그 밖의 소식"), `MAIL` (받지 않은 우편). `linkTarget`은 Unity `UIRouter` 경로 이름, `action`은 버튼 글자다.
 
 ## 운영자 API (준수, 웹 어드민)
 
-운영자 계정(admin_user)으로 `POST /admin/api/auth/login {"loginId","password"}` → 120분짜리 운영자 토큰. 플레이어 토큰과 섞어 쓸 수 없다 (서로 401).
+운영자 계정(admin_user)으로 `POST /admin/api/auth/login {"loginId","password"}` → 120분짜리 운영자 토큰. 플레이어 토큰과 섞어 쓸 수 없다 (서로 401). 같은 아이디로 5번 틀리면 5분간 429 `ADMIN_LOGIN_LOCKED`.
 
 | 메서드·경로 | 역할 | 하는 일 |
 | --- | --- | --- |

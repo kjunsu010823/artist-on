@@ -27,8 +27,13 @@ class SongController {
     record Showcase(long currentBgmSongId, boolean trueEnding, Instant trueEndingAt, int unlockedCount, int totalCount,
                     List<Song> songs) {}
 
+    /**
+     * Locked songs keep their title hidden on the client; {@code next} marks the one the genre unlocks next, whose
+     * requirements are the hint the showcase shows (SCR-014).
+     */
     record Song(long id, long genreId, String genreName, String title, int unlockOrder, boolean flagship,
-                boolean unlocked, Instant unlockedAt, String fullMixKey, String rewardVideoKey) {}
+                boolean unlocked, boolean next, Instant unlockedAt, int requiredScore, long requiredRevenue,
+                String fullMixKey, String rewardVideoKey) {}
 
     /** songId 0 turns the BGM back to the default. */
     record BgmRequest(long songId) {}
@@ -68,7 +73,7 @@ class SongController {
                 .single();
         List<Song> songs = jdbc.sql("""
                         SELECT s.id, g.id, g.name, s.title, s.unlock_order, s.is_flagship, u.unlocked_at,
-                               s.full_mix_key, s.reward_video_key
+                               s.full_mix_key, s.reward_video_key, s.required_score, s.required_revenue
                         FROM song s JOIN genre g ON g.id = s.genre_id AND g.released = TRUE
                         LEFT JOIN unlocked_song u ON u.song_id = s.id AND u.agency_id = ?
                         ORDER BY g.sort_order, g.id, s.unlock_order
@@ -78,10 +83,16 @@ class SongController {
                     Timestamp at = rs.getTimestamp(7);
                     boolean unlocked = at != null;
                     return new Song(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getInt(5),
-                            rs.getBoolean(6), unlocked, unlocked ? at.toInstant() : null,
-                            unlocked ? rs.getString(8) : null, unlocked ? rs.getString(9) : null);
+                            rs.getBoolean(6), unlocked, false, unlocked ? at.toInstant() : null, rs.getInt(10),
+                            rs.getLong(11), unlocked ? rs.getString(8) : null, unlocked ? rs.getString(9) : null);
                 })
                 .list();
+        // The first locked song of each genre is the next to unlock.
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        songs = songs.stream().map(s -> !s.unlocked() && seen.add(s.genreId())
+                ? new Song(s.id(), s.genreId(), s.genreName(), s.title(), s.unlockOrder(), s.flagship(), false, true,
+                        null, s.requiredScore(), s.requiredRevenue(), null, null)
+                : s).toList();
         int unlocked = (int) songs.stream().filter(Song::unlocked).count();
         return new Showcase(head.bgm() == null ? 0 : head.bgm(), head.ending() != null,
                 head.ending() == null ? null : head.ending().toInstant(), unlocked, songs.size(), songs);

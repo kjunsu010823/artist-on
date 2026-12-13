@@ -1,7 +1,6 @@
-using System.Collections;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
-using MusicTycoon.Core.Net;
 using MusicTycoon.Core.UI;
 using MusicTycoon.Features.Ending;
 using MusicTycoon.Features.Hub;
@@ -13,8 +12,8 @@ using UnityEngine.UI;
 namespace MusicTycoon.Features.Production
 {
     /// <summary>
-    /// The recording studio's production flow (SCR-009 ~ 012): pick a genre, put artists in the four slots and
-    /// listen, start, wait, release, then the unlock reward and the ending when they happen. Opened by the Hub with
+    /// The recording studio's production flow (SCR-009 ~ 012): pick a genre, fill the four slots and listen, start,
+    /// wait, release, then the unlock reward and the ending when they happen. Opened by the Hub with
     /// <c>UIRouter.Open("Production")</c>. Everything comes from /api/v1/productions; the server decides the numbers.
     /// </summary>
     [DisallowMultipleComponent, RequireComponent(typeof(RectTransform))]
@@ -22,20 +21,25 @@ namespace MusicTycoon.Features.Production
     {
         private enum Mode { Loading, Board, Progress, Result, Failed }
 
+        private static readonly Color Pass = new Color32(94, 205, 186, 255);
+        private static readonly Color Fail = new Color32(232, 118, 104, 255);
+
         private ScreenKit kit;
         private ScreenKit.Frame frame;
         private StemPlayer player;
         private Button listenButton, secondButton, mainButton;
         private Text countdown, notice;
+        private RectTransform progressFill;
 
         private Mode mode;
         private ProductionApi.Board board;
         private ProductionApi.Genre genre;
         private ProductionApi.Current current;
         private ProductionApi.ReleaseResult result;
+        private ProductionApi.CurrentSlot[] releasedSlots = Array.Empty<ProductionApi.CurrentSlot>();
         private readonly Dictionary<long, ProductionApi.Artist> picks = new();
         private long openPicker = -1;
-        private float endsAtRealtime;
+        private float endsAtRealtime, totalSeconds = 1;
         private bool busy;
         private int version;
 
@@ -68,7 +72,9 @@ namespace MusicTycoon.Features.Production
         {
             if (mode != Mode.Progress || countdown == null) return;
             float left = Mathf.Max(0, endsAtRealtime - Time.realtimeSinceStartup);
-            countdown.text = left > 0 ? "남은 시간  " + Clock(Mathf.CeilToInt(left)) : "제작 완료! 발매할 수 있어요.";
+            countdown.text = left > 0 ? "녹음 중   ·   남은 시간 " + Clock(Mathf.CeilToInt(left)) : "제작 완료! 발매할 수 있어요.";
+            if (progressFill != null)
+                progressFill.anchorMax = new Vector2(Mathf.Clamp01(1 - left / totalSeconds), 1);
             mainButton.interactable = left <= 0 && !busy;
         }
 
@@ -89,7 +95,7 @@ namespace MusicTycoon.Features.Production
                 {
                     current = data.current;
                     genre = Find(current.genreId) ?? genre;
-                    endsAtRealtime = Time.realtimeSinceStartup + current.secondsLeft;
+                    StartTimer(current);
                     mode = Mode.Progress;
                 }
                 else
@@ -107,9 +113,15 @@ namespace MusicTycoon.Features.Production
             }));
         }
 
+        private void StartTimer(ProductionApi.Current c)
+        {
+            endsAtRealtime = Time.realtimeSinceStartup + c.secondsLeft;
+            totalSeconds = Mathf.Max(1, (float)(ParseTime(c.endsAt) - ParseTime(c.startedAt)).TotalSeconds);
+        }
+
         private ProductionApi.Genre Find(long id)
         {
-            foreach (var g in board?.genres ?? new ProductionApi.Genre[0])
+            foreach (var g in board?.genres ?? Array.Empty<ProductionApi.Genre>())
                 if (g.id == id) return g;
             return null;
         }
@@ -130,7 +142,7 @@ namespace MusicTycoon.Features.Production
 
         private ProductionApi.Artist Artist(long id)
         {
-            foreach (var a in board?.artists ?? new ProductionApi.Artist[0])
+            foreach (var a in board?.artists ?? Array.Empty<ProductionApi.Artist>())
                 if (a.id == id) return a;
             return null;
         }
@@ -158,8 +170,34 @@ namespace MusicTycoon.Features.Production
         private void Second()
         {
             if (busy) return;
-            if (mode == Mode.Progress) Reload();
-            else if (mode == Mode.Result && result != null && !result.unlockPassed) UIRouter.Open("Training");
+            if (mode == Mode.Progress)
+                while (UIRouter.Close()) { } // back to the Hub; production keeps going on the server
+            else if (mode == Mode.Result && result != null && !result.unlockPassed)
+                UIRouter.Open("Training");
+            else if (mode == Mode.Board)
+                Recommend();
+        }
+
+        /// <summary>UX-05: put the highest-ranked free artist in each slot, best matches first.</summary>
+        private void Recommend()
+        {
+            if (genre == null) return;
+            var pairs = new List<(int rank, long session, ProductionApi.Artist artist)>();
+            foreach (var session in genre.sessions)
+                foreach (var artist in board.artists ?? Array.Empty<ProductionApi.Artist>())
+                    if (artist.status == "IDLE") pairs.Add((artist.RankIn(session.id), session.id, artist));
+            pairs.Sort((a, b) => b.rank.CompareTo(a.rank));
+            picks.Clear();
+            var used = new HashSet<long>();
+            foreach (var (rank, session, artist) in pairs)
+            {
+                if (picks.ContainsKey(session) || used.Contains(artist.id)) continue;
+                picks[session] = artist;
+                used.Add(artist.id);
+            }
+            openPicker = -1;
+            if (player.IsPlaying) ApplyParts();
+            Build();
         }
 
         private void StartProduction()
@@ -179,7 +217,7 @@ namespace MusicTycoon.Features.Production
                 busy = false;
                 picks.Clear();
                 current = started.current;
-                endsAtRealtime = Time.realtimeSinceStartup + current.secondsLeft;
+                StartTimer(current);
                 mode = Mode.Progress;
                 player.Stop();
                 RefreshHud();
@@ -199,11 +237,13 @@ namespace MusicTycoon.Features.Production
             if (current == null) return;
             busy = true;
             int mine = version;
+            var slots = current.slots ?? Array.Empty<ProductionApi.CurrentSlot>();
             StartCoroutine(ProductionApi.Release(current.id, released =>
             {
                 if (mine != version) return;
                 busy = false;
                 result = released;
+                releasedSlots = slots;
                 mode = Mode.Result;
                 player.Stop();
                 RefreshHud();
@@ -225,10 +265,8 @@ namespace MusicTycoon.Features.Production
             if (finished != null && finished.HasUnlock)
             {
                 var song = finished.unlockedSong;
-                RewardOverlay.Show(song.title, song.flagship, song.fullMixKey, song.rewardVideoKey, () =>
-                {
-                    if (finished.trueEnding) EndingOverlay.Show(null);
-                });
+                RewardOverlay.Show(song.id, song.title, song.flagship, song.fullMixKey, song.rewardVideoKey, finished.trueEnding,
+                    () => { if (finished.trueEnding) EndingOverlay.Show(null); });
             }
             else if (finished != null && finished.trueEnding)
             {
@@ -248,31 +286,37 @@ namespace MusicTycoon.Features.Production
             if (mode == Mode.Board && genre != null)
             {
                 player.Load(Stems(genre.stems), StemPlayer.Bpm(genre.code));
-                foreach (var pair in picks) player.SetPart(pair.Key, StemPlayer.SoundLevel(pair.Value.RankIn(pair.Key)));
+                ApplyParts();
             }
             else if (mode == Mode.Progress && current != null)
             {
                 player.Load(Stems(current.stems), StemPlayer.Bpm(genre?.code));
-                foreach (var stem in current.stems) player.SetPart(stem.sessionId, stem.soundLevel);
+                foreach (var stem in current.stems ?? Array.Empty<ProductionApi.Stem>()) player.SetPart(stem.sessionId, stem.soundLevel);
             }
             else return;
             player.Play();
             if (!player.IsPlaying)
             {
-                Notice("음원 파일이 아직 없습니다. (스템 " + player.Missing + "개 준비 중)");
+                Notice("세션 음원이 아직 준비 중이에요. (스템 " + player.Missing + "개)");
                 return;
             }
             ScreenKit.SetCaption(listenButton, "정지");
         }
 
+        private void ApplyParts()
+        {
+            player.ClearParts();
+            foreach (var pair in picks) player.SetPart(pair.Key, StemPlayer.SoundLevel(pair.Value.RankIn(pair.Key)));
+        }
+
         private static IEnumerable<(long, int, string)> Stems(ProductionApi.Stem[] stems)
         {
-            foreach (var s in stems ?? new ProductionApi.Stem[0]) yield return (s.sessionId, s.soundLevel, s.audioKey);
+            foreach (var s in stems ?? Array.Empty<ProductionApi.Stem>()) yield return (s.sessionId, s.soundLevel, s.audioKey);
         }
 
         private static void RefreshHud()
         {
-            var hud = Object.FindAnyObjectByType<HubHudSync>();
+            var hud = UnityEngine.Object.FindAnyObjectByType<HubHudSync>();
             if (hud != null) hud.RefreshSoon();
         }
 
@@ -283,7 +327,8 @@ namespace MusicTycoon.Features.Production
             ScreenKit.Clear(frame.Content);
             countdown = null;
             notice = null;
-            frame.Title.text = "곡 제작";
+            progressFill = null;
+            frame.Title.text = genre != null && mode == Mode.Board ? "녹음실 · " + genre.name : "곡 제작";
             frame.Scroll.verticalNormalizedPosition = 1;
             listenButton.gameObject.SetActive(mode == Mode.Board || mode == Mode.Progress);
             ScreenKit.SetCaption(listenButton, mode == Mode.Progress ? "지금 소리 듣기" : "미리듣기");
@@ -328,29 +373,46 @@ namespace MusicTycoon.Features.Production
                     });
             }
 
+            // The song stays a surprise until it is unlocked (SCR-010 "해금 대상 ???").
             var target = genre.target;
             string song = target.allUnlocked
-                ? $"모든 곡을 해금했어요. 대표곡 「{target.title}」을 다시 만들어요."
-                : $"이번 곡  「{target.title}」 · {target.unlockOrder}번째{(target.flagship ? " · 대표곡" : "")}\n" +
-                  $"해금 기준  4파트 + 평점 {target.requiredScore} + 매출 {Money(target.requiredRevenue)}";
+                ? "모든 곡을 해금했어요. 대표곡을 다시 만들어요."
+                : $"해금 대상 ???   ·   {target.unlockOrder}번째 곡{(target.flagship ? " · 대표곡" : "")}\n" +
+                  $"기준  4파트 · 평점 {target.requiredScore} · 매출 {Money(target.requiredRevenue)}";
             kit.Paragraph(frame.Content, song, 21, HubWidgets.Ink);
 
             foreach (var session in genre.sessions) BuildSlot(session);
+            BuildForecast();
 
+            secondButton.gameObject.SetActive(true);
+            ScreenKit.SetCaption(secondButton, "추천 배치");
+            ScreenKit.SetCaption(mainButton, "제작");
+            mainButton.interactable = picks.Count > 0;
+        }
+
+        /// <summary>The line under the slots: parts, expected score and revenue against the target, cost, time, warnings.</summary>
+        private void BuildForecast()
+        {
             int parts = picks.Count;
-            if (parts > 0)
-            {
-                var plan = board.plans[parts - 1];
-                string cost = plan.cost == 0 ? "무료" : Money(plan.cost);
-                kit.Paragraph(frame.Content, $"{parts}파트 · 제작비 {cost} · 제작 시간 {Clock((int)plan.seconds)}" +
-                    (board.tutorial ? "  (첫 제작은 무료)" : ""), 21, HubWidgets.Accent);
-            }
-            else
+            if (parts == 0)
             {
                 kit.Paragraph(frame.Content, "빈 슬롯이 있어도 제작할 수 있어요. 채운 파트만 소리가 나요.", 20, HubWidgets.Muted);
+                return;
             }
-            ScreenKit.SetCaption(mainButton, "제작 시작");
-            mainButton.interactable = parts > 0;
+            var ranks = new List<int>();
+            foreach (var pair in picks) ranks.Add(pair.Value.RankIn(pair.Key));
+            var target = genre.target;
+            int score = board.scoring != null ? board.scoring.Score(ranks) : 0;
+            long revenue = board.scoring != null ? board.scoring.Revenue(score, genre.streakPenaltyPercent) : 0;
+            var plan = board.plans[parts - 1];
+            string cost = plan.cost == 0 ? "무료" : Money(plan.cost);
+            kit.Paragraph(frame.Content,
+                $"{parts}/4파트   ·   예상 평점 {score} / {target.requiredScore}   ·   예상 매출 {Money(revenue)} / {Money(target.requiredRevenue)}\n" +
+                $"제작비 {cost}   ·   제작 시간 {Clock((int)plan.seconds)}{(board.tutorial ? "   (첫 제작은 무료)" : "")}",
+                21, HubWidgets.Accent);
+            if (parts < 4) kit.Paragraph(frame.Content, "빈 세션이 있으면 해금되지 않아요.", 20, Fail);
+            if (genre.streakPenaltyPercent > 0)
+                kit.Paragraph(frame.Content, $"같은 장르를 연달아 내서 매출이 {genre.streakPenaltyPercent}% 줄어요.", 20, HubWidgets.Muted);
         }
 
         private void BuildSlot(ProductionApi.Session session)
@@ -359,8 +421,8 @@ namespace MusicTycoon.Features.Production
             var row = kit.Row(frame.Content, 54);
             var name = kit.Label(row, $"{session.slotOrder}. {session.name}", 22, HubWidgets.Ink);
             name.gameObject.AddComponent<LayoutElement>().preferredWidth = 130;
-            string caption = picked == null ? "비어 있음 · 아티스트 고르기"
-                : $"{picked.name} · {ProductionApi.RankNames[Mathf.Clamp(picked.RankIn(session.id), 0, 3)]}";
+            string caption = picked == null ? "+ 아티스트 투입"
+                : $"{picked.name} · {RankName(picked.RankIn(session.id))}   트랙 ON";
             kit.Button(row, caption, picked == null ? HubWidgets.Control : HubWidgets.Selected, HubWidgets.Ink, () =>
             {
                 openPicker = openPicker == session.id ? -1 : session.id;
@@ -375,23 +437,33 @@ namespace MusicTycoon.Features.Production
                 }, 90);
 
             if (openPicker != session.id) return;
-            bool any = false;
-            foreach (var artist in board.artists ?? new ProductionApi.Artist[0])
+            // UX-05: sorted by this session's rank; busy artists stay listed with what they are doing.
+            var artists = new List<ProductionApi.Artist>(board.artists ?? Array.Empty<ProductionApi.Artist>());
+            artists.Sort((a, b) =>
             {
-                if (artist.status != "IDLE" || IsPickedElsewhere(artist.id, session.id)) continue;
-                any = true;
+                int free = (a.status == "IDLE" ? 0 : 1).CompareTo(b.status == "IDLE" ? 0 : 1);
+                return free != 0 ? free : b.RankIn(session.id).CompareTo(a.RankIn(session.id));
+            });
+            if (artists.Count == 0)
+                kit.Paragraph(frame.Content, "   아직 아티스트가 없어요. 기획실에서 영입해 주세요.", 19, HubWidgets.Muted);
+            foreach (var artist in artists)
+            {
                 var choice = artist;
                 int rank = artist.RankIn(session.id);
-                kit.Button(frame.Content, $"   {artist.name}  ·  {session.name} {ProductionApi.RankNames[Mathf.Clamp(rank, 0, 3)]}" +
-                    $"  ·  잠재력 {artist.potentialGrade}", HubWidgets.Panel, HubWidgets.Ink, () =>
+                string busyText = artist.status != "IDLE" ? StatusName(artist.status)
+                    : IsPickedElsewhere(artist.id, session.id) ? "다른 세션" : null;
+                string text = $"   {artist.name}  ·  {session.name} {RankName(rank)}  ·  잠재력 {artist.potentialGrade}" +
+                              (busyText == null ? "" : "  ·  " + busyText);
+                var button = kit.Button(frame.Content, text, HubWidgets.Panel, busyText == null ? HubWidgets.Ink : HubWidgets.Muted,
+                    () =>
                     {
                         picks[session.id] = choice;
                         openPicker = -1;
                         player.SetPart(session.id, StemPlayer.SoundLevel(rank));
                         Build();
                     }, 0, 48);
+                button.interactable = busyText == null;
             }
-            if (!any) kit.Paragraph(frame.Content, "   넣을 수 있는 아티스트가 없어요. (대기실에 있는 아티스트만 넣을 수 있어요)", 19, HubWidgets.Muted);
         }
 
         private bool IsPickedElsewhere(long artistId, long sessionId)
@@ -403,17 +475,27 @@ namespace MusicTycoon.Features.Production
 
         private void BuildProgress()
         {
-            frame.Title.text = "곡 제작 · 진행 중";
-            kit.Paragraph(frame.Content, $"「{current.songTitle}」 · {current.genreName}", 26, HubWidgets.Ink);
-            countdown = kit.Paragraph(frame.Content, "", 24, HubWidgets.Accent);
-            foreach (var slot in current.slots ?? new ProductionApi.CurrentSlot[0])
-                kit.Paragraph(frame.Content, $"{slot.sessionName}  ·  {slot.artistName} ({ProductionApi.RankNames[Mathf.Clamp(slot.rank, 0, 3)]})",
-                    21, HubWidgets.Ink);
-            kit.Paragraph(frame.Content, "참여한 아티스트는 녹음실에서 작업하고, 발매하면 대기실로 돌아가요.", 19, HubWidgets.Muted);
+            frame.Title.text = "녹음실 · 제작 중";
+            kit.Paragraph(frame.Content, $"{current.genreName}   ·   해금 대상 ???", 24, HubWidgets.Ink);
+            var slots = kit.Row(frame.Content, 64);
+            foreach (var slot in current.slots ?? Array.Empty<ProductionApi.CurrentSlot>())
+            {
+                var cell = kit.Label(slots, $"{slot.sessionName}\n{slot.artistName} · {RankName(slot.rank)}", 19,
+                    HubWidgets.Ink, TextAnchor.MiddleCenter);
+                cell.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
+            }
+            var track = HubWidgets.Surface(frame.Content, "Progress track", HubWidgets.Control);
+            track.gameObject.AddComponent<LayoutElement>().preferredHeight = 14;
+            progressFill = HubWidgets.Surface(track, "Progress fill", Pass);
+            progressFill.anchorMin = Vector2.zero;
+            progressFill.anchorMax = new Vector2(0, 1);
+            progressFill.offsetMin = progressFill.offsetMax = Vector2.zero;
+            countdown = kit.Paragraph(frame.Content, "", 23, HubWidgets.Accent);
+            kit.Paragraph(frame.Content, "다른 곳을 둘러봐도 제작은 계속돼요. 끝나면 알림으로 알려 드려요.", 19, HubWidgets.Muted);
             secondButton.gameObject.SetActive(true);
-            ScreenKit.SetCaption(secondButton, "새로고침");
+            ScreenKit.SetCaption(secondButton, "허브");
             mainButton.gameObject.SetActive(true);
-            ScreenKit.SetCaption(mainButton, "발매하기");
+            ScreenKit.SetCaption(mainButton, "발매");
             Update();
         }
 
@@ -421,31 +503,46 @@ namespace MusicTycoon.Features.Production
         {
             frame.Title.text = "발매 결과";
             var r = result;
-            kit.Paragraph(frame.Content, $"「{r.songTitle}」 발매!", 28, HubWidgets.Accent);
-            kit.Paragraph(frame.Content, $"평점  {r.score}   ·   {r.filledSessions}파트", 23, HubWidgets.Ink);
-            string streak = r.streakPenaltyPercent > 0 ? $"  (같은 장르 연속 발매 −{r.streakPenaltyPercent}%)" : "";
-            kit.Paragraph(frame.Content, $"매출  {Money(r.revenue)}{streak}", 23, HubWidgets.Ink);
-            kit.Paragraph(frame.Content, $"잔액  {Money(r.balance)}", 21, HubWidgets.Muted);
+            kit.Paragraph(frame.Content, $"발매 결과 · {r.genreName}\n「{r.songTitle}」", 27, HubWidgets.Accent);
+            var credits = new List<string>();
+            foreach (var slot in releasedSlots) credits.Add($"{slot.sessionName} {slot.artistName}");
+            if (credits.Count > 0) kit.Paragraph(frame.Content, string.Join(" · ", credits), 19, HubWidgets.Muted);
 
+            Compare("세션 충족", $"{r.filledSessions} / 4", "기준 4 / 4", r.filledSessions >= 4);
+            Compare("전문가 평점", r.score.ToString(), $"기준 {r.requiredScore}", r.score >= r.requiredScore);
+            string streak = r.streakPenaltyPercent > 0 ? $" (연속 −{r.streakPenaltyPercent}%)" : "";
+            Compare("매출", Money(r.revenue) + streak, $"기준 {Money(r.requiredRevenue)}", r.revenue >= r.requiredRevenue);
+            kit.Paragraph(frame.Content, $"수익 +{Money(r.revenue)}   ·   기획사 경험치 +{r.agencyExp}   ·   잔액 {Money(r.balance)}",
+                21, HubWidgets.Ink);
+
+            mainButton.gameObject.SetActive(true);
             if (r.HasUnlock)
-                kit.Paragraph(frame.Content, $"새 곡 해금! 「{r.unlockedSong.title}」", 25, HubWidgets.Accent);
-            else if (r.unlockPassed)
-                kit.Paragraph(frame.Content, "해금 기준을 넘었어요. (이미 해금한 곡)", 21, HubWidgets.Ink);
+            {
+                kit.Paragraph(frame.Content, "해금 조건 달성!", 28, HubWidgets.Accent);
+                ScreenKit.SetCaption(mainButton, "보상 보기");
+            }
+            else if (r.alreadyUnlocked)
+            {
+                kit.Paragraph(frame.Content, "해금 완료 · 이미 해금한 곡이에요.", 22, Pass);
+                ScreenKit.SetCaption(mainButton, "확인");
+            }
             else
             {
-                var target = genre?.target;
-                var reasons = new List<string>();
-                if (r.filledSessions < 4) reasons.Add($"파트 {r.filledSessions}/4");
-                if (target != null && r.score < target.requiredScore) reasons.Add($"평점 {r.score}/{target.requiredScore}");
-                if (target != null && r.revenue < target.requiredRevenue)
-                    reasons.Add($"매출 {Money(r.revenue)}/{Money(target.requiredRevenue)}");
-                kit.Paragraph(frame.Content, "해금 미달  " + string.Join(" · ", reasons) +
-                    "\n연습실에서 랭크를 올리거나 멤버를 채워 보세요.", 21, HubWidgets.Muted);
+                kit.Paragraph(frame.Content, "해금 미달. 연습실에서 랭크를 올리거나 멤버를 채워 보세요.", 21, Fail);
                 secondButton.gameObject.SetActive(true);
                 ScreenKit.SetCaption(secondButton, "연습실로");
+                ScreenKit.SetCaption(mainButton, "확인");
             }
-            mainButton.gameObject.SetActive(true);
-            ScreenKit.SetCaption(mainButton, "확인");
+        }
+
+        private void Compare(string label, string value, string goal, bool passed)
+        {
+            var row = kit.Row(frame.Content, 46);
+            kit.Label(row, label, 20, HubWidgets.Muted).gameObject.AddComponent<LayoutElement>().preferredWidth = 140;
+            kit.Label(row, value, 23, HubWidgets.Ink).gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
+            kit.Label(row, goal, 19, HubWidgets.Muted, TextAnchor.MiddleRight).gameObject.AddComponent<LayoutElement>().preferredWidth = 180;
+            kit.Label(row, passed ? "통과" : "미달", 20, passed ? Pass : Fail, TextAnchor.MiddleCenter)
+                .gameObject.AddComponent<LayoutElement>().preferredWidth = 70;
         }
 
         private void ShowFailure(string message)
@@ -465,6 +562,19 @@ namespace MusicTycoon.Features.Production
         {
             if (notice != null) notice.text = message;
         }
+
+        private static string RankName(int rank) => ProductionApi.RankNames[Mathf.Clamp(rank, 0, 3)];
+
+        private static string StatusName(string status) => status switch
+        {
+            "PRODUCING" => "제작 중",
+            "TRAINING" => "훈련 중",
+            "ON_GIG" => "일감 중",
+            _ => "쉴 수 없음"
+        };
+
+        private static DateTimeOffset ParseTime(string iso) =>
+            DateTimeOffset.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var t) ? t : DateTimeOffset.UtcNow;
 
         private static string Money(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
 

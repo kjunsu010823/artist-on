@@ -17,7 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/settings")
 class SettingsController {
-    record Settings(int sfxVolume, int bgmVolume, String provider, boolean googleLinked) {}
+    /** currentBgmTitle is empty when no BGM is chosen (SCR-019 shows it with a link to the showcase). */
+    record Settings(int sfxVolume, int bgmVolume, String provider, boolean googleLinked, String currentBgmTitle) {}
 
     record Volumes(@Min(0) @Max(100) int sfxVolume, @Min(0) @Max(100) int bgmVolume) {}
 
@@ -44,11 +45,13 @@ class SettingsController {
 
     private Settings read(long agencyId) {
         return jdbc.sql("""
-                        SELECT a.sfx_volume, a.bgm_volume, u.provider FROM agency a JOIN user_account u ON u.id = a.user_id
+                        SELECT a.sfx_volume, a.bgm_volume, u.provider, s.title
+                        FROM agency a JOIN user_account u ON u.id = a.user_id LEFT JOIN song s ON s.id = a.current_bgm_song_id
                         WHERE a.id = ?
                         """)
                 .param(agencyId)
-                .query((rs, n) -> new Settings(rs.getInt(1), rs.getInt(2), rs.getString(3), "GOOGLE".equals(rs.getString(3))))
+                .query((rs, n) -> new Settings(rs.getInt(1), rs.getInt(2), rs.getString(3), "GOOGLE".equals(rs.getString(3)),
+                        rs.getString(4) == null ? "" : rs.getString(4)))
                 .single();
     }
 }

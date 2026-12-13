@@ -35,14 +35,18 @@ namespace MusicTycoon.Core.Net
         public static IEnumerator Post<T>(string path, object body, Action<T> ok, Action<ApiError> fail)
             where T : class, new() => Send("POST", path, body, ok, fail);
 
+        /// <summary>Login calls: never send the (maybe expired) bearer, or the server refuses before logging in.</summary>
+        public static IEnumerator PostAnonymous<T>(string path, object body, Action<T> ok, Action<ApiError> fail)
+            where T : class, new() => Send("POST", path, body, ok, fail, withToken: false);
+
         public static IEnumerator Put<T>(string path, object body, Action<T> ok, Action<ApiError> fail)
             where T : class, new() => Send("PUT", path, body, ok, fail);
 
-        private static IEnumerator Send<T>(string method, string path, object body, Action<T> ok, Action<ApiError> fail)
-            where T : class, new()
+        private static IEnumerator Send<T>(string method, string path, object body, Action<T> ok, Action<ApiError> fail,
+            bool withToken = true) where T : class, new()
         {
             int version = GameSession.Version;
-            string token = GameSession.AccessToken;
+            string token = withToken ? GameSession.AccessToken : null;
             using var request = new UnityWebRequest(new Uri(GameSession.Server, path.TrimStart('/')), method)
             {
                 downloadHandler = new DownloadHandlerBuffer(),

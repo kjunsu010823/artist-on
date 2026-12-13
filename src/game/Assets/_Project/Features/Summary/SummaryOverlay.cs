@@ -9,14 +9,32 @@ using UnityEngine.UI;
 namespace MusicTycoon.Features.Summary
 {
     /// <summary>
-    /// The away summary (FR-019, SCR-027): what finished since the last visit, each with a shortcut, closed with
-    /// [모두 확인]. The server counts from the previous login time, so the same news is not shown twice.
-    /// Nothing new means nothing is shown.
+    /// The away summary (FR-019, SCR-027): what finished since the last visit, one line each with its shortcut, what
+    /// is still running, and [모두 확인] to close. The server counts from the previous login time, so the same news is
+    /// not shown twice. Nothing new means nothing is shown.
     /// </summary>
     public sealed class SummaryOverlay : MonoBehaviour
     {
-        [Serializable] public sealed class Item { public string kind; public string label; public long count; public string linkTarget; }
-        [Serializable] public sealed class Data { public bool show; public string since; public Item[] items; }
+        [Serializable]
+        public sealed class Item
+        {
+            public string kind;
+            public string label;
+            public string detail;
+            public long count;
+            public string linkTarget;
+            public string action;
+        }
+
+        [Serializable]
+        public sealed class Data
+        {
+            public bool show;
+            public string since;
+            public long awayMinutes;
+            public Item[] items;
+            public string inProgress;
+        }
 
         public static IEnumerator ShowIfAny(string since)
         {
@@ -37,7 +55,7 @@ namespace MusicTycoon.Features.Summary
             var page = HubWidgets.Node(dim, "Summary page");
             page.gameObject.AddComponent<SafePage>();
             var column = page.gameObject.AddComponent<VerticalLayoutGroup>();
-            column.padding = new RectOffset(40, 40, 60, 40);
+            column.padding = new RectOffset(40, 40, 40, 40);
             column.childAlignment = TextAnchor.MiddleCenter;
             column.childControlWidth = column.childControlHeight = true;
             column.childForceExpandWidth = true;
@@ -46,27 +64,35 @@ namespace MusicTycoon.Features.Summary
             var card = HubWidgets.Surface(page, "Card", HubWidgets.Panel);
             var list = card.gameObject.AddComponent<VerticalLayoutGroup>();
             list.padding = new RectOffset(20, 20, 18, 18);
-            list.spacing = 10;
+            list.spacing = 8;
             list.childControlWidth = list.childControlHeight = true;
             list.childForceExpandWidth = true;
             list.childForceExpandHeight = false;
 
-            kit.Label(card, "자리를 비운 사이", 28, HubWidgets.Accent).gameObject.AddComponent<LayoutElement>().preferredHeight = 44;
+            kit.Label(card, "자리 비운 사이", 28, HubWidgets.Accent).gameObject.AddComponent<LayoutElement>().preferredHeight = 42;
+            if (data.awayMinutes > 0)
+                kit.Label(card, Away(data.awayMinutes) + " 동안 이런 일이 있었어요", 19, HubWidgets.Muted)
+                    .gameObject.AddComponent<LayoutElement>().preferredHeight = 28;
             foreach (var item in data.items ?? Array.Empty<Item>())
             {
-                var row = kit.Row(card, 52);
-                kit.Label(row, $"{item.label}  {item.count}건", 22, HubWidgets.Ink)
+                var row = kit.Row(card, 58);
+                kit.Label(row, item.label + "\n" + item.detail, 20, HubWidgets.Ink)
                     .gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
                 var target = item.linkTarget;
-                kit.Button(row, "바로가기", HubWidgets.Control, HubWidgets.Ink, () =>
+                kit.Button(row, string.IsNullOrEmpty(item.action) ? "보기" : item.action, HubWidgets.Control, HubWidgets.Ink, () =>
                 {
                     Close();
                     UIRouter.Open(target);
-                }, 140);
+                }, 130);
             }
+            if (!string.IsNullOrEmpty(data.inProgress))
+                kit.Label(card, data.inProgress, 18, HubWidgets.Muted).gameObject.AddComponent<LayoutElement>().preferredHeight = 28;
             var footer = kit.Row(card, 56);
             kit.Button(footer, "모두 확인", HubWidgets.Accent, HubWidgets.CanvasColor, Close);
         }
+
+        private static string Away(long minutes) =>
+            minutes >= 60 ? $"{minutes / 60}시간 {minutes % 60}분" : $"{minutes}분";
 
         private void Close() => Destroy(gameObject);
     }

@@ -31,7 +31,9 @@ namespace MusicTycoon.Features.Settings
             kit.Button(frame.Footer, "로그아웃", HubWidgets.Control, HubWidgets.Ink, Logout);
         }
 
-        private void OnEnable()
+        private void OnEnable() => Load();
+
+        private void Load()
         {
             int mine = ++version;
             ScreenKit.Clear(frame.Content);
@@ -46,6 +48,7 @@ namespace MusicTycoon.Features.Settings
                 if (mine != version) return;
                 ScreenKit.Clear(frame.Content);
                 kit.Paragraph(frame.Content, error.message, 22, HubWidgets.Ink);
+                kit.Button(kit.Row(frame.Content, 52), "다시 시도", HubWidgets.Selected, HubWidgets.Accent, Load, 200);
             }));
         }
 
@@ -59,8 +62,14 @@ namespace MusicTycoon.Features.Settings
         private void Build()
         {
             ScreenKit.Clear(frame.Content);
+            kit.Paragraph(frame.Content, "사운드", 24, HubWidgets.Accent);
             sfxText = VolumeRow("효과음", () => Change(-Step, 0), () => Change(Step, 0));
-            bgmText = VolumeRow("배경 음악", () => Change(0, -Step), () => Change(0, Step));
+            kit.Paragraph(frame.Content, "BGM", 24, HubWidgets.Accent);
+            bgmText = VolumeRow("BGM 볼륨", () => Change(0, -Step), () => Change(0, Step));
+            var song = kit.Row(frame.Content, 52);
+            kit.Label(song, "현재 곡   " + (string.IsNullOrEmpty(values.currentBgmTitle) ? "기본" : "「" + values.currentBgmTitle + "」"),
+                21, HubWidgets.Ink).gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
+            kit.Button(song, "음반 진열장에서 변경", HubWidgets.Control, HubWidgets.Ink, () => UIRouter.Open("Showcase"), 240);
             Show();
 
             kit.Paragraph(frame.Content, "계정", 24, HubWidgets.Accent);
@@ -69,9 +78,10 @@ namespace MusicTycoon.Features.Settings
                     20, HubWidgets.Ink);
             else
             {
-                kit.Paragraph(frame.Content, "게스트로 플레이 중이에요. 기기를 바꾸기 전에 Google과 연결해 두세요.", 20, HubWidgets.Ink);
+                kit.Paragraph(frame.Content, "로그인 상태   게스트 · 기기를 바꾸면 데이터가 사라질 수 있어요. 기기를 바꾸기 전에 Google과 연동해 두세요.",
+                    20, HubWidgets.Ink);
                 var row = kit.Row(frame.Content, 52);
-                kit.Button(row, GoogleSignIn.Available ? "Google 연결" : "Google 연결 (준비 중)", HubWidgets.Selected,
+                kit.Button(row, GoogleSignIn.Available ? "Google 계정과 연동" : "Google 계정과 연동 (준비 중)", HubWidgets.Selected,
                     HubWidgets.Accent, LinkGoogle);
             }
             notice = kit.Paragraph(frame.Content, "", 20, HubWidgets.Accent);

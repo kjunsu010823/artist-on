@@ -17,7 +17,11 @@ namespace MusicTycoon.Features.Unlock
             public int unlockOrder;
             public bool flagship;
             public bool unlocked;
+            /// <summary>The genre's next song to unlock: its requirements are shown as the hint.</summary>
+            public bool next;
             public string unlockedAt;
+            public int requiredScore;
+            public long requiredRevenue;
             public string fullMixKey;
             public string rewardVideoKey;
         }

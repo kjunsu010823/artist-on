@@ -22,13 +22,13 @@ namespace MusicTycoon.Core.Net
         [Serializable] public sealed class Linked { public bool linked; }
 
         public static IEnumerator CreateGuest(Action<SessionResponse> ok, Action<ApiError> fail) =>
-            ApiClient.Post<SessionResponse>("api/v1/auth/guest", null, ok, fail);
+            ApiClient.PostAnonymous<SessionResponse>("api/v1/auth/guest", null, ok, fail);
 
         public static IEnumerator LoginGuest(string guestKey, Action<SessionResponse> ok, Action<ApiError> fail) =>
-            ApiClient.Post<SessionResponse>("api/v1/auth/guest/session", new GuestLogin { guestKey = guestKey }, ok, fail);
+            ApiClient.PostAnonymous<SessionResponse>("api/v1/auth/guest/session", new GuestLogin { guestKey = guestKey }, ok, fail);
 
         public static IEnumerator LoginGoogle(string idToken, Action<SessionResponse> ok, Action<ApiError> fail) =>
-            ApiClient.Post<SessionResponse>("api/v1/auth/google", new GoogleLogin { idToken = idToken }, ok, fail);
+            ApiClient.PostAnonymous<SessionResponse>("api/v1/auth/google", new GoogleLogin { idToken = idToken }, ok, fail);
 
         public static IEnumerator LinkGoogle(string idToken, Action<Linked> ok, Action<ApiError> fail) =>
             ApiClient.Post<Linked>("api/v1/auth/google/link", new GoogleLogin { idToken = idToken }, ok, fail);

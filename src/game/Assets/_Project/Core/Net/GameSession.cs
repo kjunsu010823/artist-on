@@ -28,6 +28,10 @@ namespace MusicTycoon.Core.Net
         /// <summary>Last visit before this login (ISO-8601), empty on the first one. Feeds the away summary.</summary>
         public static string PreviousLoginAt { get; private set; }
         public static bool IsLoggedIn => !string.IsNullOrEmpty(AccessToken);
+        /// <summary>When the access token stops working (server time).</summary>
+        public static DateTimeOffset ExpiresAt { get; private set; }
+        /// <summary>Logged in with the stored guest key, so the token can be renewed without asking the player.</summary>
+        public static bool ViaGuestKey { get; private set; }
         /// <summary>Changes on every login and logout so late responses of an old session are dropped.</summary>
         public static int Version { get; private set; }
 
@@ -45,9 +49,11 @@ namespace MusicTycoon.Core.Net
             Server = new Uri(PlayerPrefs.GetString(ServerPref, DefaultServer));
         }
 
-        internal static void Begin(AuthApi.SessionResponse session)
+        internal static void Begin(AuthApi.SessionResponse session, bool viaGuestKey)
         {
             Version++;
+            ViaGuestKey = viaGuestKey;
+            ExpiresAt = ParseTime(session.expiresAt);
             AccessToken = session.accessToken;
             UserId = session.userId;
             HasAgency = session.hasAgency;
@@ -63,9 +69,24 @@ namespace MusicTycoon.Core.Net
             SignedIn?.Invoke();
         }
 
+        /// <summary>A fresh token for the same player (guest key renewal): no SignedIn, so no second summary.</summary>
+        internal static void Renew(AuthApi.SessionResponse session)
+        {
+            Version++;
+            AccessToken = session.accessToken;
+            ExpiresAt = ParseTime(session.expiresAt);
+            try { HubReadClient.BindSession(Server.AbsoluteUri, AccessToken); }
+            catch (ArgumentException e) { Debug.LogWarning("Hub session not bound: " + e.Message); }
+        }
+
+        private static DateTimeOffset ParseTime(string iso) =>
+            DateTimeOffset.TryParse(iso, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeUniversal, out var t) ? t : DateTimeOffset.UtcNow.AddMinutes(55);
+
         /// <summary>Linking to Google retires the guest key; the next login goes through Google.</summary>
         internal static void ForgetGuestKey()
         {
+            ViaGuestKey = false;
             PlayerPrefs.DeleteKey(GuestKeyPref);
             PlayerPrefs.Save();
         }
@@ -78,6 +99,7 @@ namespace MusicTycoon.Core.Net
             AccessToken = null;
             UserId = 0;
             HasAgency = false;
+            ViaGuestKey = false;
             PreviousLoginAt = "";
             HubReadClient.ClearSession();
             SignedOut?.Invoke();
@@ -92,6 +114,7 @@ namespace MusicTycoon.Core.Net
             HasAgency = false;
             PreviousLoginAt = "";
             Version = 0;
+            ViaGuestKey = false;
             SignedIn = null;
             SignedOut = null;
         }

@@ -27,6 +27,10 @@ class ProductionFlowTest extends IntegrationTest {
         assertThat(board.get("genres").size()).isEqualTo(2);
         assertThat(board.get("genres").get(0).get("stems").size()).isEqualTo(8);
         assertThat(board.get("artists").get(0).get("skills").size()).isEqualTo(6);
+        assertThat(board.get("scoring").get("base").asInt()).isEqualTo(15);
+        assertThat(board.get("scoring").get("rankBonus").get(3).asInt()).isEqualTo(10);
+        assertThat(board.get("scoring").get("agencyMultiplier").asDouble()).isEqualTo(1.0);
+        assertThat(board.get("genres").get(0).get("streakPenaltyPercent").asInt()).isZero();
 
         Reply started = post("/api/v1/productions", p.token(), start("BALLAD", Map.of("VOCAL", vocal)));
         assertThat(started.status()).isEqualTo(201);
@@ -46,6 +50,11 @@ class ProductionFlowTest extends IntegrationTest {
         assertThat(released.body().get("balance").asLong()).isEqualTo(780);
         assertThat(released.body().get("unlockPassed").asBoolean()).isFalse();
         assertThat(released.body().get("songTitle").asString()).isEqualTo("발라드 짧은 곡 1 (가제)");
+        assertThat(released.body().get("genreName").asString()).isEqualTo("발라드");
+        assertThat(released.body().get("requiredScore").asInt()).isEqualTo(66);
+        assertThat(released.body().get("requiredRevenue").asLong()).isEqualTo(650);
+        assertThat(released.body().get("agencyExp").asInt()).isEqualTo(18);
+        assertThat(released.body().get("alreadyUnlocked").asBoolean()).isFalse();
         assertThat(artistStatus(vocal)).isEqualTo("IDLE");
         assertThat(exp(vocal, "VOCAL")).isEqualTo(140);
         assertThat(jdbc.sql("SELECT exp FROM agency WHERE id = ?").param(p.agencyId()).query(Integer.class).single()).isEqualTo(18);
@@ -68,6 +77,8 @@ class ProductionFlowTest extends IntegrationTest {
         assertThat(one.get("streakPenaltyPercent").asInt()).isZero();
 
         long second = startAndFinish(p, "BALLAD", Map.of("VOCAL", vocal, "PIANO", piano), Duration.ofMinutes(4));
+        assertThat(get("/api/v1/productions/board", p.token()).body().get("genres").get(0)
+                .get("streakPenaltyPercent").asInt()).isEqualTo(10);
         JsonNode two = release(p, second);
         assertThat(two.get("streakPenaltyPercent").asInt()).isEqualTo(10);
         assertThat(two.get("revenue").asLong()).isEqualTo(297);
@@ -88,6 +99,11 @@ class ProductionFlowTest extends IntegrationTest {
 
         assertThat(put("/api/v1/songs/bgm", p.token(), "{\"songId\":" + songId("그대 눈에 눈이 와요") + "}").code())
                 .isEqualTo("SONG_LOCKED");
+        JsonNode before = get("/api/v1/songs", p.token()).body().get("songs");
+        assertThat(before.get(0).get("next").asBoolean()).isTrue();          // ballad 1: next to unlock, hint shown
+        assertThat(before.get(0).get("requiredScore").asInt()).isEqualTo(66);
+        assertThat(before.get(1).get("next").asBoolean()).isFalse();
+        assertThat(before.get(3).get("next").asBoolean()).isTrue();          // R&B 1
 
         List<String> unlocked = new ArrayList<>();
         boolean ending = false;
@@ -122,9 +138,15 @@ class ProductionFlowTest extends IntegrationTest {
         // all unlocked: the board offers the flagship again and a release gives no second reward
         JsonNode board = get("/api/v1/productions/board", p.token()).body();
         assertThat(board.get("genres").get(0).get("target").get("allUnlocked").asBoolean()).isTrue();
-        long again = startAndFinish(p, "BALLAD", Map.of("VOCAL", band.get(0)), Duration.ofMinutes(30));
+        long again = startAndFinish(p, "BALLAD",
+                Map.of("VOCAL", band.get(0), "PIANO", band.get(1), "STRINGS", band.get(2), "DRUM", band.get(3)),
+                Duration.ofMinutes(30));
         p = relogin(p);
-        assertThat(release(p, again).has("unlockedSong")).isFalse();
+        JsonNode replay = release(p, again);
+        assertThat(replay.has("unlockedSong")).isFalse();
+        assertThat(replay.get("alreadyUnlocked").asBoolean()).isTrue();
+        p = relogin(p);
+        assertThat(get("/api/v1/settings", p.token()).body().get("currentBgmTitle").asString()).isEqualTo("그대 눈에 눈이 와요");
     }
 
     @Test
@@ -181,6 +203,9 @@ class ProductionFlowTest extends IntegrationTest {
         List<String> kinds = new ArrayList<>();
         summary.get("items").forEach(item -> kinds.add(item.get("kind").asString() + ":" + item.get("count").asLong()));
         assertThat(kinds).containsExactly("PRODUCTION:1", "MAIL:1");
+        assertThat(summary.get("items").get(0).get("detail").asString()).isEqualTo("R&B 곡 제작이 끝났어요");
+        assertThat(summary.get("items").get(0).get("action").asString()).isEqualTo("발매하기");
+        assertThat(summary.get("awayMinutes").asLong()).isEqualTo(4);
     }
 
     private void finishTutorial(Player p) {

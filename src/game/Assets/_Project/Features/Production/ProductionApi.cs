@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using MusicTycoon.Core.Net;
 
 namespace MusicTycoon.Features.Production
@@ -32,6 +33,28 @@ namespace MusicTycoon.Features.Production
             public Session[] sessions;
             public Target target;
             public Stem[] stems;
+            public int streakPenaltyPercent;
+        }
+
+        /// <summary>Same formula as the server, so the board can show the expected score and revenue (SCR-010).</summary>
+        [Serializable]
+        public sealed class Scoring
+        {
+            public int @base;
+            public int[] rankBonus;
+            public long revenuePerPoint;
+            public double agencyMultiplier;
+
+            public int Score(IEnumerable<int> ranks)
+            {
+                int total = 0;
+                foreach (int rank in ranks)
+                    total += @base + (rankBonus != null && rank >= 0 && rank < rankBonus.Length ? rankBonus[rank] : 0);
+                return total;
+            }
+
+            public long Revenue(int score, int streakPenaltyPercent) =>
+                (long)Math.Floor(score * revenuePerPoint * agencyMultiplier * (100 - streakPenaltyPercent) / 100.0);
         }
 
         [Serializable] public sealed class Skill { public long sessionId; public int rank; }
@@ -90,6 +113,7 @@ namespace MusicTycoon.Features.Production
             public Genre[] genres;
             public Artist[] artists;
             public Plan[] plans;
+            public Scoring scoring;
         }
 
         [Serializable] public sealed class Started { public long productionId; public Current current; }
@@ -110,13 +134,19 @@ namespace MusicTycoon.Features.Production
         {
             public long releaseId;
             public long productionId;
+            public string genreName;
             public string songTitle;
             public int filledSessions;
             public int score;
             public long revenue;
             public int streakPenaltyPercent;
             public long balance;
+            public int requiredScore;
+            public long requiredRevenue;
+            public int agencyExp;
             public bool unlockPassed;
+            /// <summary>Passed, but this song was unlocked before: badge only, no reward (SCR-012).</summary>
+            public bool alreadyUnlocked;
             public UnlockedSong unlockedSong;
             public bool trueEnding;
             public string coverKey;

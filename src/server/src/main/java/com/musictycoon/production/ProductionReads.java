@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import com.musictycoon.agency.AgencyGrowth;
 import com.musictycoon.agency.FacilityQuery;
 import com.musictycoon.artist.ArtistGrowth;
 import com.musictycoon.common.time.GameClock;
@@ -22,9 +23,14 @@ import org.springframework.stereotype.Component;
 @Component
 class ProductionReads {
     record Board(boolean tutorial, boolean hasCurrent, Current current, List<Genre> genres, List<Artist> artists,
-                 List<Plan> plans) {}
+                 List<Plan> plans, Scoring scoring) {}
 
-    record Genre(long id, String code, String name, List<Session> sessions, Target target, List<Stem> stems) {}
+    /** Lets the slot board show the expected score and revenue (SCR-010) with the same formula as the server. */
+    record Scoring(int base, List<Integer> rankBonus, long revenuePerPoint, BigDecimal agencyMultiplier) {}
+
+    /** streakPenaltyPercent: the cut a release of this genre would get right now (D-13). */
+    record Genre(long id, String code, String name, List<Session> sessions, Target target, List<Stem> stems,
+                 int streakPenaltyPercent) {}
 
     record Session(long id, String code, String name, int slotOrder) {}
 
@@ -49,14 +55,16 @@ class ProductionReads {
     private final ProductionRules rules;
     private final ArtistGrowth artistGrowth;
     private final FacilityQuery facilities;
+    private final AgencyGrowth agencyGrowth;
 
     ProductionReads(JdbcClient jdbc, GameClock clock, ProductionRules rules, ArtistGrowth artistGrowth,
-                    FacilityQuery facilities) {
+                    FacilityQuery facilities, AgencyGrowth agencyGrowth) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.rules = rules;
         this.artistGrowth = artistGrowth;
         this.facilities = facilities;
+        this.agencyGrowth = agencyGrowth;
     }
 
     Board board(long agencyId) {
@@ -68,7 +76,10 @@ class ProductionReads {
             Duration duration = tutorial ? rules.tutorialDuration() : rules.duration(parts, studio);
             plans.add(new Plan(parts, tutorial ? 0 : rules.cost(parts), duration.toSeconds()));
         }
-        return new Board(tutorial, current.isPresent(), current.orElse(null), genres(agencyId), artists(agencyId), plans);
+        Scoring scoring = new Scoring(rules.scoreBase(), rules.rankBonus(), rules.revenuePerPoint(),
+                agencyGrowth.revenueMultiplier(agencyId));
+        return new Board(tutorial, current.isPresent(), current.orElse(null), genres(agencyId), artists(agencyId), plans,
+                scoring);
     }
 
     Optional<Current> current(long agencyId) {
@@ -149,7 +160,11 @@ class ProductionReads {
                     .param(target.songId())
                     .query((rs, n) -> new Stem(rs.getLong(1), rs.getInt(2), rs.getString(3)))
                     .list();
-            if (target != null) genres.add(new Genre(g.id(), g.code(), g.name(), sessions, target, stems));
+            long recent = jdbc.sql("SELECT COUNT(*) FROM `release` WHERE agency_id = ? AND genre_id = ? AND released_at > ?")
+                    .params(agencyId, g.id(), Timestamp.from(clock.now().minus(rules.streakWindow())))
+                    .query(Long.class).single();
+            int streak = rules.streakPenalty(recent).movePointRight(2).intValue();
+            if (target != null) genres.add(new Genre(g.id(), g.code(), g.name(), sessions, target, stems, streak));
         }
         return genres;
     }

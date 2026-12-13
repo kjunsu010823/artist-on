@@ -7,9 +7,9 @@ using UnityEngine.UI;
 namespace MusicTycoon.Features.Account
 {
     /// <summary>
-    /// Start screen (FR-001, SCR-001): continue as the stored guest, start a new guest, or log in with Google.
-    /// It opens by itself over the first scene until a Login scene exists, and again after logout or a 401.
-    /// After login it loads the volumes, the agency BGM and the away summary.
+    /// Start screen (FR-001, SCR-001): Google or guest. A stored guest continues by itself; a new account then names
+    /// its agency (SCR-001 name modal). It opens over the first scene until a Login scene exists, and again after
+    /// logout or when a session cannot be renewed. After login it loads the volumes, the agency BGM and the away summary.
     /// </summary>
     public sealed class LoginOverlay : MonoBehaviour
     {
@@ -28,11 +28,7 @@ namespace MusicTycoon.Features.Account
             if (!GameSession.IsLoggedIn) Open();
         }
 
-        private static void OnUnauthorized()
-        {
-            GameSession.SignOut();
-            Open();
-        }
+        private static void OnUnauthorized() => SessionKeeper.RenewOrLogin();
 
         public static void Open()
         {
@@ -73,38 +69,41 @@ namespace MusicTycoon.Features.Account
             list.childForceExpandHeight = false;
             status = kit.Label(page, "", 20, HubWidgets.Ink, TextAnchor.MiddleCenter);
             status.gameObject.AddComponent<LayoutElement>().preferredHeight = 60;
+            kit.Label(page, "게스트 데이터는 기기를 바꾸면 사라질 수 있어요.\n설정에서 언제든 Google 계정과 연동할 수 있어요.", 17,
+                HubWidgets.Muted, TextAnchor.MiddleCenter).gameObject.AddComponent<LayoutElement>().preferredHeight = 48;
             ShowChoices();
+            if (!string.IsNullOrEmpty(GameSession.StoredGuestKey)) ContinueGuest(); // returning guest: no tap needed
         }
 
         private void ShowChoices()
         {
             ScreenKit.Clear(buttons);
+            kit.Button(buttons, GoogleSignIn.Available ? "Google 계정으로 시작" : "Google 계정으로 시작 (준비 중)",
+                HubWidgets.Ink, HubWidgets.CanvasColor, Google, 0, 60);
             if (!string.IsNullOrEmpty(GameSession.StoredGuestKey))
-                kit.Button(buttons, "이어하기", HubWidgets.Accent, HubWidgets.CanvasColor, ContinueGuest, 0, 60);
+                kit.Button(buttons, "게스트로 이어하기", HubWidgets.Control, HubWidgets.Ink, ContinueGuest, 0, 58);
             else
-                kit.Button(buttons, "게스트로 시작", HubWidgets.Accent, HubWidgets.CanvasColor, NewGuest, 0, 60);
-            kit.Button(buttons, GoogleSignIn.Available ? "Google로 로그인" : "Google로 로그인 (준비 중)",
-                HubWidgets.Control, HubWidgets.Ink, Google, 0, 56);
+                kit.Button(buttons, "게스트로 시작", HubWidgets.Control, HubWidgets.Ink, NewGuest, 0, 58);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             // Keeps the Hub preview server flow (tools/hub-preview) usable without the API server.
             kit.Button(buttons, "로그인 없이 보기 (개발)", HubWidgets.Panel, HubWidgets.Muted, Close, 0, 48);
 #endif
         }
 
-        private void NewGuest() => Run(AuthApi.CreateGuest(Done, Failed), "기획사를 준비하고 있어요.");
+        private void NewGuest() => Run(AuthApi.CreateGuest(s => Done(s, true), Failed), "기획사를 준비하고 있어요.");
 
         private void ContinueGuest() =>
-            Run(AuthApi.LoginGuest(GameSession.StoredGuestKey, Done, error =>
+            Run(AuthApi.LoginGuest(GameSession.StoredGuestKey, s => Done(s, true), error =>
             {
                 if (error.code == "GUEST_KEY_INVALID") GameSession.ForgetGuestKey();
                 Failed(error);
                 ShowChoices();
-            }), "접속하고 있어요.");
+            }), "이어서 접속하고 있어요.");
 
         private void Google()
         {
             if (busy) return;
-            GoogleSignIn.RequestIdToken(token => Run(AuthApi.LoginGoogle(token, Done, Failed), "Google 계정을 확인하고 있어요."),
+            GoogleSignIn.RequestIdToken(token => Run(AuthApi.LoginGoogle(token, s => Done(s, false), Failed), "Google 계정을 확인하고 있어요."),
                 message => status.text = message);
         }
 
@@ -122,10 +121,10 @@ namespace MusicTycoon.Features.Account
             status.text = error.message;
         }
 
-        private void Done(AuthApi.SessionResponse session)
+        private void Done(AuthApi.SessionResponse session, bool viaGuestKey)
         {
             busy = false;
-            GameSession.Begin(session);
+            GameSession.Begin(session, viaGuestKey);
             // The start-up calls outlive this overlay on their own runner.
             SessionStartup.Run(session.previousLoginAt);
             if (session.hasAgency)

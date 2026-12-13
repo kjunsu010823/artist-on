@@ -14,6 +14,8 @@ namespace MusicTycoon.Features.Settings
             public int bgmVolume;
             public string provider;
             public bool googleLinked;
+            /// <summary>Empty when no BGM is chosen.</summary>
+            public string currentBgmTitle;
         }
 
         [Serializable] private sealed class Volumes { public int sfxVolume; public int bgmVolume; }

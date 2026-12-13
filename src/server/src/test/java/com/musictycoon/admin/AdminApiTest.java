@@ -23,6 +23,21 @@ class AdminApiTest extends IntegrationTest {
     }
 
     @Test
+    void fiveWrongPasswordsLockTheLoginForFiveMinutes() {
+        createOperator("VIEWER");
+        String login = "lock.target";
+        jdbc.sql("INSERT INTO admin_user (login_id, password_hash, role) VALUES (?, ?, 'VIEWER')")
+                .params(login, passwords.encode("right-password-1")).update();
+        for (int i = 0; i < 5; i++)
+            assertThat(post("/admin/api/auth/login", null, "{\"loginId\":\"" + login + "\",\"password\":\"wrong\"}").code())
+                    .isEqualTo("ADMIN_LOGIN_FAILED");
+        String right = "{\"loginId\":\"" + login + "\",\"password\":\"right-password-1\"}";
+        assertThat(post("/admin/api/auth/login", null, right).code()).isEqualTo("ADMIN_LOGIN_LOCKED");
+        clock.advance(java.time.Duration.ofMinutes(6));
+        assertThat(post("/admin/api/auth/login", null, right).status()).isEqualTo(200);
+    }
+
+    @Test
     void operatorGrantsByMailRevokesAtOnceAndEverythingIsAudited() {
         Player p = newPlayer(1000);
         String viewer = createOperator("VIEWER");

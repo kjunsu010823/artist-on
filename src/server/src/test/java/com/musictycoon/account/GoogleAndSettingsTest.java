@@ -44,6 +44,7 @@ class GoogleAndSettingsTest extends IntegrationTest {
         JsonNode defaults = get("/api/v1/settings", p.token()).body();
         assertThat(defaults.get("bgmVolume").asInt()).isEqualTo(80);
         assertThat(defaults.get("provider").asString()).isEqualTo("GUEST");
+        assertThat(defaults.get("currentBgmTitle").asString()).isEmpty();
 
         JsonNode saved = put("/api/v1/settings", p.token(), "{\"sfxVolume\":30,\"bgmVolume\":55}").body();
         assertThat(saved.get("sfxVolume").asInt()).isEqualTo(30);

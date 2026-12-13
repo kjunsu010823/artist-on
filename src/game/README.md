@@ -91,6 +91,20 @@ Build Profiles에서 Android로 전환한다. **Music Tycoon → Build Developme
 
 기존 게스트를 유지하며 신규 가입부터 확인할 때는 **Music Tycoon → Build Guest QA Android APK**를 사용한다. `Builds/MusicTycoon-guest-qa.apk`는 패키지명 `com.musictycoon.game.recruitqa`로 별도 설치된다. 같은 QA 앱을 다시 설치하면 QA 게스트가 유지된다.
 
+### USB 개발·QA APK의 시작 로그 (TS-008)
+
+Unity 6000.6.11f1의 Android 플레이어는 단일 APK에서도 시작 시 `AssetPackManager`를 조회한다. [UnityPlayAssetDelivery.androidlib](Assets/_Project/Core/UnityPlayAssetDelivery.androidlib/build.gradle)는 기본 두 모듈(`launcher`, `unityLibrary`)로 `assembleDebug`를 실행할 때만 Play Asset Delivery 2.2.2와 로컬 테스트용 매니페스트를 적용한다. 에셋은 APK에 들어 있다. Google Play에 게시하지 않은 패키지를 스토어에 조회하지 않도록 `local_testing_dir`을 사용한다.
+
+- 시작 검사 시 기기에서 QA 앱을 완전히 종료하고 다시 연다. 아래 명령은 해당 앱의 현재 프로세스 로그를 읽는다. `FakeAssetPackService`의 두 팩 상태 조회가 보이고, `ClassNotFoundException`, `onError(-1)`와 앱 종료가 없어야 한다.
+- 서비스 선언을 삭제하면 SDK 초기화가 실패한다. 단일 개발 APK에서는 팩을 내려받거나 추출하지 않으므로 두 포그라운드 서비스 권한을 병합에서 제외한다. 이후 다른 SDK가 이 권한을 필요로 하거나 별도 모듈을 추가하면 이 설정과 최종 매니페스트를 다시 확인한다.
+- 배포용 빌드와 AAB에는 이 로컬 테스트 설정을 사용하지 않는다. Unity 버전 변경 시 [UUM-143152](https://unity.com/releases/editor/beta/6000.7.0b4) 대응을 확인하고 우회 설정이 여전히 필요한지 재검토한다.
+
+```powershell
+$qaProcess = adb shell pidof com.musictycoon.game.trainingqa
+if (-not $qaProcess) { throw "훈련 QA 앱이 실행 중인지 확인하세요." }
+adb logcat -d "--pid=$qaProcess" -s Unity:E PlayCore:I AndroidRuntime:E
+```
+
 ## 준수 담당 화면 연결
 
 | 경로 (UIRouter) | 프리팹 | 화면 |

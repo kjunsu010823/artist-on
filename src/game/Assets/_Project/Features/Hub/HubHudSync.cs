@@ -1,5 +1,6 @@
 using System.Collections;
 using MusicTycoon.Core.Net;
+using MusicTycoon.Features.Facilities;
 using UnityEngine;
 
 namespace MusicTycoon.Features.Hub
@@ -11,26 +12,33 @@ namespace MusicTycoon.Features.Hub
         private float nextRefresh;
         private bool fetching;
         private bool paused;
+        private bool loadFacilities;
 
         private void OnEnable()
         {
-            HubReadClient.SessionChanged += RefreshSoon;
-            RefreshSoon();
+            HubReadClient.SessionChanged += RefreshFacilities;
+            RefreshFacilities();
         }
 
         private void OnDisable()
         {
-            HubReadClient.SessionChanged -= RefreshSoon;
+            HubReadClient.SessionChanged -= RefreshFacilities;
             StopAllCoroutines();
             fetching = false;
         }
 
         public void RefreshSoon() => nextRefresh = 0;
 
+        public void RefreshFacilities()
+        {
+            loadFacilities = true;
+            RefreshSoon();
+        }
+
         private void OnApplicationPause(bool isPaused)
         {
             paused = isPaused;
-            if (!paused) RefreshSoon();
+            if (!paused) RefreshFacilities();
         }
 
         private void Update()
@@ -53,6 +61,15 @@ namespace MusicTycoon.Features.Hub
                 {
                     nextRefresh = Time.unscaledTime + PollInterval;
                     yield return HubReadClient.GetHud(snapshot => HubHudState.Set(snapshot), _ => HubHudState.Set(null));
+                    if (loadFacilities && GameSession.HasAgency && !HubReadClient.IsPreviewSession)
+                    {
+                        loadFacilities = false;
+                        yield return FacilitiesApi.Get(data =>
+                        {
+                            if (data != null && data.Valid) data.ApplyLevels();
+                            else loadFacilities = true;
+                        }, _ => loadFacilities = true);
+                    }
                 }
             }
             finally { fetching = false; }

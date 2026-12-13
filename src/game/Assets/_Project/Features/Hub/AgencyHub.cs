@@ -2,6 +2,7 @@ using System.Globalization;
 using MusicTycoon.Core.Net;
 using MusicTycoon.Core.UI;
 using MusicTycoon.Features.Account;
+using MusicTycoon.Features.Facilities;
 using MusicTycoon.Features.Tutorial;
 using UnityEngine;
 using UnityEngine.UI;
@@ -42,6 +43,8 @@ namespace MusicTycoon.Features.Hub
         private RectTransform body, hudSafe, header, view, controls, notice;
         private Text heading, balance, mailCount, notificationCount, settingsLabel, noticeText, actionLabel;
         private RawImage art;
+        private RectTransform upgrade;
+        private Text upgradeLabel;
         private RectTransform home, mail, notification, settings, overview, showcase, action;
         private readonly Button[] shortcuts = new Button[Rooms.Length];
         private readonly Button[] hotspots = new Button[Rooms.Length];
@@ -69,6 +72,8 @@ namespace MusicTycoon.Features.Hub
             view = Surface(body, "Room view", new Color32(27, 31, 39, 255));
             art = Node(view, "Room artwork").gameObject.AddComponent<RawImage>();
             art.raycastTarget = false;
+            upgrade = (RectTransform)ui.CaptionButton(view, "Room upgrade", "시설 개선", Panel, Accent,
+                () => FacilitiesScreen.OpenFor(Rooms[selected].Id.ToString().ToUpperInvariant()), out upgradeLabel).transform;
             controls = Surface(body, "Room navigation", Panel);
             heading = ui.Text(controls, "Current room", "", 32, Ink);
             overview = (RectTransform)ui.CaptionButton(controls, "Overview", "전경 보기", Control, Ink,
@@ -132,6 +137,7 @@ namespace MusicTycoon.Features.Hub
             HubHudSnapshot? state = HubHudState.Current;
             settingsLabel.text = HubReadClient.IsPreviewSession ? "로그인" : "설정";
             showcase.gameObject.SetActive(selected < 0 && !HubReadClient.IsPreviewSession);
+            RefreshUpgrade();
             string label = HubReadClient.IsPreviewSession ? "테스트 재화  " : "재화  ";
             balance.text = label + (state?.Balance.ToString("N0", CultureInfo.InvariantCulture) ?? "—");
             mailCount.text = "우편  " + (state?.UnclaimedMail.ToString() ?? "—");
@@ -180,6 +186,13 @@ namespace MusicTycoon.Features.Hub
         private void OpenRoute(string route, string label)
         {
             notice.gameObject.SetActive(false);
+            if (route == "Training" && HubReadClient.IsPreviewSession)
+            {
+                noticeText.text = "로그인하면 훈련을 시작할 수 있어요.";
+                notice.gameObject.SetActive(true);
+                hideNoticeAt = Time.unscaledTime + 3f;
+                return;
+            }
             if (route == "Production" && HubReadClient.IsPreviewSession)
                 route = "ProductionPreview";
             if (route == "Recruit" && HubReadClient.IsPreviewSession)
@@ -211,8 +224,18 @@ namespace MusicTycoon.Features.Hub
             layoutDirty = true;
         }
 
+        private void RefreshUpgrade()
+        {
+            bool visible = selected >= 0 && Rooms[selected].Id != HubRoomId.Lounge
+                && GameSession.HasAgency && !HubReadClient.IsPreviewSession;
+            upgrade.gameObject.SetActive(visible);
+            if (visible)
+                upgradeLabel.text = $"시설 개선    Lv.{HubFacilityLevels.GetLevel(Rooms[selected].Id)}";
+        }
+
         private void RefreshRoomArt()
         {
+            RefreshUpgrade();
             art.texture = selected < 0 ? building
                 : interiors[selected]?.GetTexture(HubFacilityLevels.GetLevel(Rooms[selected].Id));
             art.enabled = art.texture != null;
@@ -284,6 +307,7 @@ namespace MusicTycoon.Features.Hub
                 cy = y + vh + gap;
             }
             Place(view, gap, y, vw, vh);
+            Place(upgrade, vw - 202, 14, 188, 52);
             Place(controls, cx, cy, cw, ch);
             ArrangeRoomArt(vw, vh, wide);
             ArrangeControls(cw, ch, wide);

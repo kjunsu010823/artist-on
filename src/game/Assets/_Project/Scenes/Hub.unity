@@ -380,6 +380,10 @@ MonoBehaviour:
     prefab: {fileID: 100000, guid: bb9b9a0524e443cc9f30beff435d9c30, type: 3}
   - id: RecruitCatalog
     prefab: {fileID: 100000, guid: 92afac638a7e43c3a47b0c08bbade9b1, type: 3}
+  - id: Training
+    prefab: {fileID: 100000, guid: 1866606304f4443d86d50132bff1adb2, type: 3}
+  - id: Facilities
+    prefab: {fileID: 100000, guid: ba76949ca19384ccff640076f4a05f2f, type: 3}
   - id: Production
     prefab: {fileID: 100000, guid: f90fa8600ce5419a82d2417d8467252d, type: 3}
   - id: Settings

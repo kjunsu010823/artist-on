@@ -63,10 +63,12 @@ Hub의 `UIRouter.Routes`에 위 프리팹을 등록하면 연결된다 (`Product
 
 기획사 만들기 화면이 생기기 전에는 로그인 화면의 **[개발용 기획사 만들기]** (개발 빌드만)로 테스트 기획사와 6인 밴드를 받아 제작 흐름을 끝까지 시험할 수 있다.
 
-음원 · 영상은 `Resources` 아래에 서버가 주는 키 그대로 둔다. 없으면 건너뛰고 화면에 "준비 중"을 띄운다.
+음원 · 영상은 서버가 주는 키 그대로 아래 폴더에 둔다. 확장자는 빼고 키와 같은 경로 · 이름이면 된다. 없는 파일은 건너뛰고 화면에 "준비 중"을 띄운다.
 
-| 종류 | 경로 |
-| --- | --- |
-| 스템 48개 | `Resources/Audio/stems/<ballad·rnb>/<1~3>/<vocal·piano·strings·drum·synth_pad·bass>_<1·2>` |
-| 완성 믹스 6개 | `Resources/Audio/mix/<ballad·rnb>/<1~3>` |
-| 보상 영상 | `Resources/Video/video/rnb/3` (「불 꺼진 방」) |
+| 종류 | 폴더 · 이름 | 지금 |
+| --- | --- | --- |
+| 스템 48개 | `Audio/Resources/Audio/stems/<ballad·rnb>/<1~3>/<vocal·piano·strings·drum·synth_pad·bass>_<1·2>.ogg` | 없음 |
+| 완성 믹스 6개 | `Audio/Resources/Audio/mix/<ballad·rnb>/<1~3>.ogg` | 대표곡 2개 (`mix/ballad/3.mp3` 그대 눈에 눈이 와요, `mix/rnb/3.mp3` 불 꺼진 방) |
+| 보상 영상 | `Video/Resources/Video/video/rnb/3.mp4` | 「불 꺼진 방」 1절 뮤직비디오 최종본 |
+
+스템 `_1`은 서툰 연주(입문 · 실무), `_2`는 능숙한 연주(숙련 · 전문)다. 같은 곡의 스템은 길이 · BPM · 시작점을 맞춘다 (발라드 72, R&B 90). 빠진 파일은 `python tools/asset-check/check.py`로 본다. 파일을 넣으면 Unity가 `.meta`를 만들고, 음원 · 영상은 Git LFS로 올라간다.

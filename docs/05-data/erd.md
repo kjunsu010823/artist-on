@@ -524,6 +524,9 @@
 | artist_id | BIGINT | FK | 맡은 아티스트 |
 | gig_id | BIGINT | FK | |
 | pay | BIGINT | NOT NULL | 배정할 때의 보수 (나중에 마스터 값이 바뀌어도 그대로) |
+| exp_gain · agency_exp | INT | NOT NULL | 배정 시 확정된 세션·기획사 경험치 |
+| awarded_exp | INT | NULL | 정산 시 성장 한도를 반영한 실제 세션 경험치 증가량 |
+| before_rank · after_rank | TINYINT | NULL | 정산 전후의 세션 랭크. 세션이 없는 알바는 모두 0 |
 | started_at · ends_at | TIMESTAMP | NOT NULL | |
 | status | VARCHAR(16) | NOT NULL | `IN_PROGRESS` → `DONE` |
 | paid_at | TIMESTAMP | NULL | 보수를 준 시각. 완료 처리에서 한 번만 채운다 |
@@ -1454,6 +1457,11 @@ CREATE TABLE `gig_assignment` (
     `artist_id` BIGINT NOT NULL,
     `gig_id` BIGINT NOT NULL,
     `pay` BIGINT NOT NULL COMMENT '배정할 때의 보수',
+    `exp_gain` INT NOT NULL DEFAULT 0 COMMENT '배정 시 세션 경험치',
+    `agency_exp` INT NOT NULL DEFAULT 0 COMMENT '배정 시 기획사 경험치',
+    `awarded_exp` INT DEFAULT NULL COMMENT '성장 한계 적용 후 실제 증가량',
+    `before_rank` TINYINT DEFAULT NULL COMMENT '정산 직전 세션 랭크',
+    `after_rank` TINYINT DEFAULT NULL COMMENT '정산 직후 세션 랭크',
     `started_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `ends_at` TIMESTAMP NOT NULL,
     `status` VARCHAR(16) NOT NULL DEFAULT 'IN_PROGRESS',
@@ -1464,11 +1472,13 @@ CREATE TABLE `gig_assignment` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_gig_assignment_active_artist` (`active_artist_id`),
     KEY `idx_gig_assignment_agency` (`agency_id`, `status`),
+    KEY `idx_gig_due` (`status`, `ends_at`),
     CONSTRAINT `fk_gig_assignment_agency` FOREIGN KEY (`agency_id`) REFERENCES `agency` (`id`),
     CONSTRAINT `fk_gig_assignment_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
     CONSTRAINT `fk_gig_assignment_gig` FOREIGN KEY (`gig_id`) REFERENCES `gig` (`id`),
     CONSTRAINT `ck_gig_assignment_status` CHECK (`status` IN ('IN_PROGRESS', 'DONE')),
     CONSTRAINT `ck_gig_assignment_time` CHECK (`ends_at` > `started_at`),
+    CONSTRAINT `ck_gig_assignment_exp` CHECK (exp_gain >= 0 AND agency_exp >= 0 AND awarded_exp BETWEEN 0 AND exp_gain),
     CONSTRAINT `ck_gig_assignment_paid` CHECK (`status` = 'DONE' OR `paid_at` IS NULL)
 ) ENGINE=InnoDB;
 

@@ -112,7 +112,8 @@ namespace MusicTycoon.Features.Training
             CloseDialog();
             // Timers are for display only. A slot is freed only after the server confirms completion.
             receivedAt = Time.realtimeSinceStartupAsDouble;
-            refreshAfter = int.MaxValue;
+            // Jobs can finish while the practice room stays open.
+            refreshAfter = Array.Exists(data.artists, a => a.status == "ON_GIG") ? 15 : int.MaxValue;
             foreach (var item in data.active)
                 refreshAfter = Math.Min(refreshAfter, Math.Max(1, item.remainingSeconds));
 

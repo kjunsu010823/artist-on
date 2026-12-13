@@ -85,6 +85,14 @@ $env:MUSIC_TYCOON_DEV_FIXTURES = "true"; .\gradlew.bat bootRun
 .\gradlew.bat test --tests "*ContractsTest"
 ```
 
+### 일감 배정과 자동 정산 (FR-016)
+
+`V20261213_2110__gig_assignments.sql`이 공통 알바와 세션별 행사·일반 납품·상위 납품을 등록한다. 기본 보수와 시간은 `gig`, 기획사 경험치는 `game_config`의 `gig.agency.exp`에서 읽는다. 배정할 때 보수와 두 경험치 값을 저장한다. [일감 API](../../docs/06-api/api-spec.md)에서 조회·배정 요청과 오류 코드를 확인할 수 있다.
+
+제작과 납품은 기획사 행을 먼저 잠그고 남은 녹음 부스를 확인한다. 제작이 끝나면 부스가 먼저 비고, 제작 멤버는 발매 때 복귀한다. 일감은 종료 시각이 지나면 `GigCompletion`이 조건부 갱신한 건만 정산한다. 보수와 원장, 세션·기획사 경험치, 멤버 복귀, 알림을 한 트랜잭션에서 처리한다. 기본 15초 주기의 작업과 HUD·복귀 요약·훈련·시설·제작·일감 화면이 같은 정산 경로를 사용한다.
+
+Docker 실행 후 `src/server`에서 `.\gradlew.bat test --tests "*GigTest"`로 세션별 자격과 성장 한계, 두 기기 동시 배정, 제작과 부스 선점, 오프라인 및 중복 정산을 확인한다.
+
 ## 준수 담당 공용 기능
 
 | 쓰는 곳 | 클래스 | 하는 일 |

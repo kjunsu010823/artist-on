@@ -3,6 +3,7 @@ using MusicTycoon.Core.Net;
 using MusicTycoon.Core.UI;
 using MusicTycoon.Features.Account;
 using MusicTycoon.Features.Facilities;
+using MusicTycoon.Features.Gig;
 using MusicTycoon.Features.Tutorial;
 using UnityEngine;
 using UnityEngine.UI;
@@ -43,7 +44,7 @@ namespace MusicTycoon.Features.Hub
         private RectTransform body, hudSafe, header, view, controls, notice;
         private Text heading, balance, mailCount, notificationCount, settingsLabel, noticeText, actionLabel;
         private RawImage art;
-        private RectTransform upgrade;
+        private RectTransform upgrade, gigs;
         private Text upgradeLabel;
         private RectTransform home, mail, notification, settings, overview, showcase, action;
         private readonly Button[] shortcuts = new Button[Rooms.Length];
@@ -74,6 +75,8 @@ namespace MusicTycoon.Features.Hub
             art.raycastTarget = false;
             upgrade = (RectTransform)ui.CaptionButton(view, "Room upgrade", "시설 개선", Panel, Accent,
                 () => FacilitiesScreen.OpenFor(Rooms[selected].Id.ToString().ToUpperInvariant()), out upgradeLabel).transform;
+            gigs = (RectTransform)ui.CaptionButton(view, "Gig board entry", "일감 배정", Panel, Accent,
+                () => OpenRoute("Gig", "일감 배정"), out _).transform;
             controls = Surface(body, "Room navigation", Panel);
             heading = ui.Text(controls, "Current room", "", 32, Ink);
             overview = (RectTransform)ui.CaptionButton(controls, "Overview", "전경 보기", Control, Ink,
@@ -186,6 +189,8 @@ namespace MusicTycoon.Features.Hub
         private void OpenRoute(string route, string label)
         {
             notice.gameObject.SetActive(false);
+            if (route == "Artist" && GameSession.HasAgency && !HubReadClient.IsPreviewSession && GigScreen.OpenRoster())
+                return;
             if (route == "Training" && HubReadClient.IsPreviewSession)
             {
                 noticeText.text = "로그인하면 훈련을 시작할 수 있어요.";
@@ -226,8 +231,9 @@ namespace MusicTycoon.Features.Hub
 
         private void RefreshUpgrade()
         {
-            bool visible = selected >= 0 && Rooms[selected].Id != HubRoomId.Lounge
-                && GameSession.HasAgency && !HubReadClient.IsPreviewSession;
+            bool inRoom = selected >= 0 && GameSession.HasAgency && !HubReadClient.IsPreviewSession;
+            bool visible = inRoom && Rooms[selected].Id != HubRoomId.Lounge;
+            gigs.gameObject.SetActive(inRoom && Rooms[selected].Id == HubRoomId.Lounge);
             upgrade.gameObject.SetActive(visible);
             if (visible)
                 upgradeLabel.text = $"시설 개선    Lv.{HubFacilityLevels.GetLevel(Rooms[selected].Id)}";
@@ -308,6 +314,7 @@ namespace MusicTycoon.Features.Hub
             }
             Place(view, gap, y, vw, vh);
             Place(upgrade, vw - 202, 14, 188, 52);
+            Place(gigs, vw - 202, 14, 188, 52);
             Place(controls, cx, cy, cw, ch);
             ArrangeRoomArt(vw, vh, wide);
             ArrangeControls(cw, ch, wide);

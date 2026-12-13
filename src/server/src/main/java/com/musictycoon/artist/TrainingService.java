@@ -10,6 +10,7 @@ import java.util.List;
 import com.musictycoon.agency.PracticeQuery;
 import com.musictycoon.common.config.GameConfig;
 import com.musictycoon.common.error.ApiException;
+import com.musictycoon.gig.GigCompletion;
 import com.musictycoon.wallet.WalletService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -36,20 +37,23 @@ class TrainingService {
     private final WalletService wallet;
     private final ArtistLock artists;
     private final TrainingCompletion completion;
+    private final GigCompletion gigs;
 
     TrainingService(JdbcClient jdbc, GameConfig config, PracticeQuery practice, WalletService wallet,
-                    ArtistLock artists, TrainingCompletion completion) {
+                    ArtistLock artists, TrainingCompletion completion, GigCompletion gigs) {
         this.jdbc = jdbc;
         this.config = config;
         this.practice = practice;
         this.wallet = wallet;
         this.artists = artists;
         this.completion = completion;
+        this.gigs = gigs;
     }
 
     @Transactional
     public Board board(long agencyId) {
         Instant now = completion.completeDue(agencyId);
+        gigs.completeDue(agencyId);
         return read(agencyId, plan(agencyId), now);
     }
 
@@ -57,6 +61,7 @@ class TrainingService {
     public Board start(long agencyId, long artistId, long sessionId, long expectedCost) {
         // Locks the agency before checking seats, prices or the roster, including two-device enrollment.
         Instant now = completion.completeDue(agencyId);
+        gigs.completeDue(agencyId);
         Plan plan = plan(agencyId);
         if (plan.cost() != expectedCost)
             throw conflict("TRAINING_PRICE_CHANGED", "훈련 비용이 바뀌었어요. 다시 확인해 주세요.");

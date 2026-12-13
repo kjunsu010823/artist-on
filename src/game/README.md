@@ -57,6 +57,20 @@ Unity -batchmode -nographics -projectPath src/game -executeMethod MusicTycoon.Fe
 
 Android에서는 `MusicTycoon.Editor.AndroidBuild.BuildGuestQA`에 `-guestVariant training`을 넘겨 `Builds/MusicTycoon-training-qa.apk`를 만든다. 별도 패키지 `com.musictycoon.game.trainingqa`로 설치하고 테스트 서버가 18081 포트에서 실행 중이면 `adb reverse tcp:8080 tcp:18081`로 연결한다.
 
+### 대기실 일감과 아티스트 명단 (FR-016)
+
+1. **대기실 → 아티스트 명단**에서 멤버의 현재 상태와 6개 세션의 랭크·누적 경험치를 본다. 대기 중인 멤버를 골라 **일감 배정**을 누르거나 대기실에서 바로 일감 화면을 연다.
+2. 멤버와 세션을 선택한다. 알바는 공통이며 파트 납품은 입문, 행사 대타는 실무, 상위 납품은 숙련부터 열린다. 납품에 쓸 부스가 없으면 사용량과 제한 사유를 표시한다. 알바와 행사 대타는 부스를 쓰지 않는다.
+3. **배정하기**로 시간·보수·경험치를 확인하고 **배정 확정**을 누른다. 확정한 뒤에는 취소할 수 없다. 서버가 종료 시각에 자동으로 한 번만 정산한다. **정산 기록**에 최근 6건의 실제 보상과 승급을 보여 준다.
+
+로컬 개발 서버에서 테스트 밴드 생성을 켠 뒤 아래 명령으로 빈 명단, 멤버 선택, 세션 자격, 확정 전 취소, 부스 선점, 외부 일감 병행과 재접속을 검사한다.
+
+```powershell
+Unity -batchmode -nographics -projectPath src/game -executeMethod MusicTycoon.Features.Tutorial.EditorTools.TutorialSmoke.Run -smokeGigs -smokeServer http://127.0.0.1:18082/
+```
+
+Android는 `MusicTycoon.Editor.AndroidBuild.BuildGuestQA`에 `-guestVariant gig`를 넘겨 `Builds/MusicTycoon-gig-qa.apk`를 만든다. 별도 패키지 `com.musictycoon.game.gigqa`의 게스트는 다시 설치해도 유지된다. API가 PC의 18082에서 실행 중이면 설치 후 Unity SDK의 `adb reverse tcp:8080 tcp:18082`로 연결한다.
+
 ### HUD와 기능 화면 연결
 
 공용 로그인과 토큰 갱신 시 `GameSession`이 `HubReadClient.BindSession`을 호출한다. 기획사가 준비되면 공용 `ApiClient`로 HUD를 읽는다. 새 기획사의 초기값은 재화 600, 미수령 우편 0건, 읽지 않은 알림 0건이다. 앱 복귀, 홈 이동, 제작 시작·발매 시와 15초마다 갱신한다. 아직 받지 못한 값은 대시로 표시한다. 로그아웃하면 화면과 시설 레벨, HUD를 초기화하고 로그인 선택 화면에 머문다.

@@ -159,6 +159,33 @@ POST의 모든 필드는 필수이며 숫자는 양의 정수다. `expectedCost`
 | 409 | `FACILITY_LEVEL_CHANGED` · `FACILITY_MAX_LEVEL` | 확인한 시설 단계가 바뀌었거나 이미 최고 단계임 |
 | 409 | `FACILITY_LEVEL_REQUIRED` · `INSUFFICIENT_CURRENCY` | 기획사 레벨이 부족하거나 지갑 잔액이 부족함 |
 
+## 대기실 일감 (세영 · FR-016)
+
+인증된 플레이어의 기획사만 대상으로 한다. 두 요청 모두 성공 시 HTTP 200으로 최신 일감 화면 데이터를 돌려준다. 금액과 소요 시간은 서버가 결정하며, 요청의 예상값은 배정 직전 조건 변경을 확인하는 데만 사용한다.
+
+| 메서드·경로 | 동작 |
+| --- | --- |
+| `GET /api/v1/gigs` | 만료된 작업을 반영한 뒤 일감 목록, 아티스트와 진행·정산 내역을 조회한다. |
+| `POST /api/v1/gigs` | `{"artistId":7,"gigId":1,"expectedPay":80,"expectedMinutes":10}`처럼 조회 결과에서 선택한 값으로 배정한다. |
+
+| 응답 | 의미 |
+| --- | --- |
+| `balance`, `agencyExp`, `occupiedBooths`, `boothCapacity` | 잔액, 새 일감의 기획사 경험치, 제작과 납품이 사용 중인 부스 수, 전체 부스 수 |
+| `gigs[]` | `id`, `kind`, `name`, `sessionId`, `sessionName`, `requiredRank`, `minutes`, `pay`, `expGain`, `usesBooth`. 세션 무관 알바는 `sessionId=0`이다. |
+| `artists[]` | `id`, `name`, `status`와 세션별 `skills[]`의 `id`, `name`, `rank`, `exp`. 공개 랭크만 자격 판정에 사용한다. |
+| `active[]` | 진행 중인 배정의 `id`, `artistId`, `artistName`, `gigId`, `gigName`, `remainingSeconds`, `pay`, `usesBooth`, `agencyExp` |
+| `recent[]` | 최근 정산 6건의 `id`, `artistName`, `gigName`, `pay`, 실제 지급한 `expGain`과 `agencyExp`, 세션의 `beforeRank`와 `afterRank` |
+
+알바는 세션이 없고 행사 대타는 해당 세션 실무 이상이다. 일반 납품은 입문, 상위 납품은 숙련부터 가능하다. 두 납품만 녹음 부스 한 개를 쓴다. 같은 일감도 멤버가 다르고 부스가 충분하면 여러 건을 맡길 수 있다. 배정 후 중도 취소와 수동 수령은 없다.
+
+| HTTP | 코드 | 상황 |
+| --- | --- | --- |
+| 400 | `INVALID_REQUEST` · `GIG_INVALID` · `ARTIST_NOT_OWNED` | 입력 오류, 존재하지 않는 일감 또는 소속 외 멤버 |
+| 401 · 403 | 공통 인증 오류 | 토큰이 없거나 기획사에 접근할 수 없음 |
+| 409 | `GIG_CHANGED` | 배정 직전 보수 또는 시간이 변경됨 |
+| 409 | `ARTIST_BUSY` · `GIG_RANK_REQUIRED` | 이미 다른 작업 중이거나 선택한 세션의 랭크가 부족함 |
+| 409 | `BOOTH_BUSY` | 제작·납품이 녹음 부스를 모두 사용 중임. 다른 대기 멤버의 외부 일감은 가능함 |
+
 ## 제작 · 발매 (준수)
 
 | 메서드·경로 | 하는 일 |

@@ -5,7 +5,9 @@
 | 문서 ID | DATA-ERD |
 | 작성자 | A / B |
 | 상태 | 초안 |
-| 최종 수정일 | 2026-12-11 |
+| 최종 수정일 | 2026-12-13 |
+
+12월 13일 첫 무료 영입 반영 후 [실행용 스키마](schema.sql)는 테이블 33개, 외래키 53개다. 아래 Workbench 모델과 그림은 12월 11일 버전이다. 변경된 영입 후보와 회차별 결과는 ENT-06, ENT-34를 참고한다.
 
 음악 타이쿤 데이터 구조의 상세다. 대표 산출물은 저장소 맨 앞의 [ERD.mwb](../../ERD.mwb)(MySQL Workbench 8.0 모델)이다. 테이블 32개, 외래키 51개, MySQL 8.4 (AWS RDS) 기준. 요구사항정의서의 12/11 결정 (D-xx)을 반영했다. Workbench가 그린 화면은 [ERD-workbench.png](erd/ERD-workbench.png)이다. 선을 굵게 그린 전체 ERD는 [ERD.png](erd/ERD.png)(위: 전체 ERD, 아래: 도메인 지도)이고, 같은 그림의 [ERD.svg](erd/ERD.svg)는 내려받아 크롬 · 엣지로 열면 휠로 확대 · 축소, 드래그로 이동하고, 테이블을 누르면 그 테이블의 연결선만 강조된다.
 
@@ -51,7 +53,7 @@
 | ENT-03 | facility | 시설 3종 (기획실 · 연습실 · 녹음실)의 레벨 | FR-002 | ✅ |
 | ENT-04 | artist | 아티스트 개체. 일반 영입·경매 출신 모두 | FR-003, FR-012 | ✅ |
 | ENT-05 | artist_skill | 아티스트의 세션별 경험치와 숨은 한계 랭크 | FR-004 | ✅ |
-| ENT-06 | recruit_candidate | 기획사별 일반 영입 후보 목록 | FR-003 | ✅ |
+| ENT-06 | recruit_candidate | 기획사별 첫 무료 영입과 일반 영입 후보 | FR-003 | ✅ |
 | ENT-07 | session | 세션 마스터 (보컬, 피아노, 스트링, 드럼, 신스패드, 베이스) | FR-005 | ✅ |
 | ENT-08 | genre | 장르 마스터 (발라드, R&B, 커밍순) | FR-005 | ✅ |
 | ENT-09 | genre_session | 장르별 4세션 구성 | FR-005 | ✅ |
@@ -79,6 +81,7 @@
 | ENT-31 | gig | 일감 마스터 (알바 · 행사 대타 · 파트 납품) | FR-016 | ✅ |
 | ENT-32 | gig_assignment | 아티스트에게 맡긴 일감과 보수 정산 | FR-016 | ✅ |
 | ENT-33 | account_sanction | 계정 제재 기록 (경고 · 기간 정지 · 영구 정지 · 해제) | FR-015 | ✅ |
+| ENT-34 | recruit_roll | 첫 무료 영입의 회차별 초기 경험치 | FR-003 | ✅ |
 
 ## 4. 엔티티 상세
 
@@ -173,7 +176,9 @@
 | artist_id | BIGINT | FK, UNIQUE | 후보 아티스트 (소유자 NULL 상태) |
 | cost | BIGINT | NOT NULL | 영입 비용 |
 | required_level | INT | NOT NULL | 필요 기획사 레벨. 미충족이면 카드 잠금 |
-| status | VARCHAR(20) | NOT NULL | `OPEN`, `RECRUITED`, `EXPIRED` |
+| status | VARCHAR(16) | NOT NULL | `FIRST_OPEN`, `OPEN`, `RECRUITED`, `EXPIRED` |
+| selected_roll | SMALLINT UNSIGNED | NULL | 일반 후보는 NULL, 첫 무료 후보는 선택 전 0, 확정 후 선택한 회차 |
+| first_agency_id | BIGINT | GENERATED, UNIQUE | 첫 영입 후보일 때만 기획사 번호를 저장해 중복 지급 방지 |
 | expires_at | TIMESTAMP | | 후보 갱신 주기 (⬜ TBD) |
 
 ### ENT-07 session (마스터)
@@ -534,6 +539,18 @@
 - 제재를 기록하면서 `user_account.status`를 함께 바꾼다 (`SUSPEND` → `SUSPENDED`, `BAN` → `BANNED`, `LIFT` → `ACTIVE`). 기간 정지가 끝나면 로그인할 때 `ACTIVE`로 되돌린다.
 - 탈퇴 기능은 없다 (D-52).
 
+### ENT-34 recruit_roll
+
+| 컬럼 | 타입 | 제약 | 설명 |
+| --- | --- | --- | --- |
+| candidate_id | BIGINT | PK, FK | 첫 영입 후보 |
+| roll_number | SMALLINT UNSIGNED | PK | 처음은 1번, 재굴림마다 1씩 증가 |
+| session_id | BIGINT | PK, FK | 한 회차에 세션 6개 |
+| exp | INT | NOT NULL | 해당 회차와 세션의 초기 경험치 |
+| created_at | TIMESTAMP | NOT NULL | 결과 생성 시각 |
+
+첫 영입을 확정하면 선택한 회차의 경험치를 `artist_skill`에 적용하고 소유 기획사를 기록한다. 영입 시점의 결과는 보존한다. 재굴림 중 `artist_skill.limit_rank`는 그대로 유지하며 응답에는 포함하지 않는다.
+
 ## 5. 핵심 처리별 데이터 변화
 
 ### 5.1 제작 → 발매 → 해금
@@ -640,6 +657,7 @@
 | artist | | ● | ● | ● | | ○ | | | ○ | ● |
 | artist_skill | | ○ | ● | ○ | | ○ | | | | ● |
 | recruit_candidate | | ● | | | | | | | | ● |
+| recruit_roll | | ● | | | | | | | | |
 | training | ○ | | ● | | | | | | | ● |
 | session | | ○ | ○ | ○ | | ○ | | | | |
 | genre | | | | ○ | ○ | | | ○ | ○ | |
@@ -847,7 +865,8 @@ flowchart LR
 | artist_id | 후보 아티스트 (소유자 비어 있음) | 카드 내용. 아티스트 1명은 후보 1번만 |
 | cost | 영입 비용 | SCR-004 카드 가격, 영입 때 차감 |
 | required_level | 필요 기획사 레벨 | 미달이면 카드 잠금 "Lv.3 필요" |
-| status | OPEN / RECRUITED / EXPIRED | 카드 상태 "영입 완료" |
+| status | FIRST_OPEN / OPEN / RECRUITED / EXPIRED | 첫 무료 영입은 일반 후보 목록에서 제외 |
+| selected_roll · first_agency_id | 확정한 회차 · 첫 영입 기획사 | 첫 영입 중복 방지와 재접속 복원 |
 | expires_at | 후보 만료 시각 | 🔸 후보 갱신 주기가 정해지면 사용 |
 
 ##### training · 훈련 (FR-004)
@@ -869,6 +888,7 @@ flowchart LR
 | agency → artist (1 : N) | 보유 아티스트. 비어 있으면 아직 누구의 것도 아님 |
 | artist → artist_skill (1 : 6) · session → artist_skill | 세션마다 숙련도와 한계가 따로 있음 |
 | artist → recruit_candidate (1 : 0..1) · agency → recruit_candidate | 어느 기획사에 어떤 아티스트를 후보로 보여 줬는지 |
+| recruit_candidate → recruit_roll · session → recruit_roll | 후보별 회차를 비교하고 선택한 초기 경험치를 적용한다. |
 | artist → training · session → training | 어느 아티스트가 어느 세션을 훈련 중인지. 기획사는 아티스트 소유자로 알 수 있음 |
 
 #### ③ 음악 마스터
@@ -1168,10 +1188,10 @@ ERD는 지금 구조로 진행하고, 아래는 구현하면서 정한다.
 -- 기준 문서: docs/05-data/erd.md (테이블·컬럼 설명, 처리 흐름, 사용처). 대표 산출물: 저장소 맨 앞의 ERD.mwb (MySQL Workbench 모델)
 -- 그림: docs/05-data/erd/ (ERD-workbench.png = Workbench 화면, ERD.png · ERD.svg = 굵은 선 전체 ERD, 도메인별 그림)
 -- 다시 만들기: tools/erd 에서 npm run build (그림), npm run mwb (ERD.mwb, Workbench 8.0 필요)
--- 테이블 32개. 보류 중인 trend_daily(ENT-26)는 만들지 않는다. 요구사항정의서 12/11 결정 (D-xx)을 반영했다.
+-- 테이블 33개. 보류 중인 trend_daily(ENT-26)는 만들지 않는다. 요구사항정의서 12/13 결정 (D-xx)을 반영했다.
 -- 모든 테이블에 created_at이 있다. 시각은 서버 기준(한국 시간)으로 저장한다.
 -- Workbench에서는 ERD.mwb를 연다. Workbench 8.0의 Reverse Engineer MySQL Create Script는 생성 컬럼(GENERATED)이 있는
--- training · production · bid를 읽지 못하므로, ERD.mwb는 tools/erd/workbench_build.py가 생성 컬럼을 따로 넣어 만든다.
+-- recruit_candidate · training · production · bid를 읽지 못하므로, ERD.mwb는 tools/erd/workbench_build.py가 생성 컬럼을 따로 넣어 만든다.
 -- CHECK 제약은 Workbench 모델에 담기지 않는다. 실제 DB는 이 파일로 만든다 (실행 전 새 스키마를 한 번 생성).
 -- ERD.mwb를 Workbench에서 고쳤다면 이 파일에도 같은 변경을 반영한다.
 CREATE SCHEMA `music_agency_erd` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
@@ -1332,14 +1352,36 @@ CREATE TABLE `recruit_candidate` (
     `cost` BIGINT NOT NULL,
     `required_level` INT NOT NULL,
     `status` VARCHAR(16) NOT NULL DEFAULT 'OPEN',
+    `selected_roll` SMALLINT UNSIGNED DEFAULT NULL COMMENT '일반 영입 NULL, 첫 무료 영입 선택 전 0, 선택 후 회차 번호',
+    `first_agency_id` BIGINT GENERATED ALWAYS AS
+        (CASE WHEN `selected_roll` IS NOT NULL THEN `agency_id` ELSE NULL END) STORED,
     `expires_at` TIMESTAMP NULL DEFAULT NULL COMMENT '후보 갱신 주기가 정해지면 사용',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_recruit_candidate_artist` (`artist_id`),
+    UNIQUE KEY `uq_recruit_first_agency` (`first_agency_id`),
     CONSTRAINT `fk_recruit_candidate_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
     CONSTRAINT `fk_recruit_candidate_agency` FOREIGN KEY (`agency_id`) REFERENCES `agency` (`id`),
     CONSTRAINT `ck_recruit_cost` CHECK (`cost` >= 0),
-    CONSTRAINT `ck_recruit_status` CHECK (`status` IN ('OPEN', 'RECRUITED', 'EXPIRED'))
+    CONSTRAINT `ck_recruit_status` CHECK (`status` IN ('OPEN', 'FIRST_OPEN', 'RECRUITED', 'EXPIRED')),
+    CONSTRAINT `ck_recruit_first` CHECK (
+        (`selected_roll` IS NULL AND `status` <> 'FIRST_OPEN') OR
+        (`selected_roll` IS NOT NULL AND `cost` = 0 AND
+            ((`selected_roll` = 0 AND `status` = 'FIRST_OPEN') OR (`selected_roll` > 0 AND `status` = 'RECRUITED')))
+    )
+) ENGINE=InnoDB;
+
+CREATE TABLE `recruit_roll` (
+    `candidate_id` BIGINT NOT NULL,
+    `roll_number` SMALLINT UNSIGNED NOT NULL COMMENT '초기 결과는 1, 재굴림마다 1 증가',
+    `session_id` BIGINT NOT NULL,
+    `exp` INT NOT NULL COMMENT '선택 가능한 초기 경험치 스냅샷. 성장 한계는 artist_skill에만 저장',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`candidate_id`, `roll_number`, `session_id`),
+    CONSTRAINT `fk_recruit_roll_candidate` FOREIGN KEY (`candidate_id`) REFERENCES `recruit_candidate` (`id`),
+    CONSTRAINT `fk_recruit_roll_session` FOREIGN KEY (`session_id`) REFERENCES `session` (`id`),
+    CONSTRAINT `ck_recruit_roll_number` CHECK (`roll_number` >= 1),
+    CONSTRAINT `ck_recruit_roll_exp` CHECK (`exp` >= 0)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `training` (

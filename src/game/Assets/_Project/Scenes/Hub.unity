@@ -375,6 +375,8 @@ MonoBehaviour:
   screenRoot: {fileID: 1175251935}
   routes:
   - id: Recruit
+    prefab: {fileID: 100000, guid: 8e25e4e696084027be3e84f797aef0c5, type: 3}
+  - id: RecruitCatalog
     prefab: {fileID: 100000, guid: 92afac638a7e43c3a47b0c08bbade9b1, type: 3}
   - id: Production
     prefab: {fileID: 100000, guid: f90fa8600ce5419a82d2417d8467252d, type: 3}

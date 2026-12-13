@@ -41,6 +41,7 @@ namespace MusicTycoon.Features.Production
         private long openPicker = -1;
         private float endsAtRealtime, totalSeconds = 1;
         private bool busy;
+        private long? balanceWithGig;
         private int version;
 
         private void Awake()
@@ -70,6 +71,10 @@ namespace MusicTycoon.Features.Production
 
         private void Update()
         {
+            // A payout can return a member while the studio stays open. Reload keeps valid picks.
+            if (mode == Mode.Board && !busy && balanceWithGig.HasValue &&
+                HubHudState.Current is { } hud && hud.Balance != balanceWithGig.Value)
+                Reload();
             if (mode != Mode.Progress || countdown == null) return;
             float left = Mathf.Max(0, endsAtRealtime - Time.realtimeSinceStartup);
             countdown.text = left > 0 ? "녹음 중   ·   남은 시간 " + Clock(Mathf.CeilToInt(left)) : "제작 완료! 발매할 수 있어요.";
@@ -103,6 +108,8 @@ namespace MusicTycoon.Features.Production
                     current = null;
                     genre = Find(genre?.id ?? 0) ?? (data.genres != null && data.genres.Length > 0 ? data.genres[0] : null);
                     KeepValidPicks();
+                    balanceWithGig = data.artists != null && Array.Exists(data.artists, a => a.status == "ON_GIG")
+                        ? HubHudState.Current?.Balance : null;
                     mode = Mode.Board;
                 }
                 Build();

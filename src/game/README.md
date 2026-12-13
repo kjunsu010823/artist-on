@@ -67,8 +67,8 @@ Hub의 `UIRouter.Routes`에 위 프리팹을 등록하면 연결된다 (`Product
 
 | 종류 | 폴더 · 이름 | 지금 |
 | --- | --- | --- |
-| 스템 48개 | `Audio/Resources/Audio/stems/<ballad·rnb>/<1~3>/<vocal·piano·strings·drum·synth_pad·bass>_<1·2>.ogg` | 없음 |
-| 완성 믹스 6개 | `Audio/Resources/Audio/mix/<ballad·rnb>/<1~3>.ogg` | 대표곡 2개 (`mix/ballad/3.mp3` 그대 눈에 눈이 와요, `mix/rnb/3.mp3` 불 꺼진 방) |
+| 스템 48개 | `Audio/Resources/Audio/stems/<ballad·rnb>/<1~3>/<vocal·piano·strings·drum·synth_pad·bass>_<1·2>.ogg` | 48개 모두 임시 (합성 WAV) |
+| 완성 믹스 6개 | `Audio/Resources/Audio/mix/<ballad·rnb>/<1~3>.ogg` | 대표곡 2개는 진짜 (`mix/ballad/3.mp3` 그대 눈에 눈이 와요, `mix/rnb/3.mp3` 불 꺼진 방), 짧은 곡 4개(임시 1~4)는 임시 |
 | 보상 영상 | `Video/Resources/Video/video/rnb/3.mp4` | 「불 꺼진 방」 1절 뮤직비디오 최종본 |
 
-스템 `_1`은 서툰 연주(입문 · 실무), `_2`는 능숙한 연주(숙련 · 전문)다. 같은 곡의 스템은 길이 · BPM · 시작점을 맞춘다 (발라드 72, R&B 90). 빠진 파일은 `python tools/asset-check/check.py`로 본다. 파일을 넣으면 Unity가 `.meta`를 만들고, 음원 · 영상은 Git LFS로 올라간다.
+스템 `_1`은 서툰 연주(입문 · 실무), `_2`는 능숙한 연주(숙련 · 전문)다. 같은 곡의 스템은 길이 · BPM · 시작점을 맞춘다 (발라드 72, R&B 90). 빠진 파일과 임시 파일은 `python tools/asset-check/check.py`로 본다. 진짜 파일로 바꾸는 방법은 `tools/asset-check/README.md`. 파일을 넣으면 Unity가 `.meta`를 만들고, 음원 · 영상은 Git LFS로 올라간다.

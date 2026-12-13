@@ -57,6 +57,11 @@ class ProductionController {
                 .body(new Started(id, reads.current(agencyId).orElseThrow()));
     }
 
+    @PostMapping("/{id}/cancel")
+    ResponseEntity<ProductionService.Cancelled> cancel(@PathVariable long id) {
+        return noStore(productions.cancel(currentAgency.id(), id));
+    }
+
     @PostMapping("/{id}/release")
     ResponseEntity<ProductionService.ReleaseResult> release(@PathVariable long id) {
         return noStore(productions.release(currentAgency.id(), id));

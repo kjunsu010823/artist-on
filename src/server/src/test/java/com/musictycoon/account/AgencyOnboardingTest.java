@@ -49,6 +49,8 @@ class AgencyOnboardingTest extends IntegrationTest {
         assertThat(create(token, "별빛  기획").code()).isEqualTo("NAME_CHARACTERS");
         assertThat(create(token, "진짜 운영자").code()).isEqualTo("NAME_BANNED");
         assertThat(create(token, "Admin Music").code()).isEqualTo("NAME_BANNED");
+        assertThat(create(token, "시1발 레코드").code()).isEqualTo("NAME_BANNED");   // digits are ignored
+        assertThat(create(token, "존나 좋은").code()).isEqualTo("NAME_BANNED");
 
         assertThat(create(token, "달빛레코드").status()).isEqualTo(201);
         String other = guest();

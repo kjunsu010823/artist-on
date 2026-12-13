@@ -47,7 +47,8 @@ public class AgencyOnboarding {
             throw new ApiException(HttpStatus.BAD_REQUEST, "NAME_LENGTH", "기획사 이름은 2~12자로 정해 주세요.");
         if (!NAME.matcher(name).matches())
             throw new ApiException(HttpStatus.BAD_REQUEST, "NAME_CHARACTERS", "한글 · 영문 · 숫자만 쓸 수 있어요. 띄어쓰기는 한 칸만 돼요.");
-        String folded = name.replace(" ", "").toLowerCase(Locale.ROOT);
+        // Spaces and digits are ignored so "시 1 발" is caught like "시발".
+        String folded = name.replaceAll("[\\s0-9]", "").toLowerCase(Locale.ROOT);
         boolean banned = Arrays.stream(config.find("agency.name.banned").orElse("").split(","))
                 .map(word -> word.strip().toLowerCase(Locale.ROOT))
                 .anyMatch(word -> !word.isEmpty() && folded.contains(word));

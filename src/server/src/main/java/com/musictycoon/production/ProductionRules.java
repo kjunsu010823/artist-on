@@ -71,6 +71,11 @@ class ProductionRules {
         return config.getLong("revenue.per.point");
     }
 
+    long cancelRefund(long cost) {
+        return config.getDecimal("production.cancel.refund").multiply(BigDecimal.valueOf(cost))
+                .setScale(0, RoundingMode.FLOOR).longValueExact();
+    }
+
     int releaseArtistExp() {
         return config.getInt("release.artist.exp");
     }

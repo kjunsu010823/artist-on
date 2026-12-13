@@ -49,7 +49,7 @@ class ProductionFlowTest extends IntegrationTest {
         assertThat(released.body().get("revenue").asLong()).isEqualTo(180);  // 18 x 10
         assertThat(released.body().get("balance").asLong()).isEqualTo(780);
         assertThat(released.body().get("unlockPassed").asBoolean()).isFalse();
-        assertThat(released.body().get("songTitle").asString()).isEqualTo("발라드 짧은 곡 1 (가제)");
+        assertThat(released.body().get("songTitle").asString()).isEqualTo("임시 1");
         assertThat(released.body().get("genreName").asString()).isEqualTo("발라드");
         assertThat(released.body().get("requiredScore").asInt()).isEqualTo(66);
         assertThat(released.body().get("requiredRevenue").asLong()).isEqualTo(650);
@@ -121,8 +121,8 @@ class ProductionFlowTest extends IntegrationTest {
                 ending = result.get("trueEnding").asBoolean();
             }
         }
-        assertThat(unlocked).containsExactly("발라드 짧은 곡 1 (가제)", "발라드 짧은 곡 2 (가제)", "그대 눈에 눈이 와요",
-                "R&B 짧은 곡 1 (가제)", "R&B 짧은 곡 2 (가제)", "불 꺼진 방");
+        assertThat(unlocked).containsExactly("임시 1", "임시 2", "그대 눈에 눈이 와요",
+                "임시 3", "임시 4", "불 꺼진 방");
         assertThat(ending).isTrue();
 
         p = relogin(p);
@@ -177,6 +177,32 @@ class ProductionFlowTest extends IntegrationTest {
         assertThat(post("/api/v1/productions", p.token(), start("BALLAD", Map.of("VOCAL", mine))).status()).isEqualTo(201);
         assertThat(post("/api/v1/productions", p.token(), start("RNB", Map.of("DRUM", other))).code())
                 .isEqualTo("PRODUCTION_ACTIVE");
+    }
+
+    @Test
+    void runningProductionCanBeCancelledForHalfTheCost() {
+        Player p = newPlayer(1000);
+        finishTutorial(p);
+        long vocal = createArtist(p.agencyId(), Map.of("VOCAL", 120));
+        long piano = createArtist(p.agencyId(), Map.of());
+        long id = post("/api/v1/productions", p.token(), start("BALLAD", Map.of("VOCAL", vocal, "PIANO", piano)))
+                .body().get("productionId").asLong();
+        assertThat(balance(p.agencyId())).isEqualTo(820);
+
+        Reply cancelled = post("/api/v1/productions/" + id + "/cancel", p.token(), null);
+        assertThat(cancelled.status()).isEqualTo(200);
+        assertThat(cancelled.body().get("refund").asLong()).isEqualTo(90);
+        assertThat(balance(p.agencyId())).isEqualTo(910);
+        assertThat(artistStatus(vocal)).isEqualTo("IDLE");
+        assertThat(post("/api/v1/productions/" + id + "/cancel", p.token(), null).code()).isEqualTo("CANNOT_CANCEL");
+        clock.advance(Duration.ofMinutes(5));       // even after its end time a cancelled one never releases
+        assertThat(post("/api/v1/productions/" + id + "/release", p.token(), null).code()).isEqualTo("PRODUCTION_CANCELLED");
+
+        // a new one can start right away, and a finished one cannot be cancelled
+        long next = post("/api/v1/productions", p.token(), start("BALLAD", Map.of("VOCAL", vocal))).body()
+                .get("productionId").asLong();
+        clock.advance(Duration.ofMinutes(4));
+        assertThat(post("/api/v1/productions/" + next + "/cancel", p.token(), null).code()).isEqualTo("CANNOT_CANCEL");
     }
 
     @Test

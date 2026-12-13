@@ -153,6 +153,7 @@ public class ProductionService {
                 .optional()
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PRODUCTION_NOT_FOUND", "제작 기록을 찾을 수 없습니다."));
         if ("RELEASED".equals(production.status())) throw conflict("ALREADY_RELEASED", "이미 발매한 곡입니다.");
+        if ("CANCELLED".equals(production.status())) throw conflict("PRODUCTION_CANCELLED", "취소한 제작은 발매할 수 없어요.");
         Instant now = clock.now();
         if (production.endsAt().isAfter(now)) throw conflict("PRODUCTION_NOT_DONE", "아직 제작 중입니다.");
 
@@ -182,7 +183,7 @@ public class ProductionService {
                         Timestamp.from(now))
                 .update(keys);
         long releaseId = keys.getKey().longValue();
-        int changed = jdbc.sql("UPDATE production SET status = 'RELEASED' WHERE id = ? AND status <> 'RELEASED'")
+        int changed = jdbc.sql("UPDATE production SET status = 'RELEASED' WHERE id = ? AND status IN ('IN_PROGRESS', 'DONE')")
                 .param(productionId).update();
         if (changed != 1) throw conflict("ALREADY_RELEASED", "이미 발매한 곡입니다.");
 
@@ -213,6 +214,34 @@ public class ProductionService {
         return new ReleaseResult(releaseId, productionId, genreName, target.title(), slots.size(), score, revenue,
                 penalty.movePointRight(2).intValue(), balance, target.requiredScore(), target.requiredRevenue(), score,
                 passed, passed && unlocked == null, unlocked, ending, cover);
+    }
+
+    public record Cancelled(long productionId, long refund, long balance) {}
+
+    /**
+     * Cancels a production that is still running (D-11): half the cost back (production.cancel.refund), the
+     * artists return to the lounge, the booth frees up. A finished production cannot be cancelled, only released.
+     */
+    @Transactional
+    public Cancelled cancel(long agencyId, long productionId) {
+        lockAgency(agencyId);
+        record Head(String status, long cost, Instant endsAt) {}
+        Head head = jdbc.sql("SELECT status, cost, ends_at FROM production WHERE id = ? AND agency_id = ? FOR UPDATE")
+                .params(productionId, agencyId)
+                .query((rs, n) -> new Head(rs.getString(1), rs.getLong(2), rs.getTimestamp(3).toInstant()))
+                .optional()
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PRODUCTION_NOT_FOUND", "제작 기록을 찾을 수 없습니다."));
+        if (!"IN_PROGRESS".equals(head.status()) || !head.endsAt().isAfter(clock.now()))
+            throw conflict("CANNOT_CANCEL", "끝난 제작은 취소할 수 없어요. 발매해 주세요.");
+        jdbc.sql("UPDATE production SET status = 'CANCELLED' WHERE id = ? AND status = 'IN_PROGRESS'").param(productionId).update();
+        for (long artistId : jdbc.sql("SELECT artist_id FROM production_slot WHERE production_id = ?")
+                .param(productionId).query(Long.class).list())
+            artistLock.free(artistId);
+        long refund = rules.cancelRefund(head.cost());
+        long balance = refund > 0
+                ? wallet.earn(agencyId, refund, "PRODUCTION_REFUND", new WalletService.Ref("production", productionId))
+                : wallet.balance(agencyId);
+        return new Cancelled(productionId, refund, balance);
     }
 
     /** Marks finished productions DONE (frees the booth) and notifies once. Called by the scheduler. */

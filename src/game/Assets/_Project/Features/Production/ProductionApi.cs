@@ -164,6 +164,12 @@ namespace MusicTycoon.Features.Production
         public static IEnumerator Start(long genreId, SlotRequest[] slots, Action<Started> ok, Action<ApiError> fail) =>
             ApiClient.Post("api/v1/productions", new StartRequest { genreId = genreId, slots = slots }, ok, fail);
 
+        [Serializable] public sealed class Cancelled { public long productionId; public long refund; public long balance; }
+
+        /// <summary>Only while it is still running: half the cost comes back (D-11).</summary>
+        public static IEnumerator Cancel(long productionId, Action<Cancelled> ok, Action<ApiError> fail) =>
+            ApiClient.Post<Cancelled>($"api/v1/productions/{productionId}/cancel", null, ok, fail);
+
         public static IEnumerator Release(long productionId, Action<ReleaseResult> ok, Action<ApiError> fail) =>
             ApiClient.Post<ReleaseResult>($"api/v1/productions/{productionId}/release", null, ok, fail);
 

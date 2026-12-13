@@ -66,7 +66,7 @@ class SummaryController {
             Timestamp from = Timestamp.from(since);
             jdbc.sql("""
                             SELECT g.name, p.status FROM production p JOIN genre g ON g.id = p.genre_id
-                            WHERE p.agency_id = ? AND p.ends_at > ? AND p.ends_at <= ? ORDER BY p.ends_at
+                            WHERE p.agency_id = ? AND p.status <> 'CANCELLED' AND p.ends_at > ? AND p.ends_at <= ? ORDER BY p.ends_at
                             """)
                     .params(agencyId, from, Timestamp.from(now))
                     .query((rs, n) -> new Item("PRODUCTION", "제작 완료", rs.getString(1) + " 곡 제작이 끝났어요", 1,

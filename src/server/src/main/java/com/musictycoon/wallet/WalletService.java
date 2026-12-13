@@ -8,7 +8,7 @@ package com.musictycoon.wallet;
  * wallet.spend(agencyId, cost, "RECRUIT_COST", new WalletService.Ref("recruit_candidate", candidateId));
  * </pre>
  *
- * Reasons in use: START_FUNDS, PRODUCTION_COST, RELEASE_REVENUE, RECRUIT_COST, TRAINING_COST, FACILITY_UPGRADE, GIG_PAY,
+ * Reasons in use: START_FUNDS, PRODUCTION_COST, PRODUCTION_REFUND, RELEASE_REVENUE, RECRUIT_COST, TRAINING_COST, FACILITY_UPGRADE, GIG_PAY,
  * BID_HOLD, MAIL_CLAIM, ADMIN_REVOKE. Add new ones here when a feature needs them.
  */
 public interface WalletService {

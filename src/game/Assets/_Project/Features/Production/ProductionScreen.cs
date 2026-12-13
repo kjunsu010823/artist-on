@@ -258,6 +258,36 @@ namespace MusicTycoon.Features.Production
             }));
         }
 
+        private Button cancelButton;
+        private bool cancelArmed;
+
+        /// <summary>Two taps: the first asks, the second cancels (the money cannot come back fully).</summary>
+        private void CancelProduction()
+        {
+            if (busy || current == null) return;
+            if (!cancelArmed)
+            {
+                cancelArmed = true;
+                ScreenKit.SetCaption(cancelButton, $"한 번 더 누르면 취소돼요 (+{Money(current.cost / 2)} 환불)");
+                return;
+            }
+            busy = true;
+            int mine = version;
+            StartCoroutine(ProductionApi.Cancel(current.id, cancelled =>
+            {
+                if (mine != version) return;
+                busy = false;
+                RefreshHud();
+                Reload();
+            }, error =>
+            {
+                if (mine != version) return;
+                busy = false;
+                if (error.code == "CANNOT_CANCEL") Reload();
+                Notice(error.message);
+            }));
+        }
+
         private void AfterResult()
         {
             var finished = result;
@@ -492,6 +522,9 @@ namespace MusicTycoon.Features.Production
             progressFill.offsetMin = progressFill.offsetMax = Vector2.zero;
             countdown = kit.Paragraph(frame.Content, "", 23, HubWidgets.Accent);
             kit.Paragraph(frame.Content, "다른 곳을 둘러봐도 제작은 계속돼요. 끝나면 알림으로 알려 드려요.", 19, HubWidgets.Muted);
+            cancelArmed = false;
+            cancelButton = kit.Button(kit.Row(frame.Content, 46), "제작 취소 (제작비 절반 환불)", HubWidgets.Panel, HubWidgets.Muted,
+                CancelProduction, 320);
             secondButton.gameObject.SetActive(true);
             ScreenKit.SetCaption(secondButton, "허브");
             mainButton.gameObject.SetActive(true);

@@ -1,7 +1,6 @@
 package com.musictycoon.artist;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -135,7 +134,7 @@ class FirstRecruitService {
         List<Session> sessions = jdbc.sql("SELECT id, code FROM session WHERE code IN (:codes) ORDER BY id")
                 .param("codes", LIMITS.keySet()).query((r, i) -> new Session(r.getLong(1), r.getString(2))).list();
         if (sessions.size() != LIMITS.size()) throw new IllegalStateException("Missing first-recruit sessions");
-        int vocal = thresholds()[1];
+        int vocal = ArtistRanks.load(config).practical();
         int rest = config.getInt("artist.first.exp") - vocal;
         if (rest < 0 || rest >= vocal) throw new IllegalStateException("Invalid first-recruit experience budget");
 
@@ -162,7 +161,7 @@ class FirstRecruitService {
 
     /** Always read the original snapshots, including after the artist has trained or moved to another agency. */
     private Offer offer(Candidate candidate) {
-        int[] thresholds = thresholds();
+        ArtistRanks ranks = ArtistRanks.load(config);
         var skills = new LinkedHashMap<Integer, List<Skill>>();
         jdbc.sql("""
                         SELECT r.roll_number, s.code, s.name, r.exp
@@ -170,20 +169,14 @@ class FirstRecruitService {
                         WHERE r.candidate_id = ? ORDER BY r.roll_number, r.session_id
                         """).param(candidate.id()).query(r -> {
                     int exp = r.getInt(4);
-                    int rank = 0;
-                    while (rank + 1 < thresholds.length && exp >= thresholds[rank + 1]) rank++;
                     skills.computeIfAbsent(r.getInt(1), k -> new ArrayList<>())
-                            .add(new Skill(r.getString(2), r.getString(3), exp, rank));
+                            .add(new Skill(r.getString(2), r.getString(3), exp, ranks.rankOf(exp)));
                 });
         List<Roll> rolls = skills.entrySet().stream().map(e -> new Roll(e.getKey(), e.getValue())).toList();
         boolean recruited = candidate.selected() > 0;
         int remaining = recruited ? 0 : Math.max(0, config.getInt("artist.first.rerolls") + 1 - rolls.size());
         return new Offer(recruited ? "RECRUITED" : "AVAILABLE", candidate.artistId(), candidate.name(),
                 candidate.grade(), remaining, candidate.selected(), rolls);
-    }
-
-    private int[] thresholds() {
-        return Arrays.stream(config.get("artist.rank.exp").split(",")).mapToInt(v -> Integer.parseInt(v.trim())).toArray();
     }
 
     private static ApiException alreadyRecruited() {

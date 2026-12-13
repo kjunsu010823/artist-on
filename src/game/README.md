@@ -99,6 +99,18 @@ Android는 `MusicTycoon.Editor.AndroidBuild.BuildGuestQA`에 `-guestVariant gig`
 
 기본 경로는 아래의 공용 개발 서버(8080)다. 별도로 [허브 시연 서버](../../tools/hub-preview/)만 사용할 경우 개발 빌드에서 **로그인 없이 보기**를 선택한다. 이때만 18786 포트로 접속해 테스트 재화와 조회용 `ProductionPreview`를 표시한다. HUD의 **로그인**을 누르면 공용 로그인 화면으로 돌아온다.
 
+### 두 계정 스토브리그 경매 (FR-012)
+
+허브 전경의 **FA 시장 · 경매**에서 다음 출품을 확인한다. 첫 무료 영입을 마치면 입찰할 수 있다. 첫 입찰은 시작가부터 가능하다. 확인창에서 사용 가능 재화와 실제 차액을 확인하고 확정한다. 앱을 재실행한 참가자는 닫힌 경매에서 지난 결과부터 확인한다. **다음 출품**으로 미리보기를 전환한다.
+
+- 두 기획사 A와 B로 같은 서버에 접속한다. 한 계정은 Android 전용 QA 앱, 다른 계정은 별도 게스트를 쓴다. `MusicTycoon.Editor.AndroidBuild.BuildGuestQA -guestVariant auction`으로 `Builds/MusicTycoon-auction-qa.apk`를 만든다. 패키지는 `com.musictycoon.game.auctionqa`이다.
+- 개장 중 A가 B등급에 500을 입찰하고 B가 550으로 상회한다. A는 **반환 우편**에서 500을 받은 뒤 600으로 재입찰한다. B가 반환금을 받은 후 재수령을 시도한다. A에게만 낙찰자 한 명이 추가되고 B의 재화는 원래 값으로 돌아와야 한다.
+- 자동 검사는 로컬 QA 서버를 대상으로 실행한다. 미개장 시 세 명의 미리보기와 입찰 불가를 검사한다. 개장 시 입찰되지 않은 B등급 한 명이 필요하다. 새 계정에서 하람 영입 후 최초 500과 본인 재입찰 550, 재접속 후 잔액 50과 예약 한 자리를 검증한다.
+
+```powershell
+Unity -batchmode -projectPath src/game -executeMethod MusicTycoon.Features.Tutorial.EditorTools.TutorialSmoke.Run -smokeAuction -smokeServer http://127.0.0.1:18083/ -smokeScreens C:/Temp/auction-qa
+```
+
 ## Android APK 빌드
 
 Build Profiles에서 Android로 전환한다. **Music Tycoon → Build Development Android APK**로 개발 시연용 `Builds/MusicTycoon-development.apk`를, **Build Android APK**로 일반 `Builds/MusicTycoon.apk`를 만든다. 현재 시작 씬은 Hub다.

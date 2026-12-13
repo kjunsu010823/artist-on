@@ -369,8 +369,10 @@ CREATE TABLE `auction_round` (
     `status` VARCHAR(16) NOT NULL DEFAULT 'SCHEDULED',
     `extend_count` TINYINT NOT NULL DEFAULT 0 COMMENT '마감 직전 입찰로 연장한 횟수 (D-38)',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `notice_sent_at` TIMESTAMP NULL DEFAULT NULL COMMENT '개장 예고를 발행한 시각',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_auction_round_opens` (`opens_at`),
+    KEY `idx_auction_round_status_open` (`status`, `opens_at`),
     CONSTRAINT `ck_auction_round_status` CHECK (`status` IN ('SCHEDULED', 'OPEN', 'SETTLING', 'CLOSED')),
     CONSTRAINT `ck_auction_round_extend` CHECK (`extend_count` BETWEEN 0 AND 5),
     CONSTRAINT `ck_auction_round_duration` CHECK (TIMESTAMPDIFF(SECOND, `opens_at`, `closes_at`) = 600 + 30 * `extend_count`)
@@ -380,6 +382,7 @@ CREATE TABLE `auction_lot` (
     `id` BIGINT NOT NULL AUTO_INCREMENT,
     `round_id` BIGINT NOT NULL,
     `artist_id` BIGINT NOT NULL,
+    `main_session_id` BIGINT NOT NULL COMMENT '출품 시 주력 세션',
     `start_price` BIGINT NOT NULL,
     `current_price` BIGINT NOT NULL,
     `top_bid_id` BIGINT NULL,
@@ -394,6 +397,7 @@ CREATE TABLE `auction_lot` (
     CONSTRAINT `fk_auction_lot_round` FOREIGN KEY (`round_id`) REFERENCES `auction_round` (`id`),
     CONSTRAINT `fk_auction_lot_winner` FOREIGN KEY (`winner_agency_id`) REFERENCES `agency` (`id`),
     CONSTRAINT `fk_auction_lot_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
+    CONSTRAINT `fk_auction_lot_main_session` FOREIGN KEY (`main_session_id`) REFERENCES `session` (`id`),
     CONSTRAINT `ck_auction_lot_prices` CHECK (`start_price` >= 0 AND `current_price` >= 0),
     CONSTRAINT `ck_auction_lot_status` CHECK (`status` IN ('OPEN', 'SOLD', 'UNSOLD'))
 ) ENGINE=InnoDB;

@@ -25,6 +25,7 @@
 | `POST /refresh` | `{"boardId":8,"expectedCost":50}` | 현재 목록과 교체 비용이 일치할 때 미계약 후보를 교체한다. 같은 목록 번호로 두 번 결제할 수 없다. |
 
 - `boardId`는 교체 전까지 고정된 목록 번호다. `remainingSeconds`, `refreshCost`는 무료 교체까지 남은 초와 즉시 교체 비용이다. `balance`, `agencyLevel`, `ownedCount`, `capacity`로 현재 잔액, 기획사 레벨, 보유 인원과 정원을 확인한다.
+- `reserved`는 경매 최고 입찰로 예약한 자리 수(0 또는 1)다. `ownedCount + reserved ≥ capacity`이면 일반 영입과 유료 교체를 `RECRUIT_CAPACITY_FULL`로 거절한다. 계약금 산정에는 `ownedCount`만 사용한다.
 - `roster[]`는 소속 아티스트의 `artistId`, `name`, `potentialGrade`를 담는다. `items[]`는 이 세 필드에 후보 번호 `id`, `cost`, `requiredLevel`, `recruited`, 여섯 세션의 `skills[]`를 추가한다. 각 세션은 `code`, `name`, `exp`, `rank`를 제공한다. 성장 한계는 비공개다.
 - `expectedCost`는 사용자가 확인한 금액이다. 서버는 실제 가격과 레벨·정원·잔액을 다시 확인한다. `RECRUIT_BOARD_CHANGED`, `RECRUIT_PRICE_CHANGED`가 오거나 응답을 놓치면 `open`으로 다시 조회한다. 이전 계약을 자동으로 재전송하지 않는다.
 
@@ -186,6 +187,61 @@ POST의 모든 필드는 필수이며 숫자는 양의 정수다. `expectedCost`
 | 409 | `ARTIST_BUSY` · `GIG_RANK_REQUIRED` | 이미 다른 작업 중이거나 선택한 세션의 랭크가 부족함 |
 | 409 | `BOOTH_BUSY` | 제작·납품이 녹음 부스를 모두 사용 중임. 다른 대기 멤버의 외부 일감은 가능함 |
 
+## 스토브리그 경매 (세영 · FR-012)
+
+허브의 **FA 시장 · 경매**에서 연다. 인증된 기획사의 게스트·Google 계정이 같은 회차를 조회한다. 하람을 영입하기 전인 신규 기획사는 조회만 가능하다. 세 요청 모두 성공하면 HTTP 200과 `Cache-Control: no-store`, 처리 후의 최신 경매 화면 데이터를 반환한다.
+
+| 메서드·경로 | 요청 예시 | 처리 |
+| --- | --- | --- |
+| `GET /api/v1/auctions` | 본문 없음 | 진행 중인 회차 또는 직전 결과와 다음 출품, 내 미수령 반환 우편을 조회한다. |
+| `POST /api/v1/auctions/bids` | `{"roundId":42,"lotId":126,"expectedVersion":1,"amount":950}` | 확인한 출품의 `version`과 총입찰가를 보낸다. 같은 출품에 최고가로 재입찰할 때도 총액을 보낸다. |
+| `POST /api/v1/auctions/refunds/{mailId}/claim` | `{}` | 자신의 경매 반환 우편 한 건을 수령한다. 아이템·운영자 지급 우편은 대상에서 제외한다. |
+
+### 응답과 갱신
+
+| 필드 | 의미 |
+| --- | --- |
+| `status`, `roundId` | `OPEN`은 진행 중인 회차, `CLOSED`는 직전 마감 회차다. 첫 개장 전에는 `CLOSED`, `roundId=0`, `lots=[]`다. |
+| `remainingSeconds`, `nextOpen`, `extendCount` | 개장 중에는 마감까지, 닫힌 동안에는 다음 개장까지 남은 초다. `nextOpen`은 한국 시간 `MM.dd HH:mm`, `extendCount`는 해당 회차의 연장 횟수다. |
+| `currency`, `held` | 사용 가능한 잔액과 현재 최고 입찰에 묶인 총액이다. 반환 예정 금액은 수령 시 잔액에 더한다. |
+| `ownedCount`, `capacity`, `firstWinGuest` | 실제 인원과 기획실 정원이다. 직전 회차에서 처음 낙찰받은 게스트에게만 계정 연동을 권하는 표시를 켠다. |
+| `lots[]`, `preview[]` | 현재 출품 또는 직전 마감 결과와 다음 출품이다. `preview`는 닫힌 동안에만 채운다. |
+| `refunds[]` | 내 미수령 경매 반환 우편을 최신 번호부터 보여 준다. 예시 `{"mailId":72,"name":"남도윤","amount":950}` |
+
+다음은 A등급 출품에 내가 시작가로 입찰한 직후의 `lots` 원소다. 개별 세션의 성장 한계와 상대 입찰자 식별자는 공개하지 않는다.
+
+```json
+{
+  "id": 126, "version": 1, "artistId": 731, "name": "남도윤",
+  "potentialGrade": "A", "session": "피아노", "rank": 1,
+  "startPrice": 900, "currentPrice": 900, "minimumBid": 950,
+  "status": "OPEN", "mine": true, "outbid": false, "hasBid": true, "blockedReason": ""
+}
+```
+
+- `rank`는 출품 주력 세션의 랭크다. S는 2(숙련), A·B는 1(실무)이다. 출품 상태는 `OPEN`, `SOLD`, `UNSOLD` 중 하나다. `hasBid`는 입찰 유무, `mine`은 내 최고가 또는 낙찰, `outbid`는 상회된 이력이 있고 현재 내 최고가가 아닌 상태다.
+- `blockedReason`이 비어 있고 회차가 `OPEN`일 때 입찰을 확인한다. 미리보기와 마감 결과에는 `minimumBid=0`이 내려온다. 같은 출품이라도 `version`이 바뀌면 다시 확인한다.
+- Unity는 기본적으로 개장 중 2초, 닫힌 동안 15초마다 조회한다. 개장·마감이 가까우면 남은 시간에 맞춰 앞당긴다. 서버는 기본 3초 주기와 각 요청 시작 시 회차를 갱신한다. 최종 마감 판정은 서버 시각을 따른다.
+
+### 두 계정의 입찰과 정산
+
+1. 첫 입찰은 시작가부터 허용한다. 이후 최소 가격은 `현재가 + max(50, ceil(현재가 × 0.05))`다. 현재가가 2,001이면 다음 입찰가는 2,102부터다.
+2. 예시에서 A 기획사가 900을 950으로 올리면 추가로 묶이는 금액은 50이다. 최고 입찰 중 정원 한 자리를 예약하며, 다른 출품에는 동시에 최고가를 걸 수 없다.
+3. B 기획사가 최신 가격을 확인하고 1,000을 입찰하면 A의 예약은 즉시 풀린다. A에게 반환금 950을 담은 기한 없는 우편과 상회 알림을 보낸다. A는 가용 잔액이 충분하면 즉시 재입찰할 수 있다.
+4. 마감까지 30초 이하가 남은 동안 성공한 입찰은 회차 전체를 30초씩 최대 5회 연장한다. 마감 시각부터는 입찰을 거절한다. 마감 시 최고 입찰자가 추가 지출 없이 아티스트를 영입한다. 무입찰 출품은 유찰 처리하고 폐기한다.
+
+| HTTP | 코드 | 대응 |
+| --- | --- | --- |
+| 400 | `INVALID_REQUEST` | 필수값과 형식을 확인한다. 회차·출품 번호와 금액은 양수, 버전은 0 이상이다. |
+| 401 · 403 | 인증 오류 · `NO_AGENCY` · `ACCOUNT_RESTRICTED` | 토큰, 기획사 생성 여부와 계정 상태를 확인한다. |
+| 404 | `REFUND_NOT_FOUND` | 반환 대상에 없는 번호, 타인 우편 또는 다른 종류의 우편이다. |
+| 409 | `AUCTION_CLOSED` · `BID_CHANGED` | 회차·출품을 다시 조회한다. 마감된 회차나 유효하지 않은 출품, 변경된 가격에는 자동 재입찰하지 않는다. |
+| 409 | `BID_BLOCKED` | 보유 아티스트 없음, 기획실 만석 또는 다른 출품에 최고 입찰 중이다. |
+| 409 | `BID_TOO_LOW` · `INSUFFICIENT_CURRENCY` | 최소 입찰가 또는 추가로 필요한 재화를 확인한다. |
+| 409 | `REFUND_CLAIMED` | 이미 수령한 우편이다. 다시 지급하지 않고 잔액과 반환 목록을 갱신한다. |
+
+**12월 13일 검증** · MySQL 8.4 기반 서버 테스트 121건이 모두 통과했다. 경매 21건에는 마감 직후의 복귀 요약과 낙찰 후 다른 세션을 훈련해도 출품 기록이 유지되는지 확인하는 검사가 포함된다. 두 게스트로 같은 출품에 동시 입찰하고, 일반 영입과 마지막 한 자리를 두고 경합했다. 5회 연장 경계, 31일 뒤 반환 우편 수령, 중복 수령 차단과 정산 재시도를 확인했다.
+
 ## 제작 · 발매 (준수)
 
 | 메서드·경로 | 하는 일 |
@@ -250,7 +306,7 @@ POST의 모든 필드는 필수이며 숫자는 양의 정수다. `expectedCost`
 | `POST /admin/api/users/{userId}/sanctions` | OPERATOR | `{"kind":"WARNING · SUSPEND · BAN · LIFT","reason","days"}` (SUSPEND만 days 1~3650) |
 | `POST /admin/api/users/{userId}/grant-item` · `revoke-item` | OPERATOR | `{"itemId","quantity","reason"}` 아이템 지급 (우편) · 회수 (즉시). 보유보다 많이 회수하면 409 `INSUFFICIENT_ITEM` |
 | `GET · POST /admin/api/items` | VIEWER · OPERATOR | 아이템 목록 · 등록 `{"code","name","type"}` (이번 범위에서 아이템은 지급 · 회수용, D-44) |
-| `GET /admin/api/stats?days=7` | VIEWER | 날짜(한국)별 DAU · 신규 · 발매 · 재화 발행 · 소모 · 낙찰 수 · 평균 · 최고 낙찰가 |
+| `GET /admin/api/stats?days=7` | VIEWER | 날짜(한국)별 DAU · 신규 · 발매 · 재화 발행 · 소모 · 낙찰 수 · 평균 · 최고 낙찰가. 입찰금 차감과 반환금 수령은 원장에 반영된 날 집계한다. 낙찰 통계는 회차 마감일에 `WON`인 입찰을 기준으로 한다. |
 | `GET · POST /admin/api/admins`, `PUT /admin/api/admins/{id}/role` | ADMIN | 운영자 계정 목록 · 추가 · 역할 변경 |
 
 지급 · 회수는 모두 `admin_audit_log`에 사유와 전 · 후 잔액을 남긴다. 사유는 필수다.

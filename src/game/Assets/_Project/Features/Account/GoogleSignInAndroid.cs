@@ -12,12 +12,13 @@ namespace MusicTycoon.Features.Account
     /// </summary>
     public sealed class GoogleSignInAndroid : MonoBehaviour
     {
+#if UNITY_ANDROID // The Java bridge classes stay out of iOS and desktop builds.
         private static readonly ConcurrentQueue<Action> mainThread = new();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Install()
         {
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if !UNITY_EDITOR
             var config = Resources.Load<TextAsset>("GoogleWebClientId");
             string clientId = config == null ? "" : config.text.Trim();
             if (string.IsNullOrEmpty(clientId)) return;
@@ -66,5 +67,6 @@ namespace MusicTycoon.Features.Account
             public void onToken(string idToken) => mainThread.Enqueue(() => ok?.Invoke(idToken));
             public void onError(string message) => mainThread.Enqueue(() => fail?.Invoke(message));
         }
+#endif
     }
 }

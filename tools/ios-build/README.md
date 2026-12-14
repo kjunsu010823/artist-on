@@ -1,0 +1,49 @@
+# iOS 앱 파일 만들기 (Mac 없이)
+
+Windows에서 Xcode 프로젝트를 내보내고, 클라우드 Mac(GitHub Actions)에서 서명 없는 IPA로 빌드한 뒤, Windows의 Sideloadly로 iPhone에 설치한다. Mac을 빌릴 수 있으면 2번부터는 Xcode에서 프로젝트를 열어 바로 설치하는 편이 빠르다.
+
+| 단계 | 하는 곳 | 준비물 |
+| --- | --- | --- |
+| 1. Xcode 프로젝트 내보내기 | Windows | Unity 6000.6.11f1의 iOS Build Support |
+| 2. IPA 빌드 | 클라우드 Mac | 빌드 전용 **비공개** GitHub 저장소 |
+| 3. iPhone 설치 | Windows | Sideloadly, Apple 계정, USB 케이블 |
+
+## 1. Xcode 프로젝트 내보내기
+
+먼저 [테스트 서버](../public-test-server/README.md)를 켜고 나온 HTTPS 주소를 `-apiServer`에 넣는다. 유니티 에디터는 닫아 둔다.
+
+```powershell
+Unity -batchmode -quit -projectPath src/game -buildTarget iOS -executeMethod MusicTycoon.Editor.IosBuild.ExportDevelopment -apiServer https://<주소>.trycloudflare.com/ -logFile ios-export.log
+python tools/ios-build/pack.py
+```
+
+`src/game/Builds/ios`에 프로젝트가, `src/game/Builds/xcode-project.zip`에 압축 파일이 생긴다. 둘 다 Git에 올리지 않는다.
+
+같은 프로젝트 폴더에서 실행하면 유니티의 빌드 대상이 iOS로 바뀐다. Android APK를 만들기 전에 **File → Build Profiles**에서 Android로 되돌린다.
+
+## 2. 클라우드 Mac에서 빌드
+
+소스 저장소는 올리지 않는다. 압축 파일에는 변환된 게임 코드와 에셋이 들어 있으므로 저장소는 꼭 비공개로 만든다.
+
+1. 비공개 저장소를 만들고 [ios.yml](ios.yml)을 `.github/workflows/ios.yml`로 넣는다
+2. 이름이 `xcode-project`인 릴리스를 만들고 `xcode-project.zip`을 올린다
+3. **Actions → iOS unsigned IPA → Run workflow**를 누른다
+4. 끝나면 실행 화면 아래 **Artifacts**에서 `MusicTycoon-unsigned`를 받는다
+
+프로젝트를 다시 내보냈으면 릴리스의 zip을 바꾸고 3번부터 한다.
+
+## 3. iPhone에 설치
+
+1. iPhone을 USB로 연결하고 Sideloadly에서 IPA와 Apple 계정을 넣어 설치한다. Sideloadly는 Apple 공식 도구가 아니므로 테스트용 Apple 계정을 쓴다
+2. iPhone **설정 → 개인정보 보호 및 보안 → 개발자 모드**를 켜고 다시 시작한다
+3. **설정 → 일반 → VPN 및 기기 관리**에서 설치한 계정을 신뢰한다
+
+무료 계정으로 설치한 앱은 7일 뒤 열리지 않는다. 지우지 말고 같은 계정으로 다시 설치하면 게스트 계정이 남는다.
+
+## 서버 주소가 바뀌었을 때
+
+다시 빌드하지 않는다. 로그인 화면의 **서버 주소 바꾸기 (개발)**에 새 주소를 넣는다. 예전 주소가 닫혔으면 앱을 다시 열었을 때 접속에 실패하고 로그인 화면이 남는다. 같은 PC의 서버를 다시 연 것이면 게스트도 그대로 이어진다.
+
+## iOS에서 되는 것
+
+게스트 로그인과 재접속만 지원한다. Google 로그인은 Android 전용이라 버튼에 "준비 중"이 나온다.

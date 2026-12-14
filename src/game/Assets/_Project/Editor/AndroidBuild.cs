@@ -55,6 +55,7 @@ namespace MusicTycoon.Editor
             var previousName = PlayerSettings.productName;
             var previousHttpOption = PlayerSettings.insecureHttpOption;
             var previousAppBundle = EditorUserBuildSettings.buildAppBundle;
+            using var address = BuildServerAddress.FromCommandLine();
             try
             {
                 if (guest.HasValue)

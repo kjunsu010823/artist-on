@@ -97,8 +97,43 @@ namespace MusicTycoon.Features.Account
                 HubReadClient.BeginPreview();
                 Close();
             }, 0, 48);
+            kit.Button(buttons, "서버 주소 바꾸기 (개발)", HubWidgets.Panel, HubWidgets.Muted, ShowServerForm, 0, 48);
 #endif
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>A phone without `adb reverse` (iPhone) needs the HTTPS test server, whose address changes.</summary>
+        private void ShowServerForm()
+        {
+            if (busy) return;
+            status.text = "지금 서버: " + GameSession.Server.AbsoluteUri;
+            ScreenKit.Clear(buttons);
+            var field = InputBox(buttons, "Server address", "https://", 0);
+            field.keyboardType = TouchScreenKeyboardType.URL;
+            kit.Button(buttons, "저장", HubWidgets.Accent, HubWidgets.CanvasColor, () =>
+            {
+                if (!GameSession.IsAllowedServer(field.text))
+                {
+                    status.text = "https://로 시작하는 주소를 넣어 주세요.";
+                    return;
+                }
+                GameSession.SetServer(field.text);
+                BackToChoices();
+            }, 0, 60);
+            kit.Button(buttons, "기본 주소로", HubWidgets.Control, HubWidgets.Ink, () =>
+            {
+                GameSession.SetServer("");
+                BackToChoices();
+            }, 0, 58);
+            kit.Button(buttons, "닫기", HubWidgets.Panel, HubWidgets.Muted, BackToChoices, 0, 48);
+        }
+
+        private void BackToChoices()
+        {
+            status.text = "서버: " + GameSession.Server.AbsoluteUri;
+            ShowChoices();
+        }
+#endif
 
         private void NewGuest() => Run(AuthApi.CreateGuest(s => Done(s, true), Failed), "기획사를 준비하고 있어요.");
 
@@ -172,7 +207,7 @@ namespace MusicTycoon.Features.Account
         {
             status.text = "기획사 이름을 정해 주세요. 한 번 정하면 바꿀 수 없어요.";
             ScreenKit.Clear(buttons);
-            nameField = NameField(buttons);
+            nameField = InputBox(buttons, "Agency name", "기획사 이름 (2~12자)", 12);
             nameField.onEndEdit.AddListener(_ => CheckName());
             kit.Button(buttons, "기획사 만들기", HubWidgets.Accent, HubWidgets.CanvasColor, CreateAgency, 0, 60);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -181,9 +216,10 @@ namespace MusicTycoon.Features.Account
 #endif
         }
 
-        private InputField NameField(Transform parent)
+        /// <param name="limit">Most characters; 0 means no limit.</param>
+        private InputField InputBox(Transform parent, string objectName, string hint, int limit)
         {
-            var box = HubWidgets.Surface(parent, "Agency name", HubWidgets.Control);
+            var box = HubWidgets.Surface(parent, objectName, HubWidgets.Control);
             box.GetComponent<Image>().raycastTarget = true;
             box.gameObject.AddComponent<LayoutElement>().preferredHeight = 60;
             Text Inner(string name, string copy, Color color)
@@ -195,12 +231,12 @@ namespace MusicTycoon.Features.Account
                 text.rectTransform.offsetMax = new Vector2(-16, -4);
                 return text;
             }
-            var placeholder = Inner("Placeholder", "기획사 이름 (2~12자)", HubWidgets.Muted);
+            var placeholder = Inner("Placeholder", hint, HubWidgets.Muted);
             var value = Inner("Text", "", HubWidgets.Ink);
             var field = box.gameObject.AddComponent<InputField>();
             field.textComponent = value;
             field.placeholder = placeholder;
-            field.characterLimit = 12;
+            field.characterLimit = limit;
             field.lineType = InputField.LineType.SingleLine;
             field.targetGraphic = box.GetComponent<Image>();
             return field;

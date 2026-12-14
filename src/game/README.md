@@ -162,7 +162,9 @@ adb logcat -d "--pid=$qaProcess" -s Unity:E PlayCore:I AndroidRuntime:E
 - **자리 비운 사이 요약** (SCR-027), **해금 보상** (SCR-013), **진엔딩 커밍순** (SCR-015): 별도 캔버스
 - **튜토리얼 연결**: `ProductionEvents.Started` · `ProductionEvents.Released`를 구독한다
 
-서버는 `src/server`에서 `docker compose --profile api up -d --build --wait`로 실행한다. 개발 빌드의 기본 주소는 `http://127.0.0.1:8080/`이다. USB로 연결한 폰은 **APK 설치 후** 같은 SDK의 `adb reverse tcp:8080 tcp:8080`을 실행하고 `adb reverse --list`에서 8080 포트를 확인한다. 다른 서버는 `GameSession.SetServer(url)`로 지정한다. 일반 빌드에는 배포용 HTTPS 주소를 설정해야 한다.
+서버는 `src/server`에서 `docker compose --profile api up -d --build --wait`로 실행한다. 개발 빌드의 기본 주소는 `http://127.0.0.1:8080/`이다. USB로 연결한 폰은 **APK 설치 후** 같은 SDK의 `adb reverse tcp:8080 tcp:8080`을 실행하고 `adb reverse --list`에서 8080 포트를 확인한다. 다른 서버는 빌드할 때 `-apiServer https://주소/`로 넣거나, 개발 빌드의 로그인 화면에서 **서버 주소 바꾸기 (개발)**로 지정한다. HTTPS 주소만 받는다. 일반 빌드에는 배포용 HTTPS 주소를 설정해야 한다.
+
+iPhone은 [임시 HTTPS 테스트 서버](../../tools/public-test-server/README.md)로 접속한다. Xcode 프로젝트 내보내기와 설치는 [tools/ios-build](../../tools/ios-build/README.md)를 본다.
 
 Unity 배치 작업이 끝날 때 ADB 서버가 종료되면 USB 포트 연결도 해제된다. 빌드나 API 점검 뒤 기기에서 연결 오류가 뜨면 `adb reverse --list`로 확인한 뒤 사용하는 포트만 다시 연결한다.
 

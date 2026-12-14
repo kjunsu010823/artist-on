@@ -128,6 +128,32 @@ Unity -batchmode -projectPath src/game -executeMethod MusicTycoon.Features.Tutor
 3. 최신 아이템 2개를 개별 수령하고 나머지를 모두 받는다. 시작 잔액 600 기준으로 최종 잔액은 720, 보유량은 5개다. 경매 화면에서도 미수령 반환금이 사라져야 한다.
 4. 운영자가 1개를 회수한 뒤 앱을 다시 실행한다. 보유량 4개와 잔액 720이 유지되고, 받은 우편으로 추가 지급되지 않아야 한다.
 
+### 앱 안 알림과 알림함 (FR-018 · SCR-017)
+
+HUD의 **알림**에서 최신순 30건을 확인하고 **더 보기**로 이전 기록을 불러온다. 목록을 열어도 읽음 수는 바뀌지 않는다. 한 건을 누르면 읽음 처리 후 제작·훈련·일감·경매 화면으로 이동한다. 이동 대상이 없으면 해당 알림만 읽는다. **모두 읽음**은 다음 페이지를 포함하며 경매 반환금과 우편 수령 상태에는 영향을 주지 않는다.
+
+로그인 후 처음 받은 목록은 기존 기록으로 둔다. 앱을 사용하는 동안 5초마다 최신 목록을 조회하며 새 알림을 3초 동안 표시한다. 토스트를 누르면 알림함에서 한 건을 누른 것과 같은 동작을 한다. 튜토리얼과 같은 전체 화면 안내 중에는 표시를 보류한다. 알림함을 보고 있으면 목록에서 변경을 확인할 수 있다. 앱 밖 푸시는 사용하지 않는다.
+
+| API | 사용 시점 |
+| --- | --- |
+| `GET /api/v1/notifications` | 최초 조회·갱신. 다음 페이지는 응답의 `nextBeforeId`를 `beforeId`로 전달 |
+| `POST /api/v1/notifications/{notificationId}/read` | 한 건을 읽고 HUD 미읽음 수 갱신 |
+| `POST /api/v1/notifications/read-all` | 전체 읽음 후 HUD 미읽음 수 갱신 |
+
+**Unity 에디터 검증**은 격리된 로컬 서버에서 신규 게스트 세 명으로 무료 영입과 첫 곡 발매를 진행한다. 목록에서 개별 읽음, 전체 읽음, 토스트 직접 이동을 각각 실행하고 재접속과 HUD를 확인한다. 아래 예시는 저장소 루트에서 실행한다. 화면을 캡처하려면 그래픽을 활성화하고 `-quit`을 생략한다.
+
+```text
+Unity -batchmode -projectPath src/game -executeMethod MusicTycoon.Features.Tutorial.EditorTools.TutorialSmoke.Run -smokeNotifications -smokeServer http://127.0.0.1:18085/ -smokeScreens C:/Temp/notifications-qa -logFile C:/Temp/notifications.log
+```
+
+**페이지와 이동 대상 검증**은 위 명령에서 `-smokeNotifications`를 `-smokeNotificationHistory`로 바꿔 별도로 실행한다. 이 경우에만 빈 알림함을 확인한 뒤 일회용 QA DB에 테스트 알림을 넣는다. 로그의 `Seed notification history now, user` 뒤 번호로 MySQL에서 `SET @qa_user = 해당번호;`를 실행한 다음 같은 세션에서 `source tools/unity-check/notification-history.sql`을 실행한다. 새로 만든 NTest 기획사의 알림이 비어 있을 때만 35건을 추가한다. 30건과 5건의 경계, 경매·훈련·일감으로 이동, 대상 없는 알림, 전체 읽음 후 두 페이지의 상태를 검사한다.
+
+**Android 실기기 검증**은 `MusicTycoon.Editor.AndroidBuild.BuildGuestQA -guestVariant notification`으로 `Builds/MusicTycoon-notification-qa.apk`를 만든다. 패키지 `com.musictycoon.game.notificationqa`는 기존 게임과 다른 게스트 저장소를 사용한다. 격리 서버가 PC의 18086 포트를 사용한다면 앱 설치 후 `adb reverse tcp:8080 tcp:18086`으로 연결한다.
+
+1. 새 게스트에서 빈 알림함을 확인한다. 긴 목록을 함께 검증할 때는 위의 전용 QA 데이터로 이전 알림과 개별·전체 읽음을 먼저 확인한다.
+2. 첫 곡 제작 종료 후 토스트와 HUD를 확인한다. 알림을 열어 관련 화면으로 이동하고 허브에 돌아와 읽지 않은 건수를 확인한다.
+3. 경매 알림이 도착하면 토스트 또는 해당 알림을 눌러 경매 화면을 연다. 앱을 완전히 종료한 뒤 다시 실행해 같은 게스트의 알림 이력과 읽음 상태가 유지되는지 확인한다.
+
 ## Android APK 빌드
 
 Build Profiles에서 Android로 전환한다. **Music Tycoon → Build Development Android APK**로 개발 시연용 `Builds/MusicTycoon-development.apk`를, **Build Android APK**로 일반 `Builds/MusicTycoon.apk`를 만든다. 현재 시작 씬은 Hub다.

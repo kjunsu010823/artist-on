@@ -26,6 +26,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
     /// Add -smokeGigs for lounge eligibility, parallel assignments, booth use and reconnect.
     /// Add -smokeAuction for the next preview or a live auction with a fresh B-grade lot on an isolated server.
     /// Add -smokeMail on a local QA server with MUSIC_TYCOON_MAIL_QA_PASSWORD set in the editor environment.
+    /// Add -smokeNotifications to verify real first-release alerts and read state with fresh guest accounts.
     /// </summary>
     public static partial class TutorialSmoke
     {
@@ -61,13 +62,25 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
                 PlayerPrefs.DeleteKey(Guest);
                 PlayerPrefs.DeleteKey(Google);
                 GameSession.SetServer(server.AbsoluteUri);
-                EditorApplication.EnterPlaymode();
+                // Let the editor finish its startup search index before play mode reloads the domain.
+                EditorApplication.delayCall += EnterAfterStartup;
             }
             catch
             {
                 Restore();
                 throw;
             }
+        }
+
+        private static void EnterAfterStartup()
+        {
+            if (!SessionState.GetBool(Prefix + "active", false)) return;
+            if (EditorApplication.isUpdating || EditorApplication.isCompiling)
+            {
+                EditorApplication.delayCall += EnterAfterStartup;
+                return;
+            }
+            EditorApplication.EnterPlaymode();
         }
 
         private static string Arg(string key)
@@ -134,6 +147,18 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) directory = null;
             if (directory != null) Directory.CreateDirectory(directory);
             Debug.Log($"[TutorialSmoke] Hub {Screen.width}x{Screen.height}");
+            if (Environment.GetCommandLineArgs().Contains("-smokeNotificationHistory"))
+            {
+                yield return NotificationHistory();
+                passed = true;
+                yield break;
+            }
+            if (Environment.GetCommandLineArgs().Contains("-smokeNotifications"))
+            {
+                yield return NotificationSteps();
+                passed = true;
+                yield break;
+            }
             if (Environment.GetCommandLineArgs().Contains("-smokeMail"))
             {
                 yield return MailSteps();

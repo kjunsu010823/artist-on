@@ -1,0 +1,64 @@
+# 클라우드 Mac에서 서명 없는 IPA를 만든다. 빌드 전용 비공개 GitHub 저장소의 .github/workflows/ios.yml로 복사해 쓴다.
+# 입력: 릴리스 xcode-project에 올린 xcode-project.zip (tools/ios-build/pack.py가 만든다).
+# 결과: Actions 실행 화면 아래 Artifacts의 MusicTycoon-unsigned.
+name: iOS unsigned IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60 # macOS 실행 시간은 무료 사용량을 빨리 쓴다. 멈춘 빌드가 다 쓰지 않게 한다.
+    steps:
+      - name: Download the Xcode project
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download xcode-project --repo "$GITHUB_REPOSITORY" --pattern xcode-project.zip
+          unzip -q xcode-project.zip -d project
+          # Windows에서 내보낸 파일에는 실행 권한이 없다.
+          find project -type f \( -name "*.sh" -o -path "*/IL2CPP/build/deploy*" -o -name "usymtool*" \) -exec chmod +x {} +
+          xcodebuild -version
+
+      - name: Build without signing
+        run: |
+          set -o pipefail
+          xcodebuild -project project/Unity-iPhone.xcodeproj -scheme Unity-iPhone \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath derived \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build > xcodebuild.log 2>&1 || { grep -nE "error:|BUILD FAILED" xcodebuild.log | head -50; tail -40 xcodebuild.log; exit 1; }
+          tail -3 xcodebuild.log
+
+      - name: Package the IPA
+        run: |
+          app=$(find derived/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          test -n "$app"
+          # UnityRuntime은 묶음(fat) 형식에 유니티 서명이 붙어 있다. 그대로 두면 설치 도구가 다시 서명하지 못해
+          # iPhone이 0xe8008019로 거절한다. arm64만 남기고 예전 서명을 지운다.
+          for framework in "$app"/Frameworks/*.framework; do
+            binary="$framework/$(basename "$framework" .framework)"
+            if lipo -info "$binary" | grep -q "^Architectures in the fat file"; then
+              lipo "$binary" -thin arm64 -output "$binary.thin"
+              mv "$binary.thin" "$binary"
+              chmod +x "$binary"
+            fi
+            rm -rf "$framework/_CodeSignature"
+          done
+          mkdir Payload
+          cp -R "$app" Payload/
+          zip -qry MusicTycoon-unsigned.ipa Payload
+          ls -lh MusicTycoon-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: MusicTycoon-unsigned
+          path: |
+            MusicTycoon-unsigned.ipa
+            xcodebuild.log
+          retention-days: 3

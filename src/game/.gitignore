@@ -16,3 +16,5 @@
 /.vsconfig
 *.apk
 *.aab
+/Assets/_Project/Core/Net/Resources/
+/Assets/_Project/Core/Net/Resources.meta

@@ -16,13 +16,15 @@ namespace MusicTycoon.Core.Net
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         // Development: the local API through `adb reverse tcp:8080 tcp:8080` on a USB phone.
-        private const string DefaultServer = "http://127.0.0.1:8080/";
+        private const string FallbackServer = "http://127.0.0.1:8080/";
 #else
         // Release builds need the deployed HTTPS address (set when deployment is decided).
-        private const string DefaultServer = "https://api.musictycoon.invalid/";
+        private const string FallbackServer = "https://api.musictycoon.invalid/";
 #endif
+        /// <summary>Resources name of the address a build was made for (-apiServer on the build command).</summary>
+        public const string ServerAddressResource = "ServerAddress";
 
-        public static Uri Server { get; private set; } = new(DefaultServer);
+        public static Uri Server { get; private set; } = new(FallbackServer);
         public static string AccessToken { get; private set; }
         public static long UserId { get; private set; }
         public static bool HasAgency { get; private set; }
@@ -45,13 +47,27 @@ namespace MusicTycoon.Core.Net
 
         public static string StoredGuestKey => PlayerPrefs.GetString(GuestKeyPref, "");
 
+        /// <summary>HTTPS, or HTTP to this device itself. The Hub reads (HubReadClient) refuse anything else too.</summary>
+        public static bool IsAllowedServer(string baseUrl) =>
+            Uri.TryCreate(baseUrl?.Trim(), UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
+            && uri.UserInfo.Length == 0 && uri.Query.Length == 0 && uri.Fragment.Length == 0;
+
+        private static Uri SavedServer()
+        {
+            string saved = PlayerPrefs.GetString(ServerPref, "");
+            if (IsAllowedServer(saved)) return new Uri(saved);
+            var built = Resources.Load<TextAsset>(ServerAddressResource);
+            return new Uri(built != null && IsAllowedServer(built.text) ? built.text.Trim() : FallbackServer);
+        }
+
         /// <summary>Overrides the API address on this device (for example a test server). Empty restores the default.</summary>
         public static void SetServer(string baseUrl)
         {
             if (string.IsNullOrWhiteSpace(baseUrl)) PlayerPrefs.DeleteKey(ServerPref);
-            else PlayerPrefs.SetString(ServerPref, baseUrl.TrimEnd('/') + "/");
+            else PlayerPrefs.SetString(ServerPref, baseUrl.Trim().TrimEnd('/') + "/");
             PlayerPrefs.Save();
-            Server = new Uri(PlayerPrefs.GetString(ServerPref, DefaultServer));
+            Server = SavedServer();
         }
 
         internal static void Begin(AuthApi.SessionResponse session, bool viaGuestKey, bool viaGoogle = false)
@@ -132,7 +148,7 @@ namespace MusicTycoon.Core.Net
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset()
         {
-            Server = new Uri(PlayerPrefs.GetString(ServerPref, DefaultServer));
+            Server = SavedServer();
             AccessToken = null;
             UserId = 0;
             HasAgency = false;

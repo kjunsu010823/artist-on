@@ -171,6 +171,7 @@ PlayerSettings:
   androidMinAspectRatio: 1
   applicationIdentifier:
     Android: com.musictycoon.game
+    iPhone: com.musictycoon.game
   buildNumber:
     Standalone: 0
     VisionOS: 0

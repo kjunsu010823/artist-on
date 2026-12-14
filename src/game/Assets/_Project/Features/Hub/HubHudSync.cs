@@ -13,6 +13,20 @@ namespace MusicTycoon.Features.Hub
         private bool fetching;
         private bool paused;
         private bool loadFacilities;
+        private int readRevision;
+
+        // A HUD request already in flight must not undo a more recent read receipt.
+        internal void ApplyNotificationCount(long count)
+        {
+            readRevision++;
+            if (HubHudState.Current is not HubHudSnapshot hud)
+            {
+                RefreshSoon();
+                return;
+            }
+            if (count != hud.Notifications)
+                HubHudState.Set(new HubHudSnapshot(hud.Balance, hud.UnclaimedMail, count));
+        }
 
         private void OnEnable()
         {
@@ -60,7 +74,13 @@ namespace MusicTycoon.Features.Hub
                 if (HubReadClient.HasSession)
                 {
                     nextRefresh = Time.unscaledTime + PollInterval;
-                    yield return HubReadClient.GetHud(snapshot => HubHudState.Set(snapshot), _ => HubHudState.Set(null));
+                    int revision = readRevision;
+                    yield return HubReadClient.GetHud(snapshot =>
+                    {
+                        if (revision != readRevision && HubHudState.Current is HubHudSnapshot current)
+                            snapshot = new HubHudSnapshot(snapshot.Balance, snapshot.UnclaimedMail, current.Notifications);
+                        HubHudState.Set(snapshot);
+                    }, _ => HubHudState.Set(null));
                     if (loadFacilities && GameSession.HasAgency && !HubReadClient.IsPreviewSession)
                     {
                         loadFacilities = false;

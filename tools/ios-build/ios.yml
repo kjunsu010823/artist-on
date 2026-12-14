@@ -38,6 +38,17 @@ jobs:
         run: |
           app=$(find derived/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
           test -n "$app"
+          # UnityRuntime은 묶음(fat) 형식에 유니티 서명이 붙어 있다. 그대로 두면 설치 도구가 다시 서명하지 못해
+          # iPhone이 0xe8008019로 거절한다. arm64만 남기고 예전 서명을 지운다.
+          for framework in "$app"/Frameworks/*.framework; do
+            binary="$framework/$(basename "$framework" .framework)"
+            if lipo -info "$binary" | grep -q "^Architectures in the fat file"; then
+              lipo "$binary" -thin arm64 -output "$binary.thin"
+              mv "$binary.thin" "$binary"
+              chmod +x "$binary"
+            fi
+            rm -rf "$framework/_CodeSignature"
+          done
           mkdir Payload
           cp -R "$app" Payload/
           zip -qry MusicTycoon-unsigned.ipa Payload

@@ -1,12 +1,12 @@
 # iOS 앱 파일 만들기 (Mac 없이)
 
-Windows에서 Xcode 프로젝트를 내보내고, 클라우드 Mac(GitHub Actions)에서 서명 없는 IPA로 빌드한 뒤, Windows의 Sideloadly로 iPhone에 설치한다. Mac을 빌릴 수 있으면 2번부터는 Xcode에서 프로젝트를 열어 바로 설치하는 편이 빠르다.
+Windows에서 Xcode 프로젝트를 내보내고, 클라우드 Mac(GitHub Actions)에서 서명 없는 IPA로 빌드한 뒤, Windows의 Impactor로 iPhone에 설치한다. Mac을 빌릴 수 있으면 2번부터는 Xcode에서 프로젝트를 열어 바로 설치하는 편이 빠르다.
 
 | 단계 | 하는 곳 | 준비물 |
 | --- | --- | --- |
 | 1. Xcode 프로젝트 내보내기 | Windows | Unity 6000.6.11f1의 iOS Build Support |
 | 2. IPA 빌드 | 클라우드 Mac | 빌드 전용 **비공개** GitHub 저장소 |
-| 3. iPhone 설치 | Windows | Sideloadly, Apple 계정, USB 케이블 |
+| 3. iPhone 설치 | Windows | Impactor, 테스트용 Apple 계정, USB 케이블 |
 
 ## 1. Xcode 프로젝트 내보내기
 
@@ -34,9 +34,14 @@ python tools/ios-build/pack.py
 
 ## 3. iPhone에 설치
 
-1. iPhone을 USB로 연결하고 Sideloadly에서 IPA와 Apple 계정을 넣어 설치한다. Sideloadly는 Apple 공식 도구가 아니므로 테스트용 Apple 계정을 쓴다
-2. iPhone **설정 → 개인정보 보호 및 보안 → 개발자 모드**를 켜고 다시 시작한다
-3. **설정 → 일반 → VPN 및 기기 관리**에서 설치한 계정을 신뢰한다
+무료 Apple 계정으로 서명해 USB로 설치한다. 2026-12-14에 Impactor 2.7.3으로 설치와 실행을 확인했다. Impactor는 Apple 공식 도구가 아니고 개발도 종료됐으므로 **테스트용 Apple 계정**을 쓴다.
+
+1. `winget install Apple.iTunes`와 `winget install CLARATION.Impactor.GUI`로 설치한다. **Apple Mobile Device Service**가 없으면 iTunes 설치 파일을 `/extract`로 풀어 `AppleMobileDeviceSupport64.msi`를 설치한다
+2. iPhone을 USB로 연결하고 **신뢰**를 누른다
+3. Impactor를 실행한다. AMD 그래픽 드라이버에서 바로 꺼지면 PowerShell에서 `$env:WGPU_BACKEND = "dx12"`를 넣고 `plumeimpactor.exe`를 실행한다
+4. 톱니바퀴 → **Add Account**로 로그인하고, **Import .ipa**로 앱 파일을 고른 뒤 **Install**을 누른다
+5. iPhone **설정 → 일반 → VPN 및 기기 관리**에서 설치한 계정을 신뢰한다. 안 하면 '신뢰하지 않는 개발자'가 뜬다
+6. **설정 → 개인정보 보호 및 보안 → 개발자 모드**를 켜고 다시 시작한다
 
 무료 계정으로 설치한 앱은 7일 뒤 열리지 않는다. 지우지 말고 같은 계정으로 다시 설치하면 게스트 계정이 남는다.
 

@@ -23,7 +23,7 @@ class JdbcNotifications implements NotificationService, NotificationQuery {
         // The summary API uses AUCTION_NOTICE for the pre-opening notice in the ERD.
         String event = "AUCTION_OPENING_SOON".equals(type) ? "AUCTION_NOTICE" : type;
         String message = switch (event) {
-            case "PRODUCTION_DONE" -> "곡 제작이 끝났어요. 녹음실에서 발매해 주세요.";
+            case "PRODUCTION_DONE" -> "곡 제작이 끝났어요.";
             case "TRAINING_DONE" -> "아티스트 훈련이 끝났어요.";
             case "GIG_DONE" -> "맡긴 일감이 끝났어요.";
             case "RANK_UP" -> "아티스트의 세션 랭크가 올랐어요.";

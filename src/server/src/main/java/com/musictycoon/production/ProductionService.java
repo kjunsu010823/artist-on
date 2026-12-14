@@ -188,6 +188,8 @@ public class ProductionService {
         int changed = jdbc.sql("UPDATE production SET status = 'RELEASED' WHERE id = ? AND status IN ('IN_PROGRESS', 'DONE')")
                 .param(productionId).update();
         if (changed != 1) throw conflict("ALREADY_RELEASED", "이미 발매한 곡입니다.");
+        // A release at the deadline can beat the scheduler. The locked row tells us whether finish already notified.
+        if ("IN_PROGRESS".equals(production.status())) notifyCompletion(agencyId);
 
         long balance = revenue > 0
                 ? wallet.earn(agencyId, revenue, "RELEASE_REVENUE", new WalletService.Ref("release", releaseId))
@@ -281,8 +283,12 @@ public class ProductionService {
         jdbc.sql("SELECT id FROM agency WHERE id = ? FOR UPDATE").param(agencyId).query(Long.class).single();
         if (jdbc.sql("UPDATE production SET status = 'DONE' WHERE id = ? AND status = 'IN_PROGRESS'")
                 .param(id).update() != 1) return false;
-        notifications.push(agencyId, "PRODUCTION_DONE", "Production");
+        notifyCompletion(agencyId);
         return true;
+    }
+
+    private void notifyCompletion(long agencyId) {
+        notifications.push(agencyId, "PRODUCTION_DONE", "Production");
     }
 
     /** True when every song of every released genre is unlocked; records the moment once (FR-010). */

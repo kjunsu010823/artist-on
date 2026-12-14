@@ -279,6 +279,42 @@ POST의 모든 필드는 필수이며 숫자는 양의 정수다. `expectedCost`
 
 경매 전용 경로는 기존 `REFUND_NOT_FOUND`와 `REFUND_CLAIMED`를 유지한다. 수령 응답을 받지 못하면 먼저 목록과 HUD를 조회한다. 재시도해도 이미 받은 우편의 잔액·보유량은 늘지 않는다.
 
+## 알림함 (안세영 · FR-018 · SCR-017)
+
+플레이어 토큰으로 현재 기획사를 결정한다. 조회는 읽음 상태를 바꾸지 않는다. 읽음 요청은 본문 없이 보낸다.
+
+| 요청 | 결과 |
+| --- | --- |
+| `GET /api/v1/notifications?limit=30` | 생성 시각과 알림 번호가 큰 순으로 반환한다. `limit`은 기본 30건이며 1부터 100까지 지정할 수 있다. |
+| `GET /api/v1/notifications?beforeId=42&limit=30` | 앞선 응답의 `nextBeforeId`를 전달하면 해당 알림을 제외하고 그보다 오래된 알림을 조회한다. 같은 초에 생성된 알림도 번호로 구분한다. |
+| `POST /api/v1/notifications/{notificationId}/read` | 알림 한 건을 읽음 처리한다. 이미 읽었다면 최초 읽은 시각을 유지한다. |
+| `POST /api/v1/notifications/read-all` | 현재 기획사의 모든 미읽음 알림을 읽음 처리한다. 화면에 표시하지 않은 페이지도 포함한다. |
+
+조회 응답 예시 (`limit=1`)
+
+```json
+{
+  "notifications": [
+    {
+      "notificationId": 42,
+      "type": "AUCTION_OUTBID",
+      "message": "더 높은 입찰가가 나왔어요. 경매 화면의 반환 우편에서 받아 주세요.",
+      "linkTarget": "Auction",
+      "createdAt": "2026-12-14T00:15:00Z",
+      "read": false
+    }
+  ],
+  "unreadCount": 2,
+  "nextBeforeId": 42
+}
+```
+
+- `notifications`는 빈 목록일 때 `[]`이다. 다음 페이지가 없으면 `nextBeforeId`가 생략된다. `createdAt`과 읽은 시각 `readAt`은 UTC 시각이다. 읽기 전에는 `readAt`이 없다.
+- `linkTarget`은 기존 이벤트의 화면 경로다. `PRODUCTION_DONE`은 `Production`, `TRAINING_DONE`은 `Training`, `GIG_DONE`은 `Gig`로 연결된다. `RANK_UP`은 승급을 만든 활동을 따른다. 경로가 없을 때는 이동하지 않는다.
+- `AUCTION_NOTICE`, `AUCTION_OPEN`, `AUCTION_OUTBID`, `AUCTION_WON`, `AUCTION_UNSOLD`는 `Auction`으로 연결된다. 읽음 처리는 경매 반환 우편의 수령 상태와 복귀 요약의 집계 기준에 영향을 주지 않는다.
+- 두 읽음 API 모두 `{"updatedCount":1,"unreadCount":1}` 형식으로 이번에 변경한 건수와 남은 미읽음 수를 반환한다. 이미 읽은 알림은 `updatedCount`에서 제외한다. `unreadCount`는 모든 페이지를 합친 값이며 HUD의 `notifications`와 같은 기준이다.
+- 인증 실패는 401, 기획사 없음·계정 이용 제한은 403이다. 잘못된 수 형식이나 조회 범위는 400 `INVALID_REQUEST`, 존재하지 않거나 다른 기획사의 알림 번호로 읽기·다음 페이지를 요청하면 404 `NOTIFICATION_NOT_FOUND`를 반환한다.
+
 ## 제작 · 발매 (준수)
 
 | 메서드·경로 | 하는 일 |
@@ -311,7 +347,7 @@ POST의 모든 필드는 필수이며 숫자는 양의 정수다. `expectedCost`
 - 첫 제작(튜토리얼, 아직 `tutorial_done_at` 없음)은 무료 · 10초. 튜토리얼 곡을 취소해도 다음 제작이 다시 튜토리얼이다
 - 제작 대상 곡은 그 장르에서 아직 해금하지 않은 가장 앞 곡. 모두 해금했으면 대표곡
 - 스템 키 `stems/<장르>/<순서>/<세션>_<단계>`, 단계 1은 입문 · 실무, 2는 숙련 · 전문. 완성 믹스 `mix/<장르>/<순서>`, 보상 영상 `video/rnb/3`
-- 제작이 끝나면 서버가 15초 안에 완료 처리하고 `PRODUCTION_DONE` 알림을 남긴다
+- 제작이 끝나면 서버가 15초 안에 완료 처리한다. 그 전에 직접 발매해도 `PRODUCTION_DONE` 알림은 한 번만 생성한다.
 
 ## 진열장 · BGM · 진엔딩 (준수)
 

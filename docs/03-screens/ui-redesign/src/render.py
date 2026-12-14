@@ -5,7 +5,9 @@ here = pathlib.Path(__file__).resolve().parent
 out = here.parent / "images"; out.mkdir(exist_ok=True)
 chrome = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 ORDER = ["login","board","boardEmpty","picker","progress","done","result","reward","ending","showcase","settings","summary",
-         "hub","room","tutorial","recruit","training","gig","roster","facilities","auction","mail","notification","toast","system"]
+         "hub","room","tutorial","recruit","training","gig","roster","facilities","auction","mail","notification","toast","system",
+         "name","failed","short","cancel","rewardCover","lockedSong","linked","loading","error",
+         "goal","office","practice","lounge","firstRecruit","contract","bid","auctionClosed","mailEmpty"]
 for name in sys.argv[1:] or ORDER:
     for p, (w, h) in {"L": (1413, 652), "P": (652, 1413)}.items():
         if name == "system":

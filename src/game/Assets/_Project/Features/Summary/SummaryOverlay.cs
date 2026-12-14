@@ -75,7 +75,9 @@ namespace MusicTycoon.Features.Summary
                     .gameObject.AddComponent<LayoutElement>().preferredHeight = 28;
             foreach (var item in data.items ?? Array.Empty<Item>())
             {
-                var row = kit.Row(card, 58);
+                // An outbid notice wraps onto a second detail line on a phone.
+                bool longAuctionNote = item.linkTarget == "Auction" && (item.detail?.Length ?? 0) > 22;
+                var row = kit.Row(card, longAuctionNote ? 88 : 58);
                 kit.Label(row, item.label + "\n" + item.detail, 20, HubWidgets.Ink)
                     .gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
                 var target = item.linkTarget;

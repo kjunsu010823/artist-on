@@ -10,6 +10,8 @@ INSERT INTO mail (id, agency_id, type, title, source_type, source_id, claimed_at
     (302, 201, 'REWARD', '두 번째 우편', 'PREVIEW', 2, NULL),
     (303, 201, 'REWARD', '수령한 우편', 'PREVIEW', 3, CURRENT_TIMESTAMP),
     (304, 202, 'REWARD', '별도 계정의 우편', 'PREVIEW', 4, NULL);
+INSERT INTO mail (id, agency_id, type, title, source_type, source_id, expires_at) VALUES
+    (305, 201, 'REWARD', '만료된 우편', 'PREVIEW', 5, CURRENT_TIMESTAMP - INTERVAL 1 DAY);
 INSERT INTO notification (id, agency_id, type, message, read_at) VALUES
     (401, 201, 'TRAINING_DONE', '첫 번째 알림', NULL),
     (402, 201, 'TRAINING_DONE', '두 번째 알림', NULL),
@@ -23,7 +25,7 @@ INSERT INTO genre (id, code, name, released, sort_order) VALUES
     (701, 'BALLAD', '발라드', TRUE, 1), (702, 'RNB', 'R&B', TRUE, 2);
 INSERT INTO session (id, code, name) VALUES
     (801, 'VOCAL', '보컬'), (802, 'PIANO', '피아노'), (803, 'STRINGS', '스트링'),
-    (804, 'DRUMS', '드럼'), (805, 'GUITAR', '기타'), (806, 'BASS', '베이스');
+    (804, 'DRUM', '드럼'), (805, 'SYNTH_PAD', '신스패드'), (806, 'BASS', '베이스');
 INSERT INTO genre_session (genre_id, session_id, slot_order) VALUES
     (701, 801, 1), (701, 802, 2), (701, 803, 3), (701, 804, 4),
     (702, 801, 1), (702, 805, 2), (702, 806, 3), (702, 804, 4);

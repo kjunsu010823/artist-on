@@ -25,20 +25,22 @@ namespace MusicTycoon.Features.Account
         private static void OpenOnStart()
         {
             ApiClient.Unauthorized += OnUnauthorized;
-            if (!GameSession.IsLoggedIn) Open();
+            if (!GameSession.IsLoggedIn) Open(continueSession: true);
         }
 
         private static void OnUnauthorized() => SessionKeeper.RenewOrLogin();
 
-        public static void Open()
+        public static void Open() => Open(continueSession: false);
+
+        private static void Open(bool continueSession)
         {
             if (open != null) return;
             var root = ScreenKit.OverlayCanvas("Login", Order);
             open = root.gameObject.AddComponent<LoginOverlay>();
-            open.Build();
+            open.Build(continueSession);
         }
 
-        private void Build()
+        private void Build(bool continueSession)
         {
             kit = new ScreenKit();
             var background = HubWidgets.Surface(transform, "Login background", HubWidgets.CanvasColor);
@@ -72,6 +74,7 @@ namespace MusicTycoon.Features.Account
             kit.Label(page, "게스트 데이터는 기기를 바꾸면 사라질 수 있어요.\n설정에서 언제든 Google 계정과 연동할 수 있어요.", 17,
                 HubWidgets.Muted, TextAnchor.MiddleCenter).gameObject.AddComponent<LayoutElement>().preferredHeight = 48;
             ShowChoices();
+            if (!continueSession) return;
             // Returning players need no tap: the stored guest key, or the Google account used here before.
             if (!string.IsNullOrEmpty(GameSession.StoredGuestKey)) ContinueGuest();
             else if (GameSession.RemembersGoogle && GoogleSignIn.SilentProvider != null) ContinueGoogle();
@@ -88,7 +91,12 @@ namespace MusicTycoon.Features.Account
                 kit.Button(buttons, "게스트로 시작", HubWidgets.Control, HubWidgets.Ink, NewGuest, 0, 58);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             // Keeps the Hub preview server flow (tools/hub-preview) usable without the API server.
-            kit.Button(buttons, "로그인 없이 보기 (개발)", HubWidgets.Panel, HubWidgets.Muted, Close, 0, 48);
+            kit.Button(buttons, "로그인 없이 보기 (개발)", HubWidgets.Panel, HubWidgets.Muted, () =>
+            {
+                if (busy) return;
+                HubReadClient.BeginPreview();
+                Close();
+            }, 0, 48);
 #endif
         }
 

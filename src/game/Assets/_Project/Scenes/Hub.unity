@@ -375,8 +375,28 @@ MonoBehaviour:
   screenRoot: {fileID: 1175251935}
   routes:
   - id: Recruit
+    prefab: {fileID: 100000, guid: 8e25e4e696084027be3e84f797aef0c5, type: 3}
+  - id: PaidRecruit
+    prefab: {fileID: 100000, guid: bb9b9a0524e443cc9f30beff435d9c30, type: 3}
+  - id: RecruitCatalog
     prefab: {fileID: 100000, guid: 92afac638a7e43c3a47b0c08bbade9b1, type: 3}
+  - id: Training
+    prefab: {fileID: 100000, guid: 1866606304f4443d86d50132bff1adb2, type: 3}
+  - id: Gig
+    prefab: {fileID: 100000, guid: ae4a8bd6d4614b06b6ad3a391d7a0f31, type: 3}
+  - id: Auction
+    prefab: {fileID: 100000, guid: 13f192c77a7945de8eec8c3d5e3ffb2a, type: 3}
+  - id: Mail
+    prefab: {fileID: 100000, guid: c8534f70ea5f4d4bbda8fee795628aa4, type: 3}
+  - id: Facilities
+    prefab: {fileID: 100000, guid: ba76949ca19384ccff640076f4a05f2f, type: 3}
   - id: Production
+    prefab: {fileID: 100000, guid: f90fa8600ce5419a82d2417d8467252d, type: 3}
+  - id: Settings
+    prefab: {fileID: 100000, guid: 0283bfd0f27c4a589a182664bf030107, type: 3}
+  - id: Showcase
+    prefab: {fileID: 100000, guid: 7d72e9eb17404826b0995df6510abd2f, type: 3}
+  - id: ProductionPreview
     prefab: {fileID: 100000, guid: d42f1e611d5243608e99823add24609e, type: 3}
 --- !u!114 &1881834631
 MonoBehaviour:

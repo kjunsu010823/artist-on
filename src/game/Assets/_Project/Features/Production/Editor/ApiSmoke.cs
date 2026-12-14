@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using MusicTycoon.Core.Net;
 using MusicTycoon.Features.Account;
+using MusicTycoon.Features.Hub;
 using MusicTycoon.Features.Settings;
 using MusicTycoon.Features.Summary;
 using MusicTycoon.Features.Unlock;
@@ -13,7 +14,7 @@ namespace MusicTycoon.Features.Production.EditorTools
 {
     /// <summary>
     /// Drives Junsu's runtime API code against a running server from the editor, without touching any scene:
-    /// guest → agency → board → production → release → showcase · summary · settings → guest login again.
+    /// guest → agency → Hub → board → production → release → showcase · summary · settings → guest login again.
     /// It checks real JSON through JsonUtility and the bearer handling, not the screen layout.
     ///
     ///   Unity -batchmode -projectPath src/game -executeMethod MusicTycoon.Features.Production.EditorTools.ApiSmoke.Run
@@ -28,6 +29,9 @@ namespace MusicTycoon.Features.Production.EditorTools
         private static readonly List<string> log = new();
         private static bool failed;
         private static double startedAt;
+        private const string GuestKeyPref = "musictycoon.guestKey";
+        private const string ServerPref = "musictycoon.server";
+        private static string previousGuestKey, previousServer;
 
         [MenuItem("Music Tycoon/API Smoke Test")]
         public static void RunFromMenu() => Start(Argument("-smokeServer") ?? "http://127.0.0.1:8080/", exitWhenDone: false);
@@ -38,13 +42,20 @@ namespace MusicTycoon.Features.Production.EditorTools
 
         private static void Start(string server, bool exitWhenDone)
         {
+            if (routine != null || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.LogWarning("[ApiSmoke] Run one test at a time outside Play mode.");
+                return;
+            }
             exitOnFinish = exitWhenDone;
             failed = false;
             log.Clear();
             stack.Clear();
-            GameSession.SetServer(server);
-            GameSession.ForgetGuestKey();
-            routine = Steps();
+            previousGuestKey = PlayerPrefs.HasKey(GuestKeyPref) ? GameSession.StoredGuestKey : null;
+            previousServer = PlayerPrefs.GetString(ServerPref, "");
+            AssemblyReloadEvents.beforeAssemblyReload += RestoreSession;
+            EditorApplication.quitting += RestoreSession;
+            routine = Steps(server);
             stack.Push(routine);
             startedAt = EditorApplication.timeSinceStartup;
             EditorApplication.update += Tick;
@@ -69,8 +80,9 @@ namespace MusicTycoon.Features.Production.EditorTools
             Finish();
         }
 
-        private static IEnumerator Steps()
+        private static IEnumerator Steps(string server)
         {
+            GameSession.SetServer(server);
             AuthApi.SessionResponse session = null;
             yield return AuthApi.CreateGuest(s => session = s, Error);
             Check(session != null && !string.IsNullOrEmpty(session.accessToken) && !string.IsNullOrEmpty(session.guestKey),
@@ -87,6 +99,17 @@ namespace MusicTycoon.Features.Production.EditorTools
             AgencyApi.Created agency = null;
             yield return AgencyApi.Create(name, a => agency = a, Error);
             Check(agency != null && agency.currency == 600, $"agency {name} with 600");
+            if (failed) yield break;
+            GameSession.MarkAgencyCreated();
+            yield return HubReadClient.GetHud(hud => HubHudState.Set(hud), Fail);
+            Check(GameSession.HasAgency && HubReadClient.HasSession && !HubReadClient.IsPreviewSession
+                  && HubHudState.Current is HubHudSnapshot initial && initial.Balance == 600
+                  && initial.UnclaimedMail == 0 && initial.Notifications == 0, "new agency HUD: 600 / 0 / 0");
+
+            HubProductionGenre[] genres = null;
+            yield return HubReadClient.GetProductionGenres(items => genres = items, Fail);
+            Check(genres?.Length == 2 && genres[1].name == "R&B"
+                  && string.Join(",", genres[1].sessions) == "보컬,신스패드,베이스,드럼", "Hub R&B slot order");
             if (failed) yield break;
 
             // A band so all four slots can be filled (dev fixture endpoint).
@@ -115,8 +138,9 @@ namespace MusicTycoon.Features.Production.EditorTools
 
             ProductionApi.Started started = null;
             yield return ProductionApi.Start(ballad.id, slots.ToArray(), s => started = s, Error);
-            Check(started != null && started.current.secondsLeft <= 10 && started.current.stems.Length == 4,
-                "tutorial production started (10 s, 4 stems)");
+            var current = started?.current;
+            Check(current != null && current.secondsLeft >= 0 && current.secondsLeft <= 10 && current.stems?.Length == 4,
+                $"tutorial production started ({current?.secondsLeft} s left, {current?.stems?.Length} stems)");
             if (failed) yield break;
 
             var until = EditorApplication.timeSinceStartup + 11.5;
@@ -129,6 +153,11 @@ namespace MusicTycoon.Features.Production.EditorTools
             Check(result != null && result.unlockPassed == (result.score >= 66 && result.revenue >= 650),
                 "unlock decision matches the requirements");
             Check(result == null || result.HasUnlock == result.unlockPassed, "first pass gives the reward");
+            if (failed) yield break;
+
+            yield return HubReadClient.GetHud(hud => HubHudState.Set(hud), Fail);
+            Check(result.balance == agency.currency + result.revenue && HubHudState.Current?.Balance == result.balance,
+                $"HUD matches the free tutorial release balance: {result.balance}");
 
             SongsApi.Showcase showcase = null;
             yield return SongsApi.Get(s => showcase = s, Error);
@@ -142,10 +171,17 @@ namespace MusicTycoon.Features.Production.EditorTools
             yield return ApiClient.Get<SummaryOverlay.Data>("api/v1/summary", d => summary = d, Error);
             Check(summary != null, "summary parsed");
 
+            GameSession.SignOut();
+            Check(!HubReadClient.HasSession && !HubHudState.Current.HasValue, "logout clears Hub session and HUD");
+
             AuthApi.SessionResponse again = null;
             yield return AuthApi.LoginGuest(GameSession.StoredGuestKey, s => again = s, Error);
             Check(again != null && again.hasAgency && !string.IsNullOrEmpty(again.previousLoginAt),
                 "guest logs in again with the stored key");
+            if (failed) yield break;
+            GameSession.Begin(again, true);
+            yield return HubReadClient.GetHud(hud => HubHudState.Set(hud), Fail);
+            Check(HubHudState.Current?.Balance == result.balance, "guest reconnects to the same Hub balance");
         }
 
         [Serializable] private sealed class DevBand { public long agencyId; public int artists; }
@@ -164,12 +200,24 @@ namespace MusicTycoon.Features.Production.EditorTools
             failed = true;
         }
 
-        private static void Finish()
+        private static void RestoreSession()
         {
             EditorApplication.update -= Tick;
+            EditorApplication.quitting -= RestoreSession;
+            AssemblyReloadEvents.beforeAssemblyReload -= RestoreSession;
+            routine = null;
+            if (GameSession.IsLoggedIn) GameSession.SignOut();
+            if (previousGuestKey == null) PlayerPrefs.DeleteKey(GuestKeyPref);
+            else PlayerPrefs.SetString(GuestKeyPref, previousGuestKey);
+            previousGuestKey = null;
+            GameSession.SetServer(previousServer); // Saves both preferences, including an absent server override.
+        }
+
+        private static void Finish()
+        {
+            RestoreSession();
             foreach (var line in log) Debug.Log("[ApiSmoke] " + line);
             Debug.Log(failed ? "[ApiSmoke] RESULT FAILED" : "[ApiSmoke] RESULT PASSED");
-            GameSession.SignOut();
             if (exitOnFinish) EditorApplication.Exit(failed ? 1 : 0);
         }
 

@@ -1,0 +1,24 @@
+apply plugin: 'com.android.library'
+
+// TS-008: Unity 6000.6 probes Play Asset Delivery even when all data lives in the APK.
+// Opt in only for Unity's standalone development APK task, never a bundle or a pack project.
+def localApk = gradle.startParameter.taskNames.any { it.tokenize(':').last() == 'assembleDebug' } &&
+        rootProject.childProjects.keySet() == (['launcher', 'unityLibrary'] as Set)
+
+android {
+    namespace 'com.musictycoon.playassetdelivery'
+    compileSdk project.property('unity.compileSdkVersion').toInteger()
+    defaultConfig {
+        minSdk project.property('unity.minSdkVersion').toInteger()
+    }
+    if (localApk) {
+        sourceSets.debug.manifest.srcFile 'AndroidManifest.xml'
+    }
+}
+
+dependencies {
+    if (localApk) {
+        // The 2.3.0 dependency pulls in WorkManager and boot/wake permissions for pack installation.
+        debugImplementation 'com.google.android.play:asset-delivery:2.2.2'
+    }
+}

@@ -107,7 +107,10 @@ namespace MusicTycoon.Features
             layout.childControlWidth = layout.childControlHeight = true;
             layout.childForceExpandWidth = false;
             layout.childForceExpandHeight = true;
-            row.gameObject.AddComponent<LayoutElement>().preferredHeight = height;
+            // Fill the row with its buttons, but give extra page height to the scrollable body.
+            var element = row.gameObject.AddComponent<LayoutElement>();
+            element.minHeight = element.preferredHeight = height;
+            element.flexibleHeight = 0;
             return row;
         }
 

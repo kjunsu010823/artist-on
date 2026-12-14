@@ -7,6 +7,7 @@
 `master`(`b085db2`)를 실행해 화면 상태 36가지를 가로·세로로 찍고(72장), 진행 중인 경매 화면을 따로 찍어 확인한 뒤 만든 설계다. 시안은 우리 게임에 이미 있는 그림만 써서 그렸다.
 
 - **개발할 때 보는 상세 문서: [UI/UX 상세 설계](ui-redesign-detail.md)** (상태별 문구 · 서버 값 · 부품 코드 · 파일별 작업)
+- **화면 명세서: [ui-spec/README.md](ui-spec/README.md) · [PDF 74쪽](ui-spec/ui-spec.pdf)** (화면 26개의 위치 · 크기 · 동작 · 값 · 상태)
 - 시안 전체: [compare/](ui-redesign/compare/) · 시안 원본(브라우저에서 열림): [src/mock.html](ui-redesign/src/mock.html) 뒤에 `?s=hub`, 세로는 `&p=1`
 - 시안 속 숫자와 이름은 예시다. 실제 값은 서버 응답과 [밸런스 문서](../02-game-design/economy.md)를 따른다.
 - 시안의 1px은 Unity 캔버스 1유닛이다(가로 1413×652, 세로 652×1413). 크기를 그대로 옮기면 된다.

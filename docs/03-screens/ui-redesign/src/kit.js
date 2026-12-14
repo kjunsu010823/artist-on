@@ -22,8 +22,8 @@ const bg=(k,pos='50% 45%',sz='cover',dark=.72)=>`<div class="bgi" style="backgro
 const ib=(i,b,nm='')=>`<div class="ib">${ico(i,32)}${b?`<span class="bd">${b}</span>`:''}</div>`;
 // 한 줄 HUD: 허브에서는 기획사 정보, 화면 안에서는 [뒤로 + 제목]
 const hud=(title,{bal='1,550',mail=2,noti=3,right=''}={})=>`<div class="a hud" style="z-index:5">${title?
- `<div class="ib">${ico('back',34)}</div><div class="h1 nw" style="font-size:${P?28:32}px">${title}</div>`:
- `<div class="f ac g12 card" style="height:68px;padding:0 ${P?14:20}px 0 8px;border-radius:16px"><div class="f ac jc" style="width:52px;height:52px;border-radius:12px;background:#55446A">${ico('disc',34)}</div><div class="c g4"><div class="f ac g8"><span class="b nw" style="font-size:22px">달빛기획</span><span class="amb b sm nw">Lv.3</span></div><div style="width:${P?118:150}px">${bar(62,100,'var(--amb)',8)}</div></div></div>`}
+ `<div class="ib">${ico('back',34)}</div><div class="h1 nw" style="font-size:${P?26:32}px">${title}</div>`:
+ `<div class="f ac g12 card" style="height:68px;padding:0 ${P?14:20}px 0 8px;border-radius:16px"><div class="f ac jc" style="width:52px;height:52px;border-radius:12px;background:#55446A">${ico('disc',34)}</div><div class="c g4"><div class="f ac g8"><span class="b nw" style="font-size:20px">달빛기획</span><span class="amb b sm nw">Lv.3</span></div><div style="width:${P?118:150}px">${bar(62,100,'var(--amb)',8)}</div></div></div>`}
  <div class="x1"></div>${right}<div class="coin num">${COIN()}${bal}</div>${ib('mail',mail)}${ib('bell',noti)}${ib('settings')}</div>`;
 // 본문 영역: HUD 아래
 const body=(h,st='')=>`<div class="a" style="left:20px;right:20px;top:92px;bottom:20px;${st}">${h}</div>`;

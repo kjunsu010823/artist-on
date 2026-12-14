@@ -23,7 +23,7 @@ svg{display:block}
 .s{background:rgba(36,40,54,.95);border:2px solid var(--line2);color:var(--ink)}
 .t{background:rgba(79,209,197,.12);border:2px solid var(--teal);color:var(--teal)}
 .d{background:rgba(26,29,39,.6);border:2px dashed var(--line2);color:var(--dis)}
-.q{color:var(--mut);font-weight:600;font-size:21px}
+.q{color:var(--mut);font-weight:600;font-size:20px}
 .w{background:#fff;color:#1f1f1f}
 .sq{width:72px;padding:0}
 .hud{left:0;right:0;top:0;height:84px;padding:0 20px;display:flex;align-items:center;gap:12px;background:linear-gradient(rgba(10,11,16,.92),rgba(10,11,16,.55) 70%,transparent)}

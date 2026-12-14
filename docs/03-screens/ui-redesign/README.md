@@ -9,4 +9,4 @@
 
 16:9 확인은 뒤에 `&w=1280&h=720`을 붙인다
 
-`python src/render.py hub`는 원본 크기 이미지를 `images/`에 만든다(Git에는 올리지 않음). 설명은 [UI/UX 개선 설계](../ui-redesign.md)와 [상세 설계](../ui-redesign-detail.md).
+`python src/render.py hub`는 원본 크기 이미지를 `images/`에 만든다(Git에는 올리지 않음). 설명은 [UI/UX 개선 설계](../ui-redesign.md)와 [상세 설계](../ui-redesign-detail.md), 요소별 위치와 동작은 [화면 명세서](../ui-spec/README.md).

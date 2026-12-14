@@ -11,7 +11,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class HubReadRepository {
-    public record Hud(long balance, long unclaimedMail, long notifications) {}
     public record Candidate(long id, String name, long cost, int requiredLevel) {}
     public record Genre(long id, String name, List<String> sessions) {}
 
@@ -19,16 +18,6 @@ public class HubReadRepository {
 
     public HubReadRepository(DataSource dataSource) {
         this.dataSource = dataSource;
-    }
-
-    public Optional<Hud> hud(long userId) throws SQLException {
-        return read(userId, """
-                SELECT a.currency,
-                       (SELECT COUNT(*) FROM mail m WHERE m.agency_id = a.id AND m.claimed_at IS NULL) AS unclaimed,
-                       (SELECT COUNT(*) FROM notification n WHERE n.agency_id = a.id AND n.read_at IS NULL) AS unread
-                FROM agency a JOIN user_account u ON u.id = a.user_id
-                WHERE a.user_id = ? AND u.status = 'ACTIVE'
-                """, r -> new Hud(r.getLong("currency"), r.getLong("unclaimed"), r.getLong("unread")));
     }
 
     public Optional<List<Candidate>> candidates(long userId) throws SQLException {

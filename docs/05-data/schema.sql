@@ -2,10 +2,10 @@
 -- 기준 문서: docs/05-data/erd.md (테이블·컬럼 설명, 처리 흐름, 사용처). 대표 산출물: 저장소 맨 앞의 ERD.mwb (MySQL Workbench 모델)
 -- 그림: docs/05-data/erd/ (ERD-workbench.png = Workbench 화면, ERD.png · ERD.svg = 굵은 선 전체 ERD, 도메인별 그림)
 -- 다시 만들기: tools/erd 에서 npm run build (그림), npm run mwb (ERD.mwb, Workbench 8.0 필요)
--- 테이블 32개. 보류 중인 trend_daily(ENT-26)는 만들지 않는다. 요구사항정의서 12/11 결정 (D-xx)을 반영했다.
+-- 테이블 33개. 보류 중인 trend_daily(ENT-26)는 만들지 않는다. 요구사항정의서 12/13 결정 (D-xx)을 반영했다.
 -- 모든 테이블에 created_at이 있다. 시각은 서버 기준(한국 시간)으로 저장한다.
 -- Workbench에서는 ERD.mwb를 연다. Workbench 8.0의 Reverse Engineer MySQL Create Script는 생성 컬럼(GENERATED)이 있는
--- training · production · bid를 읽지 못하므로, ERD.mwb는 tools/erd/workbench_build.py가 생성 컬럼을 따로 넣어 만든다.
+-- recruit_candidate · training · production · bid를 읽지 못하므로, ERD.mwb는 tools/erd/workbench_build.py가 생성 컬럼을 따로 넣어 만든다.
 -- CHECK 제약은 Workbench 모델에 담기지 않는다. 실제 DB는 이 파일로 만든다 (실행 전 새 스키마를 한 번 생성).
 -- ERD.mwb를 Workbench에서 고쳤다면 이 파일에도 같은 변경을 반영한다.
 CREATE SCHEMA `music_agency_erd` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
@@ -101,6 +101,7 @@ CREATE TABLE `agency` (
     `current_bgm_song_id` BIGINT DEFAULT NULL,
     `game_started_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `tutorial_done_at` TIMESTAMP NULL DEFAULT NULL,
+    `tutorial_skipped_at` TIMESTAMP NULL DEFAULT NULL COMMENT '첫 발매 안내를 건너뛴 시각',
     `true_ending_at` TIMESTAMP NULL DEFAULT NULL,
     `best_chart_rank` INT DEFAULT NULL,
     `version` INT NOT NULL DEFAULT 0,
@@ -166,14 +167,42 @@ CREATE TABLE `recruit_candidate` (
     `cost` BIGINT NOT NULL,
     `required_level` INT NOT NULL,
     `status` VARCHAR(16) NOT NULL DEFAULT 'OPEN',
-    `expires_at` TIMESTAMP NULL DEFAULT NULL COMMENT '후보 갱신 주기가 정해지면 사용',
+    `selected_roll` SMALLINT UNSIGNED DEFAULT NULL COMMENT '일반 영입 NULL, 첫 무료 영입 선택 전 0, 선택 후 회차 번호',
+    `first_agency_id` BIGINT GENERATED ALWAYS AS
+        (CASE WHEN `selected_roll` IS NOT NULL THEN `agency_id` ELSE NULL END) STORED,
+    `board_id` BIGINT DEFAULT NULL COMMENT '같이 교체되는 일반 후보 묶음 번호',
+    `expires_at` TIMESTAMP NULL DEFAULT NULL COMMENT '일반 영입 후보의 교체 시각',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_recruit_candidate_artist` (`artist_id`),
+    UNIQUE KEY `uq_recruit_first_agency` (`first_agency_id`),
+    KEY `ix_recruit_board` (`agency_id`, `board_id`),
     CONSTRAINT `fk_recruit_candidate_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
     CONSTRAINT `fk_recruit_candidate_agency` FOREIGN KEY (`agency_id`) REFERENCES `agency` (`id`),
     CONSTRAINT `ck_recruit_cost` CHECK (`cost` >= 0),
-    CONSTRAINT `ck_recruit_status` CHECK (`status` IN ('OPEN', 'RECRUITED', 'EXPIRED'))
+    CONSTRAINT `ck_recruit_status` CHECK (`status` IN ('OPEN', 'FIRST_OPEN', 'RECRUITED', 'EXPIRED')),
+    CONSTRAINT `ck_recruit_board` CHECK (
+        `board_id` IS NULL OR
+        (`selected_roll` IS NULL AND `expires_at` IS NOT NULL AND `cost` > 0)
+    ),
+    CONSTRAINT `ck_recruit_first` CHECK (
+        (`selected_roll` IS NULL AND `status` <> 'FIRST_OPEN') OR
+        (`selected_roll` IS NOT NULL AND `cost` = 0 AND
+            ((`selected_roll` = 0 AND `status` = 'FIRST_OPEN') OR (`selected_roll` > 0 AND `status` = 'RECRUITED')))
+    )
+) ENGINE=InnoDB;
+
+CREATE TABLE `recruit_roll` (
+    `candidate_id` BIGINT NOT NULL,
+    `roll_number` SMALLINT UNSIGNED NOT NULL COMMENT '초기 결과는 1, 재굴림마다 1 증가',
+    `session_id` BIGINT NOT NULL,
+    `exp` INT NOT NULL COMMENT '선택 가능한 초기 경험치 스냅샷. 성장 한계는 artist_skill에만 저장',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`candidate_id`, `roll_number`, `session_id`),
+    CONSTRAINT `fk_recruit_roll_candidate` FOREIGN KEY (`candidate_id`) REFERENCES `recruit_candidate` (`id`),
+    CONSTRAINT `fk_recruit_roll_session` FOREIGN KEY (`session_id`) REFERENCES `session` (`id`),
+    CONSTRAINT `ck_recruit_roll_number` CHECK (`roll_number` >= 1),
+    CONSTRAINT `ck_recruit_roll_exp` CHECK (`exp` >= 0)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `training` (
@@ -192,6 +221,7 @@ CREATE TABLE `training` (
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_training_active_artist` (`active_artist_id`),
+    KEY `idx_training_due` (`status`, `ends_at`),
     CONSTRAINT `fk_training_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
     CONSTRAINT `fk_training_session` FOREIGN KEY (`session_id`) REFERENCES `session` (`id`),
     CONSTRAINT `ck_training_status` CHECK (`status` IN ('IN_PROGRESS', 'COMPLETED')),
@@ -228,6 +258,11 @@ CREATE TABLE `gig_assignment` (
     `artist_id` BIGINT NOT NULL,
     `gig_id` BIGINT NOT NULL,
     `pay` BIGINT NOT NULL COMMENT '배정할 때의 보수',
+    `exp_gain` INT NOT NULL DEFAULT 0 COMMENT '배정 시 세션 경험치',
+    `agency_exp` INT NOT NULL DEFAULT 0 COMMENT '배정 시 기획사 경험치',
+    `awarded_exp` INT DEFAULT NULL COMMENT '성장 한계 적용 후 실제 증가량',
+    `before_rank` TINYINT DEFAULT NULL COMMENT '정산 직전 세션 랭크',
+    `after_rank` TINYINT DEFAULT NULL COMMENT '정산 직후 세션 랭크',
     `started_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `ends_at` TIMESTAMP NOT NULL,
     `status` VARCHAR(16) NOT NULL DEFAULT 'IN_PROGRESS',
@@ -238,11 +273,13 @@ CREATE TABLE `gig_assignment` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_gig_assignment_active_artist` (`active_artist_id`),
     KEY `idx_gig_assignment_agency` (`agency_id`, `status`),
+    KEY `idx_gig_due` (`status`, `ends_at`),
     CONSTRAINT `fk_gig_assignment_agency` FOREIGN KEY (`agency_id`) REFERENCES `agency` (`id`),
     CONSTRAINT `fk_gig_assignment_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
     CONSTRAINT `fk_gig_assignment_gig` FOREIGN KEY (`gig_id`) REFERENCES `gig` (`id`),
     CONSTRAINT `ck_gig_assignment_status` CHECK (`status` IN ('IN_PROGRESS', 'DONE')),
     CONSTRAINT `ck_gig_assignment_time` CHECK (`ends_at` > `started_at`),
+    CONSTRAINT `ck_gig_assignment_exp` CHECK (exp_gain >= 0 AND agency_exp >= 0 AND awarded_exp BETWEEN 0 AND exp_gain),
     CONSTRAINT `ck_gig_assignment_paid` CHECK (`status` = 'DONE' OR `paid_at` IS NULL)
 ) ENGINE=InnoDB;
 
@@ -332,8 +369,10 @@ CREATE TABLE `auction_round` (
     `status` VARCHAR(16) NOT NULL DEFAULT 'SCHEDULED',
     `extend_count` TINYINT NOT NULL DEFAULT 0 COMMENT '마감 직전 입찰로 연장한 횟수 (D-38)',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `notice_sent_at` TIMESTAMP NULL DEFAULT NULL COMMENT '개장 예고를 발행한 시각',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_auction_round_opens` (`opens_at`),
+    KEY `idx_auction_round_status_open` (`status`, `opens_at`),
     CONSTRAINT `ck_auction_round_status` CHECK (`status` IN ('SCHEDULED', 'OPEN', 'SETTLING', 'CLOSED')),
     CONSTRAINT `ck_auction_round_extend` CHECK (`extend_count` BETWEEN 0 AND 5),
     CONSTRAINT `ck_auction_round_duration` CHECK (TIMESTAMPDIFF(SECOND, `opens_at`, `closes_at`) = 600 + 30 * `extend_count`)
@@ -343,6 +382,7 @@ CREATE TABLE `auction_lot` (
     `id` BIGINT NOT NULL AUTO_INCREMENT,
     `round_id` BIGINT NOT NULL,
     `artist_id` BIGINT NOT NULL,
+    `main_session_id` BIGINT NOT NULL COMMENT '출품 시 주력 세션',
     `start_price` BIGINT NOT NULL,
     `current_price` BIGINT NOT NULL,
     `top_bid_id` BIGINT NULL,
@@ -357,6 +397,7 @@ CREATE TABLE `auction_lot` (
     CONSTRAINT `fk_auction_lot_round` FOREIGN KEY (`round_id`) REFERENCES `auction_round` (`id`),
     CONSTRAINT `fk_auction_lot_winner` FOREIGN KEY (`winner_agency_id`) REFERENCES `agency` (`id`),
     CONSTRAINT `fk_auction_lot_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
+    CONSTRAINT `fk_auction_lot_main_session` FOREIGN KEY (`main_session_id`) REFERENCES `session` (`id`),
     CONSTRAINT `ck_auction_lot_prices` CHECK (`start_price` >= 0 AND `current_price` >= 0),
     CONSTRAINT `ck_auction_lot_status` CHECK (`status` IN ('OPEN', 'SOLD', 'UNSOLD'))
 ) ENGINE=InnoDB;

@@ -6,13 +6,28 @@
 
 | 메서드·경로 | 응답 예시 | 조회 기준 |
 | --- | --- | --- |
-| `GET /api/v1/hub/hud` | `{"balance":4200,"unclaimedMail":2,"notifications":3}` | 사용 가능 재화, 미수령 우편, 읽지 않은 알림. 우편은 `claimed_at IS NULL`, 알림은 `read_at IS NULL`로 집계한다. |
+| `GET /api/v1/hub/hud` | `{"balance":4200,"unclaimedMail":2,"notifications":3}` | 지갑 잔액, 우편함과 같은 기준으로 지금 수령 가능한 우편 수, `read_at IS NULL`인 알림 수를 반환한다. |
 | `GET /api/v1/hub/recruit-candidates` | `{"items":[{"id":1,"name":"윤하람","cost":0,"requiredLevel":1}]}` | 자기 기획사에 열려 있고 만료되지 않은 미소유 후보를 반환한다. |
 | `GET /api/v1/hub/production-genres` | `{"items":[{"id":1,"name":"발라드","sessions":["보컬","피아노","스트링","드럼"]}]}` | 공개 장르만 반환하며 장르별 세션은 편성 슬롯 순서로 정렬한다. |
 
 목록 조회 결과가 비어 있으면 `{"items":[]}`를 반환한다. 금액과 건수는 정수이며, 실제 0과 조회 실패는 구분한다.
 
-개발용 로그인과 지갑은 [로컬 시연 서버](../../tools/hub-preview/)에서 더미 계정과 테스트 재화로 제공한다. 공용 인증 연동 시 서버에서 확인한 사용자와 `HubAccountIdentity`를 연결한다.
+공용 서버에서 HUD는 `CurrentAgency`로 기획사를 확인하고 `WalletService`와 `MailQuery`로 잔액과 우편 수를 읽는다. 나머지 두 목록은 `HubAccountIdentity`로 인증된 사용자를 확인한다. [로컬 시연 서버](../../tools/hub-preview/)는 더미 계정과 테스트 재화를 사용한다.
+
+## 일반 유료 영입
+
+기본 경로는 `/api/v1/artists/recruit`이다. 인증된 기획사가 하람을 영입했거나 기존 밴드를 보유한 뒤 사용할 수 있다. 세 요청 모두 현재 후보와 보유 명단을 반환한다.
+
+| 메서드·경로 | 요청 본문 | 처리 |
+| --- | --- | --- |
+| `POST /open` | 없음 | 최초 조회 또는 30분 만료 시 무료로 다음 후보를 만든다. 나머지는 기존 목록을 유지한다. |
+| `POST /confirm` | `{"candidateId":12,"expectedCost":250}` | 현재 목록의 후보를 한 번만 영입한다. 같은 목록에서 같은 금액으로 재요청하면 계약된 상태를 반환한다. |
+| `POST /refresh` | `{"boardId":8,"expectedCost":50}` | 현재 목록과 교체 비용이 일치할 때 미계약 후보를 교체한다. 같은 목록 번호로 두 번 결제할 수 없다. |
+
+- `boardId`는 교체 전까지 고정된 목록 번호다. `remainingSeconds`, `refreshCost`는 무료 교체까지 남은 초와 즉시 교체 비용이다. `balance`, `agencyLevel`, `ownedCount`, `capacity`로 현재 잔액, 기획사 레벨, 보유 인원과 정원을 확인한다.
+- `reserved`는 경매 최고 입찰로 예약한 자리 수(0 또는 1)다. `ownedCount + reserved ≥ capacity`이면 일반 영입과 유료 교체를 `RECRUIT_CAPACITY_FULL`로 거절한다. 계약금 산정에는 `ownedCount`만 사용한다.
+- `roster[]`는 소속 아티스트의 `artistId`, `name`, `potentialGrade`를 담는다. `items[]`는 이 세 필드에 후보 번호 `id`, `cost`, `requiredLevel`, `recruited`, 여섯 세션의 `skills[]`를 추가한다. 각 세션은 `code`, `name`, `exp`, `rank`를 제공한다. 성장 한계는 비공개다.
+- `expectedCost`는 사용자가 확인한 금액이다. 서버는 실제 가격과 레벨·정원·잔액을 다시 확인한다. `RECRUIT_BOARD_CHANGED`, `RECRUIT_PRICE_CHANGED`가 오거나 응답을 놓치면 `open`으로 다시 조회한다. 이전 계약을 자동으로 재전송하지 않는다.
 
 ## 계정 · 로그인
 
@@ -68,6 +83,202 @@
 | 409 | `NAME_TAKEN` · `AGENCY_EXISTS` |
 | 403 | `ACCOUNT_RESTRICTED` |
 
+## 첫 발매 튜토리얼 (세영, FR-017 · SCR-020)
+
+두 요청은 로그인한 계정의 기획사에 적용한다. 요청 본문은 비워 두거나 `{}`를 보낸다. 성공하면 200과 함께 `{"state":"RECRUIT"}` 형식으로 현재 상태를 반환한다.
+
+| 메서드·경로 | 처리 |
+| --- | --- |
+| `POST /api/v1/tutorial/open` | 기획사 생성·재접속과 첫 발매 후에 호출한다. 서버의 영입·제작·발매 기록으로 다음 안내를 결정한다. |
+| `POST /api/v1/tutorial/skip` | 안내를 종료하고 처음 건너뛴 시각을 `agency.tutorial_skipped_at`에 저장한다. 다시 요청해도 최초 기록을 유지한다. |
+
+| `state` | 다음 동작 |
+| --- | --- |
+| `RECRUIT` | 기획실에서 첫 무료 영입을 확정한다. 후보만 열어 봤다면 이 상태를 유지한다. |
+| `STUDIO` | 녹음실에서 장르와 슬롯을 선택하고 제작을 시작한다. 기존 밴드와 제작 취소 후에도 여기서 이어간다. |
+| `PRODUCING` | 녹음실에서 현재 곡의 제작이 끝날 때까지 기다린다. |
+| `READY` | 녹음실에서 직접 발매한다. 서버 시각이 제작 종료 시각에 도달하면 완료 배치 전에도 이 단계로 넘어간다. |
+| `COMPLETED` | 첫 발매를 마쳐 안내를 종료했다. 이후 건너뛰기를 요청해도 완료 상태를 유지한다. |
+| `SKIPPED` | 안내를 건너뛰었다. 이후 첫 발매를 해도 안내 상태는 그대로 유지한다. |
+
+건너뛰어도 첫 무료 영입과 첫 제작의 무료·10초 혜택은 유지된다. 이미 진행 중인 제작도 계속된다. 두 요청 모두 첫 발매 이력이 있으면 실제 발매 시각을 `agency.tutorial_done_at`에 한 번만 기록한다. 발매 응답을 받기 전에 앱을 종료해도 다음 `open`에서 복구한다. 발매 수익은 기존 발매 API에서만 지급한다.
+
+## 훈련 · 시설 개선 (세영, FR-004 · FR-002)
+
+로그인한 기획사에만 적용한다. 네 요청 모두 성공하면 HTTP 200과 `Cache-Control: no-store`를 반환한다. POST 성공 응답에는 비용을 차감한 뒤의 최신 조회 결과가 담긴다.
+
+| 메서드·경로 | 요청 본문 예시 | 처리 |
+| --- | --- | --- |
+| `GET /api/v1/trainings` | 없음 | 소속 멤버의 세션별 성장 상태, 진행 중인 훈련과 최근 결과를 조회한다. |
+| `POST /api/v1/trainings` | `{"artistId":5,"sessionId":1,"expectedCost":50}` | 대기 중인 멤버 한 명을 선택한 세션에 배정하고 훈련비를 한 번 차감한다. |
+| `GET /api/v1/facilities` | 없음 | 세 시설의 현재·다음 단계 효과, 개선 조건과 비용을 조회한다. |
+| `POST /api/v1/facilities/upgrade` | `{"type":"PRACTICE","expectedLevel":1,"expectedCost":900}` | 선택한 시설을 한 단계 올리고 개선 비용을 한 번 차감한다. |
+
+POST의 모든 필드는 필수이며 숫자는 양의 정수다. `expectedCost`는 사용자가 확인한 비용, `expectedLevel`은 개선 **전** 시설 레벨이다. 서버가 같은 기획사의 요청을 순서대로 처리하며 상태 변경과 재화 원장 기록을 한 트랜잭션에 반영한다. 원장 사유는 훈련 `TRAINING_COST`, 시설 `FACILITY_UPGRADE`다. 응답이 끊기거나 비용·단계가 바뀌면 해당 GET을 다시 호출해 결과를 확인한다.
+
+### 훈련 조회 결과 (SCR-008 · SCR-023)
+
+| 필드 | 의미 |
+| --- | --- |
+| `practiceLevel`, `seatCapacity`, `balance` | 연습실 레벨, 전체 좌석 수, 현재 잔액. 빈 좌석 수는 전체 좌석 수에서 `active` 건수를 뺀 값이다. |
+| `cost`, `durationSeconds`, `expGain` | 새 훈련 1회의 비용, 소요 시간(초), 최대 획득 경험치. 기본 비용은 재화 50, 소요 시간은 300초다. 최대 획득 경험치는 기본 경험치 80에 연습실 배율을 곱한 뒤 소수점을 버린 값이다. |
+| `artists[]` | 소속 멤버의 `id`, `name`, `status`, `skills[]`. `IDLE`일 때 배정할 수 있고 훈련 중에는 `TRAINING`이 된다. |
+| `artists[].skills[]` | 세션의 `id`, `name`, 누적 경험치 `exp`, 랭크 `rank`, 다음 랭크의 누적 기준 `nextRankExp`(전문은 0), 추가 경험치 획득이 불가능한지 나타내는 `capped`. |
+| `active[]` | 종료가 빠른 순으로 훈련 `id`, `artistId`, `artistName`, `sessionName`, 남은 초 `remainingSeconds`, 시작 시 확정한 `expGain`을 반환한다. |
+| `recent[]` | 현재 소속 멤버가 마친 훈련 중 종료 시각이 최신인 **최대 4건**. 같은 시각이면 훈련 번호가 큰 순이다. `id`, `artistName`, `sessionName`, `beforeExp`, `afterExp`, `beforeRank`, `afterRank`를 담고 승급했을 때만 `nextRankPossible`을 추가한다. |
+
+- 랭크는 입문(0) → 실무(1) → 숙련(2) → 전문(3)이다. 기본 승급 기준은 누적 경험치 120·480·1,200이다. 비공개 성장 한계가 실무인 경우 479까지 쌓인다. 경험치 450에서 최대 +80 훈련을 마치면 실제 증가량은 29다.
+- `nextRankPossible=false`는 마지막으로 도달할 수 있는 랭크에 올랐다는 뜻이다. 해당 랭크 안에서 경험치를 더 얻을 수 있는지는 `capped`로 확인한다. 한계 랭크 값은 응답에 포함하지 않는다.
+- 서버 시각이 훈련 종료 시각과 같거나 늦으면 정산 대상이다. 서버 배치가 기본 15초 간격으로 정산한다. 배치 실행 전이라도 훈련 조회·시작, 시설 조회·개선, 제작 보드 조회(`GET /api/v1/productions/board`)와 제작 시작(`POST /api/v1/productions`) 요청이 오면 종료된 훈련을 먼저 정산한다.
+- 정산 시 해당 세션에 경험치를 한 번 반영하고 좌석을 비운다. 멤버는 `IDLE`로 돌아와 바로 재배정할 수 있다. `TRAINING_DONE` 알림을 남기고 승급하면 `RANK_UP` 알림도 남긴다. 두 알림의 `linkTarget`은 `Training`이다.
+
+### 시설 조회 결과 (SCR-003)
+
+응답의 `agencyLevel`은 기획사 레벨, `balance`는 잔액이다. `facilities[]`에는 기획실·연습실·녹음실 순으로 각 시설의 `type`, `level`, `maxLevel`, `requiredLevel`, `cost`, `trainingBlocked`, `current`, `next`가 담긴다. `requiredLevel`과 `cost`는 다음 단계에 필요한 기획사 레벨과 비용이다. 최고 단계에서는 두 값이 0이고 `next`는 생략한다.
+
+`current`와 `next`는 각각 현재·다음 단계의 `capacity`와 `multiplier`를 담는다. 아래 수치는 `game_config`의 기본값이다.
+
+| 시설 `type` | `capacity` (Lv.1 → 2 → 3) | `multiplier` (Lv.1 → 2 → 3) | Lv.2 조건·비용 | Lv.3 조건·비용 |
+| --- | --- | --- | --- | --- |
+| 기획실 `OFFICE` | 보유 정원 3 → 4 → 6명 | 1 고정 | 기획사 Lv.2 · 600 | 기획사 Lv.3 · 1,800 |
+| 연습실 `PRACTICE` | 좌석 2 → 3 → 4개 | 훈련 경험치 1 → 1.25 → 1.5배 | 기획사 Lv.3 · 900 | 기획사 Lv.4 · 2,200 |
+| 녹음실 `STUDIO` | 부스 1 → 1 → 2개 | 제작 시간 1 → 0.8 → 0.6배 | 기획사 Lv.3 · 1,000 | 기획사 Lv.4 · 2,500 |
+
+훈련이 한 건이라도 진행 중이면 **연습실만** `trainingBlocked=true`가 된다. 마지막 훈련이 끝나면 연습실도 개선할 수 있다. 기획실 정원과 녹음실 부스 수는 개선 직후 반영한다. 녹음실 시간 배율은 새로 시작하는 일반 제작에 적용하며 진행 중인 곡의 종료 시각과 첫 무료 제작 10초는 그대로 유지한다.
+
+### 훈련·시설 오류
+
+| HTTP | 코드 | 상황 |
+| --- | --- | --- |
+| 400 | `INVALID_REQUEST` | 필수 값 누락, 0 이하 숫자 또는 지원하지 않는 시설 종류 |
+| 400 | `ARTIST_NOT_OWNED` · `TRAINING_SESSION_INVALID` | 소속 멤버가 아니거나 해당 멤버에게 없는 세션 |
+| 401 · 403 | 공통 인증 오류 | 유효한 토큰이 없으면 401, 기획사가 없거나 계정 이용이 제한되면 403 |
+| 409 | `TRAINING_PRICE_CHANGED` · `FACILITY_PRICE_CHANGED` | 확인한 비용과 서버의 현재 비용이 다름 |
+| 409 | `ARTIST_BUSY` · `TRAINING_FULL` | 멤버가 다른 작업 중이거나 빈 훈련 좌석이 없음 |
+| 409 | `TRAINING_CAPPED` | 선택한 세션이 더 이상 경험치를 얻을 수 없음 |
+| 409 | `TRAINING_IN_PROGRESS` | 훈련 진행 중에 연습실 개선을 요청함 |
+| 409 | `FACILITY_LEVEL_CHANGED` · `FACILITY_MAX_LEVEL` | 확인한 시설 단계가 바뀌었거나 이미 최고 단계임 |
+| 409 | `FACILITY_LEVEL_REQUIRED` · `INSUFFICIENT_CURRENCY` | 기획사 레벨이 부족하거나 지갑 잔액이 부족함 |
+
+## 대기실 일감 (세영 · FR-016)
+
+인증된 플레이어의 기획사만 대상으로 한다. 두 요청 모두 성공 시 HTTP 200으로 최신 일감 화면 데이터를 돌려준다. 금액과 소요 시간은 서버가 결정하며, 요청의 예상값은 배정 직전 조건 변경을 확인하는 데만 사용한다.
+
+| 메서드·경로 | 동작 |
+| --- | --- |
+| `GET /api/v1/gigs` | 만료된 작업을 반영한 뒤 일감 목록, 아티스트와 진행·정산 내역을 조회한다. |
+| `POST /api/v1/gigs` | `{"artistId":7,"gigId":1,"expectedPay":80,"expectedMinutes":10}`처럼 조회 결과에서 선택한 값으로 배정한다. |
+
+| 응답 | 의미 |
+| --- | --- |
+| `balance`, `agencyExp`, `occupiedBooths`, `boothCapacity` | 잔액, 새 일감의 기획사 경험치, 제작과 납품이 사용 중인 부스 수, 전체 부스 수 |
+| `gigs[]` | `id`, `kind`, `name`, `sessionId`, `sessionName`, `requiredRank`, `minutes`, `pay`, `expGain`, `usesBooth`. 세션 무관 알바는 `sessionId=0`이다. |
+| `artists[]` | `id`, `name`, `status`와 세션별 `skills[]`의 `id`, `name`, `rank`, `exp`. 공개 랭크만 자격 판정에 사용한다. |
+| `active[]` | 진행 중인 배정의 `id`, `artistId`, `artistName`, `gigId`, `gigName`, `remainingSeconds`, `pay`, `usesBooth`, `agencyExp` |
+| `recent[]` | 최근 정산 6건의 `id`, `artistName`, `gigName`, `pay`, 실제 지급한 `expGain`과 `agencyExp`, 세션의 `beforeRank`와 `afterRank` |
+
+알바는 세션이 없고 행사 대타는 해당 세션 실무 이상이다. 일반 납품은 입문, 상위 납품은 숙련부터 가능하다. 두 납품만 녹음 부스 한 개를 쓴다. 같은 일감도 멤버가 다르고 부스가 충분하면 여러 건을 맡길 수 있다. 배정 후 중도 취소와 수동 수령은 없다.
+
+| HTTP | 코드 | 상황 |
+| --- | --- | --- |
+| 400 | `INVALID_REQUEST` · `GIG_INVALID` · `ARTIST_NOT_OWNED` | 입력 오류, 존재하지 않는 일감 또는 소속 외 멤버 |
+| 401 · 403 | 공통 인증 오류 | 토큰이 없거나 기획사에 접근할 수 없음 |
+| 409 | `GIG_CHANGED` | 배정 직전 보수 또는 시간이 변경됨 |
+| 409 | `ARTIST_BUSY` · `GIG_RANK_REQUIRED` | 이미 다른 작업 중이거나 선택한 세션의 랭크가 부족함 |
+| 409 | `BOOTH_BUSY` | 제작·납품이 녹음 부스를 모두 사용 중임. 다른 대기 멤버의 외부 일감은 가능함 |
+
+## 스토브리그 경매 (세영 · FR-012)
+
+허브의 **FA 시장 · 경매**에서 연다. 인증된 기획사의 게스트·Google 계정이 같은 회차를 조회한다. 하람을 영입하기 전인 신규 기획사는 조회만 가능하다. 세 요청 모두 성공하면 HTTP 200과 `Cache-Control: no-store`, 처리 후의 최신 경매 화면 데이터를 반환한다.
+
+| 메서드·경로 | 요청 예시 | 처리 |
+| --- | --- | --- |
+| `GET /api/v1/auctions` | 본문 없음 | 진행 중인 회차 또는 직전 결과와 다음 출품, 내 미수령 반환 우편을 조회한다. |
+| `POST /api/v1/auctions/bids` | `{"roundId":42,"lotId":126,"expectedVersion":1,"amount":950}` | 확인한 출품의 `version`과 총입찰가를 보낸다. 같은 출품에 최고가로 재입찰할 때도 총액을 보낸다. |
+| `POST /api/v1/auctions/refunds/{mailId}/claim` | `{}` | 자신의 경매 반환 우편 한 건을 수령한다. 아이템·운영자 지급 우편은 대상에서 제외한다. |
+
+### 응답과 갱신
+
+| 필드 | 의미 |
+| --- | --- |
+| `status`, `roundId` | `OPEN`은 진행 중인 회차, `CLOSED`는 직전 마감 회차다. 첫 개장 전에는 `CLOSED`, `roundId=0`, `lots=[]`다. |
+| `remainingSeconds`, `nextOpen`, `extendCount` | 개장 중에는 마감까지, 닫힌 동안에는 다음 개장까지 남은 초다. `nextOpen`은 한국 시간 `MM.dd HH:mm`, `extendCount`는 해당 회차의 연장 횟수다. |
+| `currency`, `held` | 사용 가능한 잔액과 현재 최고 입찰에 묶인 총액이다. 반환 예정 금액은 수령 시 잔액에 더한다. |
+| `ownedCount`, `capacity`, `firstWinGuest` | 실제 인원과 기획실 정원이다. 직전 회차에서 처음 낙찰받은 게스트에게만 계정 연동을 권하는 표시를 켠다. |
+| `lots[]`, `preview[]` | 현재 출품 또는 직전 마감 결과와 다음 출품이다. `preview`는 닫힌 동안에만 채운다. |
+| `refunds[]` | 내 미수령 경매 반환 우편을 최신 번호부터 보여 준다. 예시 `{"mailId":72,"name":"남도윤","amount":950}` |
+
+다음은 A등급 출품에 내가 시작가로 입찰한 직후의 `lots` 원소다. 개별 세션의 성장 한계와 상대 입찰자 식별자는 공개하지 않는다.
+
+```json
+{
+  "id": 126, "version": 1, "artistId": 731, "name": "남도윤",
+  "potentialGrade": "A", "session": "피아노", "rank": 1,
+  "startPrice": 900, "currentPrice": 900, "minimumBid": 950,
+  "status": "OPEN", "mine": true, "outbid": false, "hasBid": true, "blockedReason": ""
+}
+```
+
+- `rank`는 출품 주력 세션의 랭크다. S는 2(숙련), A·B는 1(실무)이다. 출품 상태는 `OPEN`, `SOLD`, `UNSOLD` 중 하나다. `hasBid`는 입찰 유무, `mine`은 내 최고가 또는 낙찰, `outbid`는 상회된 이력이 있고 현재 내 최고가가 아닌 상태다.
+- `blockedReason`이 비어 있고 회차가 `OPEN`일 때 입찰을 확인한다. 미리보기와 마감 결과에는 `minimumBid=0`이 내려온다. 같은 출품이라도 `version`이 바뀌면 다시 확인한다.
+- Unity는 기본적으로 개장 중 2초, 닫힌 동안 15초마다 조회한다. 개장·마감이 가까우면 남은 시간에 맞춰 앞당긴다. 서버는 기본 3초 주기와 각 요청 시작 시 회차를 갱신한다. 최종 마감 판정은 서버 시각을 따른다.
+
+### 두 계정의 입찰과 정산
+
+1. 첫 입찰은 시작가부터 허용한다. 이후 최소 가격은 `현재가 + max(50, ceil(현재가 × 0.05))`다. 현재가가 2,001이면 다음 입찰가는 2,102부터다.
+2. 예시에서 A 기획사가 900을 950으로 올리면 추가로 묶이는 금액은 50이다. 최고 입찰 중 정원 한 자리를 예약하며, 다른 출품에는 동시에 최고가를 걸 수 없다.
+3. B 기획사가 최신 가격을 확인하고 1,000을 입찰하면 A의 예약은 즉시 풀린다. A에게 반환금 950을 담은 기한 없는 우편과 상회 알림을 보낸다. A는 가용 잔액이 충분하면 즉시 재입찰할 수 있다.
+4. 마감까지 30초 이하가 남은 동안 성공한 입찰은 회차 전체를 30초씩 최대 5회 연장한다. 마감 시각부터는 입찰을 거절한다. 마감 시 최고 입찰자가 추가 지출 없이 아티스트를 영입한다. 무입찰 출품은 유찰 처리하고 폐기한다.
+
+| HTTP | 코드 | 대응 |
+| --- | --- | --- |
+| 400 | `INVALID_REQUEST` | 필수값과 형식을 확인한다. 회차·출품 번호와 금액은 양수, 버전은 0 이상이다. |
+| 401 · 403 | 인증 오류 · `NO_AGENCY` · `ACCOUNT_RESTRICTED` | 토큰, 기획사 생성 여부와 계정 상태를 확인한다. |
+| 404 | `REFUND_NOT_FOUND` | 반환 대상에 없는 번호, 타인 우편 또는 다른 종류의 우편이다. |
+| 409 | `AUCTION_CLOSED` · `BID_CHANGED` | 회차·출품을 다시 조회한다. 마감된 회차나 유효하지 않은 출품, 변경된 가격에는 자동 재입찰하지 않는다. |
+| 409 | `BID_BLOCKED` | 보유 아티스트 없음, 기획실 만석 또는 다른 출품에 최고 입찰 중이다. |
+| 409 | `BID_TOO_LOW` · `INSUFFICIENT_CURRENCY` | 최소 입찰가 또는 추가로 필요한 재화를 확인한다. |
+| 409 | `REFUND_CLAIMED` | 이미 수령한 우편이다. 다시 지급하지 않고 잔액과 반환 목록을 갱신한다. |
+
+**12월 13일 검증** · MySQL 8.4 기반 서버 테스트 121건이 모두 통과했다. 경매 21건에는 마감 직후의 복귀 요약과 낙찰 후 다른 세션을 훈련해도 출품 기록이 유지되는지 확인하는 검사가 포함된다. 두 게스트로 같은 출품에 동시 입찰하고, 일반 영입과 마지막 한 자리를 두고 경합했다. 5회 연장 경계, 31일 뒤 반환 우편 수령, 중복 수령 차단과 정산 재시도를 확인했다.
+
+## 일반 우편과 아이템 수령 (세영 · FR-007 · SCR-018)
+
+인증된 플레이어의 기획사만 조회한다. 성공하면 HTTP 200과 `Cache-Control: no-store`로 최신 우편 목록, 보유 아이템과 잔액을 반환한다. 지급 대상, 기한, 수량은 서버가 판단한다.
+
+| 요청 | 본문 | 동작 |
+| --- | --- | --- |
+| `GET /api/v1/mail` | 없음 | 미수령 우편 전체와 기한이 남은 최근 수령 내역 최대 30건을 조회한다. |
+| `POST /api/v1/mail/{mailId}/claim` | `{}` | 운영자 지급, 일반 보상 또는 경매 반환금 한 건을 받는다. |
+| `POST /api/v1/mail/claim-all` | `{}` | 수령 가능한 전체 우편을 한 트랜잭션으로 받는다. 남은 우편이 없으면 `claimedCount=0`이다. |
+
+### 수령 응답 예시
+
+```json
+{
+  "currency": 600, "unclaimedCount": 0, "claimedCount": 1,
+  "mails": [
+    {"mailId": 12, "type": "ADMIN_GRANT", "title": "운영자 지급 · 첫 공연 기념 배지",
+     "currencyAmount": 0, "itemId": 4, "itemName": "첫 공연 기념 배지", "itemQty": 2,
+     "createdAt": "12.13 23:13", "expiresAt": "01.12 23:13", "remainingSeconds": 2591940, "claimed": true}
+  ],
+  "inventory": [{"itemId": 4, "name": "첫 공연 기념 배지", "quantity": 2}]
+}
+```
+
+- `unclaimedCount`는 아직 받을 수 있는 우편 수, `claimedCount`는 이번 요청에서 받은 건수다. 조회 시 후자는 0이다. 미수령은 발송 시각, 받은 우편은 수령 시각 내림차순이며 같은 시각에는 큰 우편 번호가 먼저 온다.
+- `ADMIN_GRANT`와 `REWARD`는 발송 당시 설정한 기한(기본 30일) 정각부터 목록·집계·수령에서 제외한다. 기한이 비어 있는 구형 일반 우편은 발송 후 30일로 계산한다. 표시는 한국 시각이며 만료 갱신에는 서버가 보낸 `remainingSeconds`를 쓴다.
+- `AUCTION_REFUND`는 `BID`에서 발생한 재화 반환금이다. `expiresAt=""`, `remainingSeconds=-1`로 표시한다. 경매 화면의 반환 API와 우편함은 같은 지급 상태를 쓴다. 아이템이 없으면 `itemId=0`, `itemName=""`, `itemQty=0`이다.
+- 보유량이 양수인 아이템만 `inventory`에 표시한다. 운영자가 회수하면 즉시 차감된다. 과거에 이름이 비어 있는 상태로 등록한 아이템은 코드로 표시한다.
+
+| HTTP | 코드 | 처리 |
+| --- | --- | --- |
+| 404 | `MAIL_NOT_FOUND` | 없는 번호, 다른 기획사의 우편 또는 유효하지 않은 지급품이다. |
+| 409 | `MAIL_CLAIMED` · `MAIL_EXPIRED` | 각각 이미 받은 우편과 기한이 지난 우편이다. 목록을 다시 조회한다. |
+| 409 | `MAIL_OVERFLOW` | 보유 한도를 초과한다. 모두 받기 중 발생하면 해당 요청의 모든 지급과 수령 표시를 되돌린다. |
+
+경매 전용 경로는 기존 `REFUND_NOT_FOUND`와 `REFUND_CLAIMED`를 유지한다. 수령 응답을 받지 못하면 먼저 목록과 HUD를 조회한다. 재시도해도 이미 받은 우편의 잔액·보유량은 늘지 않는다.
+
 ## 제작 · 발매 (준수)
 
 | 메서드·경로 | 하는 일 |
@@ -117,7 +328,7 @@
 | `GET /api/v1/settings` | `{"sfxVolume":80,"bgmVolume":80,"provider":"GUEST","googleLinked":false,"currentBgmTitle":""}` |
 | `PUT /api/v1/settings` | `{"sfxVolume":30,"bgmVolume":55}` (0~100) |
 
-요약 항목 `kind`: `PRODUCTION` (끝난 제작), `NEWS` (훈련 · 일감 · 경매 알림, 한 줄씩 최대 5개 + "그 밖의 소식"), `MAIL` (받지 않은 우편). `linkTarget`은 Unity `UIRouter` 경로 이름, `action`은 버튼 글자다.
+요약 항목 `kind`: `PRODUCTION` (끝난 제작), `NEWS` (훈련 · 일감 · 경매 알림, 한 줄씩 최대 5개 + "그 밖의 소식"), `MAIL` (HUD와 동일한 수령 가능 우편 수). 일반 우편은 설정된 기한에 도달하는 순간부터 제외하고, 기한 없는 경매 반환금은 수령 전까지 포함한다. `linkTarget`은 Unity `UIRouter` 경로 이름, `action`은 버튼 글자다.
 
 ## 운영자 API (준수, 웹 어드민)
 
@@ -132,7 +343,7 @@
 | `POST /admin/api/users/{userId}/sanctions` | OPERATOR | `{"kind":"WARNING · SUSPEND · BAN · LIFT","reason","days"}` (SUSPEND만 days 1~3650) |
 | `POST /admin/api/users/{userId}/grant-item` · `revoke-item` | OPERATOR | `{"itemId","quantity","reason"}` 아이템 지급 (우편) · 회수 (즉시). 보유보다 많이 회수하면 409 `INSUFFICIENT_ITEM` |
 | `GET · POST /admin/api/items` | VIEWER · OPERATOR | 아이템 목록 · 등록 `{"code","name","type"}` (이번 범위에서 아이템은 지급 · 회수용, D-44) |
-| `GET /admin/api/stats?days=7` | VIEWER | 날짜(한국)별 DAU · 신규 · 발매 · 재화 발행 · 소모 · 낙찰 수 · 평균 · 최고 낙찰가 |
+| `GET /admin/api/stats?days=7` | VIEWER | 날짜(한국)별 DAU · 신규 · 발매 · 재화 발행 · 소모 · 낙찰 수 · 평균 · 최고 낙찰가. 입찰금 차감과 반환금 수령은 원장에 반영된 날 집계한다. 낙찰 통계는 회차 마감일에 `WON`인 입찰을 기준으로 한다. |
 | `GET · POST /admin/api/admins`, `PUT /admin/api/admins/{id}/role` | ADMIN | 운영자 계정 목록 · 추가 · 역할 변경 |
 
 지급 · 회수는 모두 `admin_audit_log`에 사유와 전 · 후 잔액을 남긴다. 사유는 필수다.

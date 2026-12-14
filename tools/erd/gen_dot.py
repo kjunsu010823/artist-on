@@ -8,7 +8,7 @@ s = open(SQL, encoding='utf-8').read()
 
 DOMAINS = [
     ('01-account', '① 계정 · 기획사', ['user_account', 'agency', 'facility'], '#DCE7F7', '#3B6CB7'),
-    ('02-artist', '② 아티스트 · 일감', ['artist', 'artist_skill', 'recruit_candidate', 'training', 'gig', 'gig_assignment'], '#E7DEF6', '#6E4BB0'),
+    ('02-artist', '② 아티스트 · 일감', ['artist', 'artist_skill', 'recruit_candidate', 'recruit_roll', 'training', 'gig', 'gig_assignment'], '#E7DEF6', '#6E4BB0'),
     ('03-music', '③ 음악 마스터', ['session', 'genre', 'genre_session', 'song', 'song_stem'], '#DCF0E3', '#2E7D4F'),
     ('04-production', '④ 제작 · 발매 · 해금', ['production', 'production_slot', 'release', 'unlocked_song'], '#FCE6CC', '#B5651D'),
     ('05-auction', '⑤ 경매', ['auction_round', 'auction_lot', 'bid'], '#F8DADA', '#B23A3A'),
@@ -17,7 +17,8 @@ DOMAINS = [
 ]
 KO = {
     'user_account': '로그인 계정', 'agency': '기획사', 'facility': '시설', 'artist': '아티스트', 'artist_skill': '세션별 숙련도',
-    'recruit_candidate': '영입 후보', 'training': '훈련', 'session': '세션', 'genre': '장르', 'genre_session': '장르별 세션',
+    'recruit_candidate': '영입 후보', 'recruit_roll': '첫 영입 회차별 경험치', 'training': '훈련',
+    'session': '세션', 'genre': '장르', 'genre_session': '장르별 세션',
     'song': '해금 곡', 'song_stem': '곡 스템', 'production': '제작', 'production_slot': '제작 슬롯', 'release': '발매',
     'unlocked_song': '해금 기록', 'auction_round': '경매 회차', 'auction_lot': '출품', 'bid': '입찰', 'mail': '우편',
     'currency_ledger': '재화 이력', 'item': '아이템', 'item_inventory': '아이템 보유', 'notification': '알림',
@@ -25,7 +26,7 @@ KO = {
     'login_history': '로그인 기록', 'gig': '일감', 'gig_assignment': '일감 배정', 'account_sanction': '제재 기록',
 }
 DOM_OF = {t: d for d in DOMAINS for t in d[2]}
-LEGEND = '테이블 32개 · docs/05-data/schema.sql 기준 · 선 끝 ┼ 하나 · ┼○ 0 또는 1 · 까마귀발 여럿 · 굵은 컬럼명 = PK'
+LEGEND = f'테이블 {len(DOM_OF)}개 · docs/05-data/schema.sql 기준 · 선 끝 ┼ 하나 · ┼○ 0 또는 1 · 까마귀발 여럿 · 굵은 컬럼명 = PK'
 LEGEND_SHORT = '선 끝 ┼ 하나 · ┼○ 0 또는 1 · 까마귀발 여럿'
 FONT = 'Malgun Gothic,Apple SD Gothic Neo,Noto Sans KR,sans-serif'
 
@@ -36,7 +37,7 @@ for m in re.finditer(r'CREATE TABLE `(\w+)` \((.*?)\n\) ENGINE', s, re.S):
     cols, pk, uks, fks = [], [], [], []
     for line in body.split('\n'):
         t = line.strip().rstrip(',')
-        cm = re.match(r'`(\w+)` ((?:BIGINT|INT|TINYINT|VARCHAR|CHAR|BOOLEAN|TIMESTAMP|DATE|DATETIME|TEXT|DECIMAL)(?:\([^)]*\))?)(.*)', t)
+        cm = re.match(r'`(\w+)` ((?:BIGINT|INT|SMALLINT|TINYINT|VARCHAR|CHAR|BOOLEAN|TIMESTAMP|DATE|DATETIME|TEXT|DECIMAL)(?:\([^)]*\))?(?: UNSIGNED)?)(.*)', t)
         if cm:
             rest = cm.group(3)
             if 'GENERATED' in rest:
@@ -156,7 +157,7 @@ GRID = [['01-account', '03-music'], ['02-artist', '04-production'], ['05-auction
 COLS = {
     '01-account': [['user_account'], ['agency'], ['facility']],
     '03-music': [['genre', 'session'], ['song', 'genre_session'], ['song_stem']],
-    '02-artist': [['artist', 'gig'], ['artist_skill', 'recruit_candidate', 'training', 'gig_assignment']],
+    '02-artist': [['artist', 'gig'], ['artist_skill', 'recruit_candidate', 'training', 'gig_assignment'], ['recruit_roll']],
     '04-production': [['production'], ['production_slot', 'release'], ['unlocked_song']],
     '05-auction': [['auction_round'], ['auction_lot'], ['bid']],
     '06-mail': [['item'], ['mail', 'item_inventory', 'currency_ledger']],
@@ -171,7 +172,7 @@ LAYOUT = [
     ['user_account', 'facility', 'notification', 'currency_ledger', 'mail', 'item_inventory', 'admin_audit_log'],
     ['agency'],
     ['artist', 'recruit_candidate', 'gig_assignment', 'auction_lot', 'bid', 'song', 'production', 'release', 'unlocked_song'],
-    ['artist_skill', 'training', 'gig', 'auction_round', 'genre', 'production_slot', 'song_stem', 'chart_entry'],
+    ['artist_skill', 'recruit_roll', 'training', 'gig', 'auction_round', 'genre', 'production_slot', 'song_stem', 'chart_entry'],
     ['session', 'genre_session'],
 ]
 assert sorted(t for c in LAYOUT for t in c) == sorted(tables)

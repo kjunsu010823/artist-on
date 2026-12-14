@@ -5,7 +5,9 @@
 | 문서 ID | DATA-ERD |
 | 작성자 | A / B |
 | 상태 | 초안 |
-| 최종 수정일 | 2026-12-11 |
+| 최종 수정일 | 2026-12-13 |
+
+12월 13일 영입·훈련·시설·일감·경매를 반영한 [실행용 스키마](schema.sql)는 테이블 33개, 외래키 54개다. 아래 Workbench 모델과 그림은 12월 11일 버전이다. 영입 후보와 회차별 결과는 ENT-06·34, 경매 예고와 출품 주력 세션은 ENT-17·18을 참고한다.
 
 음악 타이쿤 데이터 구조의 상세다. 대표 산출물은 저장소 맨 앞의 [ERD.mwb](../../ERD.mwb)(MySQL Workbench 8.0 모델)이다. 테이블 32개, 외래키 51개, MySQL 8.4 (AWS RDS) 기준. 요구사항정의서의 12/11 결정 (D-xx)을 반영했다. Workbench가 그린 화면은 [ERD-workbench.png](erd/ERD-workbench.png)이다. 선을 굵게 그린 전체 ERD는 [ERD.png](erd/ERD.png)(위: 전체 ERD, 아래: 도메인 지도)이고, 같은 그림의 [ERD.svg](erd/ERD.svg)는 내려받아 크롬 · 엣지로 열면 휠로 확대 · 축소, 드래그로 이동하고, 테이블을 누르면 그 테이블의 연결선만 강조된다.
 
@@ -51,7 +53,7 @@
 | ENT-03 | facility | 시설 3종 (기획실 · 연습실 · 녹음실)의 레벨 | FR-002 | ✅ |
 | ENT-04 | artist | 아티스트 개체. 일반 영입·경매 출신 모두 | FR-003, FR-012 | ✅ |
 | ENT-05 | artist_skill | 아티스트의 세션별 경험치와 숨은 한계 랭크 | FR-004 | ✅ |
-| ENT-06 | recruit_candidate | 기획사별 일반 영입 후보 목록 | FR-003 | ✅ |
+| ENT-06 | recruit_candidate | 기획사별 첫 무료 영입과 일반 영입 후보 | FR-003 | ✅ |
 | ENT-07 | session | 세션 마스터 (보컬, 피아노, 스트링, 드럼, 신스패드, 베이스) | FR-005 | ✅ |
 | ENT-08 | genre | 장르 마스터 (발라드, R&B, 커밍순) | FR-005 | ✅ |
 | ENT-09 | genre_session | 장르별 4세션 구성 | FR-005 | ✅ |
@@ -79,6 +81,7 @@
 | ENT-31 | gig | 일감 마스터 (알바 · 행사 대타 · 파트 납품) | FR-016 | ✅ |
 | ENT-32 | gig_assignment | 아티스트에게 맡긴 일감과 보수 정산 | FR-016 | ✅ |
 | ENT-33 | account_sanction | 계정 제재 기록 (경고 · 기간 정지 · 영구 정지 · 해제) | FR-015 | ✅ |
+| ENT-34 | recruit_roll | 첫 무료 영입의 회차별 초기 경험치 | FR-003 | ✅ |
 
 ## 4. 엔티티 상세
 
@@ -112,13 +115,14 @@
 | currency | BIGINT | NOT NULL, CHECK ≥ 0 | **사용 가능 재화**. 경매에 묶인 재화는 포함하지 않는다 |
 | current_bgm_song_id | BIGINT | FK → song, NULL | 현재 BGM. NULL이면 기본 테마 |
 | game_started_at | TIMESTAMP | NOT NULL | 게임을 시작한 시각. 게임 날짜는 없다 (D-20) |
-| tutorial_done_at | TIMESTAMP | | 튜토리얼 완료 시각 |
+| tutorial_done_at | TIMESTAMP | | 첫 발매로 튜토리얼을 완료한 시각 |
+| tutorial_skipped_at | TIMESTAMP | | 첫 발매 안내를 건너뛴 시각 |
 | true_ending_at | TIMESTAMP | | 진엔딩 달성 시각 (모든 곡 해금) |
 | best_chart_rank | INT | NULL | 내 발매곡의 역대 최고 순위 (전체 차트). 진엔딩 화면의 "최고 순위"에 사용 |
 | version | INT | NOT NULL | 낙관적 잠금용. 재화를 바꿀 때마다 1 증가 |
 | sfx_volume · bgm_volume | TINYINT | NOT NULL, 0~100 | 설정 화면의 볼륨. 서버에 저장해 다음 접속에도 유지 (FR-020) |
 
-- 경매에 묶인 재화(HUD 자물쇠 표시)는 저장하지 않고 `bid.status = 'TOP'`인 입찰 금액의 합으로 계산한다.
+- 경매 화면의 묶인 재화는 `bid.status = 'TOP'`인 입찰 금액으로 계산한다. 최고 입찰 중인 기획사는 영입 정원 한 자리를 예약한다.
 - 기획사 이름은 바꿀 수 없다 (D-54). 금칙어 목록은 미정.
 
 ### ENT-03 facility
@@ -161,7 +165,7 @@
 - 아티스트 1명당 6행이다. 여러 세션이 고르게 높은 아티스트와 한 세션에 특화된 아티스트를 모두 표현할 수 있다.
 - 경험치는 한계 랭크의 끝을 넘지 않는다. 한계 랭크에 닿으면 연습실에 "더 이상 성장하지 않습니다"를 보여 준다.
 - 랭크가 오를 때 서버는 "다음 랭크까지 갈 수 있는지"(`rank < limit_rank`)만 응답에 넣는다. `limit_rank` 값 자체는 보내지 않는다 (D-02).
-- 경매 아티스트는 일반 영입보다 높은 한계 랭크를 뽑는다. 분포 가안은 economy.md (D-33).
+- 일반 영입과 경매의 등급별 한계 랭크 분포는 [경제 설계 D-33](../02-game-design/economy.md)에 따른다.
 - `artist.potential_grade`는 아티스트를 만들 때 한계 랭크 분포로 한 번 정해 저장한다.
 
 ### ENT-06 recruit_candidate
@@ -173,8 +177,15 @@
 | artist_id | BIGINT | FK, UNIQUE | 후보 아티스트 (소유자 NULL 상태) |
 | cost | BIGINT | NOT NULL | 영입 비용 |
 | required_level | INT | NOT NULL | 필요 기획사 레벨. 미충족이면 카드 잠금 |
-| status | VARCHAR(20) | NOT NULL | `OPEN`, `RECRUITED`, `EXPIRED` |
-| expires_at | TIMESTAMP | | 후보 갱신 주기 (⬜ TBD) |
+| status | VARCHAR(16) | NOT NULL | `FIRST_OPEN`, `OPEN`, `RECRUITED`, `EXPIRED` |
+| selected_roll | SMALLINT UNSIGNED | NULL | 일반 후보는 NULL, 첫 무료 후보는 선택 전 0, 확정 후 선택한 회차 |
+| first_agency_id | BIGINT | GENERATED, UNIQUE | 첫 영입 후보일 때만 기획사 번호를 저장해 중복 지급 방지 |
+| board_id | BIGINT | NULL | 일반 후보 3명이 공유하는 번호. 첫 무료 영입에는 쓰지 않는다 |
+| expires_at | TIMESTAMP | NULL | 일반 후보 묶음의 교체 시각. 발급 시 서버 시각에서 30분 뒤 |
+
+- 같은 기획사의 후보 조회·즉시 교체·계약은 `agency` 행을 잠근 뒤 처리한다. 일반 후보 묶음은 첫 번째로 생성한 아티스트 번호를 식별값으로 사용한다. 기획사별로 가장 큰 묶음 번호의 유효 기간만 인정한다.
+- 후보 목록을 열 때 만료됐다면 무료로 새로 발급한다. 유효 기간 중 즉시 교체는 재화 50을 받는다. 교체할 때 미계약·미소유 후보와 해당 아티스트·숙련도만 정리하고, 계약한 후보와 그때의 가격을 보존한다.
+- 계약 직전에 서버가 기획사 레벨, 정원과 실제 보유 인원에 따른 가격을 다시 확인한다. 정원에서 보유 인원과 경매 예약 수를 뺀 자리가 있어야 한다. 확인한 가격과 다르면 차감하지 않는다. 재화 차감과 소유권 부여는 한 트랜잭션에서 처리한다.
 
 ### ENT-07 session (마스터)
 
@@ -316,6 +327,7 @@
 | status | VARCHAR(20) | NOT NULL | `IN_PROGRESS`, `COMPLETED` |
 
 - 아티스트당 진행 중 훈련은 1건(부분 유니크). 기획사 동시 훈련 수는 연습실 레벨의 좌석 수를 넘지 않게 서버에서 검사한다(기획사는 아티스트 소유자로 찾는다).
+- `idx_training_due(status, ends_at)`로 완료 시각이 지난 훈련을 찾는다. 기획사 단위로 잠그고 한 번만 정산한다.
 - 완료 처리 시 `artist_skill.exp = after_exp`로 바꾸고, 랭크가 올랐으면 다음 랭크 가능 여부와 함께 알림을 만든다.
 
 ### ENT-17 auction_round
@@ -325,10 +337,12 @@
 | id | BIGINT | PK | |
 | opens_at | TIMESTAMP | UNIQUE | 09:00 / 14:00 / 19:00 / 00:00 (한국 시간) |
 | closes_at | TIMESTAMP | NOT NULL | `opens_at + 10분 + 30초 × extend_count` |
-| extend_count | TINYINT | NOT NULL, 0~5 | 마감 30초 전 이후 입찰로 연장한 횟수 (D-38, 가안 30초 · 최대 5번) |
-| status | VARCHAR(20) | NOT NULL | `SCHEDULED` → `OPEN` → `SETTLING` → `CLOSED` |
+| extend_count | TINYINT | NOT NULL, 0~5 | 회차 전체를 30초씩 연장한 횟수 (D-38) |
+| status | VARCHAR(16) | NOT NULL | `SCHEDULED` → `OPEN` → `SETTLING` → `CLOSED` |
+| notice_sent_at | TIMESTAMP | NULL | 개장 5분 전부터 예고를 처음 발행한 시각 |
 
-- 회차와 출품 아티스트는 배치가 미리 만든다. 닫힘 화면의 "다음 회차 미리 보기"는 `SCHEDULED` 회차의 출품 목록이다.
+- 기본 3초 주기의 배치와 경매 API가 회차를 갱신한다. 개장 중 서버가 시작되면 현재 회차를 만들고 다음 회차도 준비한다. 닫힌 화면에서 미리 본 `SCHEDULED` 출품이 그대로 개장한다.
+- `idx_auction_round_status_open(status, opens_at)`으로 처리할 회차를 조회한다. 예고와 개장 시 회차를 잠그고 상태를 다시 확인해 중복 발행을 막는다.
 
 ### ENT-18 auction_lot
 
@@ -336,15 +350,16 @@
 | --- | --- | --- | --- |
 | id | BIGINT | PK | |
 | round_id | BIGINT | FK | |
-| artist_id | BIGINT | FK, UNIQUE | 출품 아티스트 (`origin = AUCTION`, 소유자 NULL) |
-| start_price | BIGINT | NOT NULL | 시작가 (가안 S 1,500 · A 900 · B 500) |
+| artist_id | BIGINT | FK, UNIQUE | 출품 아티스트 (`origin = AUCTION`, 낙찰 전 소유자 NULL) |
+| main_session_id | BIGINT | FK → session, NOT NULL | 출품 시점의 주력 세션. 낙찰 후 다른 세션을 훈련해도 유지한다. |
+| start_price | BIGINT | NOT NULL | 최초 입찰 최저가 S 1,500 · A 900 · B 500 |
 | current_price | BIGINT | NOT NULL | 현재 최고가. 입찰이 없으면 시작가 |
 | top_bid_id | BIGINT | FK → bid, NULL | 현재 최고 입찰 |
 | winner_agency_id | BIGINT | FK, NULL | 낙찰 기획사 |
-| status | VARCHAR(20) | NOT NULL | `OPEN`, `SOLD`, `UNSOLD` |
+| status | VARCHAR(16) | NOT NULL | `OPEN`, `SOLD`, `UNSOLD` |
 | version | INT | NOT NULL | 동시 입찰 충돌 감지 |
 
-- 회차당 3행 (출품 수 3명, ✅ 확정).
+- 회차마다 주력 세션이 겹치지 않도록 3명을 만든다. S 20%·A 50%·B 30%이며 주력 랭크는 S 숙련, A·B 실무다. 비공개 성장 한계는 `artist_skill`에만 보관한다.
 - 입찰이 없으면 `UNSOLD`로 끝나고 아티스트는 `DISCARDED`로 폐기한다 (D-36).
 - `UNIQUE (round_id, winner_agency_id)`: 회차당 1인 1명 낙찰을 DB에서도 보장한다 (NULL은 중복 허용).
 
@@ -358,12 +373,13 @@
 | agency_id | BIGINT | FK | |
 | amount | BIGINT | NOT NULL | 입찰가 = 묶인 재화 합계 |
 | raised_at | TIMESTAMP | | 같은 출품에 다시 입찰해 금액을 올린 마지막 시각 |
-| status | VARCHAR(20) | NOT NULL | `TOP`(최고가·재화 묶임), `OUTBID`(상회됨·우편 반환), `WON`(낙찰·재화 소진) |
-| outbid_at | TIMESTAMP | | |
+| status | VARCHAR(16) | NOT NULL | `TOP`(최고가·재화 묶임), `OUTBID`(상회됨·우편 반환), `WON`(낙찰·재화 소진) |
+| outbid_at | TIMESTAMP | NULL | 다른 입찰자가 상회해 최고 입찰에서 내려온 시각 |
+| top_slot | TINYINT | GENERATED | `TOP`이면 1, 아니면 NULL |
 
-- **최고 입찰은 한 번에 1명 (A안):** `status = 'TOP'`인 입찰은 회차·기획사당 1개만 허용한다 (부분 유니크 인덱스). 이 때문에 마감 시 한 기획사가 두 명을 낙찰받는 일이 구조적으로 생기지 않는다.
+- `UNIQUE(round_id, agency_id, top_slot)`과 `UNIQUE(lot_id, top_slot)`이 회차·기획사별 및 출품별 최고 입찰을 한 건으로 제한한다.
 - **재입찰은 차액만 (D-35):** 내가 최고가인 출품에 다시 입찰하면 새 행을 만들지 않고 같은 `TOP` 행의 `amount`를 올리며, 차액만 재화에서 더 묶는다.
-- 로트당 `TOP`은 항상 1개 이하다. 새 최고 입찰이 들어오면 기존 `TOP`을 `OUTBID`로 바꾸는 작업을 같은 트랜잭션에서 한다.
+- 다른 기획사가 상회하면 기존 `TOP`이 `OUTBID`로 바뀌어 정원 예약도 즉시 해제된다.
 
 ### ENT-20 mail
 
@@ -371,18 +387,18 @@
 | --- | --- | --- | --- |
 | id | BIGINT | PK | |
 | agency_id | BIGINT | FK | |
-| type | VARCHAR(30) | NOT NULL | `AUCTION_REFUND`, `ADMIN_GRANT`, `REWARD` |
-| title | VARCHAR(100) | NOT NULL | 예: "남도윤 경매 상회 입찰로 반환된 재화" |
+| type | VARCHAR(32) | NOT NULL | `AUCTION_REFUND`, `ADMIN_GRANT`, `REWARD` |
+| title | VARCHAR(200) | NOT NULL | 경매 반환 우편의 제목은 “경매 입찰금 반환” |
 | currency_amount | BIGINT | NOT NULL | |
 | item_id | BIGINT | FK, NULL | 아이템 지급 시 |
-| item_qty | INT | NULL | |
-| source_type | VARCHAR(30) | NOT NULL | `BID`, `ADMIN_AUDIT`, ... |
+| item_qty | INT | NOT NULL | 재화만 지급할 때 0 |
+| source_type | VARCHAR(40) | NOT NULL | `BID`, `ADMIN_AUDIT` 등 |
 | source_id | BIGINT | NOT NULL | 원인 행 id |
 | expires_at | TIMESTAMP | NULL | 경매 반환은 NULL(기한 없음), 그 외 30일 |
 | claimed_at | TIMESTAMP | NULL | 받은 시각 |
 
 - `UNIQUE (source_type, source_id)`: 같은 입찰에 대해 반환 우편이 두 번 만들어지지 않는다.
-- 수령은 `UPDATE mail SET claimed_at = now() WHERE id = ? AND claimed_at IS NULL`로 처리하고, 영향받은 행이 1일 때만 재화를 더한다. 중복 수령 방지 (NFR-002).
+- 경매 반환금은 `claimed_at`이 비어 있을 때만 수령할 수 있다. 수령 시각과 원장 기록을 같은 트랜잭션에 남긴다 (NFR-002).
 
 ### ENT-21 item, ENT-22 item_inventory
 
@@ -411,7 +427,8 @@
 | `PRODUCTION_COST` | 제작 시작 |
 | `TRAINING_COST` | 훈련 시작 |
 | `FACILITY_UPGRADE` | 시설 업그레이드 |
-| `RECRUIT` | 일반 영입 |
+| `RECRUIT_COST` | 일반 영입 계약금. 참조값은 `recruit_candidate`와 후보 번호 |
+| `RECRUIT_REFRESH` | 후보 즉시 교체. 참조값은 `recruit_board`와 교체 전 묶음 번호 |
 | `BID_HOLD` | 입찰 (재화 묶음) |
 | `MAIL_CLAIM` | 우편 수령 (경매 반환, 운영자 지급 포함) |
 | `ADMIN_REVOKE` | 운영자 회수 (즉시 차감) |
@@ -425,14 +442,14 @@
 | --- | --- | --- | --- |
 | id | BIGINT | PK | |
 | agency_id | BIGINT | FK | |
-| type | VARCHAR(30) | NOT NULL | `AUCTION_OPENING_SOON`, `AUCTION_OPEN`, `AUCTION_OUTBID`, `AUCTION_WON`, `AUCTION_LOST`, `PRODUCTION_DONE`, `TRAINING_DONE`, `GIG_DONE`, `RANK_UP`, `TREND_CHANGED`(⏸) |
-| message | VARCHAR(200) | NOT NULL | |
-| link_target | VARCHAR(50) | | 이동할 화면 (예: `SCR-018`) |
+| type | VARCHAR(64) | NOT NULL | `AUCTION_NOTICE`, `AUCTION_OPEN`, `AUCTION_OUTBID`, `AUCTION_WON`, `AUCTION_UNSOLD`, `PRODUCTION_DONE`, `TRAINING_DONE`, `GIG_DONE`, `RANK_UP`, `TREND_CHANGED`(⏸) |
+| message | VARCHAR(500) | NOT NULL | |
+| link_target | VARCHAR(255) | NULL | 이동할 화면. 경매 알림은 `Auction`이다. |
 | read_at | TIMESTAMP | | |
 
-- 돌아온 사이 요약(SCR-027)은 `created_at > 마지막 접속`인 알림과, 아직 받지 않은 우편(`mail.claimed_at IS NULL`) 수를 묶어 보여 준다. 우편은 알림 행이 없을 수 있어(어드민 지급) 우편 테이블에서 따로 센다. 개장 예고·개장 알림(`AUCTION_OPENING_SOON`, `AUCTION_OPEN`)은 지난 일이므로 요약에서 뺀다.
+- 복귀 요약(SCR-027)에는 마지막 접속 뒤의 상회·낙찰·유찰 알림과 지금 수령 가능한 우편 수를 표시한다. 개장 예고·개장은 요약에서 제외한다. 수령 기한이 없는 경매 반환 우편은 수령 전까지 계속 센다.
 - 앱 밖 푸시는 다음 범위로 미뤘으므로(2026-11-30) 푸시 토큰 테이블은 두지 않는다.
-- 경매 개장 예고·개장 알림은 회차 기준으로 한 번만 만들고, 기획사별로 행을 만들지 않는 방식도 가능하다(🟡). 3주 범위에서는 단순하게 기획사별 행으로 시작한다.
+- 개장 예고·개장·유찰은 각 이벤트가 발생할 때 회차당 기획사별 한 건을 만든다. 상회와 낙찰은 해당 입찰자의 기획사에만 알린다.
 
 ### ENT-25 chart_entry (⏸ 차트 보류, D-05)
 
@@ -468,10 +485,19 @@
 
 | 컬럼 | 타입 | 설명 |
 | --- | --- | --- |
-| key | VARCHAR(50) PK | 예: `RANK_EXP`(0, 120, 480, 1200), `AUCTION_DURATION_MINUTES`(10), `AUCTION_EXTEND_SECONDS`(30), `MAIL_EXPIRE_DAYS`(30), 시설 레벨별 비용·효과 |
-| value | VARCHAR(500) | 숫자 또는 JSON |
+| key | VARCHAR(100) PK | `artist.rank.exp`, `auction.duration.seconds`, `auction.extend.seconds`, `mail.expire.days` 등 |
+| value | VARCHAR(1024) | 설정별 숫자·문자열·쉼표로 구분한 목록 등 |
 
 - 밸런스 수치를 코드에 넣지 않고 여기서 읽는다. 실제 값은 [밸런스 문서](../02-game-design/economy.md)에서 정한다.
+
+경매 기본값은 `V20261213_2210__auction.sql`에서 등록한다. 시간과 연장 횟수를 바꿀 때는 `auction_round`의 `CHECK` 제약과 함께 검토한다. `V20261213_2220__auction_session.sql`은 기존 출품의 최고 경험치 세션(동률이면 세션 번호가 작은 쪽)을 `main_session_id`에 채운 뒤 필수 외래키로 지정한다.
+
+| 경매 설정 | 기본값 |
+| --- | --- |
+| `auction.hours` · `auction.duration.seconds` · `auction.notice.seconds` | 한국 시간 `0,9,14,19` · 진행 600초 · 예고 300초 전 |
+| `auction.grade.weights` · `auction.start.S` · `auction.start.A` · `auction.start.B` | S·A·B 비율 `20,50,30` · 시작가 1,500 · 900 · 500 |
+| `auction.bid.min` · `auction.bid.percent` | 최소 인상액 50 · 인상률 5% |
+| `auction.extend.window.seconds` · `auction.extend.seconds` · `auction.extend.max` | 마지막 30초 · 30초 연장 · 최대 5번 |
 
 ### ENT-30 login_history
 
@@ -511,6 +537,9 @@
 | artist_id | BIGINT | FK | 맡은 아티스트 |
 | gig_id | BIGINT | FK | |
 | pay | BIGINT | NOT NULL | 배정할 때의 보수 (나중에 마스터 값이 바뀌어도 그대로) |
+| exp_gain · agency_exp | INT | NOT NULL | 배정 시 확정된 세션·기획사 경험치 |
+| awarded_exp | INT | NULL | 정산 시 성장 한도를 반영한 실제 세션 경험치 증가량 |
+| before_rank · after_rank | TINYINT | NULL | 정산 전후의 세션 랭크. 세션이 없는 알바는 모두 0 |
 | started_at · ends_at | TIMESTAMP | NOT NULL | |
 | status | VARCHAR(16) | NOT NULL | `IN_PROGRESS` → `DONE` |
 | paid_at | TIMESTAMP | NULL | 보수를 준 시각. 완료 처리에서 한 번만 채운다 |
@@ -534,6 +563,18 @@
 - 제재를 기록하면서 `user_account.status`를 함께 바꾼다 (`SUSPEND` → `SUSPENDED`, `BAN` → `BANNED`, `LIFT` → `ACTIVE`). 기간 정지가 끝나면 로그인할 때 `ACTIVE`로 되돌린다.
 - 탈퇴 기능은 없다 (D-52).
 
+### ENT-34 recruit_roll
+
+| 컬럼 | 타입 | 제약 | 설명 |
+| --- | --- | --- | --- |
+| candidate_id | BIGINT | PK, FK | 첫 영입 후보 |
+| roll_number | SMALLINT UNSIGNED | PK | 처음은 1번, 재굴림마다 1씩 증가 |
+| session_id | BIGINT | PK, FK | 한 회차에 세션 6개 |
+| exp | INT | NOT NULL | 해당 회차와 세션의 초기 경험치 |
+| created_at | TIMESTAMP | NOT NULL | 결과 생성 시각 |
+
+첫 영입을 확정하면 선택한 회차의 경험치를 `artist_skill`에 적용하고 소유 기획사를 기록한다. 영입 시점의 결과는 보존한다. 재굴림 중 `artist_skill.limit_rank`는 그대로 유지하며 응답에는 포함하지 않는다.
+
 ## 5. 핵심 처리별 데이터 변화
 
 ### 5.1 제작 → 발매 → 해금
@@ -543,29 +584,28 @@
 3. **해금 판정:** 대상은 그 장르에서 아직 해금하지 않은 가장 앞 순서의 곡. 4세션 충족, 평점 ≥ 기준, 매출 ≥ 기준이면 `unlocked_song` INSERT 시도. 성공하면 보상 씬을 재생하고, 중복으로 실패하면 "해금 완료" 배지만 표시한다.
 4. **진엔딩:** 출시 장르의 곡을 모두 해금했고 `true_ending_at`이 비어 있으면 채운다.
 
-### 5.2 경매 입찰 (A안)
+### 5.2 경매 입찰
 
-한 트랜잭션에서 처리한다.
+회차 갱신을 먼저 커밋한 뒤 아래 작업을 한 트랜잭션으로 처리한다. 입찰이 실패하면 해당 요청에서 바꾼 입찰·우편·알림·원장·연장 내역이 모두 취소된다.
 
-1. 회차가 `OPEN`이고 `현재 시각 < closes_at`인지 확인한다. 마감 30초 전 이후 입찰이고 `extend_count < 5`이면 `closes_at`을 30초 늘리고 `extend_count`를 1 올린다 (D-38).
-2. 대상 `auction_lot`을 잠그고 읽는다 (`SELECT ... FOR UPDATE`, 또는 `version`으로 낙관적 잠금).
-3. 입찰가 > `current_price`인지 확인한다. 아니면 "현재가가 변경되었습니다"로 거절한다.
-4. 내 기획사의 같은 회차 `TOP` 입찰이 다른 로트에 있으면 거절한다. 같은 로트에서 금액을 올리는 경우는 기존 `TOP` 행의 `amount`를 올리고 **차액만** 재화에서 묶는다 (D-35). 이때는 5 · 6단계를 건너뛰고 7단계에서 행을 갱신한다.
-5. `agency.currency`를 입찰가만큼 조건부 차감한다 (`WHERE currency >= ?`). 실패하면 재화 부족으로 거절한다.
-6. 기존 최고 입찰이 있으면 `bid.status = 'OUTBID'` → `mail(AUCTION_REFUND)` INSERT (`source = BID, 기존 bid id`) → `notification(AUCTION_OUTBID)`.
-7. 새 `bid(TOP)` INSERT → `auction_lot.current_price`, `top_bid_id`, `version` 갱신 → `currency_ledger(BID_HOLD)`.
+1. `OPEN` 회차와 입찰 기획사를 순서대로 잠근다. 잠금 후 서버 시각이 `closes_at`에 도달했으면 거절한다.
+2. 출품의 회차·상태·`version`을 확인한다. 신규 기획사는 하람을 영입한 뒤부터 입찰한다. 정원이 가득 찼거나 다른 출품에서 최고가를 유지 중이면 거절한다.
+3. 첫 입찰은 `start_price`부터 허용한다. 이후 최저가는 `current_price + max(50, ceil(current_price × 0.05))`다. 본인 최고가를 올릴 때는 기존 `TOP`의 금액과 `raised_at`을 갱신한다.
+4. 새 입찰자가 상회하면 기존 `TOP`을 `OUTBID`로 바꾸고 `outbid_at`을 기록한다. 이전 최고 입찰자에게 `AUCTION_REFUND` 우편(출처 `BID`, 기존 입찰 번호)과 `AUCTION_OUTBID` 알림을 한 건씩 만든다. 새 최고 입찰에 `TOP` 행을 만든다.
+5. 지갑에서 전체 금액 또는 본인 인상분만 차감해 `BID_HOLD` 원장을 남긴다. `auction_lot`의 `current_price`와 `top_bid_id`를 갱신하고 `version`을 1 올린다.
+6. 마감까지 30초 이하가 남았고 연장이 5회 미만이면 기존 `closes_at`에 30초를 더하고 `extend_count`를 1 올린다.
 
 ### 5.3 경매 마감 정산
 
-`closes_at`이 지난 회차를 배치가 처리한다. 회차 `status`를 `SETTLING`으로 바꾼 뒤 로트별로 진행한다.
+배치와 경매 API 모두 회차를 잠근 뒤 연장된 마감 시각을 다시 확인한다. 서버 시각이 `closes_at`에 도달하면 회차를 `SETTLING`으로 바꾸고 아직 `OPEN`인 출품만 처리한다.
 
-1. `top_bid_id`가 있으면 `bid.status = 'WON'`, `auction_lot.status = 'SOLD'`, `winner_agency_id` 기록, `artist.owner_agency_id` 지정 → `notification(AUCTION_WON)`.
-2. 입찰이 없으면 `auction_lot.status = 'UNSOLD'`, 출품 아티스트 `status = 'DISCARDED'` (D-36).
-3. 모든 로트가 끝나면 회차 `status = 'CLOSED'`. 배치가 중간에 실패해도 상태값 기준으로 다시 실행할 수 있다 (NFR-004).
+1. 최고 입찰이 있으면 낙찰 기획사를 잠근다. 입찰은 `WON`, 출품은 `SOLD`로 바꾸고 `winner_agency_id`와 `artist.owner_agency_id`를 기록한다. 예약 자리가 실제 보유 인원으로 전환된다. 추가 차감 없이 `AUCTION_WON`을 알린다.
+2. 입찰이 없으면 출품은 `UNSOLD`, 아티스트는 `DISCARDED`로 바꾼다. 유찰이 한 건 이상이면 해당 회차의 유찰 인원을 기획사별 `AUCTION_UNSOLD` 한 건으로 알린다.
+3. 모든 출품을 처리하면 회차를 `CLOSED`로 바꾼다. 재실행 시 마감된 회차와 처리한 출품은 건너뛴다 (NFR-004).
 
 ### 5.4 우편 수령
 
-`mail.claimed_at`을 조건부로 채우고, 성공했을 때만 `agency.currency` 증가 + `currency_ledger(MAIL_CLAIM)`. 아이템이면 `item_inventory` 증가.
+경매 반환금은 기획사와 해당 기획사의 `AUCTION_REFUND` 우편을 순서대로 잠근다. 출처는 `BID`여야 하고 아이템이 없어야 한다. 미수령이면 `claimed_at`을 기록하고 지갑 잔액을 올려 `MAIL_CLAIM` 원장을 남긴다. 일반 우편과 아이템은 별도 수령 기능에서 처리한다.
 
 ### 5.5 일감 (FR-016)
 
@@ -582,7 +622,7 @@
 | 동시 제작 1건 | `production(agency_id)` 부분 유니크, `status IN ('IN_PROGRESS','DONE')` | 화면정의서 7.2 #13 |
 | 1발매 1세션 | `production_slot(production_id, artist_id)` UNIQUE | 7.1 #5 |
 | 해금 보상 1회 | `unlocked_song` PK (agency_id, song_id) | 7.2 #9 |
-| 최고 입찰 1명 (A안) | `bid(round_id, agency_id)` 부분 유니크, `status = 'TOP'` | 7.3 #1 |
+| 기획사별 한 명, 출품별 최고 입찰 한 건 | `bid(round_id, agency_id, top_slot)`과 `bid(lot_id, top_slot)` UNIQUE | FR-012 |
 | 회차당 1인 1명 낙찰 | `auction_lot(round_id, winner_agency_id)` UNIQUE | 7.2 #3 |
 | 반환 우편 중복 방지 | `mail(source_type, source_id)` UNIQUE | FR-012 |
 | 재화 음수 방지 | `agency.currency` CHECK ≥ 0 + 조건부 UPDATE | FR-007 |
@@ -597,12 +637,13 @@
 
 ## 7. 미결정 사항
 
-12/11에 DB 제품 (MySQL 8.4, D-72), 재입찰 반환 (차액만, D-35), 유찰 (폐기, D-36), 발매 곡명 (원곡 제목, D-43)이 정해졌다. 남은 것은 요구사항정의서 4장과 같다.
+12/11에 DB 제품 (MySQL 8.4, D-72), 최고가 재입찰 시 차액만 추가 차감 (D-35), 유찰 (폐기, D-36), 발매 곡명 (원곡 제목, D-43)이 정해졌다. 남은 것은 요구사항정의서 4장과 같다.
 
 | 항목 | 상태 |
 | --- | --- |
 | 랭크 기준 · 훈련 · 일감 · 시설 · 해금 기준값 | 🟡 가안 (docs/02-game-design/economy.md) |
-| 일반 영입 후보 갱신 주기, 성장 한계 분포 | 🟡 가안 |
+| 일반 영입 후보 갱신 주기, 성장 한계 분포 | ✅ 12월 13일 확정 (D-32 · D-33) |
+| 경매 시작가·최소 인상액, 출품 구성, 연장 기준과 정원 예약 | ✅ 12월 13일 확정 (D-34 · D-37 · D-38 · FR-012) |
 | 아이템 종류 (D-44) | ⬜ |
 | 차트 "전체" 탭의 genre_id 표현 방식 | ⏸ 차트 보류 |
 
@@ -610,7 +651,7 @@
 
 ## 8. 사용처: 어느 화면에서 어떻게 쓰이나
 
-> 이 장의 화면 묶음은 12/11 이전 화면 구조 (허브 + 방 6개) 기준이다. 공간이 2층 4실 (D-01)로 바뀌어 화면정의서를 다시 쓸 때 함께 고친다 (D-75). 컬럼 설명은 12/11 결정을 반영했다.
+> 경매는 12월 13일에 정한 2층 4실 허브의 바로가기를 기준으로 한다. 다른 화면 묶음에는 12월 11일 이전의 6개 방 구조가 일부 남아 있다 (D-75).
 
 **표기** · 화면 ID는 [화면정의서](../../화면정의서.md), FR은 [기능 요구사항](../../요구사항정의서.md#fr), FLOW는 [사용자 흐름](../../사용자워크플로우.md)과 같다 · ● 쓰기(만들거나 바꿈) · ○ 읽기(보여 주거나 계산에 씀) · 🔸 지금은 쓰는 곳이 없는 예비 컬럼 · ⏸ 보류 기능용
 
@@ -625,7 +666,7 @@
 | 연습실 | SCR-008 훈련 (방 SCR-023) |
 | 녹음실 | SCR-009 장르 선택, SCR-010 슬롯 보드, SCR-011 제작 진행, SCR-012 발매 결과, SCR-013 해금 보상 씬 (방 SCR-022) |
 | 진열장 | SCR-014 음반 진열장, SCR-015 진엔딩 (방 SCR-025) |
-| 경매 | SCR-005 경매, SCR-006 입찰 확인 (방 SCR-024) |
+| 경매 | 허브에서 FA 시장 바로가기로 SCR-005 경매에 진입한다. 입찰은 SCR-006에서 확인하며 반환금은 경매 화면에서 받는다. |
 | 우편·알림 | SCR-017 알림함, SCR-018 우편함 |
 | 차트 | SCR-016 빌보드 차트 (방 SCR-026) |
 | 어드민 | SCR-101 유저 검색, SCR-102 지급·회수, SCR-103 통계 |
@@ -633,15 +674,16 @@
 
 | 테이블 | 시작·허브 | 사무실 | 연습실 | 녹음실 | 진열장 | 경매 | 우편·알림 | 차트 | 어드민 | 서버 배치 |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| user_account | ● | | | | | | | | ○ | |
+| user_account | ● | | | | | ○ | | | ○ | |
 | agency | ● | ● | ● | ● | ● | ● | ● | ○ | ● | ● |
-| facility | ● | ● | ○ | ○ | | | | | | |
+| facility | ● | ● | ○ | ○ | | ○ | | | | |
 | login_history | ● | | | | | | | | ○ | |
 | artist | | ● | ● | ● | | ○ | | | ○ | ● |
-| artist_skill | | ○ | ● | ○ | | ○ | | | | ● |
+| artist_skill | | ○ | ● | ○ | | | | | | ● |
 | recruit_candidate | | ● | | | | | | | | ● |
+| recruit_roll | | ● | | | | | | | | |
 | training | ○ | | ● | | | | | | | ● |
-| session | | ○ | ○ | ○ | | ○ | | | | |
+| session | | ○ | ○ | ○ | | ○ | | | | ○ |
 | genre | | | | ○ | ○ | | | ○ | ○ | |
 | genre_session | | | | ○ | | | | | | |
 | song | ○ | | | ○ | ○ | | | | | |
@@ -650,9 +692,9 @@
 | production_slot | | | | ● | | | | | | |
 | release | | | | ● | | | | ○ | ○ | ○ |
 | unlocked_song | | | | ● | ○ | | | | ○ | |
-| auction_round | ○ | | | | | ○ | | | | ● |
+| auction_round | | | | | | ● | | | ○ | ● |
 | auction_lot | | | | | | ● | | | ○ | ● |
-| bid | ○ | | | | | ● | | | | ● |
+| bid | | ○ | | | | ● | | | ○ | ● |
 | mail | ○ | | | | | ● | ● | | ● | |
 | currency_ledger | | ● | ● | ● | | ● | ● | | ● | |
 | item | | | | | | | ○ | | ○ | |
@@ -670,7 +712,7 @@
 
 - `agency`는 거의 모든 화면이 쓴다. 재화가 바뀌는 곳마다 `agency.currency`와 `currency_ledger`가 같이 바뀐다.
 - 음악 마스터(`session` · `genre` · `genre_session` · `song` · `song_stem`)는 읽기만 한다. 운영자가 데이터로 넣고, 장르를 추가할 때도 이 다섯 테이블에 행만 늘린다.
-- 경매 · 차트 · 훈련 완료는 **서버 배치**가 바꾼다. 화면은 결과를 읽기만 한다.
+- 경매 개장과 정산은 서버 배치와 경매 API가 동일한 갱신 절차를 사용한다. 입찰과 반환금 수령도 서버에서 검증한다.
 
 ### 2. 핵심 처리별 데이터 흐름
 
@@ -698,21 +740,25 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    BT["배치: 회차 개설<br/>09 · 14 · 19 · 00시"] --> R[("auction_round<br/>auction_lot ×3<br/>artist · artist_skill")]
-    A["SCR-006 입찰 확인<br/>[입찰]"] --> B[("bid = TOP")]
-    A --> L[("auction_lot<br/>current_price · top_bid_id")]
-    A --> C[("agency.currency −<br/>currency_ledger BID_HOLD")]
-    A --> O{"기존 최고 입찰<br/>있음?"}
-    O -->|"예"| OB[("기존 bid = OUTBID<br/>mail AUCTION_REFUND<br/>notification")]
-    CL["배치: 10분 뒤 마감"] --> W[("bid = WON · lot = SOLD<br/>artist.owner_agency_id<br/>notification")]
-    OB --> M["SCR-018 우편함<br/>[받기]"] --> MC[("mail.claimed_at<br/>agency.currency +<br/>currency_ledger MAIL_CLAIM")]
+    R["회차 개장 · 출품 3명"] --> A{"SCR-006 입찰 확인<br/>기존 최고 입찰자"}
+    A -->|본인| B["TOP 금액 갱신 · 차액만 차감"]
+    A -->|다른 기획사| OB["OUTBID · 예약 해제<br/>반환 우편과 알림 발행"]
+    OB --> M["경매 반환금 수령<br/>MAIL_CLAIM"]
+    OB --> N["TOP 생성 · 한 자리 예약<br/>입찰가 전액 차감"]
+    A -->|없음| N
+    B --> L["BID_HOLD · 현재가와 버전 갱신<br/>남은 30초 이내 최대 5회 연장"]
+    N --> L
+    R --> CL{"마감 시 최고 입찰"}
+    L --> CL
+    CL -->|있음| W["WON · SOLD<br/>명단 합류"]
+    CL -->|없음| U["UNSOLD<br/>아티스트 폐기"]
 ```
 
 #### 2.3 영입 · 훈련 · 시설 (FLOW-02, FR-002 ~ 004)
 
 ```mermaid
 flowchart LR
-    G["배치: 영입 후보 생성"] --> RC[("recruit_candidate<br/>artist · artist_skill")]
+    G["기획실 후보 첫 조회 · 만료 후 조회 · 즉시 교체"] --> RC[("recruit_candidate<br/>artist · artist_skill")]
     A["SCR-004 일반 영입<br/>[영입]"] --> A1[("recruit_candidate = RECRUITED<br/>artist.owner_agency_id")]
     B["SCR-008 훈련<br/>[훈련]"] --> B1[("training · artist.status = TRAINING")]
     TD["배치: 훈련 시간 끝"] --> B2[("artist_skill.exp<br/>training = COMPLETED<br/>notification TRAINING_DONE")]
@@ -780,7 +826,8 @@ flowchart LR
 | currency | **사용 가능** 재화 (경매에 묶인 금액 제외) | HUD, 모든 비용 차감·수익 반영. 0 미만 불가 |
 | current_bgm_song_id | 현재 BGM 곡 (비면 기본 테마) | HUD 미니 BGM, SCR-013 · SCR-014 "BGM으로 설정" |
 | game_started_at | 게임 시작 시각 | 통계. 게임 날짜는 없다 (D-20) |
-| tutorial_done_at | 튜토리얼 완료 시각 | 비어 있으면 SCR-020 튜토리얼 시작 |
+| tutorial_done_at | 첫 발매 완료 시각 | 실제 발매 이력으로 복구한다. 두 시각이 모두 비어 있으면 SCR-020 안내를 이어간다. |
+| tutorial_skipped_at | 튜토리얼을 건너뛴 시각 | 안내만 종료한다. 첫 무료 영입과 첫 무료 제작 혜택은 유지된다. |
 | true_ending_at | 진엔딩 달성 시각 | SCR-015 1회 재생 판단, 허브 "진엔딩 달성" 배지, SCR-014 다시 보기 |
 | best_chart_rank | 역대 최고 순위 (전체 차트) | 전광판 방 "내 최고 순위", 진엔딩 기록. 차트 배치가 갱신 |
 | version | 수정 횟수 | 동시에 두 요청이 재화를 바꿀 때 충돌 감지 |
@@ -847,8 +894,10 @@ flowchart LR
 | artist_id | 후보 아티스트 (소유자 비어 있음) | 카드 내용. 아티스트 1명은 후보 1번만 |
 | cost | 영입 비용 | SCR-004 카드 가격, 영입 때 차감 |
 | required_level | 필요 기획사 레벨 | 미달이면 카드 잠금 "Lv.3 필요" |
-| status | OPEN / RECRUITED / EXPIRED | 카드 상태 "영입 완료" |
-| expires_at | 후보 만료 시각 | 🔸 후보 갱신 주기가 정해지면 사용 |
+| status | FIRST_OPEN / OPEN / RECRUITED / EXPIRED | 첫 무료 영입은 일반 후보 목록에서 제외 |
+| selected_roll · first_agency_id | 확정한 회차 · 첫 영입 기획사 | 첫 영입 중복 방지와 재접속 복원 |
+| board_id | 함께 교체되는 일반 영입 후보 3명의 묶음 번호 | 즉시 교체 중복 차감 방지, 최신 목록 조회 |
+| expires_at | 후보 만료 시각 | 30분 타이머, 만료 후 무료 교체와 이전 목록의 계약 차단 |
 
 ##### training · 훈련 (FR-004)
 
@@ -869,6 +918,7 @@ flowchart LR
 | agency → artist (1 : N) | 보유 아티스트. 비어 있으면 아직 누구의 것도 아님 |
 | artist → artist_skill (1 : 6) · session → artist_skill | 세션마다 숙련도와 한계가 따로 있음 |
 | artist → recruit_candidate (1 : 0..1) · agency → recruit_candidate | 어느 기획사에 어떤 아티스트를 후보로 보여 줬는지 |
+| recruit_candidate → recruit_roll · session → recruit_roll | 후보별 회차를 비교하고 선택한 초기 경험치를 적용한다. |
 | artist → training · session → training | 어느 아티스트가 어느 세션을 훈련 중인지. 기획사는 아티스트 소유자로 알 수 있음 |
 
 #### ③ 음악 마스터
@@ -998,8 +1048,10 @@ flowchart LR
 | 컬럼 | 뜻 | 쓰이는 곳 |
 | --- | --- | --- |
 | id | 회차 번호 | |
-| opens_at | 개장 시각 (09 · 14 · 19 · 00시) | SCR-005 "14:00 회차", 닫힘 화면 일정, 허브 FA 시장 LIVE 배지 |
-| closes_at | 마감 시각 = 개장 + 10분 | SCR-005 남은 시간, 마감 뒤 입찰 거절 |
+| opens_at | 한국 시간 00 · 09 · 14 · 19시 | SCR-005 다음 개장 시각 |
+| notice_sent_at | 예고 발행 시각 | 개장 5분 전부터 한 번만 예고 |
+| closes_at | 개장 후 10분에 연장분을 더한 시각 | SCR-005 남은 시간, 마감 시각부터 입찰 거절 |
+| extend_count | 회차 전체의 연장 횟수 | 30초씩 최대 5회, 최장 12분 30초 |
 | status | SCHEDULED → OPEN → SETTLING → CLOSED | 열림 / 닫힘 화면 전환, 정산 배치 재실행 |
 
 ##### auction_lot · 출품 (FR-012)
@@ -1008,9 +1060,10 @@ flowchart LR
 | --- | --- | --- |
 | id | 출품 번호 | |
 | round_id | 회차 | 회차당 3명 |
-| artist_id | 출품 아티스트 (소유자 비어 있음) | 카드 내용 (이름 · 숙련도 · 잠재력) |
+| artist_id | 출품 아티스트 | 카드 이름과 잠재력 등급, 낙찰 시 소유권 부여 |
+| main_session_id | 출품 당시 주력 세션 | 미리보기·입찰·마감 결과 카드에 동일하게 표시 |
 | start_price | 시작가 | SCR-005 카드 |
-| current_price | 현재 최고가 | SCR-005 · SCR-006, 3초마다 갱신 |
+| current_price | 현재 최고가 또는 첫 입찰 전 시작가 | 개장 중 2초마다 조회, 확인했던 가격의 버전 검증 |
 | top_bid_id | 현재 최고 입찰 | [내 입찰 중] 표시, 마감 때 낙찰자 결정 |
 | winner_agency_id | 낙찰 기획사 | 회차당 1인 1명 낙찰 (UNIQUE), SCR-103 낙찰가 |
 | status | OPEN / SOLD / UNSOLD | 카드 상태 |
@@ -1023,9 +1076,9 @@ flowchart LR
 | id | 입찰 번호 | 반환 우편의 원인(`mail.source_id`) |
 | lot_id · round_id | 어느 출품 · 회차 | 회차가 같이 있어야 "회차당 최고 입찰 1명"을 DB가 막음 |
 | agency_id | 입찰한 기획사 | 내 입찰 상태 |
-| amount | 입찰가 = 묶인 재화 | HUD 묶인 재화 = TOP 입찰 금액의 합, 반환 금액 |
+| amount | 입찰 총액 | 최고 입찰에 묶인 금액, 상회된 입찰의 반환금 |
 | status | TOP / OUTBID / WON | [내 입찰 중] · [상회됨] 표시 |
-| outbid_at | 상회된 시각 | 🔸 기록용 (화면에는 우편 · 알림 시각을 씀) |
+| raised_at · outbid_at | 본인 인상 시각과 타 기획사의 상회 시각 | 차액 결제와 반환 우편 이력 확인 |
 
 **연결 이유**
 
@@ -1033,6 +1086,7 @@ flowchart LR
 | --- | --- |
 | auction_round → auction_lot (1 : 3) | 회차마다 출품 3명 |
 | artist → auction_lot (1 : 0..1) | 서버가 만든 경매 아티스트를 출품 |
+| session → auction_lot (1 : N) | 출품 당시의 주력 세션을 유지 |
 | auction_lot → bid (1 : N) · agency → bid | 누가 어느 출품에 얼마를 걸었는지 |
 | bid → auction_lot.top_bid_id (0..1) | 현재 최고 입찰을 바로 찾기 위함. 같은 출품의 입찰만 가리킬 수 있음 |
 | agency → auction_lot.winner_agency_id | 낙찰자 기록 + 회차당 1인 1명 제약 |
@@ -1145,12 +1199,10 @@ ERD는 지금 구조로 진행하고, 아래는 구현하면서 정한다.
 
 | 구분 | 항목 | 관련 |
 | --- | --- | --- |
-| 🔸 예비 컬럼 | `user_account.status`(계정 제재), `admin_user.role`(권한), `recruit_candidate.expires_at`(후보 갱신), `bid.outbid_at`, `item.type` | 기능이 정해지면 사용 |
+| 🔸 예비 컬럼 | `user_account.status`(계정 제재), `admin_user.role`(권한), `item.type` | 기능이 정해지면 사용 |
 | 쓰임새 미정 | 아이템은 지급 · 회수만 있고 게임 안에서 쓸 곳이 없음 | C3 시간 단축 아이템 결정 |
 | 규칙 필요 | 경험치 획득량 · 레벨 기준 · 레벨 보상 | `agency.exp`, 밸런스 문서 |
 | 처리 주체 | 제작 · 훈련 완료 알림을 언제 만들지 (배치 / 접속 시) | `notification`, SCR-027 |
-| 처리 주체 | 만료된 영입 후보 · 유찰된 경매 아티스트 행 정리 | `artist` |
-| 통계 기준 | 재화 발행 · 소모에서 입찰 묶음(BID_HOLD) · 반환 수령을 뺄지 | `currency_ledger`, SCR-103 |
 | 기록 의미 | 지급(GRANT)은 우편으로 가므로 `before_value · after_value`를 언제 기준으로 적을지 | `admin_audit_log`, SCR-102 |
 | 화면과 차이 | SCR-101 "닉네임" 검색 (닉네임 컬럼 없음 → 기획사명으로 검색) | `agency.name` |
 | 화면과 차이 | 전광판 방 "장르별 최고 순위" (전체 최고 순위만 저장) | `agency.best_chart_rank` |
@@ -1168,10 +1220,10 @@ ERD는 지금 구조로 진행하고, 아래는 구현하면서 정한다.
 -- 기준 문서: docs/05-data/erd.md (테이블·컬럼 설명, 처리 흐름, 사용처). 대표 산출물: 저장소 맨 앞의 ERD.mwb (MySQL Workbench 모델)
 -- 그림: docs/05-data/erd/ (ERD-workbench.png = Workbench 화면, ERD.png · ERD.svg = 굵은 선 전체 ERD, 도메인별 그림)
 -- 다시 만들기: tools/erd 에서 npm run build (그림), npm run mwb (ERD.mwb, Workbench 8.0 필요)
--- 테이블 32개. 보류 중인 trend_daily(ENT-26)는 만들지 않는다. 요구사항정의서 12/11 결정 (D-xx)을 반영했다.
+-- 테이블 33개. 보류 중인 trend_daily(ENT-26)는 만들지 않는다. 요구사항정의서 12/13 결정 (D-xx)을 반영했다.
 -- 모든 테이블에 created_at이 있다. 시각은 서버 기준(한국 시간)으로 저장한다.
 -- Workbench에서는 ERD.mwb를 연다. Workbench 8.0의 Reverse Engineer MySQL Create Script는 생성 컬럼(GENERATED)이 있는
--- training · production · bid를 읽지 못하므로, ERD.mwb는 tools/erd/workbench_build.py가 생성 컬럼을 따로 넣어 만든다.
+-- recruit_candidate · training · production · bid를 읽지 못하므로, ERD.mwb는 tools/erd/workbench_build.py가 생성 컬럼을 따로 넣어 만든다.
 -- CHECK 제약은 Workbench 모델에 담기지 않는다. 실제 DB는 이 파일로 만든다 (실행 전 새 스키마를 한 번 생성).
 -- ERD.mwb를 Workbench에서 고쳤다면 이 파일에도 같은 변경을 반영한다.
 CREATE SCHEMA `music_agency_erd` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
@@ -1267,6 +1319,7 @@ CREATE TABLE `agency` (
     `current_bgm_song_id` BIGINT DEFAULT NULL,
     `game_started_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `tutorial_done_at` TIMESTAMP NULL DEFAULT NULL,
+    `tutorial_skipped_at` TIMESTAMP NULL DEFAULT NULL COMMENT '첫 발매 안내를 건너뛴 시각',
     `true_ending_at` TIMESTAMP NULL DEFAULT NULL,
     `best_chart_rank` INT DEFAULT NULL,
     `version` INT NOT NULL DEFAULT 0,
@@ -1332,14 +1385,42 @@ CREATE TABLE `recruit_candidate` (
     `cost` BIGINT NOT NULL,
     `required_level` INT NOT NULL,
     `status` VARCHAR(16) NOT NULL DEFAULT 'OPEN',
-    `expires_at` TIMESTAMP NULL DEFAULT NULL COMMENT '후보 갱신 주기가 정해지면 사용',
+    `selected_roll` SMALLINT UNSIGNED DEFAULT NULL COMMENT '일반 영입 NULL, 첫 무료 영입 선택 전 0, 선택 후 회차 번호',
+    `first_agency_id` BIGINT GENERATED ALWAYS AS
+        (CASE WHEN `selected_roll` IS NOT NULL THEN `agency_id` ELSE NULL END) STORED,
+    `board_id` BIGINT DEFAULT NULL COMMENT '같이 교체되는 일반 후보 묶음 번호',
+    `expires_at` TIMESTAMP NULL DEFAULT NULL COMMENT '일반 영입 후보의 교체 시각',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_recruit_candidate_artist` (`artist_id`),
+    UNIQUE KEY `uq_recruit_first_agency` (`first_agency_id`),
+    KEY `ix_recruit_board` (`agency_id`, `board_id`),
     CONSTRAINT `fk_recruit_candidate_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
     CONSTRAINT `fk_recruit_candidate_agency` FOREIGN KEY (`agency_id`) REFERENCES `agency` (`id`),
     CONSTRAINT `ck_recruit_cost` CHECK (`cost` >= 0),
-    CONSTRAINT `ck_recruit_status` CHECK (`status` IN ('OPEN', 'RECRUITED', 'EXPIRED'))
+    CONSTRAINT `ck_recruit_status` CHECK (`status` IN ('OPEN', 'FIRST_OPEN', 'RECRUITED', 'EXPIRED')),
+    CONSTRAINT `ck_recruit_board` CHECK (
+        `board_id` IS NULL OR
+        (`selected_roll` IS NULL AND `expires_at` IS NOT NULL AND `cost` > 0)
+    ),
+    CONSTRAINT `ck_recruit_first` CHECK (
+        (`selected_roll` IS NULL AND `status` <> 'FIRST_OPEN') OR
+        (`selected_roll` IS NOT NULL AND `cost` = 0 AND
+            ((`selected_roll` = 0 AND `status` = 'FIRST_OPEN') OR (`selected_roll` > 0 AND `status` = 'RECRUITED')))
+    )
+) ENGINE=InnoDB;
+
+CREATE TABLE `recruit_roll` (
+    `candidate_id` BIGINT NOT NULL,
+    `roll_number` SMALLINT UNSIGNED NOT NULL COMMENT '초기 결과는 1, 재굴림마다 1 증가',
+    `session_id` BIGINT NOT NULL,
+    `exp` INT NOT NULL COMMENT '선택 가능한 초기 경험치 스냅샷. 성장 한계는 artist_skill에만 저장',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`candidate_id`, `roll_number`, `session_id`),
+    CONSTRAINT `fk_recruit_roll_candidate` FOREIGN KEY (`candidate_id`) REFERENCES `recruit_candidate` (`id`),
+    CONSTRAINT `fk_recruit_roll_session` FOREIGN KEY (`session_id`) REFERENCES `session` (`id`),
+    CONSTRAINT `ck_recruit_roll_number` CHECK (`roll_number` >= 1),
+    CONSTRAINT `ck_recruit_roll_exp` CHECK (`exp` >= 0)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `training` (
@@ -1358,6 +1439,7 @@ CREATE TABLE `training` (
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_training_active_artist` (`active_artist_id`),
+    KEY `idx_training_due` (`status`, `ends_at`),
     CONSTRAINT `fk_training_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
     CONSTRAINT `fk_training_session` FOREIGN KEY (`session_id`) REFERENCES `session` (`id`),
     CONSTRAINT `ck_training_status` CHECK (`status` IN ('IN_PROGRESS', 'COMPLETED')),
@@ -1394,6 +1476,11 @@ CREATE TABLE `gig_assignment` (
     `artist_id` BIGINT NOT NULL,
     `gig_id` BIGINT NOT NULL,
     `pay` BIGINT NOT NULL COMMENT '배정할 때의 보수',
+    `exp_gain` INT NOT NULL DEFAULT 0 COMMENT '배정 시 세션 경험치',
+    `agency_exp` INT NOT NULL DEFAULT 0 COMMENT '배정 시 기획사 경험치',
+    `awarded_exp` INT DEFAULT NULL COMMENT '성장 한계 적용 후 실제 증가량',
+    `before_rank` TINYINT DEFAULT NULL COMMENT '정산 직전 세션 랭크',
+    `after_rank` TINYINT DEFAULT NULL COMMENT '정산 직후 세션 랭크',
     `started_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `ends_at` TIMESTAMP NOT NULL,
     `status` VARCHAR(16) NOT NULL DEFAULT 'IN_PROGRESS',
@@ -1404,11 +1491,13 @@ CREATE TABLE `gig_assignment` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_gig_assignment_active_artist` (`active_artist_id`),
     KEY `idx_gig_assignment_agency` (`agency_id`, `status`),
+    KEY `idx_gig_due` (`status`, `ends_at`),
     CONSTRAINT `fk_gig_assignment_agency` FOREIGN KEY (`agency_id`) REFERENCES `agency` (`id`),
     CONSTRAINT `fk_gig_assignment_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
     CONSTRAINT `fk_gig_assignment_gig` FOREIGN KEY (`gig_id`) REFERENCES `gig` (`id`),
     CONSTRAINT `ck_gig_assignment_status` CHECK (`status` IN ('IN_PROGRESS', 'DONE')),
     CONSTRAINT `ck_gig_assignment_time` CHECK (`ends_at` > `started_at`),
+    CONSTRAINT `ck_gig_assignment_exp` CHECK (exp_gain >= 0 AND agency_exp >= 0 AND awarded_exp BETWEEN 0 AND exp_gain),
     CONSTRAINT `ck_gig_assignment_paid` CHECK (`status` = 'DONE' OR `paid_at` IS NULL)
 ) ENGINE=InnoDB;
 
@@ -1498,8 +1587,10 @@ CREATE TABLE `auction_round` (
     `status` VARCHAR(16) NOT NULL DEFAULT 'SCHEDULED',
     `extend_count` TINYINT NOT NULL DEFAULT 0 COMMENT '마감 직전 입찰로 연장한 횟수 (D-38)',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `notice_sent_at` TIMESTAMP NULL DEFAULT NULL COMMENT '개장 예고를 발행한 시각',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_auction_round_opens` (`opens_at`),
+    KEY `idx_auction_round_status_open` (`status`, `opens_at`),
     CONSTRAINT `ck_auction_round_status` CHECK (`status` IN ('SCHEDULED', 'OPEN', 'SETTLING', 'CLOSED')),
     CONSTRAINT `ck_auction_round_extend` CHECK (`extend_count` BETWEEN 0 AND 5),
     CONSTRAINT `ck_auction_round_duration` CHECK (TIMESTAMPDIFF(SECOND, `opens_at`, `closes_at`) = 600 + 30 * `extend_count`)
@@ -1509,6 +1600,7 @@ CREATE TABLE `auction_lot` (
     `id` BIGINT NOT NULL AUTO_INCREMENT,
     `round_id` BIGINT NOT NULL,
     `artist_id` BIGINT NOT NULL,
+    `main_session_id` BIGINT NOT NULL COMMENT '출품 시 주력 세션',
     `start_price` BIGINT NOT NULL,
     `current_price` BIGINT NOT NULL,
     `top_bid_id` BIGINT NULL,
@@ -1523,6 +1615,7 @@ CREATE TABLE `auction_lot` (
     CONSTRAINT `fk_auction_lot_round` FOREIGN KEY (`round_id`) REFERENCES `auction_round` (`id`),
     CONSTRAINT `fk_auction_lot_winner` FOREIGN KEY (`winner_agency_id`) REFERENCES `agency` (`id`),
     CONSTRAINT `fk_auction_lot_artist` FOREIGN KEY (`artist_id`) REFERENCES `artist` (`id`),
+    CONSTRAINT `fk_auction_lot_main_session` FOREIGN KEY (`main_session_id`) REFERENCES `session` (`id`),
     CONSTRAINT `ck_auction_lot_prices` CHECK (`start_price` >= 0 AND `current_price` >= 0),
     CONSTRAINT `ck_auction_lot_status` CHECK (`status` IN ('OPEN', 'SOLD', 'UNSOLD'))
 ) ENGINE=InnoDB;

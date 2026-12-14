@@ -111,7 +111,9 @@ class ProductionReads {
                         .params(h.songId(), slot.sessionId(), level).query(String.class).optional()
                         .ifPresent(key -> stems.add(new Stem(slot.sessionId(), level, key)));
             }
-            long left = Math.max(0, Duration.between(clock.now(), h.endsAt()).toSeconds());
+            // The client enables release at zero. Round up until the exact deadline checked by release().
+            Duration remaining = Duration.between(clock.now(), h.endsAt());
+            long left = Math.max(0, remaining.getSeconds() + (remaining.getNano() == 0 ? 0 : 1));
             String status = left == 0 ? "DONE" : h.status();
             return new Current(h.id(), h.genreId(), h.genreName(), h.songTitle(), status, h.startedAt(), h.endsAt(),
                     left, h.cost(), slots, stems);

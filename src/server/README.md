@@ -109,6 +109,13 @@ Docker 실행 후 `src/server`에서 `.\gradlew.bat test --tests "*GigTest"`로 
 - 기존 테이블을 사용하므로 추가 마이그레이션은 없다. 아이템 등록 시 공백 이름을 거절하며 기존 공백 이름은 코드로 표시한다.
 - Docker를 실행하고 `src/server`에서 `.\gradlew.bat test --tests "*MailboxTest" --tests "*AuctionTest"`로 30일 경계, 누적과 회수, 재접속, 일반·경매 경로의 동시 수령, 전체 수령 실패 시 원복을 확인한다.
 
+### 알림함 (FR-018)
+
+- [알림 API](../../docs/06-api/api-spec.md)에서 `GET /api/v1/notifications`로 최신 알림을 읽고 `POST /api/v1/notifications/{notificationId}/read`와 `POST /api/v1/notifications/read-all`로 읽음 처리한다. 조회만으로는 읽음 상태가 바뀌지 않는다.
+- HUD와 알림함은 `NotificationInbox.unreadCount`로 경매 공지를 포함한 전체 미읽음 수를 공유한다. 복귀 요약은 마지막 접속 시각을 기준으로 별도 집계한다. 기존 `notification` 테이블을 사용한다.
+- 제작 완료 후 스케줄러보다 먼저 발매하면 발매 트랜잭션에서 완료 알림을 남긴다. 이미 처리했거나 취소한 제작은 추가 알림을 만들지 않는다.
+- Docker를 실행하고 `.\gradlew.bat test --tests "*NotificationInboxTest" --tests "*ProductionFlowTest" --tests "*ServerContractsTest"`로 알림 조회, 동시 읽음, 계정 분리, 첫 발매와 HUD를 확인한다.
+
 ## 준수 담당 공용 기능
 
 | 쓰는 곳 | 클래스 | 하는 일 |

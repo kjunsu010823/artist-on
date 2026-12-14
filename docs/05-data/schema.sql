@@ -265,7 +265,7 @@ CREATE TABLE `production` (
     CONSTRAINT `fk_production_agency` FOREIGN KEY (`agency_id`) REFERENCES `agency` (`id`),
     CONSTRAINT `fk_production_genre` FOREIGN KEY (`genre_id`) REFERENCES `genre` (`id`),
     CONSTRAINT `fk_production_song` FOREIGN KEY (`target_song_id`) REFERENCES `song` (`id`),
-    CONSTRAINT `ck_production_status` CHECK (`status` IN ('IN_PROGRESS', 'DONE', 'RELEASED')),
+    CONSTRAINT `ck_production_status` CHECK (`status` IN ('IN_PROGRESS', 'DONE', 'RELEASED', 'CANCELLED')),
     CONSTRAINT `ck_production_cost` CHECK (`cost` >= 0),
     CONSTRAINT `ck_production_time` CHECK (`ends_at` >= `started_at`)
 ) ENGINE=InnoDB;

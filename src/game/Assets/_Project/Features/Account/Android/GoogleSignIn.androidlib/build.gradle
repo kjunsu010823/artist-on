@@ -1,0 +1,21 @@
+// Android library that asks Credential Manager for a Google ID token (FR-001 Google login).
+// Unity builds it as a module of the generated Gradle project; versions come from Google's Maven.
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'com.musictycoon.google'
+    compileSdk 36
+    defaultConfig {
+        minSdk 26
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.credentials:credentials:1.3.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+}

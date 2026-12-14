@@ -248,13 +248,13 @@
 | agency_id | BIGINT | FK | |
 | genre_id | BIGINT | FK | |
 | target_song_id | BIGINT | FK → song | 제작 중 BGM으로 깔리는 해금 대상 곡 |
-| status | VARCHAR(20) | NOT NULL | `IN_PROGRESS` → `DONE` → `RELEASED` |
+| status | VARCHAR(20) | NOT NULL | `IN_PROGRESS` → `DONE` → `RELEASED`. 진행 중 취소는 `CANCELLED` (제작비 50% 환불, D-11) |
 | cost | BIGINT | NOT NULL | 제작 비용 (시작 시 차감) |
 | started_at | TIMESTAMP | NOT NULL | |
 | ends_at | TIMESTAMP | NOT NULL | 녹음실 레벨을 반영한 종료 시각 |
 
 - **동시 제작 1건:** `status IN ('IN_PROGRESS', 'DONE')`인 행은 기획사당 1개만 허용한다 (부분 유니크 인덱스, 6장 참고).
-- `DONE`은 서버가 따로 바꾸지 않고, 조회 시 `ends_at ≤ 현재 시각`이면 완료로 본다(🟡). 발매 API가 호출될 때 `RELEASED`로 바꾼다.
+- 서버 작업이 15초마다 `ends_at ≤ 현재 시각`인 제작을 `DONE`으로 바꾸고 알림을 남긴다 (부스가 풀린다). 발매 API가 호출될 때 `RELEASED`로 바꾼다.
 
 ### ENT-13 production_slot
 
@@ -942,7 +942,7 @@ flowchart LR
 | agency_id | 기획사 | 기획사당 동시 제작 1건 (계산 컬럼 + UNIQUE) |
 | genre_id | 장르 | 발매 기록으로 이어짐 |
 | target_song_id | 해금 대상 곡 | 슬롯 보드 · 제작 중 재생되는 스템의 곡, 해금 판정 대상 |
-| status | IN_PROGRESS → DONE → RELEASED | 녹음실 방 "제작 중 · 발매 대기", HUD 타이머 |
+| status | IN_PROGRESS → DONE → RELEASED, 진행 중 취소는 CANCELLED (제작비 50% 환불) | 녹음실 방 "제작 중 · 발매 대기", HUD 타이머 |
 | cost | 제작 비용 | 시작 때 차감 |
 | started_at · ends_at | 시작 · 종료 시각 | SCR-011 로딩바, 끝나야 [발매] 활성 |
 
@@ -1431,7 +1431,7 @@ CREATE TABLE `production` (
     CONSTRAINT `fk_production_agency` FOREIGN KEY (`agency_id`) REFERENCES `agency` (`id`),
     CONSTRAINT `fk_production_genre` FOREIGN KEY (`genre_id`) REFERENCES `genre` (`id`),
     CONSTRAINT `fk_production_song` FOREIGN KEY (`target_song_id`) REFERENCES `song` (`id`),
-    CONSTRAINT `ck_production_status` CHECK (`status` IN ('IN_PROGRESS', 'DONE', 'RELEASED')),
+    CONSTRAINT `ck_production_status` CHECK (`status` IN ('IN_PROGRESS', 'DONE', 'RELEASED', 'CANCELLED')),
     CONSTRAINT `ck_production_cost` CHECK (`cost` >= 0),
     CONSTRAINT `ck_production_time` CHECK (`ends_at` >= `started_at`)
 ) ENGINE=InnoDB;

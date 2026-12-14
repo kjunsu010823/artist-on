@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: musictycoon-server
+  datasource:
+    url: ${MUSIC_TYCOON_DB_URL:jdbc:mysql://127.0.0.1:13306/music_tycoon?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}
+    username: ${MUSIC_TYCOON_DB_USER:music_tycoon}
+    password: ${MUSIC_TYCOON_DB_PASSWORD:music_tycoon_local}
+  flyway:
+    locations: classpath:db/migration
+    # Both people add migrations named by date and time; allow ones that land out of order in local DBs.
+    out-of-order: true
+  jackson:
+    default-property-inclusion: non_null
+
+server:
+  port: ${PORT:8080}
+
+springdoc:
+  # Swagger UI at /swagger-ui.html. Turn off in production with MUSIC_TYCOON_API_DOCS=false.
+  api-docs.enabled: ${MUSIC_TYCOON_API_DOCS:true}
+  swagger-ui.enabled: ${MUSIC_TYCOON_API_DOCS:true}
+
+management:
+  endpoints.web.exposure.include: health
+
+musictycoon:
+  zone: Asia/Seoul
+  dev:
+    # POST /api/v1/dev/agency makes a test agency and band. Local development only, never in production.
+    fixtures: ${MUSIC_TYCOON_DEV_FIXTURES:false}
+  auth:
+    # HS256 key, at least 32 bytes. Empty means a random key per start (local only: tokens die on restart).
+    jwt-secret: ${MUSIC_TYCOON_JWT_SECRET:}
+    access-token-minutes: 60
+    # Google OAuth client ids (Android, web), comma separated. Empty turns Google login off.
+    google-client-ids: ${MUSIC_TYCOON_GOOGLE_CLIENT_IDS:}
+  admin:
+    access-token-minutes: 120
+    # Creates operator "admin" (role ADMIN) on start when there is no operator yet. Leave empty after the first run.
+    bootstrap-password: ${MUSIC_TYCOON_ADMIN_BOOTSTRAP_PASSWORD:}

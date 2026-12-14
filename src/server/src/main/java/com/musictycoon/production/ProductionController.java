@@ -1,0 +1,73 @@
+package com.musictycoon.production;
+
+import java.util.List;
+
+import com.musictycoon.common.auth.CurrentAgency;
+import com.musictycoon.common.error.ApiException;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/productions")
+class ProductionController {
+    record StartRequest(@NotNull Long genreId, @NotEmpty List<@Valid Slot> slots) {}
+
+    record Slot(@NotNull Long sessionId, @NotNull Long artistId) {}
+
+    record Started(long productionId, ProductionReads.Current current) {}
+
+    private final CurrentAgency currentAgency;
+    private final ProductionService productions;
+    private final ProductionReads reads;
+
+    ProductionController(CurrentAgency currentAgency, ProductionService productions, ProductionReads reads) {
+        this.currentAgency = currentAgency;
+        this.productions = productions;
+        this.reads = reads;
+    }
+
+    /** Everything the studio needs in one call: genres with next song and stems, own artists, cost table, current. */
+    @GetMapping("/board")
+    ResponseEntity<ProductionReads.Board> board() {
+        return noStore(reads.board(currentAgency.id()));
+    }
+
+    @GetMapping("/current")
+    ResponseEntity<ProductionReads.Current> current() {
+        return noStore(reads.current(currentAgency.id()).orElseThrow(
+                () -> new ApiException(HttpStatus.NOT_FOUND, "NO_PRODUCTION", "진행 중인 제작이 없습니다.")));
+    }
+
+    @PostMapping
+    ResponseEntity<Started> start(@Valid @RequestBody StartRequest body) {
+        long agencyId = currentAgency.id();
+        long id = productions.start(agencyId, body.genreId(),
+                body.slots().stream().map(s -> new ProductionService.SlotRequest(s.sessionId(), s.artistId())).toList());
+        return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
+                .body(new Started(id, reads.current(agencyId).orElseThrow()));
+    }
+
+    @PostMapping("/{id}/cancel")
+    ResponseEntity<ProductionService.Cancelled> cancel(@PathVariable long id) {
+        return noStore(productions.cancel(currentAgency.id(), id));
+    }
+
+    @PostMapping("/{id}/release")
+    ResponseEntity<ProductionService.ReleaseResult> release(@PathVariable long id) {
+        return noStore(productions.release(currentAgency.id(), id));
+    }
+
+    private static <T> ResponseEntity<T> noStore(T body) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
+    }
+}

@@ -1,0 +1,9 @@
+src/game/Assets/**/*.png filter=lfs diff=lfs merge=lfs -text
+src/game/Assets/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+src/game/Assets/**/*.jpeg filter=lfs diff=lfs merge=lfs -text
+src/game/Assets/**/*.psd filter=lfs diff=lfs merge=lfs -text
+src/game/Assets/**/*.wav filter=lfs diff=lfs merge=lfs -text
+src/game/Assets/**/*.ogg filter=lfs diff=lfs merge=lfs -text
+src/game/Assets/**/*.mp3 filter=lfs diff=lfs merge=lfs -text
+src/game/Assets/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
+src/game/Assets/**/*.ttf filter=lfs diff=lfs merge=lfs -text

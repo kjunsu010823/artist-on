@@ -1,0 +1,134 @@
+package com.musictycoon.common.auth;
+
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.List;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+
+import com.musictycoon.common.MusicTycoonProperties;
+import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.web.SecurityFilterChain;
+
+/**
+ * Two stateless APIs with {@code Authorization: Bearer <token>} signed by this server (HS256):
+ * <ul>
+ *   <li>/admin/api/** — operator tokens; roles VIEWER &lt; OPERATOR &lt; ADMIN (D-53)</li>
+ *   <li>everything else — player tokens; the subject is user_account.id</li>
+ * </ul>
+ */
+@Configuration(proxyBeanMethods = false)
+class SecurityConfig {
+    private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
+
+    @Bean
+    @Order(1)
+    SecurityFilterChain adminApi(HttpSecurity http, SecretKey accessTokenKey, Clock clock) throws Exception {
+        http.securityMatcher("/admin/api/**")
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(requests -> requests
+                        .requestMatchers(HttpMethod.POST, "/admin/api/auth/login").permitAll()
+                        .requestMatchers("/admin/api/admins/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/admin/api/**").hasRole("VIEWER")
+                        .anyRequest().hasRole("OPERATOR"))
+                .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt
+                        .decoder(decoder(accessTokenKey, clock, AccessTokens.ADMIN))
+                        .jwtAuthenticationConverter(token -> new JwtAuthenticationToken(token,
+                                roles(token.getClaimAsString(AccessTokens.ROLE_CLAIM)), token.getSubject()))));
+        return http.build();
+    }
+
+    @Bean
+    @Order(2)
+    SecurityFilterChain playerApi(HttpSecurity http, SecretKey accessTokenKey, Clock clock) throws Exception {
+        http.csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(requests -> requests
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/guest", "/api/v1/auth/guest/session",
+                                "/api/v1/auth/google").permitAll()
+                        .requestMatchers("/actuator/health", "/error").permitAll()
+                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .anyRequest().authenticated())
+                .oauth2ResourceServer(resource -> resource
+                        .bearerTokenResolver(request -> LOGIN_PATHS.contains(request.getRequestURI()) ? null
+                                : DEFAULT_RESOLVER.resolve(request))
+                        .jwt(jwt -> jwt.decoder(decoder(accessTokenKey, clock, AccessTokens.PLAYER))));
+        return http.build();
+    }
+
+    /** Login calls ignore any old bearer in the header, so an expired token never blocks getting a new one. */
+    private static final java.util.Set<String> LOGIN_PATHS =
+            java.util.Set.of("/api/v1/auth/guest", "/api/v1/auth/guest/session", "/api/v1/auth/google");
+    private static final org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver DEFAULT_RESOLVER =
+            new org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver();
+
+    /** A higher role includes the lower ones. */
+    static List<GrantedAuthority> roles(String role) {
+        List<String> chain = switch (role == null ? "" : role) {
+            case "ADMIN" -> List.of("ADMIN", "OPERATOR", "VIEWER");
+            case "OPERATOR" -> List.of("OPERATOR", "VIEWER");
+            case "VIEWER" -> List.of("VIEWER");
+            default -> List.of();
+        };
+        return chain.stream().<GrantedAuthority>map(r -> new SimpleGrantedAuthority("ROLE_" + r)).toList();
+    }
+
+    /** Expiry is judged with the same server clock that issued the token; the kind must match the API. */
+    private static JwtDecoder decoder(SecretKey key, Clock clock, String kind) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+        JwtTimestampValidator expiry = new JwtTimestampValidator(Duration.ZERO);
+        expiry.setClock(clock);
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                expiry, new JwtClaimValidator<String>(AccessTokens.KIND_CLAIM, kind::equals)));
+        return decoder;
+    }
+
+    @Bean
+    SecretKey accessTokenKey(MusicTycoonProperties properties) {
+        String secret = properties.auth().jwtSecret();
+        byte[] bytes;
+        if (secret == null || secret.isBlank()) {
+            log.warn("MUSIC_TYCOON_JWT_SECRET is empty: using a random key. Tokens stop working after a restart.");
+            bytes = new byte[32];
+            new SecureRandom().nextBytes(bytes);
+        } else {
+            bytes = secret.getBytes(StandardCharsets.UTF_8);
+            if (bytes.length < 32) throw new IllegalStateException("MUSIC_TYCOON_JWT_SECRET needs at least 32 bytes");
+        }
+        return new SecretKeySpec(bytes, "HmacSHA256");
+    }
+
+    @Bean
+    JwtEncoder jwtEncoder(SecretKey accessTokenKey) {
+        return new NimbusJwtEncoder(new ImmutableSecret<>(accessTokenKey));
+    }
+
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+}

@@ -1,0 +1,20 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.2.0'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+repositories { mavenCentral() }
+
+sourceSets.main.java {
+    srcDir '../../src/server/src/main/java'
+    include 'com/musictycoon/agency/hub/**', 'com/musictycoon/hubpreview/**'
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'com.mysql:mysql-connector-j'
+}
+
+tasks.named('bootJar') { archiveFileName = 'hub-preview.jar' }

@@ -227,6 +227,8 @@ class ProductionFlowTest extends IntegrationTest {
         assertThat(post("/api/v1/productions/" + id + "/cancel", p.token(), null).code()).isEqualTo("CANNOT_CANCEL");
         clock.advance(Duration.ofMinutes(5));       // even after its end time a cancelled one never releases
         assertThat(post("/api/v1/productions/" + id + "/release", p.token(), null).code()).isEqualTo("PRODUCTION_CANCELLED");
+        productions.completeDue();
+        assertThat(completionNotifications(p)).isZero();
 
         // a new one can start right away, and a finished one cannot be cancelled
         long next = post("/api/v1/productions", p.token(), start("BALLAD", Map.of("VOCAL", vocal))).body()
@@ -251,19 +253,33 @@ class ProductionFlowTest extends IntegrationTest {
     }
 
     @Test
+    void releaseAtTheDeadlineBeforeTheSchedulerNotifiesExactlyOnce() {
+        Player p = newPlayer(600);
+        long vocal = createArtist(p.agencyId(), Map.of("VOCAL", 120));
+        long id = startAndFinish(p, "BALLAD", Map.of("VOCAL", vocal), Duration.ofSeconds(10));
+
+        release(p, id);
+        assertThat(completionNotifications(p)).isOne();
+
+        productions.completeDue();
+        assertThat(post("/api/v1/productions/" + id + "/release", p.token(), null).code()).isEqualTo("ALREADY_RELEASED");
+        assertThat(completionNotifications(p)).isOne();
+    }
+
+    @Test
     void finishedProductionsNotifyAndShowInTheAwaySummary() {
         Player p = newPlayer(1000);
         finishTutorial(p);
         long vocal = createArtist(p.agencyId(), Map.of());
         java.time.Instant since = clock.instant();
-        post("/api/v1/productions", p.token(), start("RNB", Map.of("VOCAL", vocal)));
+        long id = post("/api/v1/productions", p.token(), start("RNB", Map.of("VOCAL", vocal)))
+                .body().get("productionId").asLong();
         assertThat(get("/api/v1/summary?since=" + since, p.token()).body().get("show").asBoolean()).isFalse();
 
         clock.advance(Duration.ofMinutes(4));
         productions.completeDue();
         productions.completeDue(); // once only
-        assertThat(jdbc.sql("SELECT COUNT(*) FROM notification WHERE agency_id = ? AND type = 'PRODUCTION_DONE'")
-                .param(p.agencyId()).query(Long.class).single()).isEqualTo(1);
+        assertThat(completionNotifications(p)).isOne();
         mail.send(p.agencyId(), MailService.MailType.REWARD, 10, "TEST", p.agencyId());
 
         JsonNode summary = get("/api/v1/summary?since=" + since, p.token()).body();
@@ -274,6 +290,14 @@ class ProductionFlowTest extends IntegrationTest {
         assertThat(summary.get("items").get(0).get("detail").asString()).isEqualTo("R&B 곡 제작이 끝났어요");
         assertThat(summary.get("items").get(0).get("action").asString()).isEqualTo("발매하기");
         assertThat(summary.get("awayMinutes").asLong()).isEqualTo(4);
+
+        release(p, id);
+        assertThat(completionNotifications(p)).isOne();
+    }
+
+    private long completionNotifications(Player p) {
+        return jdbc.sql("SELECT COUNT(*) FROM notification WHERE agency_id = ? AND type = 'PRODUCTION_DONE'")
+                .param(p.agencyId()).query(Long.class).single();
     }
 
     private void finishTutorial(Player p) {

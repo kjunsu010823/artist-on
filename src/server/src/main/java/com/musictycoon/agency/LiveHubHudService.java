@@ -4,8 +4,8 @@ import com.musictycoon.agency.hub.HubHudService;
 import com.musictycoon.common.auth.CurrentAgency;
 import com.musictycoon.gig.GigCompletion;
 import com.musictycoon.mail.MailQuery;
+import com.musictycoon.notification.NotificationInbox;
 import com.musictycoon.wallet.WalletService;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,14 +15,15 @@ class LiveHubHudService implements HubHudService {
     private final CurrentAgency currentAgency;
     private final WalletService wallet;
     private final MailQuery mail;
-    private final JdbcClient jdbc;
+    private final NotificationInbox notifications;
     private final GigCompletion gigs;
 
-    LiveHubHudService(CurrentAgency currentAgency, WalletService wallet, MailQuery mail, JdbcClient jdbc, GigCompletion gigs) {
+    LiveHubHudService(CurrentAgency currentAgency, WalletService wallet, MailQuery mail,
+                      NotificationInbox notifications, GigCompletion gigs) {
         this.currentAgency = currentAgency;
         this.wallet = wallet;
         this.mail = mail;
-        this.jdbc = jdbc;
+        this.notifications = notifications;
         this.gigs = gigs;
     }
 
@@ -32,9 +33,6 @@ class LiveHubHudService implements HubHudService {
     public Hud read() {
         long agencyId = currentAgency.id();
         gigs.completeDue(agencyId);
-        // The HUD shows all unread events, including auction notices omitted from the away summary.
-        long unread = jdbc.sql("SELECT COUNT(*) FROM notification WHERE agency_id = ? AND read_at IS NULL")
-                .param(agencyId).query(Long.class).single();
-        return new Hud(wallet.balance(agencyId), mail.countUnclaimed(agencyId), unread);
+        return new Hud(wallet.balance(agencyId), mail.countUnclaimed(agencyId), notifications.unreadCount(agencyId));
     }
 }

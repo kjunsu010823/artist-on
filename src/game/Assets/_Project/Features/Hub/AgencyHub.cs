@@ -4,6 +4,7 @@ using MusicTycoon.Core.UI;
 using MusicTycoon.Features.Account;
 using MusicTycoon.Features.Facilities;
 using MusicTycoon.Features.Gig;
+using MusicTycoon.Features.Notification;
 using MusicTycoon.Features.Tutorial;
 using UnityEngine;
 using UnityEngine.UI;
@@ -118,6 +119,7 @@ namespace MusicTycoon.Features.Hub
             notice.gameObject.SetActive(false);
             ShowRoom(-1);
             gameObject.AddComponent<FirstReleaseTutorial>();
+            gameObject.AddComponent<NotificationFeed>().Initialize(hudSafe, ui, OverlayVisible);
         }
 
         private void OnEnable()

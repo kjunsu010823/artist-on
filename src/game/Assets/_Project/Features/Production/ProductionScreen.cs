@@ -60,6 +60,8 @@ namespace MusicTycoon.Features.Production
         internal float[] Shown { get; } = new float[3];
         internal float TotalSeconds { get; private set; } = 1;
         internal float SecondsLeft => Mathf.Max(0, endsAtRealtime - Time.realtimeSinceStartup);
+        internal bool CanRelease => Current is { id: > 0, status: "DONE", secondsLeft: 0 };
+        internal bool CheckingCompletion { get; private set; }
         internal float ResultTime => Time.unscaledTime - resultAt;
         internal long Refund => Current.cost / 2;
 
@@ -87,7 +89,7 @@ namespace MusicTycoon.Features.Production
         {
             version++;
             StopAllCoroutines();
-            busy = askingCancel = false;
+            busy = askingCancel = CheckingCompletion = false;
             openSession = -1;
             sheet?.Close();
             sheet = null;
@@ -115,6 +117,14 @@ namespace MusicTycoon.Features.Production
                 if (Board.artists != null && Board.artists.Any(a => a.status == "ON_GIG")) Reload();
                 else Build();
             }
+            // The local countdown only tells us when to read again. Never release on a timer.
+            if (mode == Mode.Progress && !busy && !CheckingCompletion && !CanRelease && SecondsLeft <= 0)
+            {
+                CheckingCompletion = true;
+                askingCancel = false;
+                Build();
+                StartCoroutine(CheckCompletion(version, Current.id));
+            }
             view?.Tick();
             sheet?.Tick();
         }
@@ -126,7 +136,7 @@ namespace MusicTycoon.Features.Production
         private void Reload()
         {
             version++;
-            busy = false;
+            busy = CheckingCompletion = false;
             player.Stop();
             mode = Mode.Loading;
             ClearGuide();
@@ -353,9 +363,36 @@ namespace MusicTycoon.Features.Production
 
         // ---------- recording ----------
 
+        private IEnumerator CheckCompletion(int mine, long id)
+        {
+            ProductionApi.Current fresh = null;
+            ApiError error = null;
+            yield return ProductionApi.GetCurrent(value => fresh = value, e => error = e);
+            if (mine != version || mode != Mode.Progress || Current?.id != id) yield break;
+            CheckingCompletion = false;
+
+            // Token renewal discards in-flight responses. A different or missing recording also needs a new board.
+            if (error?.code == "NO_PRODUCTION" || (fresh == null && error == null) || (fresh != null && fresh.id != id))
+            {
+                Reload();
+                yield break;
+            }
+            if (error != null || fresh == null || fresh.secondsLeft < 0 ||
+                fresh.status is not ("DONE" or "IN_PROGRESS") || (fresh.secondsLeft == 0 && fresh.status != "DONE"))
+            {
+                mode = Mode.Failed;
+                failure = error?.message ?? "녹음 상태를 확인하지 못했어요.";
+                Build();
+                yield break;
+            }
+            Current = fresh;
+            StartTimer(fresh);
+            Build();
+        }
+
         internal void Release()
         {
-            if (mode != Mode.Progress || busy || Current == null) return;
+            if (mode != Mode.Progress || busy || CheckingCompletion || !CanRelease) return;
             busy = true;
             int mine = version;
             StartCoroutine(WaitOn(this, mine, "발매"));
@@ -375,13 +412,13 @@ namespace MusicTycoon.Features.Production
             {
                 // The song may be out already. The board tells, and nothing is sent twice.
                 if (mine == version && error.code == "NETWORK") releaseUnknown = true;
-                Failed(mine, error, "ALREADY_RELEASED", "PRODUCTION_NOT_DONE", "NETWORK");
+                Failed(mine, error, "ALREADY_RELEASED", "PRODUCTION_NOT_DONE", "PRODUCTION_CANCELLED", "NETWORK");
             }));
         }
 
         internal void AskCancel()
         {
-            if (mode != Mode.Progress || busy) return;
+            if (mode != Mode.Progress || busy || CheckingCompletion || SecondsLeft <= 0) return;
             askingCancel = sheetIsNew = true;
             Build();
         }
@@ -395,7 +432,7 @@ namespace MusicTycoon.Features.Production
 
         internal void ConfirmCancel()
         {
-            if (mode != Mode.Progress || busy) return;
+            if (mode != Mode.Progress || busy || CheckingCompletion || SecondsLeft <= 0) return;
             busy = true;
             int mine = version;
             StartCoroutine(ProductionApi.Cancel(Current.id, _ =>
@@ -406,6 +443,7 @@ namespace MusicTycoon.Features.Production
                 Reload();
             }, error =>
             {
+                if (mine != version) return;
                 askingCancel = false;
                 Failed(mine, error, "CANNOT_CANCEL");
             }));

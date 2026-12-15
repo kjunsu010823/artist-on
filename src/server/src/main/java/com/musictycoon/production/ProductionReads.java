@@ -53,18 +53,20 @@ class ProductionReads {
     private final JdbcClient jdbc;
     private final GameClock clock;
     private final ProductionRules rules;
+    private final ProductionService productions;
     private final ArtistGrowth artistGrowth;
     private final FacilityQuery facilities;
     private final AgencyGrowth agencyGrowth;
 
     ProductionReads(JdbcClient jdbc, GameClock clock, ProductionRules rules, ArtistGrowth artistGrowth,
-                    FacilityQuery facilities, AgencyGrowth agencyGrowth) {
+                    FacilityQuery facilities, AgencyGrowth agencyGrowth, ProductionService productions) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.rules = rules;
         this.artistGrowth = artistGrowth;
         this.facilities = facilities;
         this.agencyGrowth = agencyGrowth;
+        this.productions = productions;
     }
 
     Board board(long agencyId) {
@@ -83,6 +85,8 @@ class ProductionReads {
     }
 
     Optional<Current> current(long agencyId) {
+        // Commit DONE before reporting it. A later request can see an earlier wall clock.
+        Instant checkedAt = productions.completeDueForAgency(agencyId);
         record Head(long id, long genreId, String genreName, String songTitle, long songId, String status,
                     Instant startedAt, Instant endsAt, long cost) {}
         Optional<Head> head = jdbc.sql("""
@@ -111,11 +115,8 @@ class ProductionReads {
                         .params(h.songId(), slot.sessionId(), level).query(String.class).optional()
                         .ifPresent(key -> stems.add(new Stem(slot.sessionId(), level, key)));
             }
-            // The client enables release at zero. Round up until the exact deadline checked by release().
-            Duration remaining = Duration.between(clock.now(), h.endsAt());
-            long left = Math.max(0, remaining.getSeconds() + (remaining.getNano() == 0 ? 0 : 1));
-            String status = left == 0 ? "DONE" : h.status();
-            return new Current(h.id(), h.genreId(), h.genreName(), h.songTitle(), status, h.startedAt(), h.endsAt(),
+            long left = "DONE".equals(h.status()) ? 0 : Math.max(1, Duration.between(checkedAt, h.endsAt()).toSeconds());
+            return new Current(h.id(), h.genreId(), h.genreName(), h.songTitle(), h.status(), h.startedAt(), h.endsAt(),
                     left, h.cost(), slots, stems);
         });
     }

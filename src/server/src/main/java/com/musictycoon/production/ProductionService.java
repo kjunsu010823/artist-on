@@ -157,7 +157,11 @@ public class ProductionService {
         if ("RELEASED".equals(production.status())) throw conflict("ALREADY_RELEASED", "이미 발매한 곡입니다.");
         if ("CANCELLED".equals(production.status())) throw conflict("PRODUCTION_CANCELLED", "취소한 제작은 발매할 수 없어요.");
         Instant now = clock.now();
-        if (production.endsAt().isAfter(now)) throw conflict("PRODUCTION_NOT_DONE", "아직 제작 중입니다.");
+        if (production.endsAt().isAfter(now)) {
+            // A clock adjustment cannot undo a completion already committed by a read or the scheduler.
+            if (!"DONE".equals(production.status())) throw conflict("PRODUCTION_NOT_DONE", "아직 제작 중입니다.");
+            now = production.endsAt();
+        }
 
         List<Slot> slots = jdbc.sql("SELECT session_id, artist_id, rank_snapshot FROM production_slot WHERE production_id = ?")
                 .param(productionId)
@@ -248,15 +252,18 @@ public class ProductionService {
         return new Cancelled(productionId, refund, balance);
     }
 
-    /** Free this agency's booth before a delivery checks capacity. Artists stay occupied until release. */
+    /** Settle due recordings before reading the timer or checking booth capacity. Artists stay until release. */
     @Transactional
-    public void completeDueForAgency(long agencyId) {
+    public Instant completeDueForAgency(long agencyId) {
+        // Production timestamps have whole-second precision. Use this same cutoff for the countdown.
+        Instant checkedAt = clock.now().truncatedTo(ChronoUnit.SECONDS);
         jdbc.sql("""
                         SELECT id FROM production
                         WHERE agency_id = ? AND status = 'IN_PROGRESS' AND ends_at <= ?
                         """)
-                .params(agencyId, Timestamp.from(clock.now())).query(Long.class).list()
+                .params(agencyId, Timestamp.from(checkedAt)).query(Long.class).list()
                 .forEach(id -> finish(id, agencyId));
+        return checkedAt;
     }
 
     /** Marks finished productions DONE (frees the booth) and notifies once. Called by the scheduler. */

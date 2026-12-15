@@ -14,6 +14,16 @@ public record ArtistRanks(int practical, int skilled, int expert) {
         return new ArtistRanks(steps[1], steps[2], steps[3]);
     }
 
+    /** Public experience target. The top rank has no further threshold. */
+    public int nextThreshold(int rank) {
+        return switch (rank) {
+            case 0 -> practical;
+            case 1 -> skilled;
+            case 2 -> expert;
+            default -> 0;
+        };
+    }
+
     public int rankOf(int exp) {
         if (exp >= expert) return 3;
         if (exp >= skilled) return 2;

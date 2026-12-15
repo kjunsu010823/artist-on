@@ -119,21 +119,12 @@ class TrainingService {
                         members.put(id, artist);
                     }
                     int exp = r.getInt(6), rank = ranks.rankOf(exp);
-                    int next = nextThreshold(ranks, rank);
-                    int limit = nextThreshold(ranks, r.getInt(7));
+                    int next = ranks.nextThreshold(rank);
+                    int limit = ranks.nextThreshold(r.getInt(7));
                     boolean capped = exp >= (limit == 0 ? Integer.MAX_VALUE : limit - 1);
                     artist.skills().add(new Skill(r.getLong(4), r.getString(5), exp, rank, next, capped));
                 });
         return List.copyOf(members.values());
-    }
-
-    private static int nextThreshold(ArtistRanks ranks, int rank) {
-        return switch (rank) {
-            case 0 -> ranks.practical();
-            case 1 -> ranks.skilled();
-            case 2 -> ranks.expert();
-            default -> 0;
-        };
     }
 
     private List<Active> active(long agencyId, Instant now) {

@@ -1,300 +1,395 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using MusicTycoon.Core.UI;
+using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Hub;
+using MusicTycoon.Features.Recruit;
+using MusicTycoon.Features.Training;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 using static MusicTycoon.Features.Gig.GigApi;
-using static MusicTycoon.Features.Hub.HubWidgets;
 using Offer = MusicTycoon.Features.Gig.GigApi.Gig;
 
 namespace MusicTycoon.Features.Gig
 {
     internal sealed class GigView
     {
-        private const float Gap = 12;
-        private static readonly Color Mint = new Color32(115, 218, 193, 255);
-        private static readonly Color Sage = new Color32(67, 79, 53, 255);
-        private readonly HubWidgets ui = new ScreenKit().Ui;
-        private readonly List<(Text label, Active job)> timers = new();
         private readonly RectTransform page;
         private readonly Action<Artist> selectArtist;
         private readonly Action<Skill> selectSkill;
-        private readonly Action<Offer> confirm;
+        private readonly Action<Offer> selectOffer, send;
         private readonly UnityAction reload, history;
+        private readonly List<(Text label, int seconds, string prefix, string suffix)> timers = new();
+        private Button sendButton;
+        private string previousPortrait;
+        private CanvasGroup fading;
+        private float fadeStart;
 
-        internal GigView(RectTransform page, Action<Artist> selectArtist,
-            Action<Skill> selectSkill, UnityAction reload, UnityAction history, Action<Offer> confirm)
+        internal GigView(RectTransform page, Action<Artist> selectArtist, Action<Skill> selectSkill,
+            UnityAction reload, UnityAction history, Action<Offer> selectOffer, Action<Offer> send)
         {
             this.page = page;
             this.selectArtist = selectArtist;
             this.selectSkill = selectSkill;
             this.reload = reload;
             this.history = history;
-            this.confirm = confirm;
+            this.selectOffer = selectOffer;
+            this.send = send;
         }
 
         internal void Tick(int elapsed)
         {
-            foreach (var (label, job) in timers)
+            foreach (var (label, seconds, prefix, suffix) in timers)
             {
-                int left = Math.Max(0, job.remainingSeconds - elapsed);
-                label.text = left == 0 ? "정산 확인 중" : $"{job.gigName}   {left / 60:00}:{left % 60:00}";
+                int left = Math.Max(0, seconds - elapsed);
+                label.text = left == 0 ? "확인 중" : $"{prefix}{left / 60:00}:{left % 60:00}{suffix}";
             }
         }
 
-        private Text Label(Transform parent, string copy, int size, Color color, float x, float y,
-            float w, float h, TextAnchor align = TextAnchor.MiddleLeft)
+        internal void ChangePortrait(string previous) => previousPortrait = previous;
+
+        internal void Animate()
         {
-            var label = ui.Text(parent, "Label", copy, size, color, align);
-            label.supportRichText = false;
-            Place(label.rectTransform, x, y, w, h);
-            return label;
+            if (fading == null) return;
+            float t = (Time.unscaledTime - fadeStart) / .15f;
+            fading.alpha = 1 - Mathf.SmoothStep(0, 1, t);
+            if (t < 1) return;
+            UnityEngine.Object.Destroy(fading.gameObject);
+            fading = null;
         }
 
-        private void Button(Transform parent, string caption, UnityAction click, float x, float y, float w,
-            float h, bool enabled = true, bool primary = false)
-        {
-            bool main = primary && enabled;
-            var button = ui.CaptionButton(parent, caption, caption, main ? Accent : Control,
-                main ? CanvasColor : enabled ? Ink : Muted, click, out _);
-            button.interactable = enabled;
-            Place((RectTransform)button.transform, x, y, w, h);
-        }
+        private static int Remaining(Board board, Artist member) =>
+            Array.Find(board.active, job => job.artistId == member.id)?.remainingSeconds ?? member.remainingSeconds;
 
-        internal void Draw(Vector2 size, Board board, Artist artist, Skill skill, bool busy, string notice,
-            UnityAction showOffers = null)
+        internal void Draw(Vector2 size, Board board, Artist selected, Skill skill, Offer offer, bool busy,
+            string notice, UnityAction showOffers)
         {
             timers.Clear();
-            float w = size.x - 2 * Gap, h = size.y - 2 * Gap;
+            fading = null;
+            if (selected == null)
+            {
+                bool empty = board != null;
+                string caption = empty ? "영입하기" : "다시 확인";
+                Ui.Line(page, empty ? "아직 멤버가 없어요" : notice, 24, Theme.Ink,
+                    20, size.y / 2 - 90, size.x - 40, 72, true, TextAnchor.MiddleCenter);
+                if (!busy)
+                    Ui.Place(Ui.Button(page, caption, ButtonKind.Primary, caption,
+                        click: empty ? () => UIRouter.Open("Recruit") : reload), (size.x - 240) / 2, size.y / 2, 240, 72);
+                return;
+            }
+
             bool roster = showOffers != null;
-            if (board == null)
+            bool wide = size.x >= 1020 && size.x > size.y;
+            float x = wide ? 286 : 20;
+            float w = size.x - x - 20;
+            float rosterH = wide ? size.y - 28 : Mathf.Min(174, size.y * .18f);
+            Roster(board, selected, busy, wide, wide ? 250 : w, rosterH);
+            if (wide) HeaderChip(board, size.x, roster, offer?.usesBooth == true);
+            float top = wide ? 8 : rosterH + 27;
+            float height = size.y - top - 20;
+            if (roster) Profile(board, selected, busy, wide, showOffers, x, top, w, height);
+            else Offers(board, selected, skill, offer, busy, wide, notice, x, top, w, height);
+            previousPortrait = null;
+        }
+
+        private void HeaderChip(Board board, float width, bool roster, bool delivery)
+        {
+            int capacity = HubHudState.Current?.ArtistCapacity ?? 0;
+            if (roster && capacity <= 0) return;
+            string copy = roster ? $"정원 {board.artists.Length} / {capacity}" :
+                $"녹음 부스 {board.occupiedBooths} / {board.boothCapacity}";
+            Color ink = roster ? Theme.Ink : board.Full ? Theme.Coral : delivery ? Theme.Amber : Theme.Teal;
+            var chip = Ui.Chip(page, copy, ink, roster ? "users" : "mic");
+            float wallet = Mathf.Max(127, 62 + board.balance.ToString("N0").Length * 14);
+            Ui.Place(chip, width - 260 - wallet - chip.sizeDelta.x, -62, chip.sizeDelta.x, 40);
+            // The persistent HUD is a sibling rendered after this route. Lift only the non-interactive pill.
+            var layer = Ui.Isolate(chip).GetComponent<Canvas>();
+            layer.overrideSorting = true;
+            layer.sortingOrder = layer.rootCanvas.sortingOrder + 1;
+        }
+
+        private static RectTransform Choice(Transform parent, string name, bool enabled, UnityAction click,
+            float x, float y, float w, float h)
+        {
+            var root = Ui.Place(Ui.Node(parent, name), x, y, w, h);
+            var button = Ui.Touch(root, click);
+            button.interactable = enabled;
+            float extra = Mathf.Max(0, 76 - h) / 2;
+            button.GetComponent<Image>().raycastPadding = new Vector4(0, -extra, 0, -extra);
+            var press = root.gameObject.AddComponent<Press>();
+            press.Depth = 0;
+            press.Face = Ui.Fill(Ui.Node(root, "Face"));
+            return press.Face;
+        }
+
+        private void Roster(Board board, Artist selected, bool busy, bool wide, float width, float height)
+        {
+            var panel = Ui.Place(Ui.Card(page, "Roster"), 20, 8, width, height);
+            int count = board.artists.Length;
+            float cellW = wide ? width - 22 : Mathf.Min(96, (width - 22 - (count - 1) * 8) / count);
+            float cellH = wide ? Mathf.Min(80, (height - 22 - (count - 1) * 8) / count) : height - 22;
+            float portrait = Mathf.Min(wide ? 68 : 76, cellW - 12, cellH - (wide ? 12 : 72));
+            int index = 0;
+            foreach (var member in board.artists.OrderBy(a => a.status != "IDLE"))
             {
-                Label(page, notice, 23, Ink, Gap, h / 2 - 68, w, 58, TextAnchor.MiddleCenter);
-                if (!busy) Button(page, "다시 확인", reload, (size.x - 210) / 2, h / 2 + 10, 210, 58);
-                return;
+                bool chosen = member == selected;
+                var face = Choice(panel, "Member " + member.name, !busy, () => selectArtist(member),
+                    11 + (wide ? 0 : index * (cellW + 8)), 11 + (wide ? index * (cellH + 8) : 0), cellW, cellH);
+                index++;
+                if (chosen) Ui.Fill(Ui.Shape(face, "Selected", Shapes.Ring(14, 2.5f), Theme.Amber).rectTransform);
+                var art = Ui.Place(Ui.Portrait(face, Portraits.Find(member.name)), wide ? 6 : (cellW - portrait) / 2,
+                    wide ? (cellH - portrait) / 2 : 6, portrait, portrait);
+                if (member.status != "IDLE")
+                    Ui.Fill(Ui.Shape(art, "Busy", Shapes.Fill(12), Theme.Alpha(Theme.Bg, .46f)).rectTransform);
+                float x = wide ? portrait + 18 : 2;
+                float w = cellW - x - 4;
+                float y = wide ? cellH / 2 : cellH - 38;
+                var align = wide ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
+                var name = Ui.Shrink(Ui.Line(face, member.name, wide ? 24 : 20, Theme.Ink,
+                    x, y - 31, w, 32, chosen || wide, align), 20);
+                if (chosen) name.name = "Selected artist";
+                var label = Ui.Line(face, member.Status, 20, member.status == "IDLE" ? Theme.Muted : Theme.Teal,
+                    x, y, w, 30, false, align);
+                int seconds = Remaining(board, member);
+                if (seconds > 0 && member.status != "IDLE")
+                    timers.Add((label, seconds, wide ? member.Status.Replace(" 중", " ") : "", ""));
+            }
+        }
+
+        private void Profile(Board board, Artist member, bool busy, bool wide, UnityAction showOffers,
+            float x, float y, float w, float h)
+        {
+            float artW = wide ? Mathf.Min(340, w * .32f) : 250;
+            float artH = wide ? h : Mathf.Min(312, h * .32f);
+            var art = Ui.Place(Ui.Portrait(page, Portraits.Find(member.name), 18), x, y, artW, artH);
+            if (Application.isPlaying && previousPortrait != null)
+            {
+                var previous = Ui.Fill(Ui.Portrait(art, Portraits.Find(previousPortrait), 18));
+                fading = previous.gameObject.AddComponent<CanvasGroup>();
+                fadeStart = Time.unscaledTime;
+            }
+            if (wide)
+            {
+                var shade = Ui.Place(Ui.Shape(art, "Caption shade", Shapes.Fill(18), Color.white),
+                    0, artH - 174, artW, 174).gameObject.AddComponent<VerticalGradient>();
+                shade.Top = Theme.Alpha(Theme.Bg, 0);
+                shade.Bottom = Theme.Alpha(Theme.Bg, .98f);
+            }
+            float copyX = x + (wide ? 20 : artW + 20);
+            float copyY = y + (wide ? artH - 102 : (artH - 194) / 2);
+            float span = wide ? artW - 40 : w - artW - 20;
+            var name = Ui.Shrink(Ui.Line(page, member.name, 32, Theme.Ink, copyX, copyY,
+                wide ? span - 104 : span, 44, true), 20);
+            if (!string.IsNullOrWhiteSpace(member.potentialGrade))
+                Ui.Place(RecruitWidgets.Grade(page, member.potentialGrade), copyX + (wide ?
+                    Mathf.Min(name.preferredWidth, name.rectTransform.rect.width) + 10 : 0), copyY + (wide ? 4 : 54), 93, 36);
+            var specialty = GigScreen.BestSkill(member);
+            float next = copyY + (wide ? 46 : 98);
+            Ui.Icon(page, RecruitWidgets.SessionIcon(specialty.name), 24, Theme.Teal, copyX, next + 7);
+            string suffix = specialty.name is "보컬" or "스트링" or "드럼" ? "이 특기" : "가 특기";
+            Ui.Line(page, specialty.name + suffix, 24, Theme.Teal, copyX + 32, next, span - 32, 38, true);
+
+            bool idle = member.status == "IDLE";
+            if (!wide && idle)
+            {
+                var state = Ui.Chip(page, "대기 중", Theme.Ink);
+                Ui.Place(state, copyX, next + 46, state.sizeDelta.x, 40);
+            }
+            float panelX = wide ? x + artW + 16 : x;
+            float panelY = wide ? y : y + artH + 16;
+            float panelW = wide ? w - artW - 16 : w;
+            float panelH = wide ? h : h - artH - 16;
+            var panel = Ui.Place(Ui.Card(page, "Artist details"), panelX, panelY, panelW, panelH);
+            Ui.Line(panel, "세션 실력", 26, Theme.Ink, 24, 15, 112, 42, true);
+            Ui.Shrink(Ui.Line(panel, "막대는 다음 랭크까지의 경험치", 20, Theme.Muted,
+                135, 15, panelW - 159, 42, false, TextAnchor.MiddleRight), 20);
+            float buttonY = panelH - 92;
+            float step = Mathf.Min(48, (buttonY - 108) / member.skills.Length);
+            for (int i = 0; i < member.skills.Length; i++)
+            {
+                var item = member.skills[i];
+                var row = Ui.Place(Ui.Node(panel, "Session " + item.name), 24, 62 + i * step, panelW - 48, step);
+                Ui.Icon(row, RecruitWidgets.SessionIcon(item.name), 24, Theme.Teal, 0, step / 2 - 12);
+                Ui.Line(row, item.name, 24, Theme.Ink, 36, 0, 98, step);
+                float fraction = item.nextRankExp > 0 ? Mathf.Clamp01((float)item.exp / item.nextRankExp)
+                    : item.rank == 3 ? 1 : 0;
+                var track = Ui.Bar(row, fraction, Theme.Teal);
+                Ui.Place(track, 138, step / 2 - 6, panelW - 242, 12);
+                var fill = (RectTransform)track.transform.GetChild(0);
+                fill.anchorMax = new Vector2(fraction, 1);
+                fill.gameObject.SetActive(fraction > 0);
+                Ui.Line(row, Rank(item.rank), 20, Theme.Muted, panelW - 100, 0, 52, step, false, TextAnchor.MiddleRight);
+            }
+            if (!idle)
+            {
+                int seconds = Remaining(board, member);
+                string state = member.Status + "이에요";
+                var label = Ui.Line(panel, state, 20, Theme.Teal, 24, buttonY - 46, panelW - 48, 36,
+                    true, TextAnchor.MiddleCenter);
+                if (seconds > 0) timers.Add((label, seconds, state + " · ", " 남음"));
+            }
+            float half = (panelW - 62) / 2;
+            Ui.Place(Ui.Button(panel, "훈련 보내기", idle && !busy ? ButtonKind.Secondary : ButtonKind.Blocked,
+                "훈련 보내기", "upgrade", click: () => TrainingScreen.OpenFor(member.id)), 24, buttonY, half, 72);
+            Ui.Place(Ui.Button(panel, "일감 배정", idle && !busy ? ButtonKind.Primary : ButtonKind.Blocked,
+                "일감 배정", "briefcase", click: showOffers), 38 + half, buttonY, half, 72);
+        }
+
+        private void Offers(Board board, Artist member, Skill selected, Offer quote, bool busy,
+            bool wide, string notice, float x, float y, float w, float h)
+        {
+            float footer = y + h - 72;
+            bool allBusy = !Array.Exists(board.artists, a => a.status == "IDLE");
+            if (allBusy)
+            {
+                var warning = Ui.Line(page, "모두 일하고 있어요", 20, Theme.Coral, x, y, w, 32, true);
+                int first = board.artists.Select(a => Remaining(board, a)).Where(t => t > 0).DefaultIfEmpty().Min();
+                if (first > 0) timers.Add((warning, first, "모두 일하고 있어요 · ", " 뒤 한 명이 와요"));
+                y += 36;
+            }
+            var tabs = Ui.Place(Ui.Card(page, "Sessions"), x, y, w, 72);
+            float tabW = (w - 12) / member.skills.Length;
+            for (int i = 0; i < member.skills.Length; i++)
+            {
+                var item = member.skills[i];
+                bool chosen = item == selected;
+                var tab = Choice(tabs, "Skill " + item.name, !busy, () => selectSkill(item), 6 + i * tabW, 0, tabW, 72);
+                if (chosen)
+                {
+                    Ui.Fill(Ui.Shape(tab, "Active", Shapes.Fill(14), Theme.Raised).rectTransform, 0, 4, 0, 4);
+                    Ui.Place(Ui.Shape(tab, "Selected", Shapes.Fill(2), Theme.Amber), 5, 63, tabW - 10, 4);
+                }
+                Color ink = chosen ? Theme.Ink : Theme.Muted;
+                float iconX = wide && tabW >= 156 ? 8 : (tabW - 26) / 2;
+                Ui.Icon(tab, RecruitWidgets.SessionIcon(item.name), 26, ink, iconX, 23);
+                if (wide && tabW >= 156)
+                {
+                    Ui.Shrink(Ui.Line(tab, item.name, 24, ink, 38, 0, tabW - 87, 68, true), 20);
+                    Ui.Line(tab, Rank(item.rank), 20, Theme.Muted, tabW - 49, 0, 46, 68, true);
+                }
             }
 
-            if (!roster)
-            {
-                Label(page, $"녹음 부스   {board.occupiedBooths} / {board.boothCapacity}", 21,
-                    board.Full ? Accent : Mint, Gap, Gap, w - 260, 52);
-                Button(page, "정산 기록", history, Gap + w - 124, Gap, 124, 52, !busy && board.recent.Length > 0);
-            }
-            Button(page, "새로고침", reload, Gap + w - (roster ? 108 : 242), Gap, 108, 52, !busy);
-            if (artist == null)
-            {
-                Label(page, "먼저 아티스트를 영입해 주세요.", 24, Ink, Gap, h / 2 - 68, w, 58, TextAnchor.MiddleCenter);
-                Button(page, "영입하기", () => UIRouter.Open("Recruit"), (size.x - 210) / 2, h / 2 + 10, 210, 58, !busy, true);
-                return;
-            }
-
-            bool wide = w >= 900 && w > h;
-            float top = Gap + 64, bodyH = h - 64;
-            float rosterW = wide ? Mathf.Min(w * .32f, 418) : w;
-            int columns = wide || board.artists.Length == 1 ? 1 : 2;
-            int rows = (board.artists.Length + columns - 1) / columns;
-            float rosterH = wide ? bodyH : Mathf.Min(bodyH * .33f, 54 + rows * 96);
-            Roster(board, artist, busy, columns, rows, top, rosterW, rosterH);
-
-            float panelX = wide ? Gap * 2 + rosterW : Gap;
-            float panelY = wide ? top : top + rosterH + Gap;
-            float panelW = wide ? w - rosterW - Gap : w;
-            float panelH = wide ? bodyH : bodyH - rosterH - Gap;
-            var panel = Surface(page, roster ? "Artist details" : "Offers", Panel);
-            Place(panel, panelX, panelY, panelW, panelH);
-            if (roster)
-            {
-                Profile(panel, artist, panelW, panelH, wide, busy, showOffers);
-                return;
-            }
-            float titleH = Mathf.Min(56, panelH * .10f);
-            Label(panel, $"{artist.name}   ·   {skill.name} {Rank(skill.rank)}", 24, Ink, 16, 0, panelW - 210, titleH);
-            // The persistent HUD owns the balance. Show the per-job agency reward beside the session.
-            Label(panel, $"기획사 경험치 +{board.agencyExp}", 20, Muted, panelW - 186, 0, 170, titleH, TextAnchor.MiddleRight);
-
-            float start = Sessions(panel, artist, skill, busy, panelW, titleH);
-            var offers = Array.FindAll(board.gigs, g => g.sessionId == 0 || g.sessionId == skill.id);
-            float footer = panelH - titleH;
-            float step = (footer - start) / Math.Max(1, offers.Length);
+            float top = y + (wide ? 86 : 88);
+            var offers = Array.FindAll(board.gigs, g => g.sessionId == 0 || g.sessionId == selected.id);
+            float gap = wide ? 8 : 12;
+            float available = footer - top - (wide ? 4 : 94);
+            float rowH = Mathf.Min(wide ? 82 : 96, available / Math.Max(1, offers.Length) - gap);
             for (int i = 0; i < offers.Length; i++)
             {
-                var item = offers[i];
-                Job(panel, item, board.Blocked(artist, item), busy, start + step * i, panelW, step);
+                var job = offers[i];
+                Job(board, member, job, quote == job, busy, x, top + i * (rowH + gap), w, rowH);
             }
 
-            var active = Array.Find(board.active, a => a.artistId == artist.id);
-            string hint = active != null ? $"{active.gigName} 진행 중    ·    완료 시 보수 +{active.pay:N0}"
-                : artist.status != "IDLE" ? $"{artist.name}  ·  {artist.Status}    다른 아티스트를 선택해 주세요."
-                : board.Full ? "부스가 비면 납품할 수 있어요. 외부 일감은 지금도 가능해요."
-                : "일감이 끝나면 보수가 자동으로 들어와요.";
-            Label(panel, notice ?? hint, 20, notice != null ? Mint : board.Full ? Accent : Muted,
-                16, footer, panelW - 32, titleH, TextAnchor.MiddleCenter);
-        }
-
-        private void Profile(RectTransform panel, Artist artist, float w, float h, bool wide, bool busy,
-            UnityAction showOffers)
-        {
-            Label(panel, artist.name, 28, Ink, 16, 0, w - 182, 60);
-            Label(panel, artist.Status, 22, artist.status == "IDLE" ? Mint : Accent,
-                w - 160, 0, 144, 60, TextAnchor.MiddleRight);
-            int columns = wide ? 3 : 2;
-            int rows = (artist.skills.Length + columns - 1) / columns;
-            float stepX = (w - Gap) / columns, stepY = (h - 140) / rows;
-            for (int i = 0; i < artist.skills.Length; i++)
+            float controlsX = wide ? x + w - 498 : x;
+            float controlsY = wide ? footer : top + offers.Length * (rowH + gap);
+            Ui.Place(Ui.Button(page, "새로고침", busy ? ButtonKind.Blocked : ButtonKind.Secondary,
+                null, "replay", click: reload), controlsX, controlsY, 82, 72);
+            Ui.Place(Ui.Button(page, "정산 기록", busy ? ButtonKind.Blocked : ButtonKind.Secondary,
+                "정산 기록", click: history), controlsX + 94, controlsY, 140, 72);
+            float copyW = wide ? w - 510 : w - 252;
+            if (quote != null)
             {
-                var item = artist.skills[i];
-                var tile = Surface(panel, "Session " + item.name, Control);
-                float width = stepX - Gap, height = stepY - Gap;
-                Place(tile, Gap + i % columns * stepX, 60 + i / columns * stepY, width, height);
-                float line = Mathf.Min(46, height / 3);
-                Label(tile, item.name, 25, Ink, 14, height / 2 - line, width - 96, line);
-                Label(tile, Rank(item.rank), 21, Mint, width - 82, height / 2 - line, 68, line, TextAnchor.MiddleRight);
-                Label(tile, $"누적 경험치   {item.exp:N0}", 20, Muted, 14, height / 2, width - 28, line);
+                Ui.Shrink(Ui.Line(page, $"{member.name} · {quote.name}", 24, Theme.Ink, x, footer, copyW, 36, true),
+                    20).name = "Gig summary";
+                string terms = $"보수 +{quote.pay:N0} · {quote.minutes}분 · 시작 후 취소 불가";
+                Ui.Shrink(Ui.Line(page, terms, 20, Theme.Muted, x, footer + 36, copyW, 34), 20).name = "Gig terms";
             }
-            bool idle = artist.status == "IDLE";
-            string hint = idle ? "세션 랭크에 맞는 일감을 확인해 보세요." : "지금 하는 일이 끝난 뒤 배정할 수 있어요.";
-            Label(panel, hint, 20, Muted, 16, h - 72, w - 212, 56);
-            Button(panel, "일감 배정", showOffers, w - 176, h - 72, 160, 56, idle && !busy, true);
-        }
-
-        private void Roster(Board board, Artist selected, bool busy, int columns, int rows,
-            float y, float width, float height)
-        {
-            var panel = Surface(page, "Roster", Panel);
-            Place(panel, Gap, y, width, height);
-            Label(panel, "아티스트", 23, Ink, 16, 0, width - 140, 48);
-            Label(panel, $"일감 중  {board.active.Length}명", 19, Mint, width - 130, 0, 114, 48, TextAnchor.MiddleRight);
-            float stepX = (width - 8) / columns;
-            float stepY = (height - 48) / rows;
-            for (int i = 0; i < board.artists.Length; i++)
+            else
             {
-                var member = board.artists[i];
-                bool chosen = member == selected;
-                var button = ui.Button(panel, "Member " + member.name, chosen ? Selected : Control, () => selectArtist(member));
-                button.interactable = !busy;
-                var cell = (RectTransform)button.transform;
-                float w = stepX - 8, h = stepY - 8;
-                Place(cell, 8 + i % columns * stepX, 48 + i / columns * stepY, w, h);
-                bool tall = h > 280;
-                float artW = tall ? w : Mathf.Min(w * .26f, h);
-                float artH = tall ? h - 96 : h;
-                Portrait(cell, member, artW, artH);
-                if (chosen) Place(Surface(cell, "Selected", Accent), 0, 0, 4, h);
-                float x = tall ? 16 : artW + 10;
-                float middle = tall ? h - 48 : h / 2;
-                float line = Mathf.Min(40, h * .5f);
-                Label(cell, member.name, 23, chosen ? Accent : Ink, x, middle - line, w - x - 8, line);
                 var active = Array.Find(board.active, a => a.artistId == member.id);
-                var status = Label(cell, member.Status, 19, active != null ? Mint : Muted, x, middle, w - x - 8, line);
-                if (active != null) timers.Add((status, active));
+                string detail = active != null ? $"{active.gigName} · 완료 시 +{active.pay:N0}"
+                    : member.status == "IDLE" ? $"자동 정산 · 기획사 경험치 +{board.agencyExp}" : member.Status + "이에요";
+                string title = member.status == "IDLE" ? $"{member.name} · 일감을 골라 주세요" : member.name;
+                Ui.Shrink(Ui.Line(page, notice ?? title, 22, notice == null ? Theme.Ink : Theme.Teal,
+                    x, footer, copyW, 36, true), 20);
+                Ui.Shrink(Ui.Line(page, detail, 20, Theme.Muted, x, footer + 36, copyW, 34), 20);
             }
+            sendButton = Ui.Button(page, "일 보내기", busy || quote == null ? ButtonKind.Blocked : ButtonKind.Primary,
+                "일 보내기", "send", click: () => send(quote));
+            Ui.Place(sendButton, x + w - 240, footer, 240, 72);
         }
 
-        private void Portrait(RectTransform cell, Artist member, float width, float height)
+        private void Job(Board board, Artist member, Offer job, bool chosen, bool busy,
+            float x, float y, float w, float h)
         {
-            var art = Surface(cell, "Portrait", Sage);
-            Place(art, 0, 0, width, height);
-            Portraits.Draw(art, member.name);
-        }
-
-        private float Sessions(RectTransform panel, Artist artist, Skill selected, bool busy, float width, float titleH)
-        {
-            int count = artist.skills.Length;
-            int columns = width >= count * 96 ? count : (count + 1) / 2;
-            float step = (width - Gap) / columns;
-            float height = Mathf.Clamp(titleH * 1.36f, 54, 74);
-            for (int i = 0; i < count; i++)
+            string blocked = board.Blocked(member, job);
+            var face = Choice(page, "Gig " + job.name, !busy && blocked == null,
+                () => selectOffer(job), x, y, w, h);
+            if (blocked == null) Ui.Fill(Ui.Card(face, "Offer", chosen));
+            else
             {
-                var item = artist.skills[i];
-                bool chosen = item == selected;
-                var button = ui.Button(panel, "Skill " + item.name, chosen ? Selected : Control, () => selectSkill(item));
-                button.interactable = !busy;
-                var cell = (RectTransform)button.transform;
-                float w = step - Gap;
-                Place(cell, Gap + i % columns * step, titleH + i / columns * (height + 8), w, height);
-                if (chosen) Place(Surface(cell, "Selected", Accent), 0, 0, w, 4);
-                Label(cell, item.name, 22, chosen ? Accent : Ink, 4, 3, w - 8, height / 2, TextAnchor.MiddleCenter);
-                Label(cell, Rank(item.rank), 18, Muted, 4, height / 2, w - 8, height / 2 - 2, TextAnchor.MiddleCenter);
+                Ui.Fill(Ui.Shape(face, "Locked", Shapes.Fill(14), Theme.Surface).rectTransform);
+                Ui.Fill(Ui.Shape(face, "Border", Shapes.Dashed(14, 2), Theme.LineStrong, Image.Type.Tiled).rectTransform);
+                face.gameObject.AddComponent<CanvasGroup>().alpha = .68f;
             }
-            return titleH + ((count + columns - 1) / columns) * (height + 8);
+            string icon = blocked != null ? "lock" : job.kind switch
+            {
+                "PART_TIME" => "briefcase", "EVENT" => "send", _ => RecruitWidgets.SessionIcon(job.sessionName)
+            };
+            float center = h / 2;
+            Ui.Place(Ui.Shape(face, "Type", Shapes.Fill(14), blocked == null ? Theme.Alpha(Theme.Teal, .24f) : Theme.Raised),
+                16, center - 26, 52, 52);
+            Ui.Icon(face, icon, 30, Theme.Ink, 27, center - 15);
+            Ui.Shrink(Ui.Line(face, job.name, 24, Theme.Ink, 84, center - 34, w - 317, 35, true), 20);
+            string info = job.kind == "PART_TIME" ? "세션 무관" :
+                Rank(job.requiredRank) + " 이상 · " + (job.usesBooth ? "녹음 부스 사용" : "외부");
+            if (blocked != null) info = blocked;
+            if (job.usesBooth && board.Full)
+                info = job.requiredRank == 0 ? "녹음실을 쓰고 있어요" : "부스 만석";
+            var reason = Ui.Line(face, info, 20, Theme.Muted, 84, center, w - 317, 32);
+            if (blocked != null) reason.name = info;
+            if (info == "부스 만석")
+                Ui.Line(face, $"{board.occupiedBooths} / {board.boothCapacity}", 20, Theme.Muted, 184, center, 120, 32);
+            var amount = Ui.Line(face, job.pay.ToString("N0"), 26, Theme.Amber,
+                w - 177, center - 36, 161, 38, true, TextAnchor.MiddleRight);
+            Ui.Icon(face, "coin", 25, Theme.Amber, w - 47 - amount.preferredWidth, center - 29);
+            string growth = job.expGain > 0 ? $"경험치 최대 +{job.expGain}" : "경험치 없음";
+            Ui.Line(face, $"{job.minutes}분 · {growth}", 20, Theme.Muted, w - 232, center, 216, 32,
+                false, TextAnchor.MiddleRight);
         }
 
-        private void Job(RectTransform panel, Offer item, string reason, bool busy, float top, float width, float step)
-        {
-            bool available = reason == null;
-            var row = Surface(panel, "Gig " + item.name, CanvasColor);
-            float w = width - 2 * Gap, h = step - 6;
-            Place(row, Gap, top + 3, w, h);
-            float action = Mathf.Min(140, w * .22f);
-            float left = (w - action - 24) * .51f;
-            float right = w - action - left - 24;
-            float line = Mathf.Min(38, h / 2);
-            string rank = item.sessionId == 0 ? "세션 무관" : Rank(item.requiredRank) + " 이상";
-            string location = item.usesBooth ? "녹음 부스" : "외부";
-            Label(row, item.name, 23, available ? Ink : Muted, 14, h / 2 - line, left - 18, line);
-            Label(row, $"{rank}  ·  {location}", 18, Muted, 14, h / 2, left - 18, line);
-            Label(row, $"{item.minutes}분   ·   +{item.pay:N0}", 23, available ? Mint : Muted,
-                left, h / 2 - line, right, line);
-            string growth = item.expGain > 0 ? $"세션 경험치 최대 +{item.expGain}" : "세션 경험치 없음";
-            Label(row, growth, 18, Muted, left, h / 2, right, line);
-            float buttonH = Mathf.Min(60, h - 8);
-            Button(row, reason ?? "배정하기", () => confirm(item), w - action - 8, (h - buttonH) / 2,
-                action, buttonH, available && !busy, true);
-        }
-
-        private static RectTransform Dialog(string title, float h, out RectTransform panel)
+        private static RectTransform Dialog(string title, float height, out RectTransform panel)
         {
             var overlay = ScreenKit.OverlayCanvas(title, 500);
-            var shade = Surface(overlay, "Backdrop", new Color32(7, 11, 19, 220));
-            Fill(shade);
-            shade.GetComponent<Image>().raycastTarget = true;
-            panel = Surface(shade, "Dialog", Panel);
-            panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(.5f, .5f);
-            panel.sizeDelta = new Vector2(520, h);
-            return overlay;
-        }
-
-        internal RectTransform Confirm(Artist artist, Offer item, int agencyExp, UnityAction cancel, UnityAction start)
-        {
-            var overlay = Dialog("일감 확인", 342, out var panel);
-            Label(panel, $"{artist.name}  ·  {item.name}", 28, Ink, 24, 15, 472, 50);
-            string location = item.usesBooth ? "녹음 부스 1개 사용" : "외부";
-            Label(panel, $"{location}   ·   {item.minutes}분   ·   보수 +{item.pay:N0}", 23, Accent, 24, 70, 472, 42);
-            string gain = item.expGain == 0 ? "" : $"   ·   {item.sessionName} 최대 +{item.expGain}";
-            Label(panel, $"기획사 경험치 +{agencyExp}" + gain, 21, Mint, 24, 114, 472, 40);
-            Label(panel, "완료되면 보수가 자동으로 들어와요.\n배정 후에는 취소할 수 없어요.", 21, Muted, 24, 165, 472, 74);
-            Button(panel, "취소", cancel, 24, 260, 202, 58);
-            Button(panel, "배정 확정", start, 238, 260, 258, 58, true, true);
+            var shade = Ui.Shape(overlay, "Backdrop", null, Theme.Alpha(Theme.Bg, .82f), Image.Type.Simple);
+            Ui.Fill(shade.rectTransform);
+            shade.raycastTarget = true;
+            panel = Ui.Card(overlay, "Dialog");
+            panel.sizeDelta = new Vector2(560, height);
             return overlay;
         }
 
         internal RectTransform Sending()
         {
-            var overlay = Dialog("일감 배정", 120, out var panel);
-            Label(panel, "일감을 배정하고 있어요.", 23, Ink, 16, 10, 488, 100, TextAnchor.MiddleCenter);
+            sendButton.interactable = false;
+            var overlay = Dialog("일감 배정 중", 120, out var panel);
+            Ui.Line(panel, "일감을 배정하고 있어요.", 24, Theme.Ink, 20, 10, 520, 100, true, TextAnchor.MiddleCenter);
             return overlay;
         }
 
         internal RectTransform History(Result[] recent, UnityAction close)
         {
             int count = Math.Min(recent.Length, 6);
-            var overlay = Dialog("정산 기록", 148 + count * 72, out var panel);
-            Label(panel, "최근 정산 기록", 28, Ink, 24, 10, 472, 54);
+            int bottom = 80 + Math.Max(1, count) * 72;
+            var overlay = Dialog("정산 기록", bottom + 92, out var panel);
+            Ui.Line(panel, "최근 정산 기록", 28, Theme.Ink, 24, 14, 512, 44, true);
+            if (count == 0)
+                Ui.Line(panel, "아직 정산된 일감이 없어요", 24, Theme.Muted, 24, 62, 512, 68, false, TextAnchor.MiddleCenter);
             for (int i = 0; i < count; i++)
             {
                 var item = recent[i];
-                var row = Surface(panel, "Completed", Control);
-                Place(row, 20, 64 + i * 72, 480, 66);
-                Label(row, $"{item.artistName}  ·  {item.gigName}", 22, Ink, 14, 0, 330, 36);
-                Label(row, $"+{item.pay:N0}", 23, Mint, 344, 0, 122, 36, TextAnchor.MiddleRight);
+                var row = Ui.Place(Ui.Shape(panel, "Completed", Shapes.Fill(14), Theme.Raised), 24, 66 + i * 72, 512, 68);
+                Ui.Shrink(Ui.Line(row, $"{item.artistName} · {item.gigName}", 22, Theme.Ink, 14, 2, 362, 34, true), 20);
+                Ui.Line(row, $"+{item.pay:N0}", 22, Theme.Teal, 382, 2, 116, 34, true, TextAnchor.MiddleRight);
                 bool promoted = item.afterRank > item.beforeRank;
-                string extra = item.expGain == 0 ? "" : $"   ·   세션 +{item.expGain}";
-                if (promoted) extra += $"   ·   {Rank(item.beforeRank)} → {Rank(item.afterRank)} 승급";
-                Label(row, $"기획사 경험치 +{item.agencyExp}" + extra, 19, promoted ? Accent : Muted, 14, 32, 452, 32);
+                string extra = item.expGain == 0 ? "" : $" · 세션 +{item.expGain}";
+                if (promoted) extra += $" · {Rank(item.beforeRank)} → {Rank(item.afterRank)} 승급";
+                Ui.Shrink(Ui.Line(row, $"기획사 경험치 +{item.agencyExp}" + extra, 20, promoted ? Theme.Amber : Theme.Muted,
+                    14, 34, 484, 30), 20);
             }
-            Button(panel, "닫기", close, 20, 72 + count * 72, 480, 56);
+            Ui.Place(Ui.Button(panel, "닫기", ButtonKind.Secondary, "닫기", click: close), 24, bottom, 512, 72);
             return overlay;
         }
     }

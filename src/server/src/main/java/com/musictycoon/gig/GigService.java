@@ -11,6 +11,7 @@ import com.musictycoon.agency.BoothService;
 import com.musictycoon.agency.FacilityQuery;
 import com.musictycoon.artist.ArtistLock;
 import com.musictycoon.artist.ArtistRanks;
+import com.musictycoon.artist.ArtistSchedule;
 import com.musictycoon.artist.TrainingCompletion;
 import com.musictycoon.common.config.GameConfig;
 import com.musictycoon.common.error.ApiException;
@@ -28,8 +29,8 @@ class GigService {
                  List<Artist> artists, List<Active> active, List<Result> recent) {}
     record Gig(long id, String kind, String name, long sessionId, String sessionName, int requiredRank,
                int minutes, long pay, int expGain, boolean usesBooth) {}
-    record Artist(long id, String name, String status, List<Skill> skills) {}
-    record Skill(long id, String name, int rank, int exp) {}
+    record Artist(long id, String name, String status, String potentialGrade, int remainingSeconds, List<Skill> skills) {}
+    record Skill(long id, String name, int rank, int exp, int nextRankExp) {}
     record Active(long id, long artistId, long gigId, String artistName, String gigName,
                   int remainingSeconds, long pay, boolean usesBooth, int agencyExp) {}
     record Result(long id, String artistName, String gigName, long pay, int expGain, int beforeRank, int afterRank,
@@ -74,7 +75,7 @@ class GigService {
             throw conflict("GIG_CHANGED", "일감의 보수나 시간이 바뀌었어요. 다시 확인해 주세요.");
 
         ArtistRanks ranks = ArtistRanks.load(config);
-        Artist artist = roster(agencyId, ranks).stream().filter(a -> a.id() == artistId).findFirst()
+        Artist artist = roster(agencyId, ranks, now).stream().filter(a -> a.id() == artistId).findFirst()
                 .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "ARTIST_NOT_OWNED",
                         "우리 기획사 아티스트에게만 일감을 맡길 수 있어요."));
         if (!artists.occupy(artistId, ArtistLock.WorkStatus.ON_GIG))
@@ -104,7 +105,7 @@ class GigService {
         List<Active> active = active(agencyId, now);
         long occupied = productions.countBoothUse(agencyId) + active.stream().filter(Active::usesBooth).count();
         return new Board(wallet.balance(agencyId), facilities.studio(agencyId).boothCount(), Math.toIntExact(occupied),
-                agencyExp, offers, roster(agencyId, ranks), active, recent(agencyId));
+                agencyExp, offers, roster(agencyId, ranks, now), active, recent(agencyId));
     }
 
     private List<Gig> offers() {
@@ -117,10 +118,11 @@ class GigService {
                         r.getString(5), r.getInt(6), r.getInt(7), r.getLong(8), r.getInt(9), r.getBoolean(10))).list();
     }
 
-    private List<Artist> roster(long agencyId, ArtistRanks ranks) {
+    private List<Artist> roster(long agencyId, ArtistRanks ranks, Instant now) {
+        var remaining = ArtistSchedule.remaining(jdbc, agencyId, now);
         var members = new LinkedHashMap<Long, Artist>();
         jdbc.sql("""
-                        SELECT a.id, a.name, a.status, s.id, s.name, sk.exp
+                        SELECT a.id, a.name, a.status, s.id, s.name, sk.exp, a.potential_grade
                         FROM artist a JOIN artist_skill sk ON sk.artist_id = a.id JOIN session s ON s.id = sk.session_id
                         WHERE a.owner_agency_id = ? AND a.status <> 'DISCARDED'
                         ORDER BY a.id, s.id
@@ -128,11 +130,12 @@ class GigService {
                     long id = r.getLong(1);
                     Artist artist = members.get(id);
                     if (artist == null) {
-                        artist = new Artist(id, r.getString(2), r.getString(3), new ArrayList<>());
+                        artist = new Artist(id, r.getString(2), r.getString(3), r.getString("potential_grade"),
+                                remaining.getOrDefault(id, 0), new ArrayList<>());
                         members.put(id, artist);
                     }
-                    int exp = r.getInt(6);
-                    artist.skills().add(new Skill(r.getLong(4), r.getString(5), ranks.rankOf(exp), exp));
+                    int exp = r.getInt(6), rank = ranks.rankOf(exp);
+                    artist.skills().add(new Skill(r.getLong(4), r.getString(5), rank, exp, ranks.nextThreshold(rank)));
                 });
         return List.copyOf(members.values());
     }

@@ -23,6 +23,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
     /// [-smokeServer http://127.0.0.1:18080/] [-smokeScreens absoluteFolder]. Do not pass -quit.
     /// Creates two new guests on the local development server. No fixture or device required.
     /// Add -smokeTraining to exercise training and facilities instead, with the local development fixture.
+    /// Add -smokeStudio for a full band through board, picker, cancel, recording, release and unlock (fixture).
     /// Add -smokeGigs for lounge eligibility, parallel assignments, booth use and reconnect.
     /// Add -smokeAuction for the next preview or a live auction with a fresh B-grade lot on an isolated server.
     /// Add -smokeMail on a local QA server with MUSIC_TYCOON_MAIL_QA_PASSWORD set in the editor environment.
@@ -177,6 +178,12 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
                 passed = true;
                 yield break;
             }
+            if (Environment.GetCommandLineArgs().Contains("-smokeStudio"))
+            {
+                yield return StudioSteps();
+                passed = true;
+                yield break;
+            }
             if (Environment.GetCommandLineArgs().Contains("-smokeTraining"))
             {
                 yield return TrainingSteps();
@@ -209,7 +216,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
                 Check(started.cost == 0 && started.secondsLeft <= 10 && started.slots?.Length == 1 &&
                     started.slots[0].artistName == "하람", "free first track, one artist, <= 10 s");
                 yield return Capture("recording");
-                yield return Tap("발매", "release", "허브");
+                yield return Tap("발매", "release", "뒤로");
                 yield return Wait("release event and HUD", () => released != null && Balance(780));
                 Check(released.revenue == 180 && released.balance == 780, "release +180, HUD 780");
                 yield return Tap("안내 마치기", "receipt");
@@ -469,7 +476,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             if (label.StartsWith("Gig ") && button.transform.parent.name == label)
                 return text == "배정하기";
             if (label == "+ 아티스트 투입")
-                return text == label && button.transform.parent.GetComponentInChildren<Text>().text.Contains("보컬");
+                return button.name == label && text == "보컬";
             return button.name == label || text == label || (label == "하람  ·  보컬" && text?.StartsWith(label) == true);
         }).OrderByDescending(Reachable).FirstOrDefault();
 

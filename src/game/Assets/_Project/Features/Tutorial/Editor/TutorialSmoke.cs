@@ -208,20 +208,18 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
                 // Recreate the room selected before the guide response arrived, without delaying the real server.
                 Object.FindAnyObjectByType<AgencyHub>().GoToStudio();
                 yield return Capture("unexpected-studio");
-                Check(Reachable(Find("건너뛰기")), "skip remains reachable in another room");
-                Check(Reachable(Find("뒤로")), "guide offers a way back from the wrong room");
-                yield return Tap("뒤로", "guide-back", "Room action");
+                yield return GuideTap(1, "뒤로", "guide-back", "Room action");
             }
-            yield return Tap("Recruit room", "office", "Production room");
-            yield return Tap("Room action", "recruit");
+            yield return GuideTap(1, "Recruit room", "office", "Production room");
+            yield return GuideTap(2, "Room action", "recruit");
             yield return Wait("first card revealed", () => Reachable(Find("Roll 1")) &&
                 !Object.FindObjectsByType<RecruitFlip>().Any(f => f.isActiveAndEnabled));
-            yield return Tap("1번으로 무료 영입", "haram", "뒤로");
-            yield return Tap("녹음실로", "recruited", "일반 영입");
-            yield return Tap("Room action", "studio");
-            yield return Tap("발라드", "genre", "추천 배치");
-            yield return Tap("+ 아티스트 투입", "slot");
-            yield return Tap("하람  ·  보컬", "vocal");
+            yield return GuideTap(2, "1번으로 무료 영입", "haram", "뒤로");
+            yield return GuideTap(3, "녹음실로", "recruited", "일반 영입");
+            yield return GuideTap(3, "Room action", "studio");
+            yield return GuideTap(4, "발라드", "genre", "추천 배치");
+            yield return GuideTap(4, "+ 아티스트 투입", "slot");
+            yield return GuideTap(4, "하람  ·  보컬", "vocal");
 
             ProductionApi.Current started = null;
             ProductionApi.ReleaseResult released = null;
@@ -231,17 +229,22 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             ProductionEvents.Released += Released;
             try
             {
-                yield return Tap("제작", "record", "미리듣기");
+                yield return GuideTap(5, "제작", "record", "미리듣기");
                 yield return Wait("production event", () => started != null);
-                Check(started.cost == 0 && started.secondsLeft <= 10 && started.slots?.Length == 1 &&
-                    started.slots[0].artistName == "하람", "free first track, one artist, <= 10 s");
+                Check(started.cost == 0 && started.secondsLeft is > 0 and <= 10 && started.slots?.Length == 1 &&
+                    started.slots[0].artistName == "하람" && started.slots[0].sessionName == "보컬",
+                    "free first track with Haram on vocals, <= 10 s");
+                var studio = Object.FindAnyObjectByType<ProductionScreen>();
+                yield return Wait("recording clock", () => studio != null && studio.HasProgress && studio.GuideClock != null);
+                CheckRecordingGuide(studio);
                 yield return Capture("recording");
                 if (Environment.GetCommandLineArgs().Contains("-smokeReleaseTiming"))
                     yield return EarlyCountdown();
-                yield return Tap("발매", "release", "뒤로");
+                yield return GuideTap(7, "발매", "release", "뒤로");
                 yield return Wait("release event and HUD", () => released != null && Balance(780));
-                Check(released.revenue == 180 && released.balance == 780, "release +180, HUD 780");
-                yield return Tap("안내 마치기", "receipt");
+                Check(released.productionId == started.id && released.revenue == 180 && released.balance == 780,
+                    "same track released, +180, HUD 780");
+                yield return GuideTap(7, "안내 마치기", "receipt");
             }
             finally
             {
@@ -255,10 +258,95 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return NewGuest("Skip");
             yield return Tap("건너뛰기", "skip", "Production room");
             yield return Reconnect("SKIPPED", 600);
+            // Skip ends the guide only. Verify the first contract and the server quote without starting a second song.
+            yield return Tap("Recruit room", "skipped-hub");
+            yield return Tap("Room action", "skipped-office");
+            yield return Wait("free roll after skip", () => Reachable(Find("Roll 1")) &&
+                !Object.FindObjectsByType<RecruitFlip>().Any(f => f.isActiveAndEnabled));
+            yield return Tap("1번으로 무료 영입", "skipped-free-recruit");
+            yield return Wait("skip retains free recruitment", () => Reachable(Find("일반 영입")) && Balance(600));
+            ProductionApi.Board board = null;
+            yield return ProductionApi.GetBoard(data => board = data, error => failure = error.code);
+            Check(!GuideVisible() && board?.artists?.Length == 1 && board.artists[0].name == "하람" &&
+                board.tutorial && board.plans.Any(p => p.parts == 1 && p.cost == 0 && p.seconds == 10),
+                "skip retains one free contract and a free 10-second first production");
+            yield return Capture("skipped-recruited");
             passed = true;
         }
 
         [Serializable] private sealed class Band { public int artists; }
+
+        private static IEnumerator GuideTap(int step, string label, string screenshot, string blocked = null)
+        {
+            // A fresh canvas can rescale after the guide's LateUpdate. Require a second aligned frame
+            // with the same live button so a transient hole in the mask cannot count as a valid target.
+            bool finished = label == "안내 마치기";
+            Button previous = null;
+            yield return Wait("guide target and focus " + label, () =>
+            {
+                Canvas.ForceUpdateCanvases();
+                var button = Find(label);
+                var focus = GameObject.Find("First release tutorial/Focus")?.transform as RectTransform;
+                if (!Reachable(button) || !(finished ? focus == null : FocusContains(focus, (RectTransform)button.transform)))
+                {
+                    previous = null;
+                    return false;
+                }
+                if (previous == button) return true;
+                previous = button;
+                return false;
+            });
+            CheckGuide(step, finished ? null : (RectTransform)previous.transform, label == "뒤로");
+            yield return Tap(label, screenshot, blocked);
+        }
+
+        private static bool FocusContains(RectTransform focus, RectTransform target) =>
+            target != null && focus != null && RectTransformUtility.RectangleContainsScreenPoint(focus,
+                RectTransformUtility.WorldToScreenPoint(null, target.TransformPoint(target.rect.center)));
+
+        private static void CheckGuide(int step, RectTransform target, bool recovery = false)
+        {
+            var root = GameObject.Find("First release tutorial");
+            Check(root != null, "guide present at step " + step);
+            var labels = root.GetComponentsInChildren<Text>();
+            string Label(string name) => labels.FirstOrDefault(t => t.name == name)?.text;
+            var parts = root.GetComponentsInChildren<RectTransform>();
+            var fill = parts.FirstOrDefault(t => t.name == "Progress")?.Find("Value") as RectTransform;
+            var focus = parts.FirstOrDefault(t => t.name == "Focus");
+            bool finished = step == 7 && target == null;
+            string title = step switch
+            {
+                1 => "첫 멤버를 만나러 가요",
+                2 => "마음에 드는 하람을 골라 주세요",
+                3 => "녹음실로 가 볼까요?",
+                4 => "하람을 보컬에 넣어 봐요",
+                5 => "첫 곡은 무료, 10초면 끝나요",
+                6 => "거의 다 됐어요",
+                7 when finished => "첫 발매 성공!",
+                _ => "첫 곡을 발매해요"
+            };
+            string help = Label("Help");
+            Check(Label("Step") == $"첫 발매 {step} / 7" && fill != null &&
+                Mathf.Approximately(fill.anchorMax.x, step / 7f), "step number and progress " + step);
+            Check(!string.IsNullOrWhiteSpace(help) && (recovery ? help.Contains("뒤로") : Label("Instruction") == title),
+                "guide title and help " + step);
+            Check(Reachable(Find(finished ? "안내 마치기" : "건너뛰기")), "guide action reachable at " + step);
+            if (finished)
+            {
+                Check(focus == null && help.Contains("+180") && help.Contains("780"), "receipt shows revenue and balance");
+                return;
+            }
+            Check(FocusContains(focus, target), "focus contains " + target?.name);
+        }
+
+        private static void CheckRecordingGuide(ProductionScreen studio)
+        {
+            CheckGuide(6, studio.GuideClock);
+            var cancel = Find("제작 취소");
+            Check(studio.HasProgress && studio.GuidePrimary == null && Find("발매") == null &&
+                cancel != null && !Reachable(cancel) && !Reachable(Find("뒤로")),
+                "waiting blocks cancellation, navigation and early release");
+        }
 
         private static IEnumerator EarlyCountdown()
         {
@@ -276,7 +364,8 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
                     throw new InvalidOperationException("release enabled before server confirmation");
                 return (float)timer.GetValue(studio) > Time.realtimeSinceStartup;
             });
-            Check(studio.HasProgress && studio.GuideClock != null && GuideVisible(), "early zero stays on recording guide");
+            yield return Wait("recording guide restored", () => studio.GuideClock != null && Find("제작 취소") != null);
+            CheckRecordingGuide(studio);
             yield return Capture("resynced-recording");
         }
 

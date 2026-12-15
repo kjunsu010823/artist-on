@@ -14,7 +14,7 @@ namespace MusicTycoon.Features.Hub
         private const double CountSeconds = .4;
         private readonly RectTransform root, agency, emblem, progress, money, coin, mail, alerts, settings;
         private readonly Text agencyName, level, title, balance, mailCount, unreadCount, disconnected;
-        private readonly RectTransform earned;
+        private readonly RectTransform earned, warning;
         private readonly Image settingsIcon;
         private readonly Sprite preferences, login;
         private readonly Image backdrop;
@@ -69,10 +69,12 @@ namespace MusicTycoon.Features.Hub
             preferences = settingsIcon.sprite;
             login = Resources.Load<Sprite>("Icons/ic_user");
 
-            disconnected = Ui.Label(root, "연결이 끊겼어요. 다시 연결하고 있어요", Theme.Caption, Theme.Coral,
+            warning = Ui.Shape(root, "Connection banner", Shapes.Fill(10), Theme.Alpha(Theme.Bg, .96f)).rectTransform;
+            disconnected = Ui.Label(warning, "연결이 끊겼어요. 다시 연결하고 있어요", Theme.Caption, Theme.Coral,
                 true, TextAnchor.MiddleCenter);
             disconnected.name = "Connection warning";
-            disconnected.gameObject.SetActive(false);
+            Ui.Fill(disconnected.rectTransform);
+            warning.gameObject.SetActive(false);
         }
 
         private RectTransform IconButton(string name, string icon, UnityAction pressed)
@@ -106,7 +108,7 @@ namespace MusicTycoon.Features.Hub
         internal void Refresh(HubHudSnapshot? state, bool preview, bool lost)
         {
             settingsIcon.sprite = preview ? login : preferences;
-            disconnected.gameObject.SetActive(lost);
+            warning.gameObject.SetActive(lost);
             ShowCount(mailCount, state?.UnclaimedMail ?? 0);
             ShowCount(unreadCount, state?.Notifications ?? 0);
             SetBalance(state?.Balance);
@@ -212,7 +214,8 @@ namespace MusicTycoon.Features.Hub
             Ui.Place(mail, w - Inset - Side - 2 * Step, 10, Side, Side);
             Ui.Place(alerts, w - Inset - Side - Step, 10, Side, Side);
             Ui.Place(settings, w - Inset - Side, 10, Side, Side);
-            Ui.Place(disconnected, Inset, Theme.Hud, w - Inset * 2, 32);
+            float banner = Mathf.Min(w - Inset * 2, 390);
+            Ui.Place(warning, (w - banner) / 2, Theme.Hud, banner, 32);
             ArrangeWallet();
         }
     }

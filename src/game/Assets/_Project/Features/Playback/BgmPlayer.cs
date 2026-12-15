@@ -13,6 +13,8 @@ namespace MusicTycoon.Features.Playback
         private AudioSource source;
         private string currentKey;
         private int ducks;
+        private bool paused;
+        internal static bool Paused => instance != null && instance.paused;
 
         private static BgmPlayer Instance
         {
@@ -35,7 +37,9 @@ namespace MusicTycoon.Features.Playback
             var player = Instance;
             if (fullMixKey == player.currentKey) return;
             player.currentKey = fullMixKey;
+            player.paused = false;
             player.source.Stop();
+            player.source.clip = null;
             if (string.IsNullOrEmpty(fullMixKey)) return;
             var clip = Resources.Load<AudioClip>("Audio/" + fullMixKey);
             if (clip == null)
@@ -53,10 +57,23 @@ namespace MusicTycoon.Features.Playback
         {
             if (instance == null) return;
             instance.ducks = Mathf.Max(0, instance.ducks + (on ? 1 : -1));
-            if (instance.source.clip == null) return;
-            if (instance.ducks > 0) instance.source.Pause();
-            else if (instance.source.time > 0) instance.source.UnPause();
-            else instance.source.Play(); // chosen while ducked, never started
+            instance.UpdatePlayback();
+        }
+
+        // The hub's pause survives a preview or reward completing. It never changes the saved song.
+        internal static void TogglePause()
+        {
+            if (instance == null || instance.source.clip == null) return;
+            instance.paused = !instance.paused;
+            instance.UpdatePlayback();
+        }
+
+        private void UpdatePlayback()
+        {
+            if (source.clip == null) return;
+            if (paused || ducks > 0) source.Pause();
+            else if (source.time > 0) source.UnPause();
+            else source.Play(); // chosen while ducked, never started
         }
 
         private void OnEnable() => AudioPrefs.Changed += Apply;

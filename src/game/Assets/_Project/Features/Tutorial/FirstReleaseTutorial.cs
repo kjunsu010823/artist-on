@@ -17,6 +17,7 @@ namespace MusicTycoon.Features.Tutorial
 
         private AgencyHub hub;
         private TutorialOverlay overlay;
+        internal bool IsGuiding => overlay != null;
         private GameObject screen;
         private FirstRecruitScreen recruitment;
         private StudioGuide studio;

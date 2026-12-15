@@ -413,6 +413,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return Tap("뒤로", "locked");
             yield return Wait("return to training", () => Find("Member 플럼") != null);
             yield return Tap("뒤로", "return");
+            yield return Tap("뒤로", "practice-to-hub");
             foreach (string room in new[] { "Training room", "Recruit room", "Production room" })
             {
                 yield return Tap(room, "enter-" + room);
@@ -420,6 +421,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
                 yield return Wait("all facility cards", () => GameObject.Find("Facility OFFICE") != null &&
                     GameObject.Find("Facility PRACTICE") != null && GameObject.Find("Facility STUDIO") != null);
                 yield return Tap("뒤로", "compare-" + room);
+                yield return Tap("뒤로", "hub-from-" + room);
             }
             yield return Tap("Artist room", "lounge");
             Check(Find("Room upgrade") == null, "lounge has no upgrades");

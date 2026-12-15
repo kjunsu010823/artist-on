@@ -7,6 +7,7 @@ using MusicTycoon.Core.Net;
 using MusicTycoon.Core.UI;
 using MusicTycoon.Features.Account;
 using MusicTycoon.Features.Auction;
+using MusicTycoon.Features.Facilities;
 using MusicTycoon.Features.Gig;
 using MusicTycoon.Features.Hub;
 using MusicTycoon.Features.Recruit;
@@ -604,6 +605,36 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             bool Session(string name, string skill) =>
                 GameObject.Find("Training summary")?.GetComponent<Text>()?.text.Contains($"{name} · {skill}") == true;
 
+            IEnumerator CompareRooms(string selected)
+            {
+                string[] rooms = { "OFFICE", "PRACTICE", "STUDIO" };
+                yield return Wait("facility comparison from " + selected, () =>
+                    rooms.All(type => GameObject.Find("Facility " + type) != null));
+                Check(rooms.All(type => GameObject.Find("Facility " + type).GetComponentsInChildren<RectTransform>()
+                    .Any(t => t.name == "Selected") == (type == selected)), "selected facility " + selected);
+            }
+
+            IEnumerator VerifyFacilities(bool training, int balance)
+            {
+                FacilitiesApi.Board board = null;
+                yield return FacilitiesApi.Get(data => board = data, error => failure = error.code);
+                Check(board != null && board.Valid && board.agencyLevel == 1 && board.balance == balance && Balance(balance),
+                    "facility comparison preserves the starter level and balance");
+                foreach (var item in board.facilities)
+                {
+                    var card = GameObject.Find("Facility " + item.type);
+                    var action = card.GetComponentsInChildren<Button>().SingleOrDefault(b => b.name == item.Name + " 개선");
+                    var labels = card.GetComponentsInChildren<Text>();
+                    bool Has(string value) => labels.Any(t => t.text.Contains(value));
+                    bool waiting = training && item.type == "PRACTICE";
+                    Check(item.level == 1 && item.trainingBlocked == waiting && action != null && !action.IsInteractable(),
+                        item.type + " disabled, only practice can be blocked by training");
+                    Check(Has("훈련이 끝나면 개선할 수 있어요") == waiting &&
+                        (waiting || Has($"기획사 Lv.{item.requiredLevel}") && Has($"{item.cost:N0}")),
+                        item.type + " explains its own upgrade restriction");
+                }
+            }
+
             // Check the service independently of the current labels, including after cancel and reconnect.
             IEnumerator VerifyBoard(int used, int balance)
             {
@@ -637,6 +668,19 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return NewGuest("Room");
             yield return Tap("건너뛰기", "skip");
             yield return Wait("guide dismissed", () => !GuideVisible());
+            yield return Tap("Hub home", "facilities-from-hud");
+            yield return CompareRooms("OFFICE");
+            yield return VerifyFacilities(false, 600);
+            var page = GameObject.Find("Facility OFFICE").GetComponentInParent<SafePage>();
+            Rect comparison = ((RectTransform)page.transform).rect;
+            if (comparison.width > comparison.height)
+            {
+                yield return Tap("Facility agency", "agency-level");
+                yield return Wait("agency level explanation", () => Object.FindObjectsByType<Text>()
+                    .Any(t => t.text.Contains("기획사 경험치")));
+            }
+            else Check(GameObject.Find("Facility agency") == null, "compact comparison hides the agency chip");
+            yield return Tap("뒤로", "starter-facilities");
             yield return Tap("Training room", "practice");
             yield return Tap("Room action", "open-empty");
             yield return Wait("empty roster", () => Reachable(Find("영입하기")));
@@ -680,16 +724,15 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             Check(Find("Skill 보컬") == null && Find("훈련 시작") == null, "busy member cannot change a session or restart");
             yield return Tap("뒤로", "active-member");
             yield return Tap("Room upgrade", "facilities");
-            yield return Wait("training blocks upgrade", () => GameObject.Find("모든 훈련 종료 후 가능") != null);
-            Check(Find("모든 훈련 종료 후 가능") == null, "practice upgrade disabled");
+            yield return CompareRooms("PRACTICE");
+            yield return VerifyFacilities(true, 500);
             yield return Tap("뒤로", "locked");
             yield return Tap("뒤로", "practice-to-hub");
-            foreach (string room in new[] { "Training room", "Recruit room", "Production room" })
+            foreach (var (room, type) in new[] { ("Recruit room", "OFFICE"), ("Production room", "STUDIO") })
             {
                 yield return Tap(room, "enter-" + room);
                 yield return Tap("Room upgrade", "upgrade-" + room);
-                yield return Wait("all facility cards", () => GameObject.Find("Facility OFFICE") != null &&
-                    GameObject.Find("Facility PRACTICE") != null && GameObject.Find("Facility STUDIO") != null);
+                yield return CompareRooms(type);
                 yield return Tap("뒤로", "compare-" + room);
                 yield return Tap("뒤로", "hub-from-" + room);
             }
@@ -697,6 +740,10 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             Check(Find("Room upgrade") == null, "lounge has no upgrades");
             yield return Tap("뒤로", "home");
             yield return Reconnect("SKIPPED", 500);
+            yield return Tap("Hub home", "reconnected-hud");
+            yield return CompareRooms("OFFICE");
+            yield return VerifyFacilities(true, 500);
+            yield return Tap("뒤로", "restored-facilities");
             yield return Tap("Training room", "reconnected");
             yield return Tap("Room action", "reopen");
             yield return Wait("both seats restored", () => Seats(2));

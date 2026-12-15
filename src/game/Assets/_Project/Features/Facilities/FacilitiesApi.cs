@@ -30,12 +30,7 @@ namespace MusicTycoon.Features.Facilities
                 "OFFICE" => HubRoomId.Office, "PRACTICE" => HubRoomId.Practice, _ => HubRoomId.Studio
             };
 
-            public string Benefit(Effect effect) => type switch
-            {
-                "OFFICE" => $"멤버 정원 {effect.capacity}명",
-                "PRACTICE" => $"좌석 {effect.capacity}개  ·  경험치 {effect.multiplier * 100:0}%",
-                _ => $"부스 {effect.capacity}개  ·  제작 시간 {effect.multiplier * 100:0}%"
-            };
+            public bool WaitingForTraining => Room == HubRoomId.Practice && trainingBlocked;
         }
 
         [Serializable] internal sealed class Board
@@ -47,9 +42,9 @@ namespace MusicTycoon.Features.Facilities
             public string Blocked(Facility item)
             {
                 if (item.Maxed) return "최고 단계";
-                if (item.trainingBlocked) return "모든 훈련 종료 후 가능";
-                if (agencyLevel < item.requiredLevel) return $"기획사 Lv.{item.requiredLevel} 필요";
-                if (balance < item.cost) return $"재화 {item.cost - balance:N0} 부족";
+                if (item.WaitingForTraining) return "훈련이 끝나면 개선할 수 있어요";
+                if (agencyLevel < item.requiredLevel) return $"기획사 Lv.{item.requiredLevel}";
+                if (balance < item.cost) return $"{item.cost - balance:N0} 모자라요";
                 return null;
             }
 

@@ -92,11 +92,13 @@ namespace MusicTycoon.Features.Tutorial
             for (int i = 0; i < marks.Length; i++)
                 Place(marks[i].rectTransform, i * sw / 7, bar - 4, sw / 7 - 2, 4);
 
-            bool focus = target != null && target.gameObject.activeInHierarchy;
+            // The guide is over at this point: the first result stays bright and its buttons work.
+            bool finished = action == "안내 마치기";
+            bool focus = !finished && target != null && target.gameObject.activeInHierarchy;
             frame.gameObject.SetActive(focus);
             if (!focus)
             {
-                Place(top, 0, 0, w, h);
+                Place(top, 0, 0, finished ? 0 : w, finished ? 0 : h);
                 Place(bottom, 0, 0, 0, 0);
                 Place(left, 0, 0, 0, 0);
                 Place(right, 0, 0, 0, 0);

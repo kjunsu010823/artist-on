@@ -99,7 +99,7 @@ Android는 `MusicTycoon.Editor.AndroidBuild.BuildGuestQA`에 `-guestVariant gig`
 | `GET /api/v1/hub/recruit-candidates` | 기획사에 열린 영입 후보, 계약금, 필요 레벨 |
 | `GET /api/v1/hub/production-genres` | 공개 장르 목록과 장르별 슬롯 순서 |
 
-기본 경로는 아래의 공용 개발 서버(8080)다. 별도로 [허브 시연 서버](../../tools/hub-preview/)만 사용할 경우 개발 빌드에서 **로그인 없이 보기**를 선택한다. 이때만 18786 포트로 접속해 테스트 재화와 조회용 `ProductionPreview`를 표시한다. HUD의 **로그인**을 누르면 공용 로그인 화면으로 돌아온다.
+기본 경로는 아래의 공용 개발 서버(8080)다. 별도로 [허브 시연 서버](../../tools/hub-preview/)만 사용할 경우 개발 빌드의 로그인 화면에서 버전 글자를 5번 누르고 **로그인 없이 보기**를 선택한다. 이때만 18786 포트로 접속해 테스트 재화와 조회용 `ProductionPreview`를 표시한다. HUD의 **로그인**을 누르면 공용 로그인 화면으로 돌아온다.
 
 ### 두 계정 스토브리그 경매 (FR-012)
 
@@ -182,15 +182,15 @@ adb logcat -d "--pid=$qaProcess" -s Unity:E PlayCore:I AndroidRuntime:E
 | --- | --- | --- |
 | `Production` | `Features/Production/ProductionScreen.prefab` | 장르 · 슬롯 편성 · 미리듣기 · 제작 진행 · 발매 결과 (SCR-009 ~ 012) |
 | `Showcase` | `Features/Unlock/Showcase.prefab` | 음반 진열장 · 듣기 · BGM 지정 (SCR-025) |
-| `Settings` | `Features/Settings/Settings.prefab` | 볼륨 · Google 연동 · 로그아웃 (SCR-019) |
+| `Settings` | `Features/Settings/Settings.prefab` | 소리 크기 · BGM · Google 연동 · 로그아웃 (SCR-019) |
 
 위 프리팹 3개는 Hub의 `UIRouter.Routes`에 등록되어 있다. 다음 화면은 별도 캔버스로 열린다.
 
-- **로그인 · 기획사 만들기** (SCR-001 · 020): 첫 씬이 열리면 위에 덮인다. 게스트 시작 · 이어하기 · Google, 기획사가 없으면 이름 입력. 로그인하면 `HubReadClient.BindSession`까지 부른다. 개발 빌드에는 [로그인 없이 보기]가 있어 미리보기 서버로도 볼 수 있다
+- **로그인 · 기획사 만들기** (SCR-001 · 020): 첫 씬이 열리면 위에 덮인다. 게스트 시작 · 이어하기 · Google, 기획사가 없으면 이름 입력. 로그인하면 `HubReadClient.BindSession`까지 부른다. 개발 빌드에서 버전 글자를 5번 누르면 개발 도구(서버 주소 · 로그인 없이 보기)가 열린다
 - **자리 비운 사이 요약** (SCR-027), **해금 보상** (SCR-013), **진엔딩 커밍순** (SCR-015): 별도 캔버스
 - **튜토리얼 연결**: `ProductionEvents.Started` · `ProductionEvents.Released`를 구독한다
 
-서버는 `src/server`에서 `docker compose --profile api up -d --build --wait`로 실행한다. 개발 빌드의 기본 주소는 `http://127.0.0.1:8080/`이다. USB로 연결한 폰은 **APK 설치 후** 같은 SDK의 `adb reverse tcp:8080 tcp:8080`을 실행하고 `adb reverse --list`에서 8080 포트를 확인한다. 다른 서버는 빌드할 때 `-apiServer https://주소/`로 넣거나, 개발 빌드의 로그인 화면에서 **서버 주소 바꾸기 (개발)**로 지정한다. HTTPS 주소만 받는다. 일반 빌드에는 배포용 HTTPS 주소를 설정해야 한다.
+서버는 `src/server`에서 `docker compose --profile api up -d --build --wait`로 실행한다. 개발 빌드의 기본 주소는 `http://127.0.0.1:8080/`이다. USB로 연결한 폰은 **APK 설치 후** 같은 SDK의 `adb reverse tcp:8080 tcp:8080`을 실행하고 `adb reverse --list`에서 8080 포트를 확인한다. 다른 서버는 빌드할 때 `-apiServer https://주소/`로 넣거나, 개발 빌드의 로그인 화면에서 버전 글자를 5번 눌러 여는 **개발 도구**에서 지정한다. HTTPS 주소만 받는다. 일반 빌드에는 배포용 HTTPS 주소를 설정해야 한다.
 
 iPhone은 [임시 HTTPS 테스트 서버](../../tools/public-test-server/README.md)로 접속한다. Xcode 프로젝트 내보내기와 설치는 [tools/ios-build](../../tools/ios-build/README.md)를 본다.
 
@@ -211,7 +211,7 @@ Unity 배치 작업이 끝날 때 ADB 서버가 종료되면 USB 포트 연결�
 ### Google 로그인 (Android)
 
 - `Features/Account/Android/GoogleSignIn.androidlib`: Credential Manager로 Google ID 토큰을 받는 Android 라이브러리. Unity가 빌드할 때 함께 컴파일한다
-- `Features/Account/Resources/GoogleWebClientId.txt`에 **웹 OAuth 클라이언트 ID**를 넣으면 로그인 · 설정 화면의 Google 버튼이 켜진다. 비어 있으면 "준비 중"
+- `Features/Account/Resources/GoogleWebClientId.txt`에 **웹 OAuth 클라이언트 ID**를 넣으면 로그인 · 설정 화면의 Google 버튼이 켜진다. 비어 있거나 iPhone이면 버튼이 나오지 않는다
 - Google Cloud에는 Android 클라이언트(패키지 `com.musictycoon.game` + 빌드한 PC의 서명 SHA-1)도 있어야 한다. 서버는 같은 웹 클라이언트 ID를 `MUSIC_TYCOON_GOOGLE_CLIENT_IDS`로 받는다
 - 한 번 Google로 들어온 기기는 다음 실행 때 계정 선택 없이 이어서 들어간다(`requestSilent`). 토큰이 끝나기 5분 전에도 같은 방법으로 새 토큰을 받는다. 계정이 기기에서 지워졌거나 권한을 거둔 경우에만 버튼을 다시 보여 준다
 - 현재 웹 클라이언트 ID는 프로젝트 `music-tycoon`(준수 Google 계정)의 것이다. 테스트 중에는 콘솔 **대상 → 테스트 사용자**에 넣은 계정만 로그인된다

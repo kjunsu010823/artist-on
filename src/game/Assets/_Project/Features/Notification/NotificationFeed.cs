@@ -20,7 +20,7 @@ namespace MusicTycoon.Features.Notification
         private HubHudSync hud;
         private Func<bool> blocked;
         private long owner, newest, unread, next;
-        private float pollAt, checkOverlayAt;
+        private float pollAt, checkOverlayAt, studioQuietUntil;
         private int screenVersion;
         private bool initial, loading, writing, paused, ready;
 
@@ -35,11 +35,28 @@ namespace MusicTycoon.Features.Notification
             SessionChanged();
         }
 
-        private void OnEnable() => HubReadClient.SessionChanged += SessionChanged;
+        private void OnEnable()
+        {
+            HubReadClient.SessionChanged += SessionChanged;
+            Production.ProductionEvents.Released += SongReleased;
+        }
+
+        /// <summary>The song is out, so "its recording is done" is old news, even when the next poll brings it.</summary>
+        private void SongReleased(Production.ProductionApi.ReleaseResult _)
+        {
+            studioQuietUntil = Time.unscaledTime + PollSeconds + 3; // no production is shorter than 10 s
+            for (int i = pending.Count; i > 0; i--)
+            {
+                var entry = pending.Dequeue();
+                if (entry.type != "PRODUCTION_DONE") pending.Enqueue(entry);
+            }
+            if (toast.Current?.type == "PRODUCTION_DONE") toast.Hide();
+        }
 
         private void OnDisable()
         {
             HubReadClient.SessionChanged -= SessionChanged;
+            Production.ProductionEvents.Released -= SongReleased;
             StopAllCoroutines();
             toast?.Hide();
             pending.Clear();
@@ -85,7 +102,13 @@ namespace MusicTycoon.Features.Notification
                 Time.unscaledTime >= checkOverlayAt)
             {
                 checkOverlayAt = Time.unscaledTime + .25f;
-                if (!blocked()) toast.Show(pending.Dequeue());
+                if (blocked()) return;
+                var entry = pending.Dequeue();
+                // The studio itself already shows that its song is done; a toast there only covers the result.
+                var current = UIRouter.Current;
+                if (entry.type == "PRODUCTION_DONE" && current != null &&
+                    current.TryGetComponent(out Production.ProductionScreen _)) return;
+                toast.Show(entry);
             }
         }
 
@@ -151,7 +174,8 @@ namespace MusicTycoon.Features.Notification
             {
                 // The first successful snapshot is history. Only subsequent arrivals get a toast.
                 for (int i = rows.Length - 1; i >= 0; i--)
-                    if (!initial && view == null && !rows[i].read && rows[i].notificationId > newest)
+                    if (!initial && view == null && !rows[i].read && rows[i].notificationId > newest &&
+                        !(rows[i].type == "PRODUCTION_DONE" && Time.unscaledTime < studioQuietUntil))
                         pending.Enqueue(rows[i]);
                 initial = false;
                 foreach (var row in rows) newest = Math.Max(newest, row.notificationId);

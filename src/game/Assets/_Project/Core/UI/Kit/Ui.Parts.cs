@@ -27,6 +27,46 @@ namespace MusicTycoon.Core.UI.Kit
             return image;
         }
 
+        /// <summary>긴 제목이 다른 글자와 겹치지 않게 자리에 들어갈 때까지 글자를 줄인다.</summary>
+        public static Text Shrink(Text text, int smallest)
+        {
+            text.resizeTextForBestFit = true;
+            text.resizeTextMinSize = smallest;
+            text.resizeTextMaxSize = text.fontSize;
+            text.verticalOverflow = VerticalWrapMode.Truncate;
+            return text;
+        }
+
+        /// <summary>0~100 막대. 보이는 선보다 누르는 자리가 넓다. 끄는 동안 값을 계속 알려 준다.</summary>
+        public static Slider Slider(Transform parent, string name, int value, UnityAction<int> changed)
+        {
+            const float knob = 36;
+            var root = Node(parent, name);
+            root.gameObject.AddComponent<Image>().color = Color.clear;
+            RectTransform Across(Component part, float height)
+            {
+                var rect = (RectTransform)part.transform;
+                rect.anchorMin = new Vector2(0, .5f);
+                rect.anchorMax = new Vector2(1, .5f);
+                rect.offsetMin = new Vector2(knob / 2, -height / 2);
+                rect.offsetMax = new Vector2(-knob / 2, height / 2);
+                return rect;
+            }
+            var track = Across(Shape(root, "Track", Shapes.Fill(6), Theme.Track), 12);
+            var fill = Fill(Shape(track, "Value", Shapes.Fill(6), Theme.Teal).rectTransform);
+            var handle = Shape(Across(Node(root, "Knob area"), knob), "Knob", Shapes.Circle, Theme.Ink, Image.Type.Simple).rectTransform;
+            handle.sizeDelta = new Vector2(knob, 0);
+            var slider = root.gameObject.AddComponent<Slider>();
+            slider.transition = Selectable.Transition.None;
+            slider.fillRect = fill;
+            slider.handleRect = handle;
+            slider.maxValue = 100;
+            slider.wholeNumbers = true;
+            slider.value = value;
+            slider.onValueChanged.AddListener(v => changed(Mathf.RoundToInt(v)));
+            return slider;
+        }
+
         /// <summary>글꼴이 모두 그릴 수 있는 문구에만 Display를 쓴다. 이름과 제목처럼 바뀌는 글자에 쓴다.</summary>
         public static Font DisplayFor(string copy)
         {

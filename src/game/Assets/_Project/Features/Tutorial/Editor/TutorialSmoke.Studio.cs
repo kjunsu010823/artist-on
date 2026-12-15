@@ -1,8 +1,11 @@
 using System.Collections;
 using System.Linq;
 using MusicTycoon.Core.Net;
+using MusicTycoon.Core.UI;
 using MusicTycoon.Features.Production;
+using MusicTycoon.Features.Settings;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
@@ -10,7 +13,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
 {
     /// <summary>
     /// -smokeStudio: a full band from the development fixture, then board, picker, cancel, recording, release,
-    /// unlock and the next song's board. The first production is free and takes 10 s, also with four parts.
+    /// unlock, reward, showcase, settings and logout. The first production is free and takes 10 s, also with four parts.
     /// </summary>
     public static partial class TutorialSmoke
     {
@@ -71,6 +74,58 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return Tap("보상 보기", "result-again");
             yield return new WaitForSecondsRealtime(.5f);
             yield return Capture("reward");
+            yield return Tap("계속", "reward-ready");
+            yield return Wait("board after reward", () => Studio() != null && Studio().HasBoard);
+            yield return AfterUnlock(released.songTitle, Visible);
+        }
+
+        /// <summary>The unlocked song in the showcase, its BGM in the settings, a dragged volume and logout.</summary>
+        private static IEnumerator AfterUnlock(string title, System.Func<string, bool> visible)
+        {
+            UIRouter.CloseAll();
+            Check(UIRouter.Open("Showcase"), "showcase opens");
+            yield return Wait("showcase", () => Find("Song 1") != null);
+            yield return Tap("Song 1", "showcase");
+            yield return Tap("재생", "showcase-song");
+            yield return Wait("the played song is the BGM", () => visible("지금 BGM") && Find("정지") != null);
+            yield return Tap("Song 2", "showcase-playing");
+            Check(visible("두 번째 곡 ???") && visible("78 이상"), "the next goal hides its title and shows its targets");
+            yield return Tap("발라드 만들러 가기", "showcase-goal");
+            yield return Wait("board for the goal", () => visible("두 번째 곡 ???") && Object.FindAnyObjectByType<ProductionScreen>()?.HasBoard == true);
+            UIRouter.CloseAll();
+
+            UIRouter.Open("Settings");
+            Slider music = null;
+            yield return Wait("settings", () => (music = Object.FindObjectsByType<Slider>().FirstOrDefault(s => s.name == "음악 크기")) != null);
+            Check(visible(title), "settings name the BGM");
+            yield return Capture("settings");
+            var rect = (RectTransform)music.transform;
+            var pointer = new PointerEventData(EventSystem.current)
+            {
+                button = PointerEventData.InputButton.Left,
+                position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center))
+            };
+            pointer.pressPosition = pointer.position;
+            var hits = new System.Collections.Generic.List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            pointer.pointerPressRaycast = hits[0];
+            Check(ExecuteEvents.GetEventHandler<IPointerDownHandler>(hits[0].gameObject) == music.gameObject, "the slider takes the press");
+            ExecuteEvents.Execute(music.gameObject, pointer, ExecuteEvents.pointerDownHandler);
+            Check(Mathf.Abs(music.value - 50) <= 1, "a press in the middle means half the volume");
+            yield return new WaitForSecondsRealtime(1.5f);
+            SettingsApi.Values saved = null;
+            yield return SettingsApi.Get(v => saved = v, error => failure = error.code);
+            Check(saved != null && saved.bgmVolume == (int)music.value, "the volume is saved");
+
+            yield return Tap("로그아웃", "settings-half");
+            yield return new WaitForSecondsRealtime(.3f);
+            yield return Tap("계속 플레이", "logout");
+            Check(GameSession.IsLoggedIn, "staying keeps the session");
+            yield return Tap("로그아웃", "stayed");
+            yield return new WaitForSecondsRealtime(.3f);
+            yield return Tap("로그아웃 확정", "logout-again");
+            yield return Tap("게스트로 이어하기", "login");
+            yield return Wait("back in", () => GameSession.HasAgency);
         }
     }
 }

@@ -101,7 +101,8 @@ namespace MusicTycoon.Features
         private readonly float openedAt = Time.unscaledTime;
 
         /// <param name="height">Used on a tall screen and for a dialog. A wide side panel fills the height.</param>
-        internal KitSheet(string name, Component page, float width, float height, bool dialog, Action close, bool animate = true)
+        internal KitSheet(string name, Component page, float width, float height, bool dialog, Action close, bool animate = true,
+            int order = 500) // below the first-release guide (600)
         {
             var canvas = ((RectTransform)page.GetComponentInParent<Canvas>().rootCanvas.transform).rect.size;
             float scale = Screen.width / canvas.x;
@@ -109,7 +110,8 @@ namespace MusicTycoon.Features
             float right = (Screen.width - area.xMax) / scale, bottom = area.yMin / scale, top = (Screen.height - area.yMax) / scale;
             bool tall = canvas.y > canvas.x;
 
-            root = ScreenKit.OverlayCanvas(name, 500); // below the first-release guide (600)
+            root = ScreenKit.OverlayCanvas(name, order);
+            root.gameObject.AddComponent<BackKey>().Pressed = close;
             var dim = Ui.Fill(Ui.Node(root, "Dim"));
             Ui.Touch(dim, () => close()).name = name + " dim";
             dim.GetComponent<Image>().color = new Color(.02f, .024f, .04f, .74f);

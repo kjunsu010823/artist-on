@@ -28,8 +28,8 @@ namespace MusicTycoon.Core.UI.Kit
             return font != null ? font : Resources.Load<Font>("HubTypography/Korean");
         }
 
-        /// <summary>장르 코드(BALLAD · RNB)의 색.</summary>
-        public static Color Genre(string code) => code switch { "BALLAD" => Ballad, "RNB" => Rnb, _ => Teal };
+        /// <summary>장르의 색. 코드(BALLAD · RNB)와 서버가 주는 이름을 모두 받는다.</summary>
+        public static Color Genre(string code) => code switch { "BALLAD" or "발라드" => Ballad, "RNB" or "R&B" => Rnb, _ => Teal };
 
         public static Color Alpha(Color color, float a) => new(color.r, color.g, color.b, a);
 

@@ -95,7 +95,7 @@ namespace MusicTycoon.Features.Production
             if (!target.allUnlocked)
                 Ui.Line(card, "?", 32, Theme.Bg, 16, 92, 104, 104, false, TextAnchor.MiddleCenter, Theme.Display);
             Ui.Line(card, target.allUnlocked ? "다시 만드는 곡" : "다음 해금곡", Theme.Caption, Theme.Muted, 136, 92, w - 150, 30);
-            Ui.Line(card, StudioText.Song(target), Theme.Title, Theme.Ink, 136, 122, w - 150, 38, true);
+            Ui.Shrink(Ui.Line(card, StudioText.Song(target), Theme.Title, Theme.Ink, 136, 122, w - 150, 38, true), 16);
             Ui.Line(card, target.allUnlocked ? "모두 해금했어요" : "기준을 넘기면 공개", Theme.Caption, Theme.Muted, 136, 160, w - 150, 30);
 
             bool tall = page.Tall;
@@ -117,7 +117,7 @@ namespace MusicTycoon.Features.Production
             float right = max.preferredWidth;
             var number = Ui.Line(card, Money(value), Theme.Body, color, x, y, w - right, 34, true, TextAnchor.MiddleRight);
             var name = Ui.Line(card, label, Theme.Caption, Theme.Muted, x + 28, y, w, 34);
-            // 1,200 / 1,300 and the icon do not fit side by side in a narrow column.
+            // 1,200 / 1,050 and the icon do not fit side by side in a narrow column.
             if (28 + name.preferredWidth + 8 + number.preferredWidth + right > w) name.rectTransform.anchoredPosition -= new Vector2(28, 0);
             else Ui.Icon(card, icon, 22, Theme.Muted, x, y + 6);
             if (index == 2 && screen.Genre.streakPenaltyPercent > 0)

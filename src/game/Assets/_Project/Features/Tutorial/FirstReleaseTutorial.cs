@@ -152,6 +152,12 @@ namespace MusicTycoon.Features.Tutorial
             if (overlay == null) return;
             if (receipt != null)
             {
+                // Moving on from the result also ends the guide.
+                if (UIRouter.Current != screen)
+                {
+                    Hide();
+                    return;
+                }
                 overlay.Show(7, receipt, null, "안내 마치기");
                 return;
             }

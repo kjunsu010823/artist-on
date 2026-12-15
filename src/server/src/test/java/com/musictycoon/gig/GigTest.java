@@ -30,6 +30,41 @@ class GigTest extends IntegrationTest {
     @Autowired GigCompletionJob job;
 
     @Test
+    void rosterIncludesPublicPotentialAndOnlyPublicRankThresholds() {
+        Player p = newPlayer(600);
+        long artist = createArtist(p.agencyId(), Map.of("VOCAL", 120, "PIANO", 1200));
+        jdbc.sql("UPDATE artist SET potential_grade = 'B' WHERE id = ?").param(artist).update();
+        jdbc.sql("UPDATE artist_skill SET limit_rank = 1 WHERE artist_id = ? AND session_id = ?")
+                .params(artist, sessionId("VOCAL")).update();
+        JsonNode member = board(p).get("artists").get(0);
+        assertThat(member.get("potentialGrade").asString()).isEqualTo("B");
+        assertThat(member.get("remainingSeconds").asInt()).isZero();
+        assertThat(member.toString()).doesNotContain("limitRank", "limit_rank", "capped", "nextRankPossible");
+        assertThat(member.get("skills").valueStream().map(skill -> skill.get("nextRankExp").asInt()))
+                .containsExactlyInAnyOrder(480, 0, 120, 120, 120, 120);
+    }
+
+    @Test
+    void trainingAndGigBoardsAgreeOnTimersAndReleaseOnlyFinishedWork() {
+        Player p = newPlayer(600);
+        long trainee = createArtist(p.agencyId(), Map.of());
+        long worker = createArtist(p.agencyId(), Map.of());
+        ok(post("/api/v1/trainings", p.token(),
+                "{\"artistId\":%d,\"sessionId\":%d,\"expectedCost\":50}".formatted(trainee, sessionId("VOCAL"))));
+        ok(start(p, worker, PART_TIME));
+        clock.advance(Duration.ofSeconds(299));
+        for (String route : List.of(ROOT, "/api/v1/trainings")) {
+            JsonNode members = ok(get(route, p.token())).get("artists");
+            assertThat(members.get(0).get("remainingSeconds").asInt()).isEqualTo(1);
+            assertThat(members.get(1).get("remainingSeconds").asInt()).isEqualTo(301);
+        }
+        clock.advance(Duration.ofSeconds(1));
+        JsonNode members = board(p).get("artists");
+        assertThat(members.get(0).get("status").asString()).isEqualTo("IDLE");
+        assertThat(members.get(1).get("status").asString()).isEqualTo("ON_GIG");
+    }
+
+    @Test
     void catalogIncludesEntryWorkAndThreeOffersPerDistinctSession() {
         JsonNode gigs = board(newPlayer(0)).get("gigs");
         assertOffer(gigs, PART_TIME, "PART_TIME", 0, 0, 0);
@@ -75,6 +110,8 @@ class GigTest extends IntegrationTest {
         assertThat(assigned.get("agencyExp").asInt()).isEqualTo(10);
         assertThat(assigned.get("occupiedBooths").asInt()).isZero();
         assertThat(assigned.get("artists").get(0).get("status").asString()).isEqualTo("ON_GIG");
+        assertThat(assigned.get("artists").get(0).get("potentialGrade").asString()).isEqualTo("A");
+        assertThat(assigned.get("artists").get(0).get("remainingSeconds").asInt()).isEqualTo(600);
         JsonNode active = assigned.get("active").get(0);
         assertThat(active.get("agencyExp").asInt()).isEqualTo(10);
         assertThat(active.get("remainingSeconds").asInt()).isEqualTo(600);
@@ -194,11 +231,16 @@ class GigTest extends IntegrationTest {
         long other = createArtist(p.agencyId(), Map.of());
         Reply production = produce(p, singer);
         assertThat(production.status()).isEqualTo(201);
+        JsonNode roster = board(p).get("artists");
+        assertThat(roster.get(0).get("remainingSeconds").asInt()).isEqualTo(10);
+        assertThat(roster.get(1).get("remainingSeconds").asInt()).isZero();
         assertThat(start(p, singer, PART_TIME).code()).isEqualTo("ARTIST_BUSY");
         assertThat(start(p, other, DELIVERY).code()).isEqualTo("BOOTH_BUSY");
         clock.advance(Duration.ofSeconds(10));
         JsonNode delivery = ok(start(p, other, DELIVERY));
         assertThat(delivery.get("occupiedBooths").asInt()).isEqualTo(1);
+        assertThat(delivery.get("artists").get(0).get("remainingSeconds").asInt()).isZero();
+        assertThat(delivery.get("artists").get(0).get("status").asString()).isEqualTo("PRODUCING");
         assertThat(start(p, singer, PART_TIME).code()).isEqualTo("ARTIST_BUSY");
         assertThat(jdbc.sql("SELECT status FROM production WHERE agency_id = ?")
                 .param(p.agencyId()).query(String.class).single()).isEqualTo("DONE");

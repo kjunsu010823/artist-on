@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using MusicTycoon.Core.Net;
+using MusicTycoon.Core.UI;
 using MusicTycoon.Features.Account;
 using MusicTycoon.Features.Auction;
 using MusicTycoon.Features.Gig;
@@ -364,17 +365,52 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
 
         private static IEnumerator GigSteps()
         {
+            string Label(string name) => GameObject.Find(name)?.GetComponent<Text>()?.text;
+            bool Visible(string value) => Object.FindObjectsByType<Text>().Any(t => t.text.Contains(value));
+            bool Selected(string name) => Label("Selected artist") == name;
+            bool Unassigned() => Label("Gig summary") == null && Find("일 보내기") == null;
+
+            IEnumerator Assign(string member, string job, int pay, int minutes, string next, string shot)
+            {
+                yield return Tap("Gig " + job, shot);
+                yield return Wait("review " + job, () => Reachable(Find("일 보내기")));
+                string terms = Label("Gig terms");
+                Check(Label("Gig summary") == $"{member} · {job}" && terms != null &&
+                    terms.Contains($"보수 +{pay}") && terms.Contains($"{minutes}분") && terms.Contains("취소 불가"),
+                    "selected member, job, pay, duration and no cancellation shown before dispatch");
+                yield return Capture("send-" + shot);
+                var send = Find("일 보내기");
+                Check(send != null && Hit(send, out var pointer) == send.gameObject &&
+                    ExecuteEvents.Execute(send.gameObject, pointer, ExecuteEvents.pointerClickHandler), "send " + job);
+                Check((!send.isActiveAndEnabled || !send.IsInteractable()) && Find("일 보내기") == null,
+                    "send locks and blocks a second tap in the same frame");
+                yield return Wait("advance after " + job, () => Selected(next) && Unassigned() && Reachable(Find("Gig 알바")));
+                Check(Balance(600), "no payment at dispatch");
+            }
+
             yield return NewGuest("Gig");
             yield return Tap("건너뛰기", "skip");
             yield return Wait("guide dismissed", () => !GuideVisible());
             yield return Tap("Artist room", "lounge");
-            yield return Wait("empty lounge", () => Reachable(Find("Room action")) &&
-                Object.FindObjectsByType<Text>().Any(t => t.text.Contains("아직 멤버가 없어요")));
+            yield return Wait("empty lounge", () => Reachable(Find("Room action")) && Visible("아직 멤버가 없어요"));
             Check(Find("Gig board entry") == null && Find("Room upgrade") == null, "empty lounge offers recruitment only");
             yield return Tap("Room action", "empty");
             yield return Wait("first recruitment from lounge", () => Reachable(Find("1번으로 무료 영입")));
             yield return Tap("뒤로", "recruit");
             yield return Tap("뒤로", "lounge-to-hub");
+
+            // The empty lounge normally bypasses these screens, but other routes can still open them.
+            foreach (bool roster in new[] { true, false })
+            {
+                string route = roster ? "roster" : "gigs";
+                Check(roster ? GigScreen.OpenRoster() : UIRouter.Open("Gig"), "open empty " + route);
+                yield return Wait("empty " + route, () => Visible("아직 멤버가 없어요") && Reachable(Find("영입하기")));
+                yield return Tap("영입하기", "empty-" + route);
+                yield return Wait("first recruitment from " + route, () => Reachable(Find("1번으로 무료 영입")));
+                yield return Tap("뒤로", "recruit-from-" + route);
+                yield return Wait("return to " + route, () => Reachable(Find("영입하기")));
+                yield return Tap("뒤로", "return-" + route);
+            }
 
             Band band = null;
             yield return ApiClient.Post<Band>("api/v1/dev/agency?full=true", null, data => band = data,
@@ -384,42 +420,59 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return Wait("gig assignment available", () => Reachable(Find("Gig board entry")));
             yield return Tap("Room action", "reopen");
             yield return Tap("Member 세이지", "roster-stats");
+            yield return Tap("훈련 보내기", "roster-training");
+            yield return Wait("training inherits roster member", () => Selected("세이지") && Reachable(Find("훈련 시작")));
+            yield return Tap("뒤로", "training-selection");
+            yield return Wait("roster retains member", () => Selected("세이지") && Reachable(Find("일감 배정")));
             yield return Tap("일감 배정", "roster-assign");
-            yield return Wait("selected member's session", () => Reachable(Find("Gig 피아노 행사 대타")));
-            yield return Tap("Member 하람", "roster");
-            yield return Tap("Skill 피아노", "singer");
-            Check(Find("Gig 피아노 행사 대타") == null && GameObject.Find("실무 필요") != null,
-                "piano event requires its own rank");
-            yield return Tap("Skill 보컬", "piano");
+            yield return Wait("gig inherits roster member", () => Selected("세이지") && Reachable(Find("Gig 피아노 행사 대타")));
+            Check(Unassigned(), "an offer must be selected before dispatch");
+            yield return Tap("정산 기록", "history");
+            yield return Wait("no completed jobs", () => Visible("아직 정산된 일감이 없어요"));
+            yield return Tap("닫기", "empty-history", "Gig 알바");
+            yield return Tap("Gig 피아노 행사 대타", "preview-only");
+            yield return Wait("offer preview", () => Reachable(Find("일 보내기")));
+            GigApi.Board preview = null;
+            yield return GigApi.Get(data => preview = data, error => failure = error.code);
+            Check(preview?.active.Length == 0 && preview.occupiedBooths == 0, "selecting a job does not dispatch it");
+            yield return Tap("Member 하람", "select-singer");
+            Check(Unassigned(), "another member cannot reuse the previous offer");
+            yield return Tap("Skill 피아노", "piano");
+            Check(Find("Gig 피아노 행사 대타") == null && Visible("실무 필요"), "piano event requires its own rank");
+            yield return Tap("Skill 보컬", "vocal");
             Check(Reachable(Find("Gig 보컬 행사 대타")) && Find("Gig 보컬 상위 납품") == null,
                 "practical vocal allows event but not premium");
-            yield return Tap("Gig 보컬 파트 납품", "delivery");
-            yield return Tap("취소", "cancel-quote");
-            yield return Tap("Gig 보컬 파트 납품", "retry-delivery");
-            yield return Tap("배정 확정", "assign-delivery");
-            yield return Wait("delivery occupies booth", () => GameObject.Find("일감 중") != null &&
-                Reachable(Find("Member 세이지")));
-            yield return Tap("Member 세이지", "occupied");
-            Check(GameObject.Find("부스 만석") != null && Find("Gig 피아노 파트 납품") == null &&
-                Reachable(Find("Gig 피아노 행사 대타")) && Reachable(Find("Gig 알바")), "external gigs still available");
-            yield return Tap("Gig 피아노 행사 대타", "event");
-            yield return Tap("배정 확정", "assign-event");
-            yield return Wait("event confirmed", () => Reachable(Find("Member 플럼")));
-            yield return Tap("Member 플럼", "third-artist");
-            yield return Tap("Gig 알바", "part-time");
-            yield return Tap("배정 확정", "assign-part-time");
-            yield return Wait("three confirmed", () => Reachable(Find("Member 모리")) && Find("Gig 알바") == null);
+            yield return Assign("하람", "보컬 파트 납품", 150, 15, "세이지", "delivery");
+            Check(Visible("녹음실을 쓰고 있어요") && Find("Gig 피아노 파트 납품") == null &&
+                Reachable(Find("Gig 피아노 행사 대타")), "full booth blocks delivery but leaves external jobs open");
+            yield return Assign("세이지", "피아노 행사 대타", 260, 20, "네이비", "event");
+            yield return Assign("네이비", "알바", 80, 10, "플럼", "part-time");
             yield return Tap("뒤로", "three-jobs");
+            yield return Tap("Member 하람", "roster-after-jobs");
+            Check(Selected("하람") && Visible("일감 중") && Find("훈련 보내기") == null && Find("일감 배정") == null,
+                "busy member cannot start training or another job");
+            yield return Tap("뒤로", "busy-member");
             yield return Tap("뒤로", "home");
             yield return Reconnect("SKIPPED", 600);
             yield return Tap("Artist room", "lounge-again");
             yield return Tap("Gig board entry", "restore");
-            yield return Wait("restored roster", () => Reachable(Find("Member 하람")));
+            yield return Wait("restored roster", () => Selected("플럼") && Reachable(Find("Gig 알바")));
             GigApi.Board board = null;
             yield return GigApi.Get(data => board = data, error => failure = error.code);
             Check(board != null && board.Valid && board.gigs.Length == 19 && board.active.Length == 3 &&
                 board.occupiedBooths == 1 && board.agencyExp == 10 && board.active.Sum(g => g.pay) == 490 &&
-                board.active.All(g => g.remainingSeconds > 0) && Balance(600), "3 jobs, 1 booth, payout only on completion");
+                board.active.Any(g => g.artistName == "하람" && g.gigName == "보컬 파트 납품") &&
+                board.active.Any(g => g.artistName == "세이지" && g.gigName == "피아노 행사 대타") &&
+                board.active.Any(g => g.artistName == "네이비" && g.gigName == "알바") &&
+                board.active.All(g => g.remainingSeconds > 0) && board.balance == 600 && Balance(600) && Unassigned(),
+                "3 jobs, 1 booth, payout only on completion");
+            Check(board.artists.Length == 6 && board.artists.Count(a => a.status == "ON_GIG") == 3 &&
+                board.artists.All(a =>
+                    a.potentialGrade == (a.name == "하람" ? "A" : "C") &&
+                    a.skills.Length == 6 && a.skills.All(s => s.nextRankExp > s.exp) &&
+                    (a.status == "IDLE" ? a.remainingSeconds == 0 : a.status == "ON_GIG" &&
+                        board.active.Any(g => g.artistId == a.id && g.remainingSeconds == a.remainingSeconds))),
+                "roster grades, six next rank thresholds and timers match active assignments");
             yield return Capture("restored");
         }
 
@@ -571,8 +624,6 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
         {
             if (!button.IsInteractable() || !button.isActiveAndEnabled) return false;
             var text = button.GetComponentInChildren<Text>()?.text.Trim();
-            if (label.StartsWith("Gig ") && button.transform.parent.name == label)
-                return text == "배정하기";
             if (label == "+ 아티스트 투입")
                 return button.name == label && text == "보컬";
             return button.name == label || text == label || (label == "하람  ·  보컬" && text?.StartsWith(label) == true);

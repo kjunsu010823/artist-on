@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using MusicTycoon.Core.UI;
 using MusicTycoon.Core.UI.Kit;
+using MusicTycoon.Features.Gig;
 using MusicTycoon.Features.Recruit;
 using UnityEngine;
 using UnityEngine.Events;
@@ -259,7 +260,7 @@ namespace MusicTycoon.Features.Training
             if (shortfall)
             {
                 Ui.Place(Ui.Button(page, "일감 구하러 가기", busy ? ButtonKind.Blocked : ButtonKind.Primary,
-                    "일감 구하러 가기", "briefcase", click: () => UIRouter.Open("Gig")), x + w - 240, y, 240, 72);
+                    "일감 구하러 가기", "briefcase", click: () => GigScreen.OpenOffersFor(selected.id)), x + w - 240, y, 240, 72);
                 return;
             }
             var action = Ui.Button(page, "훈련 시작", !busy && blocked == null ? ButtonKind.Primary : ButtonKind.Blocked,

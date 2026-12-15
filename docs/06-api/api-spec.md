@@ -209,7 +209,8 @@ POST의 모든 필드는 필수이며 숫자는 양의 정수다. `expectedCost`
 | --- | --- |
 | `balance`, `agencyExp`, `occupiedBooths`, `boothCapacity` | 잔액, 새 일감의 기획사 경험치, 제작과 납품이 사용 중인 부스 수, 전체 부스 수 |
 | `gigs[]` | `id`, `kind`, `name`, `sessionId`, `sessionName`, `requiredRank`, `minutes`, `pay`, `expGain`, `usesBooth`. 세션 무관 알바는 `sessionId=0`이다. |
-| `artists[]` | `id`, `name`, `status`와 세션별 `skills[]`의 `id`, `name`, `rank`, `exp`. 공개 랭크만 자격 판정에 사용한다. |
+| `artists[]` | `id`, `name`, `status`, 잠재력 등급 `potentialGrade`, 현재 작업의 남은 초 `remainingSeconds`(대기 또는 녹음 종료 시 0), 세션별 `skills[]`. 배정은 `IDLE`일 때만 가능하다. |
+| `artists[].skills[]` | `id`, `name`, `rank`, `exp`, 다음 랭크에 필요한 누적 경험치 `nextRankExp`(전문은 0). 공개 랭크만 자격 판정에 사용하며 성장 한계는 반환하지 않는다. |
 | `active[]` | 진행 중인 배정의 `id`, `artistId`, `artistName`, `gigId`, `gigName`, `remainingSeconds`, `pay`, `usesBooth`, `agencyExp` |
 | `recent[]` | 최근 정산 6건의 `id`, `artistName`, `gigName`, `pay`, 실제 지급한 `expGain`과 `agencyExp`, 세션의 `beforeRank`와 `afterRank` |
 

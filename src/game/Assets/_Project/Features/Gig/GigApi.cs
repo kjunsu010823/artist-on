@@ -66,13 +66,14 @@ namespace MusicTycoon.Features.Gig
         [Serializable] public sealed class Artist
         {
             public long id;
-            public string name, status;
+            public string name, status, potentialGrade;
+            public int remainingSeconds;
             public Skill[] skills;
 
             internal string Status => status switch
             {
                 "IDLE" => "대기",
-                "PRODUCING" => "제작 중",
+                "PRODUCING" => "녹음 중",
                 "TRAINING" => "훈련 중",
                 "ON_GIG" => "일감 중",
                 _ => "배정 불가"
@@ -83,7 +84,7 @@ namespace MusicTycoon.Features.Gig
         {
             public long id;
             public string name;
-            public int rank, exp;
+            public int rank, exp, nextRankExp;
         }
 
         [Serializable] public sealed class Active

@@ -45,6 +45,7 @@ namespace MusicTycoon.Features.Hub
         private RectTransform body, hudSafe, header, view, controls, notice;
         private Text heading, balance, mailCount, notificationCount, settingsLabel, noticeText, actionLabel;
         private RawImage art;
+        private PracticeWalkers walkers;
         private RectTransform upgrade, gigs, auction;
         private Text upgradeLabel;
         private RectTransform home, mail, notification, settings, overview, showcase, action;
@@ -252,6 +253,9 @@ namespace MusicTycoon.Features.Hub
             art.texture = selected < 0 ? building
                 : interiors[selected]?.GetTexture(HubFacilityLevels.GetLevel(Rooms[selected].Id));
             art.enabled = art.texture != null;
+            bool practice = art.enabled && selected >= 0 && Rooms[selected].Id == HubRoomId.Practice;
+            if (practice && !walkers) walkers = PracticeWalkers.Create(art.rectTransform);
+            if (walkers) walkers.gameObject.SetActive(practice);
             for (int i = 0; i < Rooms.Length; i++)
             {
                 facades[i].texture = selected < 0

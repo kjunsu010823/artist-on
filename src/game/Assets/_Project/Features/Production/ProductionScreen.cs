@@ -43,6 +43,9 @@ namespace MusicTycoon.Features.Production
         [NonSerialized] public RectTransform GuideGenre, GuideVocalSlot, GuideArtist, GuideClock, GuidePrimary;
         [NonSerialized] public bool HasBoard, HasProgress, GenreChosen;
 
+        /// <summary>The genre another screen asks for (a locked song in the showcase). Read once by the next board.</summary>
+        internal static long RequestedGenre;
+
         // ---------- what the views read ----------
         internal ProductionApi.Board Board { get; private set; }
         internal ProductionApi.Genre Genre { get; private set; }
@@ -149,13 +152,16 @@ namespace MusicTycoon.Features.Production
                 else
                 {
                     Current = null;
-                    Genre = Find(Genre?.id ?? 0) ?? data.genres?.FirstOrDefault();
+                    // Start where a song is still locked, not on a genre that is already complete.
+                    Genre = Find(RequestedGenre) ?? Find(Genre?.id ?? 0)
+                        ?? data.genres?.FirstOrDefault(g => !g.target.allUnlocked) ?? data.genres?.FirstOrDefault();
                     KeepValidPicks();
                     shownBalance = Balance;
                     mode = Mode.Board;
                     if (releaseUnknown) SetNotice("발매했어요. 결과를 불러오지 못했어요");
                 }
                 releaseUnknown = false;
+                RequestedGenre = 0;
                 Build();
             }, error =>
             {
@@ -433,15 +439,19 @@ namespace MusicTycoon.Features.Production
             if (mode != Mode.Result) return;
             var finished = Result;
             var song = finished.unlockedSong;
-            RewardOverlay.Show(song.id, song.title, song.flagship, song.fullMixKey, song.rewardVideoKey, finished.trueEnding,
-                () => { if (finished.trueEnding) EndingOverlay.Show(null); });
+            RewardOverlay.Show(new RewardOverlay.Reward
+            {
+                SongId = song.id, Title = song.title, GenreName = finished.genreName, Flagship = song.flagship,
+                FullMixKey = song.fullMixKey, VideoKey = song.rewardVideoKey, EndingNext = finished.trueEnding
+            }, () => { if (finished.trueEnding) EndingOverlay.Show(null); });
             Reload();
         }
 
         internal void LeaveResult()
         {
-            if (Result.trueEnding && !Result.HasUnlock) EndingOverlay.Show(null);
-            UIRouter.Close();
+            // Leaving without the reward must not skip the only automatic showing of the ending.
+            if (Result.trueEnding) EndingOverlay.Show(null);
+            else UIRouter.Close();
         }
 
         // ---------- sound ----------

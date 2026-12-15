@@ -227,10 +227,9 @@ namespace MusicTycoon.Features.Production
         {
             string side, sideIcon, main, icon;
             System.Action sideGo, go;
-            System.Action back = () => UIRouter.Close();
             if (result.HasUnlock)
             {
-                (side, sideIcon, sideGo) = ("녹음실로", "mic", back);
+                (side, sideIcon, sideGo) = ("녹음실로", "mic", screen.LeaveResult);
                 (main, icon, go) = ("보상 보기", "gift", screen.ShowReward);
             }
             else if (result.unlockPassed)

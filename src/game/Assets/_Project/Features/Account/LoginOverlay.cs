@@ -1,5 +1,6 @@
 using System.Collections;
 using MusicTycoon.Core.Net;
+using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Hub;
 using UnityEngine;
 using UnityEngine.UI;
@@ -7,19 +8,23 @@ using UnityEngine.UI;
 namespace MusicTycoon.Features.Account
 {
     /// <summary>
-    /// Start screen (FR-001, SCR-001): Google or guest. A stored guest continues by itself; a new account then names
-    /// its agency (SCR-001 name modal). It opens over the first scene until a Login scene exists, and again after
-    /// logout or when a session cannot be renewed. After login it loads the volumes, the agency BGM and the away summary.
+    /// Start screen (FR-001, SCR-001): guest or Google. A stored guest continues by itself; a new account then names
+    /// its agency. It opens over the first scene until a Login scene exists, and again after logout or when a session
+    /// cannot be renewed. After login it loads the volumes, the agency BGM and the away summary.
+    /// Development builds open their extra buttons by pressing the version five times.
     /// </summary>
     public sealed class LoginOverlay : MonoBehaviour
     {
-        private const int Order = 1000;
+        private enum Step { Choices, Name, Tools }
+
+        private const int Order = 1000, NameLimit = 12;
+        private const string NameHint = "2~12자. 한 번 정하면 바꿀 수 없어요";
         private static LoginOverlay open;
 
-        private ScreenKit kit;
-        private RectTransform buttons;
-        private Text status;
-        private bool busy;
+        private KitStage stage;
+        private Step step;
+        private bool busy, busyGoogle, offline;
+        private string failure;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void OpenOnStart()
@@ -37,230 +42,339 @@ namespace MusicTycoon.Features.Account
             if (open != null) return;
             var root = ScreenKit.OverlayCanvas("Login", Order);
             open = root.gameObject.AddComponent<LoginOverlay>();
-            open.Build(continueSession);
+            open.Begin(continueSession);
         }
 
-        private void Build(bool continueSession)
+        private void Begin(bool continueSession)
         {
-            kit = new ScreenKit();
-            var background = HubWidgets.Surface(transform, "Login background", HubWidgets.CanvasColor);
-            HubWidgets.Fill(background);
-            background.GetComponent<Image>().raycastTarget = true;
-            var page = HubWidgets.Node(background, "Login page");
-            page.gameObject.AddComponent<SafePage>();
-            var column = page.gameObject.AddComponent<VerticalLayoutGroup>();
-            column.padding = new RectOffset(48, 48, 40, 40);
-            column.spacing = 14;
-            column.childAlignment = TextAnchor.MiddleCenter;
-            column.childControlWidth = column.childControlHeight = true;
-            column.childForceExpandWidth = true;
-            column.childForceExpandHeight = false;
-
-            HubWidgets.Node(page, "Top").gameObject.AddComponent<LayoutElement>().flexibleHeight = 1;
-            kit.Label(page, "음악 타이쿤", 48, HubWidgets.Accent, TextAnchor.MiddleCenter)
-                .gameObject.AddComponent<LayoutElement>().preferredHeight = 72;
-            kit.Label(page, "작은 기획사에서 시작하는 음악 경영", 22, HubWidgets.Muted, TextAnchor.MiddleCenter)
-                .gameObject.AddComponent<LayoutElement>().preferredHeight = 36;
-            HubWidgets.Node(page, "Middle").gameObject.AddComponent<LayoutElement>().flexibleHeight = 1;
-
-            buttons = HubWidgets.Node(page, "Buttons");
-            var list = buttons.gameObject.AddComponent<VerticalLayoutGroup>();
-            list.spacing = 10;
-            list.childControlWidth = list.childControlHeight = true;
-            list.childForceExpandWidth = true;
-            list.childForceExpandHeight = false;
-            status = kit.Label(page, "", 20, HubWidgets.Ink, TextAnchor.MiddleCenter);
-            status.gameObject.AddComponent<LayoutElement>().preferredHeight = 60;
-            kit.Label(page, "게스트 데이터는 기기를 바꾸면 사라질 수 있어요.\n설정에서 언제든 Google 계정과 연동할 수 있어요.", 17,
-                HubWidgets.Muted, TextAnchor.MiddleCenter).gameObject.AddComponent<LayoutElement>().preferredHeight = 48;
-            ShowChoices();
+            stage = new KitStage(transform, GoBack);
+            Draw();
             if (!continueSession) return;
             // Returning players need no tap: the stored guest key, or the Google account used here before.
-            if (!string.IsNullOrEmpty(GameSession.StoredGuestKey)) ContinueGuest();
+            if (HasGuest) ContinueGuest();
             else if (GameSession.RemembersGoogle && GoogleSignIn.SilentProvider != null) ContinueGoogle();
         }
 
-        private void ShowChoices()
+        private void Update()
         {
-            ScreenKit.Clear(buttons);
-            kit.Button(buttons, GoogleSignIn.Available ? "Google 계정으로 시작" : "Google 계정으로 시작 (준비 중)",
-                HubWidgets.Ink, HubWidgets.CanvasColor, Google, 0, 60);
-            if (!string.IsNullOrEmpty(GameSession.StoredGuestKey))
-                kit.Button(buttons, "게스트로 이어하기", HubWidgets.Control, HubWidgets.Ink, ContinueGuest, 0, 58);
-            else
-                kit.Button(buttons, "게스트로 시작", HubWidgets.Control, HubWidgets.Ink, NewGuest, 0, 58);
+            if (stage.Resized()) Draw();
+            if (step == Step.Name && checkAt > 0 && Time.unscaledTime >= checkAt) CheckName();
+        }
+
+        private static bool HasGuest => !string.IsNullOrEmpty(GameSession.StoredGuestKey);
+
+        private void GoBack()
+        {
+            if (busy || step == Step.Choices) return;
+            if (step == Step.Name) LeaveNaming();
+            else Show(Step.Choices);
+        }
+
+        private void Show(Step next)
+        {
+            step = next;
+            failure = null;
+            Draw();
+        }
+
+        // ---------- drawing ----------
+
+        private void Draw()
+        {
+            string typed = nameField != null ? nameField.text : typedName;
+            stage.Clear();
+            stage.Building();
+            nameField = null;
+            if (step == Step.Name) DrawName(typed);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            // Keeps the Hub preview server flow (tools/hub-preview) usable without the API server.
-            kit.Button(buttons, "로그인 없이 보기 (개발)", HubWidgets.Panel, HubWidgets.Muted, () =>
-            {
-                if (busy) return;
-                HubReadClient.BeginPreview();
-                Close();
-            }, 0, 48);
-            kit.Button(buttons, "서버 주소 바꾸기 (개발)", HubWidgets.Panel, HubWidgets.Muted, ShowServerForm, 0, 48);
+            else if (step == Step.Tools) DrawTools();
 #endif
+            else DrawChoices();
         }
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-        /// <summary>A phone without `adb reverse` (iPhone) needs the HTTPS test server, whose address changes.</summary>
-        private void ShowServerForm()
+        private void DrawChoices()
         {
-            if (busy) return;
-            status.text = "지금 서버: " + GameSession.Server.AbsoluteUri;
-            ScreenKit.Clear(buttons);
-            var field = InputBox(buttons, "Server address", "https://", 0);
-            field.keyboardType = TouchScreenKeyboardType.URL;
-            kit.Button(buttons, "저장", HubWidgets.Accent, HubWidgets.CanvasColor, () =>
+            var body = stage.Body;
+            bool tall = stage.Tall;
+            // Someone who plays with Google here must not start a second, empty guest agency by mistake.
+            bool google = GoogleSignIn.Available, googleFirst = google && GameSession.RemembersGoogle && !HasGuest;
+            float w = tall ? Mathf.Min(572, stage.Width - 40) : 440, x = tall ? (stage.Width - w) / 2 : stage.Width - 36 - w;
+            float buttons = google ? 160 : 72;
+            float y = tall ? 90 : (stage.Height - buttons - 268) / 2;
+            const string name = "음악 타이쿤";
+            var align = tall ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft;
+            Ui.Line(body, name, tall ? 92 : 84, Theme.Ink, x, y, w, 100, false, align, Ui.DisplayFor(name));
+            // A wide screen has no room for both this line and an error above the buttons.
+            if (tall || failure == null) Ui.Line(body, "작은 기획사에서 시작하는 음악 경영", Theme.Body, Theme.Ink, x, y + 106, w, 32, false, align);
+
+            y = tall ? stage.Height - 90 - 70 - buttons : y + 198;
+            if (failure != null)
             {
-                if (!GameSession.IsAllowedServer(field.text))
-                {
-                    status.text = "https://로 시작하는 주소를 넣어 주세요.";
-                    return;
-                }
-                GameSession.SetServer(field.text);
-                BackToChoices();
-            }, 0, 60);
-            kit.Button(buttons, "기본 주소로", HubWidgets.Control, HubWidgets.Ink, () =>
+                // Above the buttons, where the next press happens.
+                Ui.Line(body, failure, Theme.Caption, Theme.Coral, x, y - 76, w, 60, true, align);
+            }
+            string guest = HasGuest ? "게스트로 이어하기" : "게스트로 시작";
+            void Guest(float at) => Choice(guest, offline && !busyGoogle ? "다시 시도" : guest, "play", !googleFirst,
+                busy && !busyGoogle, HasGuest ? ContinueGuest : NewGuest, x, at, w);
+            void Google(float at)
             {
-                GameSession.SetServer("");
-                BackToChoices();
-            }, 0, 58);
-            kit.Button(buttons, "닫기", HubWidgets.Panel, HubWidgets.Muted, BackToChoices, 0, 48);
+                string caption = googleFirst ? "Google 계정으로 이어하기" : "Google 계정으로 시작";
+                Choice(caption, caption, null, googleFirst, busy && busyGoogle, StartGoogle, x, at, w, white: !googleFirst);
+            }
+            if (google) Google(googleFirst ? y : y + 88);
+            Guest(googleFirst ? y + 88 : y);
+            Ui.Line(body, google ? "게스트 기록은 이 기기에만 남아요.\n설정에서 언제든 Google과 연동할 수 있어요."
+                    : "게스트 기록은 이 기기에만 남아요.\n앱을 지우면 기록도 사라져요.",
+                Theme.Caption, Theme.Muted, x, y + buttons + 14, w, 56, false, TextAnchor.MiddleCenter);
+            Version();
         }
 
-        private void BackToChoices()
+        private void Choice(string name, string caption, string icon, bool primary, bool waiting, System.Action click,
+            float x, float y, float w, bool white = false)
         {
-            status.text = "서버: " + GameSession.Server.AbsoluteUri;
-            ShowChoices();
+            var button = Ui.Button(stage.Body, name, primary ? ButtonKind.Primary : ButtonKind.Secondary,
+                waiting ? "연결하는 중" : caption, waiting ? null : icon, null, () => click());
+            Ui.Place(button, x, y, w, Theme.ButtonHeight);
+            button.interactable = !busy;
+            if (white)
+            {
+                button.transform.Find("Face/Surface").GetComponent<Image>().color = Color.white;
+                button.transform.Find("Face/Line").gameObject.SetActive(false);
+                button.GetComponentInChildren<Text>().color = Theme.Hex(0x1F1F1F);
+            }
+            if (busy && !waiting) button.gameObject.AddComponent<CanvasGroup>().alpha = .45f;
         }
-#endif
 
-        private void NewGuest() => Run(AuthApi.CreateGuest(s => Done(s, true), Failed), "기획사를 준비하고 있어요.");
+        // ---------- sign in ----------
+
+        private void NewGuest() => Run(AuthApi.CreateGuest(s => Done(s, true), Failed));
 
         private void ContinueGuest() =>
             Run(AuthApi.LoginGuest(GameSession.StoredGuestKey, s => Done(s, true), error =>
             {
                 if (error.code == "GUEST_KEY_INVALID") GameSession.ForgetGuestKey();
                 Failed(error);
-                ShowChoices();
-            }), "이어서 접속하고 있어요.");
+            }));
 
-        private void Google()
+        private void StartGoogle()
         {
             if (busy) return;
-            GoogleSignIn.RequestIdToken(token => Run(AuthApi.LoginGoogle(token, s => Done(s, false, true), Failed),
-                    "Google 계정을 확인하고 있어요."),
-                message => status.text = message);
+            GoogleSignIn.RequestIdToken(token => Run(AuthApi.LoginGoogle(token, s => Done(s, false, true), Failed), true),
+                message =>
+                {
+                    failure = message;
+                    Draw();
+                });
         }
 
         private void ContinueGoogle()
         {
             if (busy) return;
-            busy = true;
-            status.text = "Google 계정으로 이어서 접속하고 있어요.";
+            busy = busyGoogle = true;
+            Draw();
             GoogleSignIn.RequestIdTokenSilently(token =>
             {
                 busy = false;
-                Run(AuthApi.LoginGoogle(token, s => Done(s, false, true), Failed), "Google 계정을 확인하고 있어요.");
+                Run(AuthApi.LoginGoogle(token, s => Done(s, false, true), Failed), true);
             }, _ =>
             {
                 // The account is gone or no longer allowed: the player picks one again with the button.
-                busy = false;
+                busy = busyGoogle = false;
                 GameSession.ForgetGoogle();
-                status.text = "";
+                Draw();
             });
         }
 
-        private void Run(IEnumerator call, string message)
+        private void Run(IEnumerator call, bool google = false)
         {
             if (busy) return;
             busy = true;
-            status.text = message;
+            busyGoogle = google;
+            offline = false;
+            failure = null;
+            Draw();
             StartCoroutine(call);
         }
 
         private void Failed(ApiError error)
         {
             busy = false;
-            status.text = error.message;
+            offline = error.code == "NETWORK" || error.status >= 500;
+            failure = offline ? "서버에 연결하지 못했어요.\n인터넷을 확인해 주세요." : error.message;
+            Draw();
+            busyGoogle = false;
         }
 
         private void Done(AuthApi.SessionResponse session, bool viaGuestKey, bool viaGoogle = false)
         {
-            busy = false;
+            busy = busyGoogle = offline = false;
             GameSession.Begin(session, viaGuestKey, viaGoogle);
             // The start-up calls outlive this overlay on their own runner.
             SessionStartup.Run(session.previousLoginAt);
-            if (session.hasAgency)
-            {
-                Close();
-                return;
-            }
-            ShowAgencyForm();
+            if (session.hasAgency) Close();
+            else Show(Step.Name);
         }
 
-        // ---------- agency name (SCR-020) ----------
+        // ---------- agency name ----------
 
         private InputField nameField;
+        private Text nameNote, nameCount;
+        private Image nameLine;
+        private RectTransform nameCard;
+        private Button create;
+        private string typedName = "", checkedName;
+        private bool nameOk;
+        private float checkAt;
 
-        private void ShowAgencyForm()
+        private void DrawName(string typed)
         {
-            status.text = "기획사 이름을 정해 주세요. 한 번 정하면 바꿀 수 없어요.";
-            ScreenKit.Clear(buttons);
-            nameField = InputBox(buttons, "Agency name", "기획사 이름 (2~12자)", 12);
-            nameField.onEndEdit.AddListener(_ => CheckName());
-            kit.Button(buttons, "기획사 만들기", HubWidgets.Accent, HubWidgets.CanvasColor, CreateAgency, 0, 60);
+            var body = stage.Body;
+            bool tall = stage.Tall;
+            float w = tall ? stage.Width - 48 : Mathf.Min(560, stage.Width * .42f), x = tall ? 24 : stage.Width - 20 - w;
+            // The upper half stays free of the keyboard on both orientations.
+            nameCard = Ui.Place(Ui.Card(body, "Name card"), x, tall ? 110 : 20, w, 292);
+            float inner = w - 56;
+            Ui.Line(nameCard, "기획사 이름을 정해 주세요", tall ? 30 : Theme.Heading, Theme.Ink, 28, 22, inner, 44, true);
+
+            var box = Ui.Place(Ui.Node(nameCard, "Agency name"), 28, 78, inner, 76);
+            nameField = Field(box, "예: 달빛기획", NameLimit, out nameLine);
+            ((RectTransform)nameField.textComponent.transform).offsetMax = new Vector2(-96, -4);
+            nameCount = Ui.Line(box, "", Theme.Caption, Theme.Muted, inner - 96, 0, 78, 76, false, TextAnchor.MiddleRight);
+            nameNote = Ui.Line(nameCard, "", Theme.Caption, Theme.Muted, 28, 160, inner, 34);
+            nameField.text = typed;
+            nameField.onValueChanged.AddListener(_ => NameChanged());
+            nameField.onSubmit.AddListener(_ => CreateAgency());
+
+            var back = Ui.Button(body, "처음으로", ButtonKind.Secondary, "처음으로", null, null, LeaveNaming);
+            back.GetComponentInChildren<Text>().fontSize = Theme.Caption;
+            Ui.Place(back, x, (tall ? 110 : 20) + 304, 130, 56);
+            back.interactable = !busy;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             // Server started with MUSIC_TYCOON_DEV_FIXTURES=true: an agency named 개발<id> with a full test band.
-            kit.Button(buttons, "개발용: 테스트 밴드와 바로 시작", HubWidgets.Panel, HubWidgets.Muted, CreateDevAgency, 0, 48);
+            var dev = Ui.Button(body, "개발용: 테스트 밴드와 바로 시작", ButtonKind.Secondary, "개발용: 테스트 밴드와 바로 시작", null, null, CreateDevAgency);
+            dev.GetComponentInChildren<Text>().fontSize = Theme.Caption;
+            Ui.Place(dev, x + w - 340, (tall ? 110 : 20) + 304, 340, 56);
 #endif
+            ShowName();
         }
 
-        /// <param name="limit">Most characters; 0 means no limit.</param>
-        private InputField InputBox(Transform parent, string objectName, string hint, int limit)
+        private InputField Field(RectTransform box, string hint, int limit, out Image line)
         {
-            var box = HubWidgets.Surface(parent, objectName, HubWidgets.Control);
-            box.GetComponent<Image>().raycastTarget = true;
-            box.gameObject.AddComponent<LayoutElement>().preferredHeight = 60;
-            Text Inner(string name, string copy, Color color)
+            var face = box.gameObject.AddComponent<Image>();
+            face.sprite = Shapes.Fill(14);
+            face.type = Image.Type.Sliced;
+            face.color = Theme.Bg;
+            line = Ui.Shape(box, "Line", Shapes.Ring(14, 2.5f), Theme.Amber);
+            Ui.Fill(line.rectTransform);
+            Text Inner(string name, string copy, Color color, bool bold)
             {
-                var text = kit.Label(box, copy, 26, color);
+                var text = Ui.Label(box, copy, Theme.Title, color, bold);
                 text.name = name;
-                HubWidgets.Fill(text.rectTransform);
-                text.rectTransform.offsetMin = new Vector2(16, 4);
-                text.rectTransform.offsetMax = new Vector2(-16, -4);
+                Ui.Fill(text.rectTransform, 20, 4, 20, 4);
                 return text;
             }
-            var placeholder = Inner("Placeholder", hint, HubWidgets.Muted);
-            var value = Inner("Text", "", HubWidgets.Ink);
             var field = box.gameObject.AddComponent<InputField>();
-            field.textComponent = value;
-            field.placeholder = placeholder;
+            field.transition = Selectable.Transition.None;
+            field.placeholder = Inner("Placeholder", hint, Theme.Disabled, false);
+            field.textComponent = Inner("Text", "", Theme.Ink, true);
             field.characterLimit = limit;
             field.lineType = InputField.LineType.SingleLine;
-            field.targetGraphic = box.GetComponent<Image>();
+            field.targetGraphic = face;
+            field.customCaretColor = true;
+            field.caretColor = Theme.Amber;
+            field.caretWidth = 3;
+            field.selectionColor = Theme.Alpha(Theme.Amber, .35f);
             return field;
+        }
+
+        /// <summary>Typing stops for half a second, then the server says whether the name is free.</summary>
+        private void NameChanged()
+        {
+            typedName = nameField.text;
+            if (typedName.Trim() == checkedName) return;
+            failure = null;
+            nameOk = false;
+            checkedName = null;
+            checkAt = typedName.Trim().Length >= 2 ? Time.unscaledTime + .5f : 0;
+            ShowName();
         }
 
         private void CheckName()
         {
-            string name = nameField.text.Trim();
-            if (busy || name.Length == 0) return;
+            checkAt = 0;
+            string name = typedName.Trim();
             StartCoroutine(AgencyApi.CheckName(name, check =>
             {
-                if (!busy) status.text = check.message;
-            }, _ => { }));
+                if (step != Step.Name || typedName.Trim() != name || busy) return;
+                (checkedName, nameOk, failure) = (name, check.available, check.available ? null : check.message);
+                ShowName();
+            }, _ =>
+            {
+                // The check is only a convenience. Creating the agency checks again.
+                if (step != Step.Name || typedName.Trim() != name || busy) return;
+                (checkedName, nameOk) = (name, true);
+                ShowName();
+            }));
+        }
+
+        private void ShowName()
+        {
+            if (nameField == null) return;
+            int length = nameField.text.Trim().Length;
+            bool bad = failure != null, good = nameOk && !bad;
+            nameCount.text = $"{length} / {NameLimit}";
+            nameCount.color = length == 1 ? Theme.Coral : Theme.Muted;
+            nameNote.text = bad ? failure : good ? "쓸 수 있는 이름이에요. 한 번 정하면 바꿀 수 없어요" : NameHint;
+            nameNote.color = bad ? Theme.Coral : good ? Theme.Teal : Theme.Muted;
+            nameLine.color = bad ? Theme.Coral : good ? Theme.Teal : Theme.Amber;
+            nameField.interactable = !busy;
+
+            if (create != null)
+            {
+                create.gameObject.SetActive(false);
+                Destroy(create.gameObject);
+            }
+            bool ready = nameOk && !busy;
+            create = Ui.Button(nameCard, "기획사 만들기", ready || busy ? ButtonKind.Primary : ButtonKind.Blocked,
+                busy ? "만드는 중" : "기획사 만들기", busy ? null : "check", null, CreateAgency);
+            create.interactable = ready;
+            Ui.Place(create, 28, 200, nameCard.sizeDelta.x - 56, Theme.ButtonHeight);
         }
 
         private void CreateAgency()
         {
-            string name = nameField.text.Trim();
-            if (name.Length == 0)
+            if (busy || !nameOk) return;
+            busy = true;
+            failure = null;
+            ShowName();
+            StartCoroutine(AgencyApi.Create(typedName.Trim(), _ => AgencyReady(), NameFailed));
+        }
+
+        private void NameFailed(ApiError error)
+        {
+            busy = false;
+            if (error.code == "AGENCY_EXISTS")
             {
-                status.text = "기획사 이름을 입력해 주세요.";
+                AgencyReady(); // the first answer was lost on the way
                 return;
             }
-            Run(AgencyApi.Create(name, created => AgencyReady(), Failed), "기획사를 만들고 있어요.");
+            // After a lost connection the same name may simply be sent again.
+            nameOk = error.code == "NETWORK";
+            failure = nameOk ? "서버에 연결하지 못했어요. 다시 눌러 주세요" : error.message;
+            ShowName();
+        }
+
+        /// <summary>Picked the wrong way in: nothing is made yet, so the player may still choose Google instead.</summary>
+        private void LeaveNaming()
+        {
+            if (busy) return;
+            typedName = "";
+            nameField = null;
+            nameOk = false;
+            checkedName = null;
+            checkAt = 0;
+            GameSession.SignOut();
+            Show(Step.Choices);
         }
 
         private void AgencyReady()
@@ -268,22 +382,89 @@ namespace MusicTycoon.Features.Account
             busy = false;
             GameSession.MarkAgencyCreated();
             SessionStartup.Run(GameSession.PreviousLoginAt);
-            var hud = Object.FindAnyObjectByType<HubHudSync>();
+            var hud = FindAnyObjectByType<HubHudSync>();
             if (hud != null) hud.RefreshSoon();
             Close();
         }
 
+        // ---------- version and development tools ----------
+
+        private void Version()
+        {
+            var version = Ui.Line(stage.Body, "v" + Application.version, Theme.Caption, Theme.Disabled,
+                stage.Width - 140, stage.Height - 50, 120, 30, false, TextAnchor.MiddleRight);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+            version.text += " 개발";
+            Ui.Touch(Ui.Place(Ui.Node(stage.Body, "Version"), stage.Width - 160, stage.Height - 76, 160, 76), () =>
+            {
+                if (busy || ++versionTaps < 5) return;
+                versionTaps = 0;
+                Show(Step.Tools);
+            });
+#endif
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        private int versionTaps;
+
+        /// <summary>
+        /// The Hub preview without the API server (tools/hub-preview), and another API address: a phone without
+        /// `adb reverse` (iPhone) needs the HTTPS test server, whose address changes.
+        /// </summary>
+        private void DrawTools()
+        {
+            bool tall = stage.Tall;
+            float w = tall ? stage.Width - 48 : 560, x = tall ? 24 : stage.Width - 20 - w, inner = w - 56;
+            var card = Ui.Place(Ui.Card(stage.Body, "Tools"), x, tall ? 110 : 20, w, 468);
+            Ui.Line(card, "개발 도구", Theme.Heading, Theme.Ink, 28, 20, inner, 44, true);
+            Ui.Line(card, "지금 서버  " + GameSession.Server.AbsoluteUri, Theme.Caption, Theme.Muted, 28, 64, inner, 30);
+            var note = Ui.Line(card, "", Theme.Caption, Theme.Coral, 28, 182, inner, 30);
+            var field = Field(Ui.Place(Ui.Node(card, "Server address"), 28, 102, inner, 76), "https://", 0, out _);
+            field.keyboardType = TouchScreenKeyboardType.URL;
+            float half = (inner - 12) / 2;
+            Ui.Place(Ui.Button(card, "저장", ButtonKind.Primary, "저장", "check", null, () =>
+            {
+                if (!GameSession.IsAllowedServer(field.text))
+                {
+                    note.text = "https://로 시작하는 주소를 넣어 주세요.";
+                    return;
+                }
+                GameSession.SetServer(field.text);
+                Show(Step.Choices);
+            }), 28, 216, half, 72);
+            Ui.Place(Ui.Button(card, "기본 주소로", ButtonKind.Secondary, "기본 주소로", null, null, () =>
+            {
+                GameSession.SetServer("");
+                Show(Step.Choices);
+            }), 40 + half, 216, half, 72);
+            Ui.Place(Ui.Button(card, "로그인 없이 보기", ButtonKind.Secondary, "로그인 없이 보기", null, null, () =>
+            {
+                HubReadClient.BeginPreview();
+                Close();
+            }), 28, 300, inner, 72);
+            Ui.Place(Ui.Button(card, "닫기", ButtonKind.Quiet, "닫기", null, null, () => Show(Step.Choices)), 28, 384, inner, 64);
+        }
+
         [System.Serializable] private sealed class DevAgency { public long agencyId; public int artists; }
 
-        private void CreateDevAgency() =>
-            Run(ApiClient.Post<DevAgency>("api/v1/dev/agency?full=true", null, _ => AgencyReady(), Failed),
-                "테스트 기획사를 만들고 있어요.");
+        private void CreateDevAgency()
+        {
+            if (busy) return;
+            busy = true;
+            ShowName();
+            StartCoroutine(ApiClient.Post<DevAgency>("api/v1/dev/agency?full=true", null, _ => AgencyReady(), error =>
+            {
+                busy = false;
+                failure = error.message;
+                ShowName();
+            }));
+        }
 #endif
 
         private void Close()
         {
             open = null;
+            gameObject.SetActive(false);
             Destroy(gameObject);
         }
 

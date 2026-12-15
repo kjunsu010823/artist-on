@@ -1,38 +1,34 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using MusicTycoon.Core.UI;
+using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Ending;
 using MusicTycoon.Features.Hub;
 using MusicTycoon.Features.Playback;
+using MusicTycoon.Features.Production;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace MusicTycoon.Features.Unlock
 {
     /// <summary>
-    /// The showcase (SCR-014 · 025): every song by genre in unlock order. Unlocked songs can be played, set as the
-    /// agency BGM and their reward scene replayed; the next locked song shows its requirements as a hint, later ones
-    /// stay "커밍순". Opened with <c>UIRouter.Open("Showcase")</c>.
+    /// The showcase (SCR-014): one shelf per genre, and everything about the chosen song beside it (below it when
+    /// tall). Playing a song makes it the agency BGM, so what the player hears is what keeps playing. The next locked
+    /// song shows its targets and leads to the studio. Opened with <c>UIRouter.Open("Showcase")</c>.
     /// </summary>
     [DisallowMultipleComponent, RequireComponent(typeof(RectTransform))]
     public sealed class ShowcaseScreen : MonoBehaviour
     {
-        private ScreenKit kit;
-        private ScreenKit.Frame frame;
+        private KitPage page;
         private SongsApi.Showcase data;
-        private AudioSource listen;
-        private long playing;
-        private Text notice;
+        private long chosen;
+        private string notice, failure;
+        private bool failed, saving;
         private int version;
 
-        private void Awake()
-        {
-            kit = new ScreenKit();
-            frame = kit.Page(transform, "음반 진열장", "돌아가기", () => UIRouter.Close(), belowHud: true);
-            listen = gameObject.AddComponent<AudioSource>();
-            listen.playOnAwake = false;
-            kit.Button(frame.Footer, "새로고침", HubWidgets.Control, HubWidgets.Ink, Reload);
-        }
+        private void Awake() => page = new KitPage(transform, HubRoomId.Lounge, () => UIRouter.Close());
 
         private void OnEnable() => Reload();
 
@@ -40,123 +36,260 @@ namespace MusicTycoon.Features.Unlock
         {
             version++;
             StopAllCoroutines();
-            StopListening();
+            saving = false;
+        }
+
+        private void Update()
+        {
+            if (page.Resized()) Draw();
         }
 
         private void Reload()
         {
             int mine = ++version;
-            ScreenKit.Clear(frame.Content);
-            kit.Paragraph(frame.Content, "진열장을 불러오고 있어요.", 22, HubWidgets.Muted);
+            failed = saving = false;
+            notice = null;
+            Draw();
             StartCoroutine(SongsApi.Get(showcase =>
             {
                 if (mine != version) return;
                 data = showcase;
-                Build();
+                if (data.Find(chosen) == null)
+                    chosen = (data.Find(data.currentBgmSongId) ?? Songs.FirstOrDefault(s => s.next) ?? Songs.FirstOrDefault())?.id ?? 0;
+                Draw();
             }, error =>
             {
                 if (mine != version) return;
-                ScreenKit.Clear(frame.Content);
-                kit.Paragraph(frame.Content, error.message, 22, HubWidgets.Ink);
+                failed = data == null;
+                failure = error.code == "NETWORK" ? "인터넷 연결을 확인하고 다시 시도해 주세요." : error.message;
+                notice = failed ? null : "새로 불러오지 못해 지난 모습을 보여 드려요";
+                Draw();
             }));
         }
 
-        private void Build()
-        {
-            ScreenKit.Clear(frame.Content);
-            frame.Title.text = "음반 진열장";
-            kit.Paragraph(frame.Content, $"해금 {data.unlockedCount} / {data.totalCount}   ·   모두 해금하면 진엔딩", 21, HubWidgets.Muted);
-            if (data.trueEnding)
-            {
-                var ending = kit.Row(frame.Content, 50);
-                kit.Label(ending, "진엔딩 달성", 22, HubWidgets.Accent).gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
-                kit.Button(ending, "진엔딩 다시 보기", HubWidgets.Selected, HubWidgets.Accent, () => EndingOverlay.Show(null), 200);
-            }
+        private SongsApi.Song[] Songs => data?.songs ?? Array.Empty<SongsApi.Song>();
 
-            string genre = null;
-            foreach (var song in data.songs ?? Array.Empty<SongsApi.Song>())
-            {
-                if (song.genreName != genre)
-                {
-                    genre = song.genreName;
-                    kit.Paragraph(frame.Content, genre, 24, HubWidgets.Accent);
-                }
-                if (!song.unlocked)
-                {
-                    string hint = song.next
-                        ? $"{song.unlockOrder}. ???   ·   해금 조건  4파트 + 평점 {song.requiredScore} + 매출 {Money(song.requiredRevenue)}"
-                        : $"{song.unlockOrder}. 커밍순   ·   앞의 곡을 해금하면 열려요";
-                    kit.Paragraph(frame.Content, hint, 20, HubWidgets.Muted);
-                    continue;
-                }
-                var row = kit.Row(frame.Content, 52);
-                string when = DateTimeOffset.TryParse(song.unlockedAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at)
-                    ? at.ToLocalTime().ToString("MM/dd", CultureInfo.InvariantCulture) + " 해금" : "";
-                kit.Label(row, $"{song.unlockOrder}. 「{song.title}」{(song.flagship ? " · 대표곡" : "")}  {when}", 21, HubWidgets.Ink)
-                    .gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
-                var choice = song;
-                kit.Button(row, playing == song.id ? "정지" : "재생", HubWidgets.Control, HubWidgets.Ink, () => Toggle(choice), 90);
-                bool isBgm = data.currentBgmSongId == song.id;
-                kit.Button(row, isBgm ? "현재 BGM" : "BGM으로", isBgm ? HubWidgets.Selected : HubWidgets.Control,
-                    isBgm ? HubWidgets.Accent : HubWidgets.Ink, () => SetBgm(isBgm ? 0 : choice.id), 130);
-                kit.Button(row, "보상 씬", HubWidgets.Control, HubWidgets.Ink, () => Replay(choice), 110);
-            }
-            notice = kit.Paragraph(frame.Content, "", 20, HubWidgets.Accent);
-        }
+        // ---------- drawing ----------
 
-        private void Replay(SongsApi.Song song)
+        private void Draw()
         {
-            StopListening();
-            Build();
-            RewardOverlay.Show(song.id, song.title, song.flagship, song.fullMixKey, song.rewardVideoKey, false, Reload);
-        }
-
-        private void Toggle(SongsApi.Song song)
-        {
-            if (playing == song.id)
+            var body = page.Clear("음반 진열장", .82f);
+            if (failed)
             {
-                StopListening();
-                Build();
+                page.Message("alert", "진열장을 불러오지 못했어요", failure, "다시 시도", "replay", Reload);
                 return;
             }
-            StopListening();
-            var clip = Resources.Load<AudioClip>("Audio/" + song.fullMixKey);
-            if (clip == null)
+            if (data == null)
             {
-                notice.text = "완성 음원 파일이 아직 없어요.";
+                Ui.Line(body, "진열장을 여는 중", Theme.Body, Theme.Muted, 0, page.Height / 2, page.Width, 40, false, TextAnchor.MiddleCenter);
                 return;
             }
-            BgmPlayer.Duck(true);
-            listen.clip = clip;
-            listen.volume = AudioPrefs.Bgm;
-            listen.Play();
-            playing = song.id;
-            Build();
+            var genres = Songs.GroupBy(s => s.genreId).ToArray();
+            var song = data.Find(chosen);
+            float top = page.Top, bottom = page.Height - 20;
+            if (page.Tall)
+            {
+                float height = Mathf.Min(268, (bottom - top - 470) / Mathf.Max(1, genres.Length) - 12);
+                for (int i = 0; i < genres.Length; i++) Shelf(genres[i].ToList(), 20, top + i * (height + 12), page.Width - 40, height);
+                float y = top + genres.Length * (height + 12) + 4;
+                if (song != null) Detail(song, 20, y, page.Width - 40, Mathf.Min(520, bottom - y));
+                return;
+            }
+            float w = Mathf.Min(640, (page.Width - 64) * .48f), h = (bottom - top) / Mathf.Max(1, genres.Length);
+            for (int i = 0; i < genres.Length; i++) Shelf(genres[i].ToList(), 20, top + i * h, w, h - 8);
+            if (song != null) Detail(song, 20 + w + 24, top, page.Width - 64 - w, bottom - top);
         }
 
-        private void StopListening()
+        private void Shelf(IReadOnlyList<SongsApi.Song> songs, float x, float y, float w, float h)
         {
-            if (playing == 0) return;
-            listen.Stop();
-            playing = 0;
-            BgmPlayer.Duck(false);
+            var body = page.Body;
+            Color genre = Theme.Genre(songs[0].genreName);
+            Ui.Place(Ui.Shape(body, "Dot", Shapes.Circle, genre, Image.Type.Simple), x + 2, y + 10, 14, 14);
+            var name = Ui.Line(body, songs[0].genreName, Theme.Body, Theme.Ink, x + 26, y, 200, 34, true);
+            Ui.Line(body, $"{songs.Count(s => s.unlocked)} / {songs.Count}", Theme.Caption, Theme.Muted, x + 38 + name.preferredWidth, y, 100, 34);
+            float cell = w / songs.Count, tile = Mathf.Min(cell - 44, h - 34 - 14 - 34 - 16);
+            for (int i = 0; i < songs.Count; i++) Tile(songs[i], x + i * cell, y + 44, cell, tile, genre);
+            Ui.Place(Ui.Shape(body, "Shelf", Shapes.Fill(4), Theme.Hex(0x7A4B2A)), x, y + h - 12, w, 10);
         }
 
-        private void SetBgm(long songId)
+        private void Tile(SongsApi.Song song, float x, float y, float cell, float size, Color genre)
         {
+            bool on = song.id == chosen;
+            var node = Ui.Place(Ui.Node(page.Body, "Song " + song.id), x, y, cell, size + 40);
+            Ui.Touch(node, () =>
+            {
+                chosen = song.id;
+                notice = null;
+                Draw();
+            });
+            var tile = Ui.Place(Ui.Node(node, "Tile"), (cell - size) / 2, 0, size, size);
+            if (song.unlocked)
+            {
+                float disc = size * .88f;
+                Ui.Place(Ui.Record(tile, disc, genre), size - disc + size * .18f, (size - disc) / 2, disc, disc);
+                Ui.Fill(Ui.Cover(tile, genre));
+                if (Playing(song)) Bars(tile, 5, 10, size - 46, 48, 30);
+            }
+            else
+            {
+                Color line = song.next ? Theme.Amber : Theme.LineStrong;
+                Ui.Fill(Ui.Shape(tile, "Face", Shapes.Fill(14), song.next ? Theme.Alpha(Theme.Amber, .14f) : Theme.Alpha(Theme.Surface, .7f)).rectTransform);
+                Ui.Fill((song.next ? Ui.Shape(tile, "Line", Shapes.Ring(14, 2.5f), line)
+                    : Ui.Shape(tile, "Line", Shapes.Dashed(14, 2), line, Image.Type.Tiled)).rectTransform);
+                float icon = size * .3f;
+                Ui.Icon(tile, song.next ? "disc" : "lock", icon, song.next ? Theme.Amber : Theme.Disabled, (size - icon) / 2,
+                    song.next ? size * .22f : (size - icon) / 2);
+                if (song.next) Ui.Line(tile, "다음 목표", Theme.Caption, Theme.Amber, 0, size * .6f, size, 30, true, TextAnchor.MiddleCenter);
+            }
+            if (on)
+            {
+                Ui.Fill(Ui.Shape(tile, "Chosen", Shapes.Ring(18, 4), Theme.Ink).rectTransform, -6, -6, -6, -6);
+                tile.pivot = new Vector2(.5f, .5f);
+                tile.anchoredPosition += new Vector2(size / 2, -size / 2);
+                tile.localScale = Vector3.one * 1.03f;
+            }
+            Ui.Shrink(Ui.Line(node, Name(song), Theme.Caption, on ? Theme.Ink : Theme.Muted, 2, size + 8, cell - 4, 32, true, TextAnchor.MiddleCenter), 15);
+        }
+
+        private void Detail(SongsApi.Song song, float x, float y, float w, float h)
+        {
+            var card = Ui.Place(Ui.Card(page.Body, "Detail"), x, y, w, h);
+            Color genre = Theme.Genre(song.genreName);
+            Ui.Place(Ui.Record(card, 116, genre), 24, 20, 116, 116);
+            if (song.next) Ui.Line(card, "?", 34, Theme.Bg, 24, 20, 116, 116, false, TextAnchor.MiddleCenter, Theme.Display);
+            bool bgm = data.currentBgmSongId == song.id;
+            var chip = song.unlocked ? bgm ? Ui.Chip(card, "지금 BGM", Theme.Teal, "volume") : Ui.Chip(card, song.genreName, genre)
+                : song.next ? Ui.Chip(card, "다음 목표", Theme.Amber, "pointer") : Ui.Chip(card, "아직 잠겼어요", Theme.Muted, "lock");
+            Ui.Place(chip, 160, 16, chip.sizeDelta.x, 40);
+            Ui.Shrink(Ui.Line(card, Name(song), Theme.Heading, Theme.Ink, 160, 60, w - 180, 44, true), 20);
+            Ui.Line(card, song.unlocked ? $"{song.genreName}{(song.flagship ? " 대표곡" : "")}{Day(song.unlockedAt)}"
+                : song.next ? "해금하면 제목이 공개돼요" : "앞 곡을 먼저 해금하세요", Theme.Caption, Theme.Muted, 160, 104, w - 180, 32);
+            if (song.unlocked) Unlocked(card, song, bgm, w, h);
+            else Locked(card, song, w, h);
+        }
+
+        private void Unlocked(Transform card, SongsApi.Song song, bool bgm, float w, float h)
+        {
+            float inner = w - 48, y = 152, half = (inner - 12) / 2, gap = Mathf.Clamp((h - 466) / 3, 4, 28);
+            Bars(card, 32, 24, y, inner, 40).Playing = Playing(song);
+            y += 40 + gap;
+            var play = Ui.Button(card, bgm ? "정지" : "재생", ButtonKind.Sound, bgm ? "정지" : "재생", bgm ? "pause" : "play", null,
+                () => Play(bgm ? null : song));
+            play.interactable = !saving;
+            Ui.Place(play, 24, y, half, 72);
+            Ui.Place(Ui.Button(card, "보상 씬", ButtonKind.Secondary, "보상 씬", "film", null, () => Replay(song)), 36 + half, y, half, 72);
+            y += 76;
+            string hint = notice ?? (bgm && AudioPrefs.Bgm <= 0 ? "음악 크기가 0이에요. 설정에서 키워 주세요"
+                : bgm ? "기획사에 있는 동안 계속 흘러요" : "재생하면 기획사 BGM이 돼요");
+            Ui.Line(card, hint, Theme.Caption, notice != null ? Theme.Coral : Theme.Muted, 24, y, inner, 32);
+            y += 36 + gap;
+            Ui.Line(card, "진엔딩까지", Theme.Body, Theme.Muted, 24, y, 200, 34);
+            Ui.Line(card, $"{data.unlockedCount} / {data.totalCount}곡", Theme.Body, Theme.Ink, 24, y, inner, 34, true, TextAnchor.MiddleRight);
+            Ui.Place(Ui.Bar(card, (float)data.unlockedCount / Mathf.Max(1, data.totalCount), Theme.Amber), 24, y + 38, inner, 12);
+
+            var next = Songs.FirstOrDefault(s => s.next && s.genreId == song.genreId) ?? Songs.FirstOrDefault(s => s.next);
+            if (next != null) Main(card, next.genreName + " 다음 곡 만들러 가기", "mic", () => Make(next), w, h);
+            else if (data.trueEnding) Main(card, "엔딩 다시 보기", "award", () => EndingOverlay.Show(() => { }), w, h);
+        }
+
+        private void Locked(Transform card, SongsApi.Song song, float w, float h)
+        {
+            float inner = w - 48, step = Mathf.Clamp((h - 320) / 3, 38, 52);
+            Ui.Line(card, "한 번의 발매로 세 가지를 모두 넘기면 열려요", Theme.Body, Theme.Ink, 24, 154, inner, 36, true);
+            void Fact(int index, string icon, string label, string value)
+            {
+                float y = 194 + index * step;
+                Ui.Icon(card, icon, 26, Theme.Muted, 26, y + (step - 26) / 2);
+                Ui.Line(card, label, Theme.Body, Theme.Muted, 66, y, 160, step);
+                Ui.Line(card, value, Theme.Body, Theme.Ink, 24, y, inner, step, true, TextAnchor.MiddleRight);
+            }
+            Fact(0, "users", "파트", "4개 모두");
+            Fact(1, "star", "평점", song.requiredScore + " 이상");
+            Fact(2, "coin", "매출", StudioText.Money(song.requiredRevenue) + " 이상");
+            Ui.Line(card, notice ?? "멤버의 랭크를 올리면 평점과 매출이 함께 올라요", Theme.Caption, notice != null ? Theme.Coral : Theme.Muted,
+                24, 196 + step * 3, inner, 32);
+            if (song.next)
+            {
+                Main(card, song.genreName + " 만들러 가기", "mic", () => Make(song), w, h);
+                return;
+            }
+            var next = Songs.FirstOrDefault(s => s.next && s.genreId == song.genreId);
+            if (next == null) return;
+            Main(card, "다음 목표 보기", "pointer", () =>
+            {
+                chosen = next.id;
+                Draw();
+            }, w, h);
+        }
+
+        private static void Main(Transform card, string caption, string icon, Action click, float w, float h) =>
+            Ui.Place(Ui.Button(card, caption, ButtonKind.Primary, caption, icon, null, () => click()), 24, h - 92, w - 48, 72);
+
+        private static Equalizer Bars(Transform parent, int bars, float x, float y, float w, float h)
+        {
+            var holder = Ui.Isolate(Ui.Place(Ui.Node(parent, "Sound"), x, y, w, h));
+            var equalizer = Ui.Fill(Ui.Node(holder, "Equalizer")).gameObject.AddComponent<Equalizer>();
+            equalizer.Bars = bars;
+            equalizer.color = Theme.Teal;
+            equalizer.Playing = true;
+            equalizer.raycastTarget = false;
+            return equalizer;
+        }
+
+        private bool Playing(SongsApi.Song song) => data.currentBgmSongId == song.id && AudioPrefs.Bgm > 0;
+
+        /// <summary>A locked song keeps its title secret.</summary>
+        private static string Name(SongsApi.Song song) => song.unlocked ? song.title
+            : (song.flagship ? "대표곡" : song.unlockOrder switch { 1 => "첫 번째 곡", 2 => "두 번째 곡", _ => song.unlockOrder + "번째 곡" })
+                + (song.next ? " ???" : "");
+
+        private static string Day(string iso)
+        {
+            if (!DateTimeOffset.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at)) return "";
+            var local = at.ToLocalTime();
+            return $" · {local.Month}월 {local.Day}일 해금";
+        }
+
+        // ---------- actions ----------
+
+        private static void Make(SongsApi.Song song)
+        {
+            ProductionScreen.RequestedGenre = song.genreId;
+            UIRouter.Open("Production");
+        }
+
+        private void Replay(SongsApi.Song song) => RewardOverlay.Show(new RewardOverlay.Reward
+        {
+            SongId = song.id, Title = song.title, GenreName = song.genreName, Flagship = song.flagship, FullMixKey = song.fullMixKey,
+            VideoKey = song.rewardVideoKey, Replay = true, IsBgm = data.currentBgmSongId == song.id
+        }, Reload);
+
+        /// <summary>The sound changes at once. If the server refuses, the earlier BGM comes back.</summary>
+        private void Play(SongsApi.Song song)
+        {
+            if (saving) return;
+            saving = true;
+            notice = null;
+            long before = data.currentBgmSongId;
             int mine = version;
-            StartCoroutine(SongsApi.SetBgm(songId, showcase =>
+            data.currentBgmSongId = song?.id ?? 0;
+            BgmPlayer.PlayMix(song?.fullMixKey);
+            Draw();
+            StartCoroutine(SongsApi.SetBgm(song?.id ?? 0, showcase =>
             {
                 if (mine != version) return;
+                saving = false;
                 data = showcase;
-                BgmPlayer.PlayMix(data.Find(songId)?.fullMixKey);
-                Build();
+                Draw();
             }, error =>
             {
-                if (mine == version && notice != null) notice.text = error.message;
+                if (mine != version) return;
+                saving = false;
+                data.currentBgmSongId = before;
+                BgmPlayer.PlayMix(data.Find(before)?.fullMixKey);
+                notice = error.code == "NETWORK" ? "연결이 끊겨 바꾸지 못했어요. 다시 눌러 주세요" : error.message;
+                Draw();
             }));
         }
-
-        private static string Money(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
     }
 }

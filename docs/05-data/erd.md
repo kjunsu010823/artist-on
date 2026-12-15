@@ -231,7 +231,7 @@
 | is_flagship | BOOLEAN | NOT NULL | 대표곡 (완성 길이). 나머지 두 곡은 짧은 곡 |
 | title | VARCHAR(150) | NOT NULL | 발매 이름으로도 그대로 쓴다 (D-43) |
 | required_score | INT | NOT NULL | 해금 기준 평점 (가안 66 · 78 · 90) |
-| required_revenue | BIGINT | NOT NULL | 해금 기준 매출, 발매 1건 기준 (가안 650 · 900 · 1,300) |
+| required_revenue | BIGINT | NOT NULL | 해금 기준 매출, 발매 1건 기준 (가안 650 · 900 · 1,050) |
 | full_mix_key | VARCHAR(100) | NOT NULL | 완성 음원 (전체 세션 믹스) |
 | reward_video_key | VARCHAR(255) | NULL | 해금 보상 영상. 지금은 「불 꺼진 방」만, 나머지는 NULL이고 간단한 픽셀 연출 (D-46) |
 

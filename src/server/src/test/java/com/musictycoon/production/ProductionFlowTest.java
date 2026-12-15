@@ -122,7 +122,7 @@ class ProductionFlowTest extends IntegrationTest {
     void songsUnlockInOrderAndTheLastOneReachesTheEnding() {
         Player p = newPlayer(10_000);
         finishTutorial(p);
-        jdbc.sql("UPDATE agency SET level = 10 WHERE id = ?").param(p.agencyId()).update(); // revenue x1.45
+        jdbc.sql("UPDATE agency SET level = 5 WHERE id = ?").param(p.agencyId()).update(); // the highest level, revenue x1.20
         List<Long> band = new ArrayList<>();
         for (String code : List.of("VOCAL", "PIANO", "STRINGS", "DRUM", "SYNTH_PAD", "BASS"))
             band.add(createArtist(p.agencyId(), Map.of(code, 1200))); // 전문
@@ -177,6 +177,27 @@ class ProductionFlowTest extends IntegrationTest {
         assertThat(replay.get("alreadyUnlocked").asBoolean()).isTrue();
         p = relogin(p);
         assertThat(get("/api/v1/settings", p.token()).body().get("currentBgmTitle").asString()).isEqualTo("그대 눈에 눈이 와요");
+    }
+
+    /** economy.md D-18: two experts and two skilled players are enough for a flagship from agency level 4. */
+    @Test
+    void flagshipUnlocksAtLevelFourWithTwoExpertsAndTwoSkilled() {
+        Player p = newPlayer(10_000);
+        finishTutorial(p);
+        jdbc.sql("UPDATE agency SET level = 4 WHERE id = ?").param(p.agencyId()).update();
+        Map<String, Long> slots = Map.of("VOCAL", createArtist(p.agencyId(), Map.of("VOCAL", 1200)),
+                "PIANO", createArtist(p.agencyId(), Map.of("PIANO", 1200)),
+                "STRINGS", createArtist(p.agencyId(), Map.of("STRINGS", 480)),
+                "DRUM", createArtist(p.agencyId(), Map.of("DRUM", 480)));
+        JsonNode result = null;
+        for (int i = 0; i < 3; i++) {
+            p = relogin(p);
+            result = release(p, startAndFinish(p, "BALLAD", slots, Duration.ofMinutes(30)));
+        }
+        assertThat(result.get("score").asInt()).isEqualTo(92);
+        assertThat(result.get("revenue").asLong()).isEqualTo(1058);
+        assertThat(result.get("requiredRevenue").asLong()).isEqualTo(1050);
+        assertThat(result.get("unlockedSong").get("title").asString()).isEqualTo("그대 눈에 눈이 와요");
     }
 
     @Test

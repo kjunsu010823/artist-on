@@ -17,6 +17,7 @@ namespace MusicTycoon.Features.Tutorial
 
         private AgencyHub hub;
         private TutorialOverlay overlay;
+        internal bool IsGuiding => overlay != null;
         private GameObject screen;
         private FirstRecruitScreen recruitment;
         private StudioGuide studio;
@@ -200,7 +201,13 @@ namespace MusicTycoon.Features.Tutorial
             else if (current == null)
             {
                 var target = hub.GuideTarget(hasArtist ? HubRoomId.Studio : HubRoomId.Office, out bool inside);
-                if (producing)
+                if (target == hub.HomeButton)
+                {
+                    int step = hasArtist ? 3 : 1;
+                    if (producing) step = ready ? 7 : 6;
+                    overlay.Show(step, "‘뒤로’를 눌러 건물로 돌아가세요.", target);
+                }
+                else if (producing)
                     overlay.Show(ready ? 7 : 6, inside ? "곡 제작을 눌러 작업 중인 곡을 확인하세요." :
                         ready ? "녹음실에서 완성한 곡을 발매하세요." : "녹음실에서 제작 중인 곡을 확인하세요.", target);
                 else if (hasArtist)

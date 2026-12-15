@@ -71,8 +71,6 @@ namespace MusicTycoon.Features.Auction
         {
             timer = null;
             float w = size.x - 2 * Gap, h = size.y - 2 * Gap;
-            Label(page, "스토브리그 경매", 30, Ink, Gap, Gap, w - 226, 52);
-            Button(page, "뒤로", "뒤로", () => UIRouter.Close(), Gap + w - 85, Gap, 85, 52);
             if (board == null)
             {
                 Label(page, notice ?? "경매 정보를 확인하고 있어요.", 23, Ink, Gap, h / 2 - 60, w, 64, TextAnchor.MiddleCenter);
@@ -80,7 +78,7 @@ namespace MusicTycoon.Features.Auction
                 return;
             }
 
-            Button(page, "새로고침", "새로고침", refresh, Gap + w - 212, Gap, 115, 52, !busy);
+            Button(page, "새로고침", "새로고침", refresh, Gap + w - 115, Gap, 115, 52, !busy);
             bool open = board.Open;
             var strip = Surface(page, "Auction round", Panel);
             Place(strip, Gap, Gap + 62, w, 64);

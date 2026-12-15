@@ -1,0 +1,219 @@
+using System;
+using System.Globalization;
+using MusicTycoon.Core.UI.Kit;
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.UI;
+
+namespace MusicTycoon.Features.Hub
+{
+    /// <summary>One persistent row inside the hub's safe area. No navigation or requests live here.</summary>
+    internal sealed class HubHeader
+    {
+        private const float Side = 64, Inset = 20, Step = 76;
+        private const double CountSeconds = .4;
+        private readonly RectTransform root, agency, emblem, progress, money, coin, mail, alerts, settings;
+        private readonly Text agencyName, level, title, balance, mailCount, unreadCount, disconnected;
+        private readonly RectTransform earned;
+        private readonly Image settingsIcon;
+        private readonly Sprite preferences, login;
+        private readonly Image backdrop;
+        private float width;
+        private bool wide, atHome;
+        private string currentTitle;
+        private long? target;
+        private long start, shown;
+        private double changedAt;
+        internal RectTransform Back { get; }
+
+        internal HubHeader(RectTransform safe, UnityAction openAgency, UnityAction onBack, UnityAction openMail,
+            UnityAction openNotifications, UnityAction openSettings)
+        {
+            root = Ui.Node(safe, "Agency HUD");
+            backdrop = Ui.Shape(root, "HUD background", null, Theme.Alpha(Theme.Bg, .88f), Image.Type.Simple);
+            Ui.Fill(backdrop.rectTransform);
+
+            agency = Ui.Card(root, "Hub home");
+            Ui.Touch(agency, openAgency).GetComponent<Image>().raycastPadding = new Vector4(0, -7, 0, -7);
+            emblem = Ui.Shape(agency, "Agency emblem", Shapes.Fill(12), Theme.Hex(0x554567)).rectTransform;
+            Ui.Fill(Ui.Icon(emblem, "disc", 32, Theme.Ink).rectTransform, 10, 10, 10, 10);
+            agencyName = Ui.Label(agency, "", Theme.Caption, Theme.Ink, true);
+            agencyName.name = "Agency name";
+            level = Ui.Label(agency, "", Theme.Caption, Theme.Amber, true, TextAnchor.MiddleRight);
+            level.name = "Agency level";
+            progress = Ui.Shape(agency, "Experience", Shapes.Fill(4), Theme.Track).rectTransform;
+            earned = Ui.Fill(Ui.Shape(progress, "Earned", Shapes.Fill(4), Theme.Amber).rectTransform);
+
+            Back = IconButton("뒤로", "back", onBack);
+            title = Ui.Label(root, "", Theme.Heading, Theme.Ink, true);
+            title.name = "HUD title";
+
+            money = Ui.Node(root, "Wallet");
+            Ui.Fill(Ui.Shape(money, "Pill", Shapes.Fill(32), Theme.Alpha(Theme.Bg, .92f)).rectTransform);
+            Ui.Fill(Ui.Shape(money, "Rim", Shapes.Ring(32, 1.5f), Theme.Alpha(Theme.Amber, .42f)).rectTransform);
+            coin = Ui.Shape(money, "Gold", Shapes.Circle, Theme.Amber, Image.Type.Simple).rectTransform;
+            Ui.Fill(Ui.Icon(coin, "coin", 26, Theme.AmberInk).rectTransform, 3, 3, 3, 3);
+            balance = Ui.Shrink(Ui.Label(money, "—", Theme.Title, Theme.Ink, true, TextAnchor.MiddleCenter), Theme.Caption);
+            balance.name = "Balance";
+            balance.horizontalOverflow = HorizontalWrapMode.Overflow;
+
+            mail = IconButton("Mail", "mail", openMail);
+            mailCount = Badge(mail, "Mail count");
+            alerts = IconButton("Notifications", "bell", openNotifications);
+            unreadCount = Badge(alerts, "Notification count");
+            settings = IconButton("Settings", "settings", openSettings);
+            // Icon centers are 76 units apart. Expand the outside edges so all three 82-unit hits meet without overlapping.
+            mail.GetComponent<Image>().raycastPadding = new Vector4(-15, -9, -3, -9);
+            settings.GetComponent<Image>().raycastPadding = new Vector4(-3, -9, -15, -9);
+            settingsIcon = settings.GetComponentInChildren<LayoutElement>(true).GetComponent<Image>();
+            preferences = settingsIcon.sprite;
+            login = Resources.Load<Sprite>("Icons/ic_user");
+
+            disconnected = Ui.Label(root, "연결이 끊겼어요. 다시 연결하고 있어요", Theme.Caption, Theme.Coral,
+                true, TextAnchor.MiddleCenter);
+            disconnected.name = "Connection warning";
+            disconnected.gameObject.SetActive(false);
+        }
+
+        private RectTransform IconButton(string name, string icon, UnityAction pressed)
+        {
+            var button = Ui.Button(root, name, ButtonKind.Secondary, null, icon, click: pressed, width: Side, height: Side);
+            button.GetComponent<Image>().raycastPadding = new Vector4(-9, -9, -9, -9);
+            var layout = button.GetComponentInChildren<LayoutElement>(true);
+            layout.minWidth = layout.preferredWidth = 32;
+            ((RectTransform)layout.transform).sizeDelta = new Vector2(32, 32);
+            return (RectTransform)button.transform;
+        }
+
+        private static Text Badge(RectTransform parent, string name)
+        {
+            var badge = Ui.Shape(parent, "Badge", Shapes.Fill(13), Theme.Alert).rectTransform;
+            var count = Ui.Label(badge, "", 18, Color.white, true, TextAnchor.MiddleCenter);
+            count.name = name;
+            Ui.Fill(count.rectTransform);
+            return count;
+        }
+
+        private static void ShowCount(Text count, long value)
+        {
+            var badge = (RectTransform)count.transform.parent;
+            badge.gameObject.SetActive(value > 0);
+            count.text = value > 99 ? "99+" : value > 0 ? value.ToString() : "";
+            float w = value > 99 ? 42 : value > 9 ? 32 : 26;
+            Ui.Place(badge, Side + 8 - w, -7, w, 26);
+        }
+
+        internal void Refresh(HubHudSnapshot? state, bool preview, bool lost)
+        {
+            settingsIcon.sprite = preview ? login : preferences;
+            disconnected.gameObject.SetActive(lost);
+            ShowCount(mailCount, state?.UnclaimedMail ?? 0);
+            ShowCount(unreadCount, state?.Notifications ?? 0);
+            SetBalance(state?.Balance);
+            if (state is { HasAgency: true } data)
+            {
+                level.text = "Lv." + data.AgencyLevel;
+                earned.anchorMax = new Vector2(data.LevelProgress, 1);
+                earned.gameObject.SetActive(data.LevelProgress > 0);
+            }
+            UpdateAgency(state);
+        }
+
+        private void SetBalance(long? value)
+        {
+            if (target == value) return;
+            bool initial = !target.HasValue;
+            target = value;
+            if (value == null) balance.text = "—";
+            else if (initial) ShowBalance(value.Value);
+            else
+            {
+                start = shown;
+                changedAt = Time.unscaledTimeAsDouble;
+            }
+            ArrangeWallet();
+        }
+
+        internal void Tick()
+        {
+            if (target == null || shown == target) return;
+            double fraction = (Time.unscaledTimeAsDouble - changedAt) / CountSeconds;
+            long next = fraction >= 1 ? target.Value :
+                start + (long)Math.Round((target.Value - start) * fraction);
+            if (next != shown) ShowBalance(next);
+        }
+
+        private void ShowBalance(long value)
+        {
+            shown = value;
+            balance.text = Format(value);
+        }
+
+        private static string Format(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
+
+        private void ArrangeWallet()
+        {
+            if (width <= 0) return;
+            float right = width - Inset - 3 * Step;
+            int chars = Math.Max(balance.text.Length, Format(target ?? 0).Length);
+            float w = Mathf.Min(Mathf.Max(127, 62 + chars * 14), Mathf.Max(100, right - 204));
+            Ui.Place(money, right - w, 10, w, Side);
+            Ui.Place(coin, 13, 16, 32, 32);
+            Ui.Place(balance, 49, 0, w - 60, Side);
+            float left = right - w - 12;
+            Ui.Place(title, 96, 10, left - 96, Side);
+            if (!string.IsNullOrEmpty(currentTitle)) Fit(title, currentTitle);
+            float cardWidth = Mathf.Min(wide ? 244 : 206, left - Inset);
+            Ui.Place(agency, Inset, 8, cardWidth, 68);
+            bool showIcon = cardWidth >= 186;
+            emblem.gameObject.SetActive(showIcon);
+            Ui.Place(emblem, 8, 8, 52, 52);
+            float x = showIcon ? 70 : 12;
+            Ui.Place(agencyName, x, 8, cardWidth - x - 60, 36);
+            Ui.Place(level, cardWidth - 59, 8, 49, 36);
+            Ui.Place(progress, x, 49, cardWidth - x - 12, 8);
+        }
+
+        private void UpdateAgency(HubHudSnapshot? state)
+        {
+            bool show = atHome && state is { HasAgency: true };
+            agency.gameObject.SetActive(show);
+            if (show) Fit(agencyName, state.Value.AgencyName);
+        }
+
+        // User-chosen names can be twelve Hangul characters. Keep the level and wallet legible.
+        private static void Fit(Text label, string copy)
+        {
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            label.text = copy;
+            int n = copy.Length;
+            while (n > 0 && label.preferredWidth > label.rectTransform.rect.width - 2)
+                label.text = copy.Substring(0, --n) + "…";
+        }
+
+        internal void Navigate(string heading, bool pageOwnsTitle)
+        {
+            atHome = string.IsNullOrEmpty(heading) && !pageOwnsTitle;
+            backdrop.enabled = !pageOwnsTitle;
+            Back.gameObject.SetActive(!atHome && !pageOwnsTitle);
+            title.gameObject.SetActive(Back.gameObject.activeSelf);
+            currentTitle = title.gameObject.activeSelf ? heading : null;
+            if (currentTitle != null) Fit(title, currentTitle);
+            UpdateAgency(HubHudState.Current);
+        }
+
+        internal void Arrange(float w, bool landscape)
+        {
+            width = w;
+            wide = landscape;
+            Ui.Place(root, 0, 0, w, Theme.Hud);
+            Ui.Place(Back, Inset, 10, Side, Side);
+            title.fontSize = wide ? Theme.Heading : Theme.Title;
+            Ui.Place(mail, w - Inset - Side - 2 * Step, 10, Side, Side);
+            Ui.Place(alerts, w - Inset - Side - Step, 10, Side, Side);
+            Ui.Place(settings, w - Inset - Side, 10, Side, Side);
+            Ui.Place(disconnected, Inset, Theme.Hud, w - Inset * 2, 32);
+            ArrangeWallet();
+        }
+    }
+}

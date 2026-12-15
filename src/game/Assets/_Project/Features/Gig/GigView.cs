@@ -69,8 +69,6 @@ namespace MusicTycoon.Features.Gig
             timers.Clear();
             float w = size.x - 2 * Gap, h = size.y - 2 * Gap;
             bool roster = showOffers != null;
-            Label(page, roster ? "아티스트 명단" : "일감", 30, Ink, Gap, Gap, roster ? w - 218 : 78, 52);
-            Button(page, "뒤로", () => UIRouter.Close(), Gap + w - 84, Gap, 84, 52);
             if (board == null)
             {
                 Label(page, notice, 23, Ink, Gap, h / 2 - 68, w, 58, TextAnchor.MiddleCenter);
@@ -81,10 +79,10 @@ namespace MusicTycoon.Features.Gig
             if (!roster)
             {
                 Label(page, $"녹음 부스   {board.occupiedBooths} / {board.boothCapacity}", 21,
-                    board.Full ? Accent : Mint, Gap + 80, Gap, w - 424, 52);
-                Button(page, "정산 기록", history, Gap + w - 218, Gap, 124, 52, !busy && board.recent.Length > 0);
+                    board.Full ? Accent : Mint, Gap, Gap, w - 260, 52);
+                Button(page, "정산 기록", history, Gap + w - 124, Gap, 124, 52, !busy && board.recent.Length > 0);
             }
-            Button(page, "새로고침", reload, Gap + w - (roster ? 202 : 336), Gap, 108, 52, !busy);
+            Button(page, "새로고침", reload, Gap + w - (roster ? 108 : 242), Gap, 108, 52, !busy);
             if (artist == null)
             {
                 Label(page, "먼저 아티스트를 영입해 주세요.", 24, Ink, Gap, h / 2 - 68, w, 58, TextAnchor.MiddleCenter);

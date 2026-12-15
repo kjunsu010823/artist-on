@@ -40,6 +40,7 @@ namespace MusicTycoon.Features.Facilities
 
         private void OnEnable()
         {
+            AgencyHub.SetTitle("시설 개선", Back);
             HubReadClient.SessionChanged += Reload;
             Reload();
         }

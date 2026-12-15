@@ -193,7 +193,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return NewGuest("Play");
             yield return Tap("Recruit room", "office", "Production room");
             yield return Tap("아티스트 영입", "recruit");
-            yield return Tap("1번으로 무료 영입", "haram", "기획실로");
+            yield return Tap("1번으로 무료 영입", "haram", "뒤로");
             yield return Tap("다시 고르기", "review");
             yield return Tap("1번으로 무료 영입", "selected");
             yield return Tap("영입 확정", "confirm");
@@ -277,8 +277,8 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return Tap("1번으로 무료 영입", "haram");
             yield return Tap("영입 확정", "confirm-recruit");
             yield return Wait("free first artist", () => Reachable(Find("일반 영입")) && Balance(600));
-            yield return Tap("기획실로", "recruited");
-            yield return Tap("Hub home", "return-home");
+            yield return Tap("뒤로", "recruited");
+            yield return Tap("뒤로", "return-home");
             yield return Tap("Auction entry", "market-reopen");
             yield return Wait("eligible market", Ready);
             yield return ReadMarket();
@@ -365,7 +365,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return Tap("배정 확정", "assign-part-time");
             yield return Wait("three confirmed", () => Reachable(Find("Member 모리")) && Find("Gig 알바") == null);
             yield return Tap("뒤로", "three-jobs");
-            yield return Tap("Hub home", "home");
+            yield return Tap("뒤로", "home");
             yield return Reconnect("SKIPPED", 600);
             yield return Tap("Artist room", "lounge-again");
             yield return Tap("일감 배정", "restore");
@@ -423,7 +423,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             }
             yield return Tap("Artist room", "lounge");
             Check(Find("Room upgrade") == null, "lounge has no upgrades");
-            yield return Tap("Hub home", "home");
+            yield return Tap("뒤로", "home");
             yield return Reconnect("SKIPPED", 500);
             yield return Tap("Training room", "reconnected");
             yield return Tap("훈련 배정", "reopen");
@@ -447,7 +447,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
         private static bool GuideVisible() => GameObject.Find("First release tutorial") != null;
 
         private static bool Balance(int value) => HubHudState.Current?.Balance == value &&
-            Object.FindObjectsByType<Text>().Any(t => t.name == "Balance" && t.text == $"재화  {value}");
+            Object.FindObjectsByType<Text>().Any(t => t.name == "Balance" && t.text == value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture));
 
         private static IEnumerator Reconnect(string expected, int balance)
         {

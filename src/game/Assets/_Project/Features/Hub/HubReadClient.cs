@@ -30,6 +30,21 @@ namespace MusicTycoon.Features.Hub
             public long balance = -1;
             public long unclaimedMail = -1;
             public long notifications = -1;
+            public string agencyName;
+            public int agencyLevel;
+            // FromJsonOverwrite preserves these sentinels. Zero is valid for a new agency.
+            public int agencyExp = -1;
+            public int levelStartExp = -1;
+            public int nextLevelExp;
+            public int artistCount = -1;
+            public int artistCapacity;
+            public HubActivity[] activities;
+            public HubGoal goal;
+
+            // The server omits nextLevelExp at the top level and goal during the first guide.
+            internal HubHudSnapshot Snapshot() => new(balance, unclaimedMail, notifications,
+                agencyName, agencyLevel, agencyExp, levelStartExp, nextLevelExp > 0 ? nextLevelExp : null,
+                artistCount, artistCapacity, activities, goal);
         }
 
         private static Uri server;
@@ -98,7 +113,7 @@ namespace MusicTycoon.Features.Hub
                 if (data.balance < 0 || data.unclaimedMail < 0 || data.notifications < 0)
                     failure(InvalidResponse);
                 else
-                    success(new HubHudSnapshot(data.balance, data.unclaimedMail, data.notifications));
+                    success(data.Snapshot());
             }, failure);
 
         public static IEnumerator GetRecruitCandidates(Action<HubRecruitCandidate[]> success, Action<string> failure) =>

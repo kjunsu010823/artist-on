@@ -1,4 +1,5 @@
-using System.Globalization;
+using System;
+using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Core.Net;
 using MusicTycoon.Core.UI;
 using MusicTycoon.Features.Account;
@@ -42,12 +43,18 @@ namespace MusicTycoon.Features.Hub
         };
 
         private Canvas canvas;
-        private RectTransform body, hudSafe, header, view, controls, notice;
-        private Text heading, balance, mailCount, notificationCount, settingsLabel, noticeText, actionLabel;
+        private RectTransform body, hudSafe, view, controls, notice, exitDialog;
+        private HubHeader header;
+        private RectTransform pageBack;
+        private UIRouter.Entry displayed;
+        private string displayedTitle;
+        private readonly UIRouter.Entry roomTitle = new(null);
+        private static AgencyHub active;
+        private Text heading, noticeText, actionLabel;
         private RawImage art;
         private RectTransform upgrade, gigs, auction;
         private Text upgradeLabel;
-        private RectTransform home, mail, notification, settings, overview, showcase, action;
+        private RectTransform showcase, action;
         private readonly Button[] shortcuts = new Button[Rooms.Length];
         private readonly Button[] hotspots = new Button[Rooms.Length];
         private readonly RawImage[] facades = new RawImage[Rooms.Length];
@@ -62,7 +69,7 @@ namespace MusicTycoon.Features.Hub
         private void Awake()
         {
             canvas = GetComponent<Canvas>();
-            var ui = new HubWidgets(Resources.Load<Font>("HubTypography/Korean"));
+            var ui = new HubWidgets(Theme.Regular);
             building = Resources.Load<Texture2D>("Hub/AgencyBuilding");
             for (int i = 0; i < Rooms.Length; i++)
                 interiors[i] = RoomBackground.Load(Rooms[i].Id);
@@ -80,8 +87,6 @@ namespace MusicTycoon.Features.Hub
                 () => OpenRoute("Gig", "일감 배정"), out _).transform;
             controls = Surface(body, "Room navigation", Panel);
             heading = ui.Text(controls, "Current room", "", 32, Ink);
-            overview = (RectTransform)ui.CaptionButton(controls, "Overview", "전경 보기", Control, Ink,
-                () => ShowRoom(-1), out _).transform;
             showcase = (RectTransform)ui.CaptionButton(controls, "Showcase", "진열장", Selected, Accent,
                 () => OpenRoute("Showcase", "음반 진열장"), out _).transform;
             for (int i = 0; i < Rooms.Length; i++)
@@ -92,7 +97,7 @@ namespace MusicTycoon.Features.Hub
                 facades[i].raycastTarget = false;
                 hotspots[i] = ui.Button(art.transform, room.Route + " hotspot", Color.clear, () => ShowRoom(index));
                 signs[i] = Surface(hotspots[i].transform, "Room sign", new Color32(23, 27, 36, 230));
-                Fill(ui.Text(signs[i], "Name", room.Name, 18, Ink, TextAnchor.MiddleCenter).rectTransform);
+                Fill(ui.Text(signs[i], "Name", room.Name, 20, Ink, TextAnchor.MiddleCenter).rectTransform);
                 shortcuts[i] = ui.CaptionButton(controls, room.Route + " room", room.Floor + "   " + room.Name,
                     Control, Ink, () => ShowRoom(index), out _);
             }
@@ -103,16 +108,8 @@ namespace MusicTycoon.Features.Hub
 
             // Keep the HUD reachable above registered feature screens. Only its buttons intercept touches.
             hudSafe = Node(transform, "Safe HUD area");
-            header = Surface(hudSafe, "Agency HUD", Panel);
-            home = (RectTransform)ui.CaptionButton(header, "Hub home", "기획사", Selected, Accent,
-                ReturnHome, out _).transform;
-            balance = ui.Text(header, "Balance", "", 23, Accent, TextAnchor.MiddleCenter);
-            mail = (RectTransform)ui.CaptionButton(header, "Mail", "", Control, Ink,
-                () => OpenRoute("Mail", "우편함"), out mailCount).transform;
-            notification = (RectTransform)ui.CaptionButton(header, "Notifications", "", Control, Ink,
-                () => OpenRoute("Notification", "알림함"), out notificationCount).transform;
-            settings = (RectTransform)ui.CaptionButton(header, "Settings", "설정", Control, Ink,
-                OpenSettings, out settingsLabel).transform;
+            header = new HubHeader(hudSafe, () => FacilitiesScreen.OpenFor("OFFICE"), Back,
+                () => OpenRoute("Mail", "우편함"), () => OpenRoute("Notification", "알림함"), OpenSettings);
             notice = Surface(hudSafe, "Route status", new Color32(69, 57, 46, 252));
             noticeText = ui.Text(notice, "Message", "", 21, Ink, TextAnchor.MiddleCenter);
             Fill(noticeText.rectTransform);
@@ -124,6 +121,7 @@ namespace MusicTycoon.Features.Hub
 
         private void OnEnable()
         {
+            active = this;
             HubHudState.Changed += RefreshHud;
             HubFacilityLevels.Changed += RefreshRoomArt;
             GameSession.SignedOut += ResetHub;
@@ -134,6 +132,8 @@ namespace MusicTycoon.Features.Hub
 
         private void OnDisable()
         {
+            if (active == this) active = null;
+            CloseExit();
             HubHudState.Changed -= RefreshHud;
             HubFacilityLevels.Changed -= RefreshRoomArt;
             GameSession.SignedOut -= ResetHub;
@@ -141,14 +141,83 @@ namespace MusicTycoon.Features.Hub
 
         private void RefreshHud()
         {
-            HubHudSnapshot? state = HubHudState.Current;
-            settingsLabel.text = HubReadClient.IsPreviewSession ? "로그인" : "설정";
+            header.Refresh(HubHudState.Current, HubReadClient.IsPreviewSession, HubHudState.ConnectionLost);
             showcase.gameObject.SetActive(selected < 0 && !HubReadClient.IsPreviewSession);
             RefreshUpgrade();
-            string label = HubReadClient.IsPreviewSession ? "테스트 재화  " : "재화  ";
-            balance.text = label + (state?.Balance.ToString("N0", CultureInfo.InvariantCulture) ?? "—");
-            mailCount.text = "우편  " + (state?.UnclaimedMail.ToString() ?? "—");
-            notificationCount.text = "알림  " + (state?.Notifications.ToString() ?? "—");
+        }
+
+        /// <summary>Sets the active page's title and one-step back action. Pass null to restore its defaults.</summary>
+        public static void SetTitle(string title, Action onBack)
+        {
+            var page = UIRouter.Top ?? active?.roomTitle;
+            if (page == null) return;
+            page.Title = title;
+            page.OnBack = onBack;
+        }
+
+        private void LateUpdate()
+        {
+            var page = UIRouter.Top ?? roomTitle;
+            if (page == displayed && page.Title == displayedTitle) return;
+            displayed = page;
+            displayedTitle = page.Title;
+            // The current KitPage already supplies its own live title and back button in an 84-unit row.
+            // Share that row until those screens adopt SetTitle. Their body still starts below the row.
+            pageBack = null;
+            if (page.Title == null && page.Id is ("Production" or "Showcase" or "Settings") && page.View != null)
+            {
+                var safe = page.View.GetComponentInChildren<SafePage>();
+                if (safe != null && safe.transform.Find("뒤로") is RectTransform back)
+                {
+                    safe.BelowHud = false;
+                    var area = (RectTransform)safe.transform;
+                    area.offsetMax = new Vector2(area.offsetMax.x, 0);
+                    pageBack = back;
+                }
+            }
+            string title = page.Title ?? (page.Id switch
+            {
+                "Recruit" => "첫 아티스트 영입",
+                "PaidRecruit" or "RecruitCatalog" => "아티스트 영입",
+                "Training" => "훈련",
+                "Gig" => "일감 배정",
+                "Facilities" => "시설 개선",
+                "Auction" => "FA 경매",
+                "Mail" => "우편함",
+                "Notification" => "알림함",
+                "Production" or "ProductionPreview" => "곡 제작",
+                "Showcase" => "음반 진열장",
+                "Settings" => "설정",
+                _ => selected >= 0 ? Rooms[selected].Name : null
+            });
+            header.Navigate(title, pageBack != null);
+        }
+
+        private void Back()
+        {
+            var page = UIRouter.Top ?? roomTitle;
+            if (page.OnBack != null) page.OnBack();
+            else if (!UIRouter.Close() && selected >= 0) ShowRoom(-1);
+        }
+
+        private void AskExit()
+        {
+            exitDialog = ScreenKit.OverlayCanvas("Exit confirmation", 500);
+            var shade = Ui.Fill(Ui.Node(exitDialog, "Dismiss"));
+            Ui.Touch(shade, CloseExit).GetComponent<Image>().color = Theme.Alpha(Theme.Bg, .78f);
+            var panel = Ui.Card(exitDialog, "Exit dialog");
+            panel.sizeDelta = new Vector2(480, 224);
+            Ui.Line(panel, "게임을 종료할까요?", Theme.Heading, Theme.Ink, 20, 26, 440, 68,
+                true, TextAnchor.MiddleCenter);
+            Ui.Place(Ui.Button(panel, "취소", ButtonKind.Secondary, "취소", click: CloseExit), 24, 126, 210, 72);
+            Ui.Place(Ui.Button(panel, "종료", ButtonKind.Primary, "종료", click: Application.Quit), 246, 126, 210, 72);
+        }
+
+        private void CloseExit()
+        {
+            if (exitDialog == null) return;
+            Destroy(exitDialog.gameObject);
+            exitDialog = null;
         }
 
         private void OpenSettings()
@@ -165,6 +234,7 @@ namespace MusicTycoon.Features.Hub
         private void ResetHub()
         {
             HubFacilityLevels.Clear();
+            CloseExit();
             ReturnHome();
         }
 
@@ -181,7 +251,7 @@ namespace MusicTycoon.Features.Hub
             ShowRoom(System.Array.FindIndex(Rooms, room => room.Id == HubRoomId.Studio));
         }
 
-        internal RectTransform HomeButton => home;
+        internal RectTransform HomeButton => pageBack != null && pageBack.gameObject.activeInHierarchy ? pageBack : header.Back;
 
         internal RectTransform GuideTarget(HubRoomId room, out bool inside)
         {
@@ -217,9 +287,11 @@ namespace MusicTycoon.Features.Hub
         {
             selected = index;
             bool atHome = index < 0;
-            heading.text = atHome ? "기획사 전경" : Rooms[index].Name;
+            heading.text = atHome ? "기획사 전경" : "방 이동";
             action.gameObject.SetActive(!atHome);
-            overview.gameObject.SetActive(!atHome);
+            roomTitle.Title = null;
+            roomTitle.OnBack = null;
+            displayed = null;
             showcase.gameObject.SetActive(atHome && !HubReadClient.IsPreviewSession);
             if (!atHome)
                 actionLabel.text = Rooms[index].Action;
@@ -264,8 +336,16 @@ namespace MusicTycoon.Features.Hub
 
         private void Update()
         {
-            if (Input.GetKeyDown(KeyCode.Escape) && !OverlayVisible() && !UIRouter.Close() && selected >= 0)
-                ShowRoom(-1);
+            header.Tick();
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (exitDialog != null) CloseExit();
+                else if (!OverlayVisible())
+                {
+                    if (UIRouter.Top != null || selected >= 0 || roomTitle.OnBack != null) Back();
+                    else AskExit();
+                }
+            }
             if (notice.gameObject.activeSelf && Time.unscaledTime >= hideNoticeAt)
                 notice.gameObject.SetActive(false);
             Rect rect = ((RectTransform)canvas.transform).rect;
@@ -297,8 +377,8 @@ namespace MusicTycoon.Features.Hub
             bool wide = w >= h;
             float gap = Mathf.Clamp(w * .014f, 10, 20);
             float bar = HudHeight(wide);
-            Place(header, 0, 0, w, bar);
-            ArrangeHeader(w, gap, wide);
+            header.Arrange(w, wide);
+            displayed = null;
             float y = bar + gap;
             float vh = Mathf.Max(1, h - y - gap);
             float vw = w - 2 * gap;
@@ -314,7 +394,7 @@ namespace MusicTycoon.Features.Hub
             else
             {
                 cw = vw;
-                ch = Mathf.Min(vh * .36f, selected < 0 && !auction.gameObject.activeSelf ? 216 : 275);
+                ch = Mathf.Min(vh * .48f, (selected < 0 && !auction.gameObject.activeSelf ? 3 : 4) * Theme.MinTouch + 20);
                 vh -= ch + gap;
                 cx = gap;
                 cy = y + vh + gap;
@@ -329,41 +409,27 @@ namespace MusicTycoon.Features.Hub
             Place(notice, (w - nw) / 2, y + 5, nw, 48);
         }
 
-        private void ArrangeHeader(float w, float gap, bool wide)
-        {
-            const float row = 46;
-            float homeWidth = wide ? 128 : w * .33f;
-            Place(home, gap, 8, homeWidth, row);
-            float groupWidth = wide ? Mathf.Min(w * .47f, 450) : w - 2 * gap;
-            float start = wide ? w - gap - groupWidth : gap;
-            float y = wide ? 8 : 58;
-            float unit = (groupWidth - 2 * gap) / 3;
-            Place(mail, start, y, unit, row);
-            Place(notification, start + unit + gap, y, unit, row);
-            Place(settings, start + (unit + gap) * 2, y, unit, row);
-            float bx = homeWidth + 2 * gap;
-            Place(balance.rectTransform, bx, 8, (wide ? start : w) - gap - bx, row);
-        }
-
         private void ArrangeControls(float w, float h, bool wide)
         {
-            const float pad = 14, gutter = 8;
-            float top = wide ? Mathf.Clamp(h * .12f, 18, 72) : pad;
-            float titleWidth = w - 132;
-            Place(heading.rectTransform, pad, top, titleWidth, 42);
-            Place(overview, w - pad - 98, top, 98, 42);
-            Place(showcase, w - pad - 98, top, 98, 42);
-            float navY = top + 50;
-            int columns = wide ? 1 : 2;
+            // Give the header, each shortcut row and the action separate hit areas, including padding.
+            const float pad = 14, gap = 8;
+            bool hasAction = selected >= 0 || auction.gameObject.activeSelf;
+            int extra = hasAction ? 2 : 1;
+            int columns = wide && h >= (Rooms.Length + extra) * Theme.MinTouch ? 1 : 2;
             int rows = Rooms.Length / columns;
-            float available = h - navY - pad - (selected < 0 && !auction.gameObject.activeSelf ? 0 : 52);
-            float rowHeight = Mathf.Clamp((available - (rows - 1) * gutter) / rows, 32, 65);
-            float buttonWidth = (w - 2 * pad - (columns - 1) * gutter) / columns;
+            float step = Mathf.Min(Theme.MinTouch, h / (rows + extra));
+            float top = (h - step * (rows + extra)) / 2;
+            float rowHeight = step - gap;
+            float titleY = top + (step - 52) / 2;
+            Place(heading.rectTransform, pad, titleY, w - 132, 52);
+            Place(showcase, w - pad - 98, titleY, 98, 52);
+            float navY = top + step + gap / 2;
+            float buttonWidth = (w - 2 * pad - (columns - 1) * gap) / columns;
             for (int i = 0; i < Rooms.Length; i++)
-                Place((RectTransform)shortcuts[i].transform, pad + (i % columns) * (buttonWidth + gutter),
-                    navY + (i / columns) * (rowHeight + gutter), buttonWidth, rowHeight);
-            Place(action, pad, navY + rows * (rowHeight + gutter), w - pad * 2, 44);
-            Place(auction, pad, navY + rows * (rowHeight + gutter), w - pad * 2, 44);
+                Place((RectTransform)shortcuts[i].transform, pad + (i % columns) * (buttonWidth + gap),
+                    navY + (i / columns) * step, buttonWidth, rowHeight);
+            Place(action, pad, navY + rows * step, w - pad * 2, rowHeight);
+            Place(auction, pad, navY + rows * step, w - pad * 2, rowHeight);
         }
 
         private void ArrangeRoomArt(float w, float h, bool wide)

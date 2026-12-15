@@ -92,7 +92,12 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             const string toast = "Notification toast";
             const string row = "Notification item 0";
             bool Has(string text) => Object.FindObjectsByType<Text>().Any(t => t.text == text);
-            bool Hud(int count) => HubHudState.Current?.Notifications == count && Has("알림  " + count);
+            bool Hud(int count)
+            {
+                var badge = Object.FindObjectsByType<Text>().FirstOrDefault(t => t.name == "Notification count");
+                return HubHudState.Current?.Notifications == count &&
+                    (count == 0 ? badge == null : badge != null && badge.text == count.ToString());
+            }
             void Fail(ApiError error) => failure = path + " " + stage + " " + error.code;
 
             yield return NewGuest("Bell");
@@ -127,6 +132,22 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
                 if (appeared == 0 && GameObject.Find(toast) != null)
                     appeared = Time.realtimeSinceStartup;
                 yield return null;
+            }
+            // The toast scenario needs a completed track. A local timer cannot establish
+            // that the server has reached the deadline. Poll reads only, never retry release.
+            var until = Time.realtimeSinceStartup + 5f;
+            while (true)
+            {
+                ProductionApi.Board fresh = null;
+                yield return ProductionApi.GetBoard(data => fresh = data, Fail);
+                if (failure != null) yield break;
+                if (fresh?.current == null || fresh.current.id != started.productionId)
+                    throw new System.InvalidOperationException(path + " production changed before release");
+                if (fresh.current.status == "DONE" && fresh.current.secondsLeft == 0) break;
+                if (Time.realtimeSinceStartup >= until)
+                    throw new System.TimeoutException(path + " production not ready on server");
+                Debug.Log($"[TutorialSmoke] {path} server has {fresh.current.secondsLeft}s left");
+                yield return new WaitForSecondsRealtime(0.15f);
             }
             ProductionApi.ReleaseResult released = null;
             yield return ProductionApi.Release(started.productionId, data => released = data, Fail);

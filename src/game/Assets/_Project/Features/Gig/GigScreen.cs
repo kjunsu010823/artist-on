@@ -29,6 +29,7 @@ namespace MusicTycoon.Features.Gig
             if (!GameSession.HasAgency || !UIRouter.Open("Gig")) return false;
             var screen = UIRouter.Current.GetComponent<GigScreen>();
             screen.roster = screen.dirty = true;
+            AgencyHub.SetTitle("아티스트 명단", null);
             return true;
         }
 
@@ -36,6 +37,7 @@ namespace MusicTycoon.Features.Gig
         {
             if (!Interactive || artist?.status != "IDLE") return;
             roster = false;
+            AgencyHub.SetTitle("일감 배정", null);
             dirty = true;
             notice = null;
         }

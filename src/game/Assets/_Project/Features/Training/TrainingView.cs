@@ -78,7 +78,6 @@ namespace MusicTycoon.Features.Training
             timers.Clear();
             float w = size.x - 2 * Gap, h = size.y - 2 * Gap;
             Label(page, board == null ? "연습실" : $"연습실   Lv.{board.practiceLevel}", 30, Ink, Gap, Gap, w - 350, 52);
-            Button(page, "뒤로", () => UIRouter.Close(), Gap + w - 84, Gap, 84, 52);
             if (board == null)
             {
                 Label(page, notice, 23, Ink, Gap, h / 2 - 68, w, 58, TextAnchor.MiddleCenter);
@@ -86,9 +85,9 @@ namespace MusicTycoon.Features.Training
                 return;
             }
 
-            Button(page, "훈련 기록", history, Gap + w - 336, Gap, 116, 52, !busy && board.recent.Length > 0);
+            Button(page, "훈련 기록", history, Gap + w - 242, Gap, 116, 52, !busy && board.recent.Length > 0);
             Button(page, "시설 개선", () => Facilities.FacilitiesScreen.OpenFor("PRACTICE"),
-                Gap + w - 210, Gap, 116, 52, !busy);
+                Gap + w - 116, Gap, 116, 52, !busy);
 
             if (selected == null)
             {

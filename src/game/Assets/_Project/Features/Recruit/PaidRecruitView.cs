@@ -65,8 +65,6 @@ namespace MusicTycoon.Features.Recruit
             float w = size.x - Gap * 2;
             float h = size.y;
             bool wide = w > h && w > 960;
-            Label(page, "일반 영입", 30, Ink, Gap, 8, w - 372, 50);
-            ActionButton(page, "기획실로", Control, Ink, () => UIRouter.Close(), Gap + w - 124, 8, 124, 50);
             if (board == null)
             {
                 Label(page, notice, 23, Ink, Gap, h / 2 - 72, w, 60, TextAnchor.MiddleCenter);
@@ -75,9 +73,9 @@ namespace MusicTycoon.Features.Recruit
                 return;
             }
 
-            Label(page, $"기획사 Lv.{board.agencyLevel}", 20, Muted, Gap + w - 398, 8, 116, 50, TextAnchor.MiddleRight);
+            Label(page, $"기획사 Lv.{board.agencyLevel}", 20, Muted, Gap, 8, 160, 50);
             ActionButton(page, $"명단  {board.ownedCount} / {board.capacity}", Panel, board.Full ? Accent : Mint,
-                roster, Gap + w - 270, 8, 136, 50, !busy);
+                roster, Gap + w - 136, 8, 136, 50, !busy);
 
             float toolsWidth = wide ? 412 : w;
             float toolsY = wide ? 68 : 128;

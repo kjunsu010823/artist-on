@@ -44,10 +44,8 @@ namespace MusicTycoon.Features.Notification
             layout.spacing = 12;
 
             var header = kit.Row(panel, 54);
-            kit.Label(header, "알림함", 28, Ink).gameObject.AddComponent<LayoutElement>().preferredWidth = 94;
             count = FlexibleLabel(header, "Unread count", 19);
             this.readAll = kit.Button(header, "모두 읽음", Selected, Accent, readAll.Invoke, 126);
-            kit.Button(header, "뒤로", Control, Ink, () => UIRouter.Close(), 84);
 
             var viewport = Node(panel, "Notification list");
             viewport.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1;

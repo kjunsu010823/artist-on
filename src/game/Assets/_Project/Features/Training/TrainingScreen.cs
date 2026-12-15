@@ -1,5 +1,6 @@
 using System;
 using MusicTycoon.Core.Net;
+using MusicTycoon.Core.UI;
 using MusicTycoon.Features.Hub;
 using UnityEngine;
 using UnityEngine.UI;
@@ -15,12 +16,19 @@ namespace MusicTycoon.Features.Training
         private TrainingView view;
         private Board board;
         private Artist artist;
+        private long requestedArtistId;
         private Skill skill;
         private Vector2 lastSize;
         private bool busy, dirty;
         private string notice;
         private double receivedAt;
         private int elapsed, refreshAfter;
+
+        public static void OpenFor(long artistId)
+        {
+            if (artistId <= 0 || !GameSession.HasAgency || !UIRouter.Open("Training")) return;
+            UIRouter.Current.GetComponent<TrainingScreen>().requestedArtistId = artistId;
+        }
 
         private void Awake()
         {
@@ -41,6 +49,7 @@ namespace MusicTycoon.Features.Training
         private void OnDisable()
         {
             HubReadClient.SessionChanged -= SessionChanged;
+            requestedArtistId = 0;
             StopAllCoroutines();
             CloseDialog();
         }
@@ -108,10 +117,18 @@ namespace MusicTycoon.Features.Training
                 refreshAfter = Math.Min(refreshAfter, Math.Max(1, item.remainingSeconds));
 
             board = data;
-            var previous = Array.Find(data.artists, a => a.id == artist?.id);
+            var requested = requestedArtistId > 0
+                ? Array.Find(data.active, a => a.artistId == requestedArtistId) : null;
+            var preferred = requestedArtistId > 0 ? requestedArtistId : artist?.id;
+            requestedArtistId = 0;
+            var previous = Array.Find(data.artists, a => a.id == preferred);
             artist = previous ?? Array.Find(data.artists, a => a.status == "IDLE")
                 ?? (data.artists.Length == 0 ? null : data.artists[0]);
-            skill = artist == null ? null : Array.Find(artist.skills, s => s.id == skill?.id) ?? DefaultSkill(artist);
+            // A room shortcut should focus the actual session, even when it isn't the first skill.
+            skill = artist == null ? null :
+                (requested != null && artist.id == requested.artistId
+                    ? Array.Find(artist.skills, s => s.name == requested.sessionName)
+                    : Array.Find(artist.skills, s => s.id == skill?.id)) ?? DefaultSkill(artist);
             busy = false;
             dirty = true;
             notice = message;

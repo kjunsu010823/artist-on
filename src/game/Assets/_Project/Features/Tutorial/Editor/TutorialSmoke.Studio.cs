@@ -30,7 +30,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             Check(band?.artists == 6, "development band");
 
             yield return Tap("Production room", "hub");
-            yield return Tap("곡 제작", "studio");
+            yield return Tap("Room action", "studio");
             yield return Wait("empty board", () => Studio() != null && Studio().HasBoard);
             Check(Find("제작") == null && Visible("멤버를 넣어 주세요"), "an empty board cannot start");
             yield return Tap("+ 아티스트 투입", "board-empty");

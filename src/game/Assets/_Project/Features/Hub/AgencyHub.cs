@@ -24,15 +24,14 @@ namespace MusicTycoon.Features.Hub
         private readonly struct Room
         {
             public readonly HubRoomId Id;
-            public readonly string Name, Action, Route;
+            public readonly string Name, Route;
             public readonly Rect Bounds;
 
-            public Room(HubRoomId id, string name, Rect bounds, string action, string route)
+            public Room(HubRoomId id, string name, Rect bounds, string route)
             {
                 Id = id;
                 Name = name;
                 Bounds = bounds;
-                Action = action;
                 Route = route;
             }
         }
@@ -40,10 +39,10 @@ namespace MusicTycoon.Features.Hub
         // The field prototype's room bounds are normalized from the top-left of the building image.
         private static readonly Room[] Rooms =
         {
-            new(HubRoomId.Studio, "녹음실", new Rect(.027f, .218f, .467f, .256f), "곡 제작", "Production"),
-            new(HubRoomId.Office, "기획실", new Rect(.520f, .218f, .453f, .256f), "아티스트 영입", "Recruit"),
-            new(HubRoomId.Lounge, "대기실", new Rect(.028f, .503f, .421f, .267f), "아티스트 명단", "Artist"),
-            new(HubRoomId.Practice, "연습실", new Rect(.562f, .503f, .411f, .267f), "훈련 배정", "Training")
+            new(HubRoomId.Studio, "녹음실", new Rect(.027f, .218f, .467f, .256f), "Production"),
+            new(HubRoomId.Office, "기획실", new Rect(.520f, .218f, .453f, .256f), "Recruit"),
+            new(HubRoomId.Lounge, "대기실", new Rect(.028f, .503f, .421f, .267f), "Artist"),
+            new(HubRoomId.Practice, "연습실", new Rect(.562f, .503f, .411f, .267f), "Training")
         };
 
         private Canvas canvas;
@@ -54,10 +53,12 @@ namespace MusicTycoon.Features.Hub
         private string displayedTitle;
         private readonly UIRouter.Entry roomTitle = new(null);
         private static AgencyHub active;
-        private Text noticeText, actionLabel, upgradeLabel;
+        private Text noticeText;
         private RawImage art, scenery;
         private RenderTexture softened;
-        private RectTransform upgrade, gigs, action;
+        private HubRoomView roomView;
+        private HubRoomData roomData;
+        private bool roomVisible;
         private HubGoals goals;
         private HubActivities activities;
         private HubShortcuts links;
@@ -97,10 +98,6 @@ namespace MusicTycoon.Features.Hub
             view = Node(body, "Room view");
             art = Node(view, "Room artwork").gameObject.AddComponent<RawImage>();
             art.raycastTarget = false;
-            upgrade = (RectTransform)ui.CaptionButton(view, "Room upgrade", "시설 개선", Panel, Accent,
-                () => FacilitiesScreen.OpenFor(Rooms[selected].Id.ToString().ToUpperInvariant()), out upgradeLabel).transform;
-            gigs = (RectTransform)ui.CaptionButton(view, "Gig board entry", "일감 배정", Panel, Accent,
-                () => OpenRoute("Gig", "일감 배정"), out _).transform;
             overview = Ui.Fill(Node(body, "Hub cards"));
             activities = new HubActivities(overview, id => ShowRoom(Array.FindIndex(Rooms, r => r.Id == id)));
             links = new HubShortcuts(overview, () => OpenRoute("Auction", "FA 경매"),
@@ -118,8 +115,8 @@ namespace MusicTycoon.Features.Hub
                 (RectTransform)hotspots[Array.FindIndex(Rooms, room => room.Id == id)].transform;
             walkers = new HubWalkers(RoomArea(HubRoomId.Studio), RoomArea(HubRoomId.Office),
                 RoomArea(HubRoomId.Lounge), RoomArea(HubRoomId.Practice));
-            action = (RectTransform)ui.CaptionButton(view, "Room action", "", Accent, CanvasColor,
-                () => OpenRoute(Rooms[selected].Route, Rooms[selected].Action), out actionLabel).transform;
+            roomView = new HubRoomView(view, OpenRoute, RetryRoom);
+            roomData = new HubRoomData(this, roomView);
 
             // Keep the HUD reachable above registered feature screens. Only its buttons intercept touches.
             hudSafe = Node(transform, "Safe HUD area");
@@ -153,6 +150,7 @@ namespace MusicTycoon.Features.Hub
             goals.Close();
             StopLoading();
             home = false;
+            HideRoom();
             if (softened != null)
             {
                 scenery.texture = null;
@@ -170,7 +168,7 @@ namespace MusicTycoon.Features.Hub
         {
             header.Refresh(HubHudState.Current, HubReadClient.IsPreviewSession, HubHudState.ConnectionLost);
             RefreshCards();
-            RefreshUpgrade();
+            if (roomVisible) roomView.Refresh();
             layoutDirty = true;
         }
 
@@ -301,6 +299,7 @@ namespace MusicTycoon.Features.Hub
         private void LateUpdate()
         {
             UpdateHome();
+            UpdateRoom();
             var page = UIRouter.Top ?? roomTitle;
             if (page == displayed && page.Title == displayedTitle) return;
             displayed = page;
@@ -332,7 +331,7 @@ namespace MusicTycoon.Features.Hub
                 "Production" or "ProductionPreview" => "곡 제작",
                 "Showcase" => "음반 진열장",
                 "Settings" => "설정",
-                _ => selected >= 0 ? Rooms[selected].Name : null
+                _ => RoomTitle()
             });
             header.Navigate(title, pageBack != null);
         }
@@ -410,7 +409,7 @@ namespace MusicTycoon.Features.Hub
         {
             int index = System.Array.FindIndex(Rooms, item => item.Id == room);
             inside = selected == index;
-            if (inside) return action;
+            if (inside) return roomView.ActionButton;
             // Another room may already be open when the server returns the first-release step.
             return selected >= 0 ? HomeButton : (RectTransform)hotspots[index].transform;
         }
@@ -440,18 +439,17 @@ namespace MusicTycoon.Features.Hub
 
         private void ShowRoom(int index)
         {
+            HideRoom();
             selected = index;
             bool atHome = index < 0;
             overview.gameObject.SetActive(atHome);
             scenery.gameObject.SetActive(atHome);
             goals.Close();
             RefreshCards();
-            action.gameObject.SetActive(!atHome);
             roomTitle.Title = null;
             roomTitle.OnBack = null;
             displayed = null;
-            if (!atHome)
-                actionLabel.text = Rooms[index].Action;
+            if (!atHome) UpdateRoom();
             for (int i = 0; i < Rooms.Length; i++)
                 hotspots[i].gameObject.SetActive(atHome);
             notice.gameObject.SetActive(false);
@@ -459,19 +457,45 @@ namespace MusicTycoon.Features.Hub
             layoutDirty = true;
         }
 
-        private void RefreshUpgrade()
+        private string RoomTitle()
         {
-            bool inRoom = selected >= 0 && GameSession.HasAgency && !HubReadClient.IsPreviewSession;
-            bool visible = inRoom && Rooms[selected].Id != HubRoomId.Lounge;
-            gigs.gameObject.SetActive(inRoom && Rooms[selected].Id == HubRoomId.Lounge);
-            upgrade.gameObject.SetActive(visible);
-            if (visible)
-                upgradeLabel.text = $"시설 개선    Lv.{HubFacilityLevels.GetLevel(Rooms[selected].Id)}";
+            if (selected < 0) return null;
+            var room = Rooms[selected];
+            return room.Id == HubRoomId.Lounge ? room.Name : $"{room.Name} Lv.{HubFacilityLevels.GetLevel(room.Id)}";
+        }
+
+        private void HideRoom()
+        {
+            if (!roomVisible) return;
+            roomVisible = false;
+            roomData.Leave();
+            roomView.Hide();
+        }
+
+        private void RetryRoom()
+        {
+            if (!roomVisible) return;
+            sync?.RefreshSoon();
+            roomData.Enter(Rooms[selected].Id);
+        }
+
+        private void UpdateRoom()
+        {
+            if (selected < 0 || UIRouter.Top != null) { HideRoom(); return; }
+            if (!roomVisible)
+            {
+                roomVisible = true;
+                roomView.Show(Rooms[selected].Id);
+                RetryRoom();
+                layoutDirty = true;
+            }
+            roomData.Tick();
+            roomView.Tick();
         }
 
         private void RefreshRoomArt()
         {
-            RefreshUpgrade();
+            displayed = null;
             art.texture = selected < 0 ? building
                 : interiors[selected]?.GetTexture(HubFacilityLevels.GetLevel(Rooms[selected].Id));
             art.enabled = art.texture != null;
@@ -535,13 +559,9 @@ namespace MusicTycoon.Features.Hub
             {
                 float roomHeight = h - Theme.Hud;
                 Place(view, 0, Theme.Hud, w, roomHeight);
-                float width = Mathf.Min(288, (w - 52) / 2);
-                Place(action, w - width - 20, roomHeight - 96, width, 72);
-                Place(upgrade, w - 2 * width - 32, roomHeight - 96, width, 72);
-                Place(gigs, w - 2 * width - 32, roomHeight - 96, width, 72);
-                Rect crop = wide && art.texture != null && art.texture.height > 1.5f * art.texture.width
-                    ? new Rect(0, .18f, 1, .67f) : new Rect(0, 0, 1, 1);
-                ArrangeRoomArt(w, roomHeight, crop);
+                art.uvRect = RoomBackground.Cover(Rooms[selected].Id, art.texture, w, roomHeight);
+                Place(art.rectTransform, 0, 0, w, roomHeight);
+                roomView.Arrange(w, roomHeight, art.uvRect);
                 return;
             }
 
@@ -586,7 +606,6 @@ namespace MusicTycoon.Features.Hub
             float width = Mathf.Min(w, h * ratio);
             float height = width / ratio;
             Place(art.rectTransform, offset + (w - width) / 2, (h - height) / 2, width, height);
-            if (selected >= 0) return;
             for (int i = 0; i < Rooms.Length; i++)
             {
                 Rect area = Rooms[i].Bounds;

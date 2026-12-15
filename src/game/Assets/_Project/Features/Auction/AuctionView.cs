@@ -1,26 +1,30 @@
 using System;
+using System.Collections.Generic;
 using MusicTycoon.Core.UI;
+using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Account;
-using MusicTycoon.Features.Hub;
+using MusicTycoon.Features.Facilities;
+using MusicTycoon.Features.Recruit;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 using static MusicTycoon.Features.Auction.AuctionApi;
-using static MusicTycoon.Features.Hub.HubWidgets;
 
 namespace MusicTycoon.Features.Auction
 {
     internal sealed class AuctionView
     {
-        private const float Gap = 12;
-        private static readonly Color Mint = new Color32(79, 209, 197, 255);
-        private static readonly Color Coral = new Color32(255, 155, 143, 255);
-        private static readonly Color Lilac = new Color32(186, 190, 245, 255);
-        private readonly HubWidgets ui = new ScreenKit().Ui;
         private readonly RectTransform page;
-        private Text timer, dialogClock;
         private readonly UnityAction refresh, held, refunds, toggle;
         private readonly Action<int> bid;
+        private readonly HashSet<long> changed = new();
+        private readonly List<Text> prices = new();
+        private Text timer, dialogClock;
+        private RectTransform progress, sheet;
+        private Image glow;
+        private bool urgent, wideSheet;
+        internal long Amount { get; private set; }
+        private float priceAt, wonAt, sheetAt;
 
         internal AuctionView(RectTransform page, UnityAction refresh, UnityAction held, UnityAction refunds,
             UnityAction toggle, Action<int> bid)
@@ -33,225 +37,356 @@ namespace MusicTycoon.Features.Auction
             this.bid = bid;
         }
 
-        private Text Label(Transform parent, string value, int size, Color color, float x, float y, float w, float h,
-            TextAnchor align = TextAnchor.MiddleLeft)
+        internal void Changed(Board old, Board data)
         {
-            var text = ui.Text(parent, "Label", value, size, color, align);
-            text.supportRichText = false;
-            Place(text.rectTransform, x, y, w, h);
-            return text;
-        }
-
-        private Button Button(Transform parent, string name, string caption, UnityAction click, float x, float y,
-            float w, float h, bool enabled = true, bool primary = false)
-        {
-            var button = ui.CaptionButton(parent, name, caption, primary && enabled ? Accent : Control,
-                !enabled ? Muted : primary ? CanvasColor : Ink, click, out var text);
-            text.supportRichText = false;
-            button.interactable = enabled;
-            Place((RectTransform)button.transform, x, y, w, h);
-            return button;
+            changed.Clear();
+            if (data.Open && old?.roundId == data.roundId)
+                foreach (var lot in data.lots)
+                    if (Array.Exists(old.lots, l => l.id == lot.id && l.currentPrice != lot.currentPrice))
+                        changed.Add(lot.id);
+            priceAt = Time.unscaledTime;
+            if (!data.Open && old?.Open != false) wonAt = Time.unscaledTime;
         }
 
         internal void Tick(bool open, int left)
         {
             if (timer == null) return;
-            timer.color = open && left <= 60 ? Coral : open ? Mint : Accent;
-            timer.text = left <= 0 ? "회차 확인 중" : open
-                ? $"마감까지   {left / 60:00}:{left % 60:00}"
-                : $"다음 개장까지   {left / 3600:00}:{left / 60 % 60:00}:{left % 60:00}";
-            if (dialogClock != null)
+            urgent = open && left <= 60;
+            timer.text = open ? $"{left / 60:00}:{left % 60:00}" : $"{left / 3600:00}:{left / 60 % 60:00}:{left % 60:00}";
+            if (dialogClock != null) dialogClock.text = timer.text;
+            if (progress != null) progress.anchorMax = new Vector2(Mathf.Clamp01(left / 600f), 1);
+            Animate();
+        }
+
+        internal void Animate()
+        {
+            float now = Time.unscaledTime;
+            if (timer != null)
             {
-                dialogClock.color = timer.color;
-                dialogClock.text = timer.text;
+                timer.color = urgent ? Theme.Alpha(Theme.Coral, .8f + .2f * Mathf.Cos(now * 2 * Mathf.PI)) : Theme.Ink;
+                if (dialogClock != null) dialogClock.color = timer.color;
             }
+            if (prices.Count > 0)
+            {
+                float phase = Mathf.Clamp01((now - priceAt) / .4f);
+                foreach (var price in prices) price.color = Color.Lerp(Theme.Amber, Theme.Coral, Mathf.Sin(Mathf.PI * phase));
+                if (phase >= 1) prices.Clear();
+            }
+            if (glow != null)
+            {
+                float phase = Mathf.Clamp01((now - wonAt) / .8f);
+                glow.color = Theme.Alpha(Theme.Amber, .32f * Mathf.Sin(Mathf.PI * phase));
+                if (phase >= 1) glow = null;
+            }
+            if (sheet == null || !Application.isPlaying) return;
+            float t = Mathf.SmoothStep(1, 0, (now - sheetAt) / .2f);
+            sheet.anchoredPosition = wideSheet ? new Vector2(sheet.rect.width * t, 0) : new Vector2(0, -sheet.rect.height * t);
+        }
+
+        private static Button ActionButton(Transform parent, string name, ButtonKind kind, string label,
+            UnityAction click, float x, float y, float w, float h = 64, string icon = null, string value = null)
+        {
+            var button = Ui.Button(parent, name, kind, label, icon, value, click, w, h);
+            Ui.Place(button, x, y, w, h);
+            if (w < 82)
+            {
+                var hit = button.GetComponent<Image>();
+                var padding = hit.raycastPadding;
+                padding.x = padding.z = (w - 82) / 2;
+                hit.raycastPadding = padding;
+            }
+            return button;
         }
 
         internal void Draw(Vector2 size, Board board, string notice, bool busy, bool showResults)
         {
             timer = null;
-            float w = size.x - 2 * Gap, h = size.y - 2 * Gap;
+            progress = null;
+            glow = null;
+            prices.Clear();
+            float w = size.x - 40;
             if (board == null)
             {
-                Label(page, notice ?? "경매 정보를 확인하고 있어요.", 23, Ink, Gap, h / 2 - 60, w, 64, TextAnchor.MiddleCenter);
-                if (!busy) Button(page, "다시 확인", "다시 확인", refresh, (size.x - 216) / 2, h / 2 + 25, 216, 56);
+                Ui.Line(page, notice ?? "경매 정보를 확인하고 있어요.", 24, Theme.Ink,
+                    20, size.y / 2 - 76, w, 64, true, TextAnchor.MiddleCenter);
+                if (!busy) ActionButton(page, "다시 확인", ButtonKind.Primary, "다시 확인", refresh, (size.x - 220) / 2, size.y / 2 + 20, 220);
                 return;
             }
 
-            Button(page, "새로고침", "새로고침", refresh, Gap + w - 115, Gap, 115, 52, !busy);
-            bool open = board.Open;
-            var strip = Surface(page, "Auction round", Panel);
-            Place(strip, Gap, Gap + 62, w, 64);
-            timer = Label(strip, "", 26, Ink, 14, 0, w * .54f - 14, 64);
-            timer.name = "Auction clock";
-            string schedule = open ? $"진행 중    ·    연장  {board.extendCount} / 5" : $"다음 회차   {board.nextOpen}";
-            Label(strip, schedule, 21, Muted, w * .54f, 0, w * .46f - 14, 64, TextAnchor.MiddleRight);
-
-            float barY = Gap + 138;
-            bool hasPreview = !open && board.preview?.Length > 0;
-            bool preview = hasPreview && !showResults;
-            if (hasPreview && board.lots.Length > 0)
-                Button(page, "Auction results", preview ? "지난 결과" : "다음 출품", toggle, Gap, barY, w * .27f - 10, 50);
-            else
-                Label(page, board.held > 0 ? $"정원 {board.ownedCount}/{board.capacity} · 1석 예약" : $"정원   {board.ownedCount} / {board.capacity}",
-                    21, Muted, Gap, barY, w * .27f - 4, 50);
-            Button(page, "Auction held", $"묶인 재화   {board.held:N0}", held, Gap + w * .27f, barY,
-                w * .38f - 6, 50, board.held > 0 && !busy);
-            Button(page, "Auction refunds", $"반환 우편   {board.refunds.Length}", refunds, Gap + w * .65f + 6,
-                barY, w * .35f - 6, 50, board.refunds.Length > 0 && !busy, board.refunds.Length > 0);
-
-            float top = Gap + 200, bodyH = h - 246;
+            bool wide = size.x > size.y && size.x >= 1020;
+            bool preview = !board.Open && board.preview?.Length > 0 && !showResults;
+            float top = Round(board, w, wide, preview, notice);
             var lots = preview ? board.preview : board.lots;
+            bool guest = !board.Open && !preview && board.firstWinGuest;
+            float height = size.y - top - 20 - (guest ? 84 : 0);
             if (lots.Length == 0)
-                Closed(top, w, bodyH);
-            else
             {
-                bool wide = w >= 900 || bodyH < 540;
-                float cw = wide ? (w - 2 * Gap) / 3 : w;
-                float ch = wide ? bodyH : (bodyH - 2 * Gap) / 3;
-                for (int i = 0; i < lots.Length; i++)
-                    Card(lots[i], i, Gap + (wide ? (cw + Gap) * i : 0), top + (wide ? 0 : (ch + Gap) * i),
-                        cw, ch, busy, preview);
-            }
-
-            string tip = open ? "최고 입찰은 한 명만 가능해요. 더 높은 입찰이 들어오면 우편으로 돌려드려요."
-                : board.firstWinGuest ? GoogleSignIn.Available
-                    ? "첫 낙찰 성공! 설정에서 Google 계정을 연결해 기록을 보호하세요."
-                    : "첫 낙찰 성공! Google 계정 연동이 열리면 설정에서 기록을 보호하세요."
-                : "매일  00시  ·  09시  ·  14시  ·  19시   개장  (한국 시간)";
-            Label(page, notice ?? tip, 20, notice != null || board.firstWinGuest ? Accent : Muted,
-                Gap, top + bodyH + 3, w, 43, TextAnchor.MiddleCenter);
-        }
-
-        private void Closed(float top, float width, float height)
-        {
-            var panel = Surface(page, "Market closed", Panel);
-            Place(panel, Gap, top, width, height);
-            float y = height / 2;
-            Label(panel, "지금은 경매 준비 중입니다", 30, Ink, Gap, y - 93, width - 2 * Gap, 58, TextAnchor.MiddleCenter);
-            Label(panel, "한 회차에 아티스트 세 명이 10분간 출품돼요.", 22, Muted,
-                Gap, y - 28, width - 2 * Gap, 48, TextAnchor.MiddleCenter);
-            Label(panel, "마지막 30초에 입찰하면 30초씩 최대 5번 연장돼요.", 22, Muted,
-                Gap, y + 24, width - 2 * Gap, 48, TextAnchor.MiddleCenter);
-        }
-
-        private void Card(Lot item, int index, float x, float y, float w, float h, bool busy, bool preview)
-        {
-            var card = Surface(page, "Auction lot " + index, Panel);
-            Place(card, x, y, w, h);
-            bool open = item.status == "OPEN";
-            Color grade = item.potentialGrade switch { "S" => Accent, "A" => Mint, _ => Lilac };
-            Color color = item.mine ? Mint : item.outbid ? Coral : Muted;
-            Place(Surface(card, "Status", item.mine || item.outbid ? color : Control), 0, 0, w, 4);
-
-            float pad = Mathf.Min(18, w * .045f);
-            float identity = Mathf.Min(124, h * .32f);
-            float avatar = Mathf.Min(w * .21f, identity - 14);
-            float center = identity / 2 + 6;
-            var icon = Surface(card, "Initial", Control);
-            Place(icon, pad, center - avatar / 2, avatar, avatar);
-            Label(icon, item.name.Substring(0, 1), 34, grade, 0, 0, avatar, avatar, TextAnchor.MiddleCenter);
-            float nameX = pad + avatar + 10;
-            Label(card, item.name, 27, Ink, nameX, center - 32, w - nameX - pad - 52, 34);
-            Label(card, item.Specialty, 20, Muted, nameX, center + 2, w - nameX - pad - 48, 30);
-            Label(card, item.potentialGrade, 32, grade, w - pad - 45, center - 27, 45, 54, TextAnchor.MiddleCenter);
-
-            float buttonH = Mathf.Min(60, h * .20f);
-            float actionY = h - buttonH - Mathf.Min(14, h * .05f);
-            float line = Mathf.Min(42, (actionY - identity - 10) / 3);
-            float first = identity + 8 + Mathf.Max(0, (actionY - identity - 8 - line * 3) / 2);
-            void Price(float top, string name, long value, Color ink)
-            {
-                Label(card, name, 19, Muted, pad, top, 73, line);
-                Label(card, value.ToString("N0"), 25, ink, 78, top, w - pad - 78, line, TextAnchor.MiddleRight);
-            }
-            if (preview)
-            {
-                Price(first + line / 2, "시작가", item.startPrice, Accent);
-                Label(card, "다음 회차 출품 예정", 21, Muted, pad, actionY, w - 2 * pad, buttonH, TextAnchor.MiddleCenter);
+                Ui.Line(page, "지금은 경매 준비 중이에요", 28, Theme.Ink, 20, top, w, height, true, TextAnchor.MiddleCenter);
                 return;
             }
-            Price(first, "시작가", item.startPrice, Muted);
-            Price(first + line, open ? "현재가" : item.status == "SOLD" ? "낙찰가" : "최종가",
-                item.hasBid ? item.currentPrice : item.startPrice, Accent);
-            string state = open ? item.mine ? "내가 최고가" : item.outbid ? "상회됨  ·  우편 반환" :
-                item.hasBid ? "입찰 진행 중" : "첫 입찰 대기"
-                : item.mine ? "내 기획사 낙찰" : item.status == "SOLD" ? "낙찰 완료" : "유찰";
-            if (open && item.hasBid)
-                state += $"    ·    최소 {item.minimumBid:N0}";
-            Label(card, state, 20, color, pad, first + 2 * line, w - 2 * pad, line, TextAnchor.MiddleCenter);
+            float cw = wide ? (w - 32) / 3 : w;
+            float ch = wide ? height : (height - 32) / 3;
+            int main = board.Open ? Array.FindIndex(lots, l => l.CanBid && l.outbid) : -1;
+            if (board.Open && main == -1) main = Array.FindIndex(lots, l => l.CanBid && l.hasBid && !l.mine);
+            for (int i = 0; i < lots.Length; i++)
+                Card(board, lots[i], i, 20 + (wide ? (cw + 16) * i : 0), top + (wide ? 0 : (ch + 16) * i),
+                    cw, ch, wide, preview, busy, i == main);
+            if (guest)
+            {
+                Ui.Line(page, "기록을 지키려면 Google과 연동하세요", 20, Theme.Ink, 20, size.y - 84, w - 170, 64, true);
+                ActionButton(page, "연동하기", GoogleSignIn.Available ? ButtonKind.Primary : ButtonKind.Blocked,
+                    "연동하기", () => UIRouter.Open("Settings"), w - 132, size.y - 84, 152);
+            }
+        }
+
+        private float Round(Board data, float w, bool wide, bool preview, string notice)
+        {
+            bool open = data.Open;
+            float h = open ? 100 : 124;
+            var strip = Ui.Place(Ui.Card(page, "Auction round"), 20, 8, w, h);
+            var tint = Ui.Shape(strip, "Gradient", Shapes.Fill(18), Color.white);
+            Ui.Fill(tint.rectTransform);
+            var gradient = tint.gameObject.AddComponent<VerticalGradient>();
+            gradient.Sideways = true;
+            gradient.Top = Color.Lerp(Theme.TealInk, Theme.Teal, .18f);
+            gradient.Bottom = Color.Lerp(Theme.Surface, Theme.TealInk, .35f);
+            Ui.Icon(strip, "gavel", 42, Theme.Ink, 22, h / 2 - 21);
+            Ui.Line(strip, open ? "마감까지" : "다음 개장까지", 20, Theme.Ink, 80, h / 2 - 39, 200, 30);
+            timer = Ui.Line(strip, "", open ? 44 : 56, Theme.Ink, 80, h / 2 - 17, open ? 150 : 290, 58, font: Theme.Display);
+            timer.name = "Auction clock";
+            float right = w - 98;
+            ActionButton(strip, "새로고침", ButtonKind.Secondary, null, refresh, right, h / 2 - 32, 82, icon: "replay");
+            if (data.refunds.Length > 0)
+            {
+                right -= 100;
+                ActionButton(strip, "Auction refunds", ButtonKind.Sound, null, refunds, right, h / 2 - 32,
+                    88, icon: "mail", value: data.refunds.Length.ToString());
+            }
+            float next = h + 24;
             if (!open)
             {
-                Label(card, "지난 회차 결과", 19, Muted, pad, actionY, w - 2 * pad, buttonH, TextAnchor.MiddleCenter);
-                return;
+                string when = $"다음 개장   {data.nextOpen}  (한국 시간)";
+                if (wide) Ui.Line(strip, when, 24, Theme.Ink, 374, 24, right - 394, 72, true, TextAnchor.MiddleRight);
+                else
+                {
+                    Ui.Line(page, when, 20, Theme.Ink, 20, next, w, 34, false, TextAnchor.MiddleCenter);
+                    next += 40;
+                }
+                string title = preview ? "다음 출품" : data.lots.Length > 0 ? "지난 결과" : "다음 출품";
+                Ui.Line(page, title, 26, Theme.Ink, 20, next, 130, 48, true);
+                if (data.preview?.Length > 0 && data.lots.Length > 0)
+                    ActionButton(page, "Auction results", ButtonKind.Quiet, preview ? "지난 결과 보기" : "다음 출품",
+                        toggle, w - 162, next, 182, 48);
+                if (notice != null)
+                    Ui.Shrink(Ui.Line(page, notice, 20, Theme.Teal, 154, next, w - 322, 48, true, TextAnchor.MiddleCenter), 20);
+                return next + 56;
             }
-            string action = !item.CanBid ? item.blockedReason : item.mine ? "올리기" : item.outbid ? "다시 입찰" : "입찰";
-            Button(card, "Auction bid " + index, action, () => bid(index), pad, actionY, w - 2 * pad, buttonH,
-                !busy && item.CanBid, item.mine || item.outbid);
+
+            if (wide)
+            {
+                var capacity = Ui.Chip(strip, $"명단 {data.ownedCount} / {data.capacity}" +
+                    (data.held > 0 ? " · 1석 예약" : ""), Theme.Ink, "users");
+                right -= capacity.sizeDelta.x + 14;
+                Ui.Place(capacity, right, 30, capacity.sizeDelta.x, 40);
+            }
+            var lockChip = Ui.Chip(strip, $"묶인 재화   {data.held:N0}", Theme.Amber, "lock");
+            right -= lockChip.sizeDelta.x + 16;
+            lockChip.name = "Auction held";
+            Ui.Place(lockChip, right, 30, lockChip.sizeDelta.x, 40);
+            var holdButton = Ui.Touch(lockChip, held);
+            holdButton.interactable = data.held > 0;
+            holdButton.GetComponent<Image>().raycastPadding = new Vector4(0, -21, 0, -21);
+            bool first = data.ownedCount == 0;
+            bool full = data.ownedCount >= data.capacity;
+            string restriction = first ? "첫 멤버를 영입하면 참여할 수 있어요"
+                : full ? "기획실 자리가 없어요" : data.held > 0 ? "한 번에 한 명만 입찰할 수 있어요" : null;
+            if (wide && right > 224)
+            {
+                var bar = Ui.Bar(strip, 1, Theme.Teal);
+                Ui.Place(bar, 224, 23, right - 242, 12);
+                progress = (RectTransform)bar.transform.GetChild(0);
+                string extension = $"마지막 30초에 입찰하면 30초씩 연장돼요 ({data.extendCount} / 5)";
+                Ui.Shrink(Ui.Line(strip, notice ?? extension, 20, notice == null ? Theme.Ink : Theme.Teal,
+                    224, 40, right - 240, 54), 20);
+            }
+            if (first || full)
+            {
+                string action = first ? "영입하러 가기" : "시설 개선";
+                Ui.Line(page, restriction, 20, Theme.Ink, 20, next, w - 213, 64, true);
+                ActionButton(page, action, ButtonKind.Primary, action, first ? () => UIRouter.Open("Recruit")
+                    : () => FacilitiesScreen.OpenFor("OFFICE"), w - 180, next, 200);
+                next += 76;
+            }
+            else if (restriction != null || !wide && notice != null)
+            {
+                Ui.Shrink(Ui.Line(page, restriction ?? notice, 20, Theme.Ink, 20, next - 6, w, 36,
+                    false, TextAnchor.MiddleCenter), 20);
+                next += 34;
+            }
+            return next;
         }
 
-        private static RectTransform Dialog(string title, float height, out RectTransform panel)
+        private void Card(Board board, Lot lot, int index, float x, float y, float w, float h, bool wide,
+            bool preview, bool busy, bool primary)
+        {
+            bool open = board.Open;
+            var panel = Ui.Place(Ui.Card(page, "Auction lot " + index, lot.mine), x, y, w, h);
+            float artW = wide ? w : Mathf.Min(192, w * .32f);
+            float artH = wide ? Mathf.Min(h * .5f, h - (open ? 196 : 122)) : h;
+            var art = Ui.Place(Ui.Portrait(panel, Portraits.Find(lot.name), 18), 0, 0, artW, artH);
+            var portrait = art.GetComponentInChildren<Picture>();
+            portrait.RoundBottom = !wide;
+            if (portrait.Texture == null)
+            {
+                var shade = portrait.gameObject.AddComponent<VerticalGradient>();
+                shade.Top = Color.white;
+                shade.Bottom = Theme.Muted;
+            }
+            if (!string.IsNullOrEmpty(lot.potentialGrade))
+                Ui.Place(RecruitWidgets.Grade(art, lot.potentialGrade), 14, 14, 93, 36);
+            string banner = preview ? null : !open ? (lot.status == "SOLD" ? lot.mine ? "낙찰 성공" : "낙찰" : "유찰")
+                : lot.mine ? "내가 최고가예요" : lot.outbid ? "더 높은 입찰이 나왔어요" : null;
+            if (banner != null)
+            {
+                float height = !wide && lot.outbid && open ? 66 : 42;
+                Color color = lot.mine ? Theme.Amber : lot.outbid ? Theme.Coral : Theme.Raised;
+                Ui.Place(Ui.Shape(art, "Bid status", null, color, Image.Type.Simple), 0, artH - height, artW, height);
+                Ui.Line(art, banner, wide ? 23 : 20, lot.mine || lot.outbid ? Theme.AmberInk : Theme.Ink,
+                    8, artH - height, artW - 16, height, true, TextAnchor.MiddleCenter);
+            }
+            if (lot.mine)
+            {
+                Ui.Fill(Ui.Shape(panel, "Leading", Shapes.Ring(18, 3), Theme.Amber).rectTransform);
+                if (!open) glow = Ui.Fill(Ui.Shape(panel, "Win glow", Shapes.Fill(18), Color.clear).rectTransform).GetComponent<Image>();
+            }
+            float left = wide ? 18 : artW + 18;
+            float span = w - left - 18;
+            float top = wide ? artH + 8 : open ? 14 : h / 2 - 44;
+            string specialty = open ? lot.session : $"{lot.session} {RecruitWidgets.Rank(lot.rank)}";
+            var session = Ui.Line(panel, specialty, 24, Theme.Teal, left + span - 164, top, 164, 40, true, TextAnchor.MiddleRight);
+            float icon = left + span - session.preferredWidth - 30;
+            Ui.Icon(panel, RecruitWidgets.SessionIcon(lot.session), 24, Theme.Teal, icon, top + 8);
+            Ui.Shrink(Ui.Line(panel, lot.name, 26, Theme.Ink, left, top, icon - left - 4, 40, true), 20);
+            bool starting = preview || !lot.hasBid;
+            string title = starting ? "시작가" : open ? "현재가" : "낙찰가";
+            Ui.Line(panel, title, 20, Theme.Muted, left, top + 44, 100, 44);
+            var amount = Ui.Line(panel, (starting ? lot.startPrice : lot.currentPrice).ToString("N0"), open ? 38 : 28,
+                open ? Theme.Amber : Theme.Ink, left + 102, top + 42, span - 102, 48, true,
+                TextAnchor.MiddleRight, open ? Theme.Display : Theme.Bold);
+            Ui.Icon(panel, "coin", 26, Theme.Amber, left + span - amount.preferredWidth - 34, top + 52);
+            if (!open) return;
+            if (changed.Contains(lot.id)) prices.Add(amount);
+            string caption = lot.mine ? "내 입찰 보기" : lot.outbid ? "다시 입찰" : !lot.hasBid ? "첫 입찰하기" : "입찰하기";
+            string quote = lot.mine ? null : (lot.hasBid ? "최소 " : "") + lot.minimumBid.ToString("N0");
+            if (!lot.CanBid)
+            {
+                long shortage = lot.minimumBid - lot.Held - board.currency;
+                caption = board.ownedCount == 0 ? "첫 영입 필요" : board.ownedCount >= board.capacity ? "정원 가득 참"
+                    : board.held > 0 && !lot.mine ? "다른 입찰 진행 중" : shortage > 0 ? $"{shortage:N0} 모자라요" : lot.blockedReason;
+                quote = null;
+            }
+            var kind = !lot.CanBid || busy ? ButtonKind.Blocked : primary ? ButtonKind.Primary : ButtonKind.Secondary;
+            ActionButton(panel, "Auction bid " + index, kind, caption, () => bid(index), left, h - 80, span, 64,
+                lot.CanBid && !lot.mine ? "gavel" : null, quote);
+        }
+
+        private static RectTransform Overlay(string title)
         {
             var overlay = ScreenKit.OverlayCanvas(title, 500);
-            var shade = Surface(overlay, "Backdrop", new Color32(7, 11, 19, 220));
-            Fill(shade);
-            shade.GetComponent<Image>().raycastTarget = true;
-            panel = Surface(shade, "Dialog", Panel);
-            panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(.5f, .5f);
-            panel.sizeDelta = new Vector2(530, height);
+            var shade = Ui.Shape(overlay, "Backdrop", null, Theme.Alpha(Theme.Bg, .8f), Image.Type.Simple);
+            Ui.Fill(shade.rectTransform);
+            shade.raycastTarget = true;
             return overlay;
         }
 
-        internal RectTransform Confirm(Lot lot, long currency, UnityAction close, Action<long> submit)
+        internal RectTransform Confirm(Lot lot, long currency, int remaining, bool revised,
+            UnityAction close, Action<long> submit, long previousAmount)
         {
-            var overlay = Dialog("입찰 확인", 488, out var panel);
-            Label(panel, "입찰 확인", 29, Ink, 24, 14, 192, 44);
-            dialogClock = Label(panel, timer.text, 21, timer.color, 222, 14, 284, 44, TextAnchor.MiddleRight);
-            Label(panel, $"{lot.name}   ·   {lot.potentialGrade}등급   ·   {lot.Specialty}", 23, Ink, 24, 62, 482, 40);
-            Label(panel, lot.hasBid ? $"현재가   {lot.currentPrice:N0}" : $"시작가   {lot.startPrice:N0}",
-                21, Muted, 24, 105, 232, 38);
-            Label(panel, $"최소 입찰가   {lot.minimumBid:N0}", 21, Muted, 260, 105, 246, 38, TextAnchor.MiddleRight);
+            var overlay = Overlay("입찰 확인");
+            var safe = Ui.Fill(Ui.Node(overlay, "Bid safe area"));
+            safe.anchorMin = page.anchorMin;
+            safe.anchorMax = page.anchorMax;
+            wideSheet = page.rect.width > page.rect.height + Theme.Hud;
+            float width = wideSheet ? 560 : page.rect.width;
+            float height = wideSheet ? page.rect.height + Theme.Hud : 626;
+            sheet = Ui.Card(safe, "Bid panel");
+            sheet.anchorMin = sheet.anchorMax = sheet.pivot = new Vector2(1, 0);
+            sheet.sizeDelta = new Vector2(width, height);
+            sheetAt = Time.unscaledTime;
+            float w = width - 50;
+            Ui.Shrink(Ui.Line(sheet, $"{lot.name}에게 입찰", 32, Theme.Ink, 25, 26, w - 92, 52, true), 20);
+            ActionButton(sheet, "닫기", ButtonKind.Secondary, null, close, width - 89, 20, 64, icon: "close");
+            Ui.Place(Ui.Portrait(sheet, Portraits.Find(lot.name)), 25, 100, 84, 84);
+            Ui.Place(RecruitWidgets.Grade(sheet, lot.potentialGrade), 125, 105, 93, 36);
+            Ui.Icon(sheet, RecruitWidgets.SessionIcon(lot.session), 24, Theme.Teal, 226, 110);
+            Ui.Line(sheet, lot.session, 22, Theme.Teal, 255, 104, w - 358, 36, true);
+            Ui.Line(sheet, lot.hasBid ? $"현재가 {lot.currentPrice:N0}" : $"시작가 {lot.startPrice:N0}",
+                24, Theme.Muted, 125, 145, w - 235, 36, true);
+            Ui.Line(sheet, "마감까지", 20, Theme.Muted, width - 155, 101, 130, 32, false, TextAnchor.MiddleRight);
+            dialogClock = Ui.Line(sheet, $"{remaining / 60:00}:{remaining % 60:00}", 38, remaining <= 60 ? Theme.Coral : Theme.Ink,
+                width - 155, 132, 130, 48, false, TextAnchor.MiddleRight, Theme.Display);
+            dialogClock.name = "Bid clock";
 
-            long amount = lot.minimumBid;
+            long amount = Math.Max(previousAmount, lot.minimumBid);
             long step = Math.Max(50, lot.minimumBid - lot.currentPrice);
-            var value = Label(panel, "", 32, Accent, 120, 157, 290, 60, TextAnchor.MiddleCenter);
-            var cost = Label(panel, "", 22, Ink, 24, 236, 482, 36);
-            var remaining = Label(panel, "", 22, Mint, 24, 274, 482, 36);
-            Label(panel, "최고 입찰 중에는 한 자리가 예약돼요.\n더 높은 입찰이 들어오면 전액을 우편으로 돌려드려요.",
-                20, Muted, 24, 318, 482, 70);
-            var down = Button(panel, "Auction decrease", "-", null, 24, 157, 86, 60);
-            var up = Button(panel, "Auction increase", "+", null, 420, 157, 86, 60);
-            Button(panel, "취소", "취소", close, 24, 408, 180, 58);
-            var accept = Button(panel, "입찰 확정", "입찰 확정", () => submit(amount), 216, 408, 290, 58, true, true);
-            down.onClick.AddListener(() => Change(-step));
-            up.onClick.AddListener(() => Change(step));
-            Change(0);
+            var stepper = Ui.Place(Ui.Shape(sheet, "Offer", Shapes.Fill(14), Theme.Bg), 25, 201, w, 112);
+            var value = Ui.Line(stepper, "", 52, Theme.Amber, 90, 8, w - 180, 62, true, TextAnchor.MiddleCenter, Theme.Display);
+            value.name = "Auction amount";
+            var minimum = Ui.Line(stepper, "", 20, Theme.Muted, 90, 68, w - 180, 33, false, TextAnchor.MiddleCenter);
+            var down = ActionButton(stepper, "Auction decrease", ButtonKind.Secondary, null, null, 14, 24, 64, icon: "minus");
+            var up = ActionButton(stepper, "Auction increase", ButtonKind.Secondary, null, null, w - 78, 24, 64, icon: "plus");
+            var costs = Ui.Place(Ui.Shape(sheet, "Bid details", Shapes.Fill(14), Theme.Bg), 25, 328, w, 102);
+            Ui.Icon(costs, "coin", 24, Theme.Muted, 14, 15);
+            Ui.Line(costs, "입찰 후 사용 가능", 22, Theme.Muted, 48, 8, 192, 38);
+            var balance = Ui.Line(costs, "", 24, Theme.Ink, w - 190, 8, 174, 38, true, TextAnchor.MiddleRight);
+            balance.name = "Auction balance";
+            Ui.Icon(costs, "users", 24, Theme.Muted, 14, 57);
+            Ui.Line(costs, "영입 자리", 22, Theme.Muted, 48, 50, 174, 38);
+            Ui.Line(costs, "1석 예약", 22, Theme.Ink, w - 210, 50, 194, 38, true, TextAnchor.MiddleRight);
+            Ui.Line(sheet, "더 높은 입찰이 나오면 전액을 우편으로 돌려드려요.", 20, Theme.Muted, 25, 435, w, 32);
+            var difference = Ui.Line(sheet, "", 20, Theme.Ink, 25, 466, w, 31, true);
+            if (revised)
+                Ui.Line(sheet, "현재가가 바뀌었어요. 새 가격을 확인해 주세요.", 20, Theme.Coral, 25, 496, w, 32, true);
+
+            bool enough = amount - lot.Held <= currency;
+            var accept = ActionButton(sheet, "입찰 확정", enough ? ButtonKind.Primary : ButtonKind.Blocked,
+                "입찰하기", () => submit(amount), 25, height - 92, w, 72, "gavel");
+            down.onClick.AddListener(() => { if (down.interactable) { amount -= step; Change(); } });
+            up.onClick.AddListener(() => { if (up.interactable) { amount += step; Change(); } });
+            Change();
+            Animate();
             return overlay;
 
-            void Change(long delta)
+            void Change()
             {
-                amount = Math.Max(lot.minimumBid, amount + delta);
                 long hold = amount - lot.Held;
                 long after = currency - hold;
+                Amount = amount;
                 value.text = amount.ToString("N0");
+                minimum.text = amount == lot.minimumBid ? "최소 입찰가" : $"최소 입찰가 {lot.minimumBid:N0}";
                 down.interactable = amount > lot.minimumBid;
-                up.interactable = after >= 0 && amount <= long.MaxValue - step;
-                accept.interactable = after >= 0;
-                cost.text = lot.mine ? $"기존 입찰   {lot.Held:N0}    ·    추가 차액   {hold:N0}"
-                                     : $"사용 가능   {currency:N0}    ·    묶이는 재화   {hold:N0}";
-                remaining.text = after < 0 ? $"재화가 {-after:N0} 부족해요." : $"입찰 후 사용 가능   {after:N0}";
-                remaining.color = after < 0 ? Coral : Mint;
+                up.interactable = after >= step && amount <= long.MaxValue - step;
+                down.GetComponentInChildren<LayoutElement>(true).GetComponent<Image>().color = down.interactable ? Theme.Ink : Theme.Disabled;
+                up.GetComponentInChildren<LayoutElement>(true).GetComponent<Image>().color = up.interactable ? Theme.Ink : Theme.Disabled;
+                balance.text = after < 0 ? $"{-after:N0} 모자라요" : after.ToString("N0");
+                balance.color = after < 0 ? Theme.Coral : Theme.Ink;
+                difference.text = lot.mine ? $"기존 입찰   {lot.Held:N0}    ·    추가 차액   {hold:N0}"
+                    : $"사용 가능   {currency:N0}    ·    묶이는 재화   {hold:N0}";
+                accept.interactable = after >= 0 && lot.CanBid;
+                accept.GetComponentInChildren<Text>(true).text = revised ? "새 금액에 입찰하기" : $"{amount:N0}에 입찰하기";
             }
         }
 
         internal RectTransform Holding(Lot lot, UnityAction close)
         {
-            var overlay = Dialog("내 입찰", 302, out var panel);
-            Label(panel, $"내가 최고가   ·   {lot.name}", 27, Ink, 24, 18, 482, 48);
-            Label(panel, $"묶인 재화   {lot.Held:N0}   ·   한 자리 예약 중", 23, Accent, 24, 74, 482, 46);
-            Label(panel, "같은 아티스트에게 다시 입찰하면 차액만 묶여요.\n상회되면 자리가 풀리고 전액이 우편으로 돌아와요.",
-                20, Muted, 24, 130, 482, 72);
-            Button(panel, "닫기", "닫기", close, 24, 222, 482, 58);
+            var overlay = Overlay("내 입찰");
+            var panel = Ui.Card(overlay, "Dialog");
+            panel.sizeDelta = new Vector2(550, 340);
+            Ui.Line(panel, $"내가 최고가 · {lot.name}", 28, Theme.Ink, 24, 20, 502, 48, true);
+            Ui.Line(panel, $"묶인 재화   {lot.Held:N0} · 한 자리 예약 중", 24, Theme.Amber, 24, 76, 502, 46, true);
+            Ui.Line(panel, "같은 아티스트에게 다시 입찰하면 차액만 묶여요.\n더 높은 입찰이 나오면 자리가 풀리고 전액이 우편으로 돌아와요.",
+                20, Theme.Muted, 24, 132, 502, 94);
+            ActionButton(panel, "닫기", ButtonKind.Secondary, "닫기", close, 24, 244, 502, 72);
             return overlay;
         }
 
@@ -259,40 +394,45 @@ namespace MusicTycoon.Features.Auction
         {
             const int pageSize = 4;
             int start = 0;
-            var overlay = Dialog("반환 우편", 490, out var panel);
-            Label(panel, $"경매 반환 우편   {items.Length}건", 26, Ink, 24, 12, 482, 48);
-            Label(panel, "수령 기한이 없어요. 받으면 바로 입찰할 수 있어요.", 20, Muted, 24, 64, 482, 38);
-            var list = Node(panel, "Refund list");
-            Place(list, 24, 116, 482, 288);
-            var previous = Button(panel, "이전", "이전", null, 24, 412, 100, 56);
-            var next = Button(panel, "다음", "다음", null, 134, 412, 100, 56);
+            var overlay = Overlay("반환 우편");
+            var panel = Ui.Card(overlay, "Dialog");
+            panel.sizeDelta = new Vector2(556, 570);
+            Ui.Line(panel, $"경매 반환 우편   {items.Length}건", 26, Theme.Ink, 24, 14, 508, 48, true);
+            Ui.Line(panel, "수령 기한이 없어요. 받으면 바로 입찰할 수 있어요.", 20, Theme.Muted, 24, 64, 508, 36);
+            var list = Ui.Place(Ui.Node(panel, "Refund list"), 24, 112, 508, 348);
+            var previous = ActionButton(panel, "이전", ButtonKind.Secondary, "이전", null, 24, 474, 108, 72);
+            var next = ActionButton(panel, "다음", ButtonKind.Secondary, "다음", null, 144, 474, 108, 72);
+            ActionButton(panel, "닫기", ButtonKind.Secondary, "닫기", close, 264, 474, 268, 72);
             previous.onClick.AddListener(() => Show(start - pageSize));
             next.onClick.AddListener(() => Show(start + pageSize));
-            Button(panel, "닫기", "닫기", close, 246, 412, 260, 56);
             Show(0);
             return overlay;
 
             void Show(int offset)
             {
+                if (offset < 0 || offset >= items.Length) return;
                 start = offset;
                 previous.interactable = offset > 0;
                 next.interactable = offset + pageSize < items.Length;
-                ScreenKit.Clear(list);
+                if (Application.isPlaying) ScreenKit.Clear(list);
+                else while (list.childCount > 0) UnityEngine.Object.DestroyImmediate(list.GetChild(0).gameObject);
                 for (int i = offset; i < Math.Min(items.Length, offset + pageSize); i++)
                 {
                     var item = items[i];
-                    float y = (i - offset) * 72;
-                    Label(list, item.name, 22, Ink, 0, y, 214, 58);
-                    Label(list, $"+{item.amount:N0}", 23, Mint, 218, y, 124, 58, TextAnchor.MiddleRight);
-                    Button(list, "Auction claim " + i, "받기", () => claim(item), 354, y, 128, 58, true, true);
+                    float y = (i - offset) * 88;
+                    Ui.Shrink(Ui.Line(list, item.name, 23, Theme.Ink, 0, y, 206, 72, true), 20);
+                    Ui.Line(list, $"+{item.amount:N0}", 24, Theme.Teal, 212, y, 148, 72, true, TextAnchor.MiddleRight);
+                    ActionButton(list, "Auction claim " + i, ButtonKind.Secondary, "받기", () => claim(item), 380, y, 128, 72);
                 }
             }
         }
 
         internal RectTransform Sending(string message)
         {
-            var overlay = Dialog("경매 처리", 136, out var panel);
-            Label(panel, message, 24, Ink, 24, 16, 482, 104, TextAnchor.MiddleCenter);
+            var overlay = Overlay("경매 처리");
+            var panel = Ui.Card(overlay, "Dialog");
+            panel.sizeDelta = new Vector2(530, 136);
+            Ui.Line(panel, message, 24, Theme.Ink, 24, 16, 482, 104, true, TextAnchor.MiddleCenter);
             return overlay;
         }
     }

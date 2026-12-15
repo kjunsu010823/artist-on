@@ -1,11 +1,12 @@
 using System;
+using System.Collections;
 using MusicTycoon.Core.Net;
 using MusicTycoon.Core.UI;
+using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Hub;
 using UnityEngine;
 using UnityEngine.UI;
 using static MusicTycoon.Features.Auction.AuctionApi;
-using static MusicTycoon.Features.Hub.HubWidgets;
 
 namespace MusicTycoon.Features.Auction
 {
@@ -15,10 +16,10 @@ namespace MusicTycoon.Features.Auction
         private AuctionView view;
         private RectTransform page, dialog;
         private Board board;
-        private Lot offered;
+        private Lot offered, retryOffer;
         private Vector2 lastSize;
         private string notice;
-        private bool reading, sending, dirty, results, showingRefunds;
+        private bool reading, sending, dirty, results, showingRefunds, revised;
         private double receivedAt, hideAt;
         private int elapsed;
 
@@ -28,10 +29,15 @@ namespace MusicTycoon.Features.Auction
 
         private void Awake()
         {
-            var background = Surface(transform, "Auction board", CanvasColor);
-            Fill(background);
-            background.GetComponent<Image>().raycastTarget = true;
-            page = Node(background, "Auction page");
+            var background = Ui.Fill(Ui.Node(transform, "Auction board"));
+            var room = background.gameObject.AddComponent<Picture>();
+            room.Texture = RoomBackground.Load(HubRoomId.Office)?.GetTexture(HubFacilityLevels.GetLevel(HubRoomId.Office));
+            room.Radius = 0;
+            room.FocusY = .6f;
+            room.raycastTarget = true;
+            Ui.Fill(Ui.Shape(background, "Shade", null, Theme.Alpha(Theme.Bg, .8f), Image.Type.Simple).rectTransform);
+            Ui.Fill(Ui.Shape(background, "Tint", null, Theme.Alpha(Theme.TealInk, .4f), Image.Type.Simple).rectTransform);
+            page = Ui.Node(background, "Auction page");
             page.gameObject.AddComponent<SafePage>().BelowHud = true;
             view = new AuctionView(page, Refresh, Holding, Refunds, ToggleResults, Confirm);
         }
@@ -55,6 +61,7 @@ namespace MusicTycoon.Features.Auction
             CloseDialog();
             sending = reading = results = false;
             board = null;
+            retryOffer = null;
             notice = null;
             Refresh();
         }
@@ -84,47 +91,61 @@ namespace MusicTycoon.Features.Auction
 
         private void Failed(ApiError error)
         {
-            bool unknownResult = sending;
+            bool reconcile = sending && GameSession.HasAgency && isActiveAndEnabled;
+            retryOffer = null;
+            notice = error?.message ?? "경매 정보를 확인하지 못했어요.";
+            hideAt = Now + 5;
+            if (reconcile)
+            {
+                // Read once after an uncertain write. Never resend a bid or a refund request.
+                reading = true;
+                StartCoroutine(AuctionApi.Get(data => Receive(data, notice), ReadFailed));
+                return;
+            }
             CloseDialog();
             board = null;
-            reading = sending = false;
+            sending = reading = false;
             dirty = true;
-            notice = error.message;
             FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
+        }
 
-            // A lost response might have committed. Reconcile by GET, never replay a bid or a claim.
-            if (!unknownResult || !GameSession.HasAgency || !isActiveAndEnabled) return;
-            reading = true;
-            StartCoroutine(AuctionApi.Get(data => Receive(data, error.message), Failed));
+        private void ReadFailed(ApiError error)
+        {
+            sending = false;
+            Failed(error);
         }
 
         private void Receive(Board data, string message)
         {
             if (data == null || !data.Valid)
             {
-                Failed(new ApiError { message = "경매 정보를 확인하지 못했어요." });
+                ReadFailed(new ApiError { message = "경매 정보를 확인하지 못했어요." });
                 return;
             }
 
             var old = board;
             bool changed = !data.SameContent(old);
             bool newRound = old == null || data.roundId != old.roundId || data.status != old.status;
-            if (sending || newRound) CloseDialog();
-            else if (changed && dialog != null)
+            Lot update = null;
+            bool priceChanged = false;
+            var pending = offered ?? retryOffer;
+            if (!newRound && data.Open && pending != null && (changed || retryOffer != null))
             {
-                // Don't silently accept a higher price while the player is reading the modal.
-                if (offered != null)
+                var latest = Array.Find(data.lots, item => item.id == pending.id);
+                priceChanged = latest != null && (latest.version != pending.version ||
+                    latest.minimumBid != pending.minimumBid || latest.currentPrice != pending.currentPrice);
+                if (latest == null || !latest.CanBid && (latest.minimumBid - latest.Held <= data.currency ||
+                    data.ownedCount == 0 || data.ownedCount >= data.capacity || data.held > 0 && !latest.mine))
+                    CloseDialog();
+                else if (retryOffer != null || priceChanged || data.currency != old.currency || !latest.CanBid)
                 {
-                    var lot = Array.Find(data.lots, l => l.id == offered.id);
-                    if (lot == null || lot.version != offered.version || lot.minimumBid != offered.minimumBid ||
-                        data.currency != old.currency || !lot.CanBid)
-                    {
-                        CloseDialog();
-                        message = "입찰 조건이 바뀌었어요. 새 금액을 확인해 주세요.";
-                    }
+                    update = latest;
+                    CloseDialog();
                 }
-                else if (showingRefunds ? !data.SameRefunds(old) : data.held != old.held) CloseDialog();
             }
+            else if (sending || newRound || retryOffer != null || dialog != null && offered == null &&
+                (showingRefunds ? !data.SameRefunds(old) : data.held != old.held)) CloseDialog();
+            retryOffer = null;
             if (newRound)
             {
                 // Returning bidders should land on the outcome, including from the away summary.
@@ -134,12 +155,12 @@ namespace MusicTycoon.Features.Auction
                 if (results && old?.Open == true)
                 {
                     var winner = Array.Find(data.lots, l => l.mine);
-                    message = winner == null ? "경매가 마감됐어요." : $"{winner.name} 낙찰! 아티스트 명단에 합류했어요.";
+                    message = winner == null ? "경매가 끝났어요" : $"경매가 끝났어요 · {winner.name} 낙찰!";
                 }
                 else if (old != null && data.Open) message = "새 경매가 열렸어요.";
             }
             else if (old.held > 0 && data.held == 0)
-                message = "더 높은 입찰이 들어왔어요. 반환 우편을 받은 뒤 다시 입찰해 보세요.";
+                message = "더 높은 입찰이 나왔어요. 반환 우편을 확인해 주세요.";
             else if (message == null && data.extendCount > old.extendCount)
                 message = "마감이 연장됐어요. 남은 시간을 확인해 주세요.";
 
@@ -151,9 +172,11 @@ namespace MusicTycoon.Features.Auction
             if (changed || sending) FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
             dirty |= changed || sending || message != null;
             sending = reading = false;
+            if (changed) view.Changed(old, data);
             board = data;
             receivedAt = Now;
             elapsed = -1;
+            if (update != null && Remaining > 0) ShowBid(update, priceChanged);
         }
 
         private void ToggleResults()
@@ -165,7 +188,12 @@ namespace MusicTycoon.Features.Auction
 
         private void CloseDialog()
         {
-            if (dialog != null) Destroy(dialog.gameObject);
+            if (dialog != null)
+            {
+                dialog.gameObject.SetActive(false);
+                if (Application.isPlaying) Destroy(dialog.gameObject);
+                else DestroyImmediate(dialog.gameObject);
+            }
             dialog = null;
             offered = null;
             showingRefunds = false;
@@ -189,19 +217,25 @@ namespace MusicTycoon.Features.Auction
         {
             if (sending || dialog == null || !Array.Exists(board.refunds, r => r.mailId == item.mailId)) return;
             BeginSend("반환금을 받고 있어요.");
-            StartCoroutine(Claim(item.mailId, data => Receive(data, $"반환금 +{item.amount:N0} 수령 완료"), Failed));
+            StartCoroutine(Write(null, 0, item));
         }
 
         private void Confirm(int index)
         {
             if (!Interactive || dirty || !board.Open || Remaining == 0 || !board.lots[index].CanBid) return;
-            offered = board.lots[index];
-            dialog = view.Confirm(offered, board.currency, CloseDialog, Submit);
+            ShowBid(board.lots[index], false);
+        }
+
+        private void ShowBid(Lot lot, bool changed, long amount = 0)
+        {
+            offered = lot;
+            revised = changed;
+            dialog = view.Confirm(lot, board.currency, Remaining, changed, CloseDialog, Submit, amount);
         }
 
         private void Submit(long amount)
         {
-            if (sending || dialog == null || offered == null || !board.Open ||
+            if (sending || dialog == null || offered == null || !offered.CanBid || !board.Open ||
                 amount < offered.minimumBid || amount - offered.Held > board.currency) return;
             if (Remaining == 0)
             {
@@ -211,13 +245,39 @@ namespace MusicTycoon.Features.Auction
             }
             var lot = offered;
             BeginSend("입찰 결과를 확인하고 있어요.");
-            StartCoroutine(Bid(board.roundId, lot, amount, data =>
+            StartCoroutine(Write(lot, amount, null));
+        }
+
+        private IEnumerator Write(Lot lot, long amount, Refund refund)
+        {
+            // Do not let the second touch of a double tap fall through a fast response.
+            double releaseAt = Now + .35;
+            Board result = null;
+            ApiError error = null;
+            if (refund != null)
+                yield return Claim(refund.mailId, data => result = data, e => error = e);
+            else
+                yield return Bid(board.roundId, lot, amount, data => result = data, e => error = e);
+            while (Now < releaseAt) yield return null;
+            if (error != null)
             {
-                // A competing bid can land between the server's write and the returned board.
-                bool outbid = data?.lots != null && Array.Exists(data.lots, l => l?.id == lot.id && l.outbid);
-                Receive(data, outbid ? "더 높은 입찰이 들어왔어요. 반환 우편을 확인해 주세요."
-                    : $"{lot.name}   ·   {amount:N0} 입찰 완료    추가로 묶인 재화 {amount - lot.Held:N0}");
-            }, Failed));
+                if (lot != null && error.code is "BID_CHANGED" or "BID_TOO_LOW" or "INSUFFICIENT_CURRENCY")
+                {
+                    // Only a rejected quote can reopen. Keep the shield up until a fresh GET arrives.
+                    retryOffer = lot;
+                    reading = true;
+                    yield return AuctionApi.Get(data => Receive(data, null), ReadFailed);
+                }
+                else Failed(error);
+                yield break;
+            }
+            if (refund != null) Receive(result, $"반환금 +{refund.amount:N0} 수령 완료");
+            else
+            {
+                bool outbid = result?.lots != null && Array.Exists(result.lots, l => l?.id == lot.id && l.outbid);
+                Receive(result, outbid ? "더 높은 입찰이 나왔어요. 반환 우편을 확인해 주세요."
+                    : $"{lot.name} · {amount:N0} 입찰 완료 · 추가로 묶인 재화 {amount - lot.Held:N0}");
+            }
         }
 
         private void BeginSend(string message)
@@ -233,7 +293,6 @@ namespace MusicTycoon.Features.Auction
         private void Update()
         {
             if (sending || board == null) return;
-            if (dialog != null && Input.GetKeyDown(KeyCode.Escape)) CloseDialog();
             if (notice != null && Now >= hideAt)
             {
                 notice = null;
@@ -246,17 +305,29 @@ namespace MusicTycoon.Features.Auction
 
         private void LateUpdate()
         {
+            if (!sending && dialog != null && Input.GetKeyDown(KeyCode.Escape)) CloseDialog();
             Vector2 size = page.rect.size;
             if (size.x <= 0 || size.y <= 0) return;
             if (dirty || size != lastSize)
             {
+                if (offered != null && size != lastSize)
+                {
+                    // Rotate the sheet without discarding a reviewed amount or accepting a new price.
+                    var lot = offered;
+                    long amount = view.Amount;
+                    CloseDialog();
+                    ShowBid(lot, revised, amount);
+                }
                 dirty = false;
                 lastSize = size;
-                ScreenKit.Clear(page);
+                if (Application.isPlaying) ScreenKit.Clear(page);
+                else while (page.childCount > 0) DestroyImmediate(page.GetChild(0).gameObject);
                 view.Draw(size, board, notice, sending || board == null && reading, results);
                 elapsed = -1;
             }
-            if (board == null || Remaining == elapsed) return;
+            if (board == null) return;
+            view.Animate();
+            if (Remaining == elapsed) return;
             elapsed = Remaining;
             view.Tick(board.Open, elapsed);
         }

@@ -39,6 +39,8 @@ namespace MusicTycoon.Features.Auction
                     !SameRefunds(other) || preview?.Length != other.preview?.Length) return false;
                 for (int i = 0; i < lots.Length; i++)
                     if (lots[i].id != other.lots[i].id || lots[i].version != other.lots[i].version ||
+                        lots[i].mine != other.lots[i].mine || lots[i].outbid != other.lots[i].outbid ||
+                        lots[i].currentPrice != other.lots[i].currentPrice || lots[i].hasBid != other.lots[i].hasBid ||
                         lots[i].minimumBid != other.lots[i].minimumBid ||
                         lots[i].blockedReason != other.lots[i].blockedReason) return false;
                 return true;

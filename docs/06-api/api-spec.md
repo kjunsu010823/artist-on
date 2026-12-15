@@ -6,13 +6,49 @@
 
 | 메서드·경로 | 응답 예시 | 조회 기준 |
 | --- | --- | --- |
-| `GET /api/v1/hub/hud` | `{"balance":4200,"unclaimedMail":2,"notifications":3}` | 지갑 잔액, 우편함과 같은 기준으로 지금 수령 가능한 우편 수, `read_at IS NULL`인 알림 수를 반환한다. |
+| `GET /api/v1/hub/hud` | `{"balance":4200,"unclaimedMail":2,"notifications":3}` | 지갑 잔액, 우편함과 같은 기준으로 지금 수령 가능한 우편 수, `read_at IS NULL`인 알림 수를 반환한다. 기획사 카드와 다음 목표는 [아래](#허브-hud의-기획사--진행-중--다음-목표)에 있다. |
 | `GET /api/v1/hub/recruit-candidates` | `{"items":[{"id":1,"name":"윤하람","cost":0,"requiredLevel":1}]}` | 자기 기획사에 열려 있고 만료되지 않은 미소유 후보를 반환한다. |
 | `GET /api/v1/hub/production-genres` | `{"items":[{"id":1,"name":"발라드","sessions":["보컬","피아노","스트링","드럼"]}]}` | 공개 장르만 반환하며 장르별 세션은 편성 슬롯 순서로 정렬한다. |
 
 목록 조회 결과가 비어 있으면 `{"items":[]}`를 반환한다. 금액과 건수는 정수이며, 실제 0과 조회 실패는 구분한다.
 
 공용 서버에서 HUD는 `CurrentAgency`로 기획사를 확인하고 `WalletService`와 `MailQuery`로 잔액과 우편 수를 읽는다. 나머지 두 목록은 `HubAccountIdentity`로 인증된 사용자를 확인한다. [로컬 시연 서버](../../tools/hub-preview/)는 더미 계정과 테스트 재화를 사용한다.
+
+### 허브 HUD의 기획사 · 진행 중 · 다음 목표
+
+`GET /api/v1/hub/hud`는 위 세 값에 아래를 더해 한 번에 준다. 끝난 일감을 먼저 정산하고 읽는다.
+
+```json
+{
+  "balance": 527, "unclaimedMail": 2, "notifications": 3,
+  "agencyName": "달빛기획", "agencyLevel": 1, "agencyExp": 84, "levelStartExp": 0, "nextLevelExp": 100,
+  "artistCount": 3, "artistCapacity": 3,
+  "activities": [
+    {"kind": "PRODUCTION", "title": "발라드", "totalSeconds": 300, "remainingSeconds": 134, "done": false},
+    {"kind": "GIG", "artistName": "루미", "title": "알바", "totalSeconds": 600, "remainingSeconds": 400, "done": false}
+  ],
+  "goal": {"code": "RECORDING", "have": 3, "need": 4, "cost": 0, "genreName": "발라드", "unlockOrder": 1}
+}
+```
+
+**값이 없는 칸은 `null`이 아니라 아예 빠진다.** 최고 레벨의 `nextLevelExp`, 제작의 `artistName`, 목표가 없을 때의 `goal`이 그렇다. Unity `JsonUtility`로 읽으면 숫자는 0, 글자는 빈 값이 되므로 `goal.code`가 비었으면 카드를 숨긴다.
+
+- `activities`: 제작 · 일감 · 훈련을 끝나는 시간이 가까운 순서로 준다. `kind`는 `PRODUCTION` `GIG` `TRAINING`이고 `title`은 각각 장르 · 일감 · 세션 이름이다. 녹음이 끝난 곡은 발매할 때까지 `done: true`로 남는다.
+- `goal`: 첫 안내가 끝나기 전과 여섯 곡을 모두 해금한 뒤에는 없다. 위에서부터 처음 맞는 것 하나다.
+
+| `code` | 조건 | `have` / `need` | `cost` |
+| --- | --- | --- | --- |
+| `FIRST_RECRUIT` | 아티스트 없음 | 0 / 4 | 0 |
+| `RELEASE` · `RECORDING` | 녹음 끝남 · 녹음 중 | 참여한 파트 / 4 | 0 |
+| `FIRST_SONG` | 발매한 적 없음 | 0 / 0 | 0 |
+| `EARN` | `RECRUIT` `UPGRADE_OFFICE` `CHALLENGE`에 쓸 재화 부족 | 잔액 / 필요한 재화 | 필요한 재화 |
+| `RECRUIT` | 4명 미만, 정원 남음(경매 예약 자리 포함) | 멤버 / 4 | 가장 싼 후보의 계약금 |
+| `AGENCY_LEVEL` | 정원이 찼는데 기획실 개선에 레벨 부족, 또는 만점이어도 매출 기준에 못 미침 | 경험치 / 필요한 누적 경험치 | 0 |
+| `UPGRADE_OFFICE` | 정원이 찼고 레벨은 충분 | 지금 정원 / 다음 정원 | 개선 비용 |
+| `TRAIN` | 지금 멤버로 낼 수 있는 최고 평점이 기준보다 낮음 | 최고 평점 / 필요한 평점 | 0 |
+| `CHALLENGE` | 기준을 넘길 수 있음 | 최고 평점 / 필요한 평점 | 4파트 제작비 |
+
+`genreName`과 `unlockOrder`는 곡이 정해진 목표(`RELEASE` `RECORDING` `TRAIN` `CHALLENGE`, 곡 때문에 나온 `EARN` `AGENCY_LEVEL`)에만 있다. `unlockOrder`가 0이면 이미 해금한 곡을 다시 만드는 중이다. 필요한 평점은 매출 기준까지 함께 넘기는 값이라 곡의 평점 기준보다 높을 수 있다.
 
 ## 일반 유료 영입
 

@@ -10,6 +10,7 @@ using MusicTycoon.Features.Gig;
 using MusicTycoon.Features.Hub;
 using MusicTycoon.Features.Recruit;
 using MusicTycoon.Features.Production;
+using MusicTycoon.Features.Training;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -424,6 +425,41 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
 
         private static IEnumerator TrainingSteps()
         {
+            bool Seats(int used) => Object.FindObjectsByType<Text>().Any(t => t.text == $"{used} / 2");
+            bool Selected(string name) => GameObject.Find("Selected artist")?.GetComponent<Text>()?.text == name;
+            bool Session(string name, string skill) =>
+                GameObject.Find("Training summary")?.GetComponent<Text>()?.text.Contains($"{name} · {skill}") == true;
+
+            // Check the service independently of the current labels, including after cancel and reconnect.
+            IEnumerator VerifyBoard(int used, int balance)
+            {
+                TrainingApi.Board board = null;
+                yield return TrainingApi.Get(data => board = data, error => failure = error.code);
+                Check(board?.seatCapacity == 2 && board.active.Length == used && board.balance == balance &&
+                    Balance(balance) && board.active.All(a => a.remainingSeconds > 0) &&
+                    (used < 1 || board.active.Any(a => a.artistName == "하람" && a.sessionName == "드럼")) &&
+                    (used < 2 || board.active.Any(a => a.artistName == "세이지" && a.sessionName == "피아노")),
+                    $"server and HUD agree on {balance}, {used} assignments in their chosen sessions");
+            }
+
+            IEnumerator ConfirmTraining(string screenshot, int balance)
+            {
+                yield return Wait("training confirmation", () => Reachable(Find("훈련 확정")));
+                yield return Capture(screenshot);
+                var button = Find("훈련 확정");
+                Check(button != null, "training confirmation remains open");
+                var quote = button.transform.parent.GetComponentsInChildren<Text>();
+                Check(quote.Any(t => t.text.Contains($"{balance} → {balance - 50}")) &&
+                    quote.Any(t => t.text.Contains("훈련비 50") && t.text.Contains("5분")) &&
+                    quote.Any(t => t.text.Contains("취소할 수 없어요")), "quote shows balance, fee, time and no cancellation");
+                Check(Hit(button, out var pointer) == button.gameObject &&
+                    ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerClickHandler), "tap 훈련 확정");
+                Check(!button.IsInteractable() || !button.isActiveAndEnabled, "training locks in the same frame");
+                yield return new WaitForSecondsRealtime(.1f);
+                Check(GameObject.Find("훈련 배정") != null && !Reachable(Find("Skill 베이스")),
+                    "a second tap cannot reach the next member through the confirmation");
+            }
+
             yield return NewGuest("Room");
             yield return Tap("건너뛰기", "skip");
             yield return Wait("guide dismissed", () => !GuideVisible());
@@ -437,26 +473,42 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
                 error => failure = error.code);
             Check(band?.artists == 6, "six test artists");
             yield return Tap("Room action", "open-training");
+            yield return Wait("training roster", () => Seats(0) && Selected("하람"));
+            Check(Find("시설 개선") == null, "facility entry stays in the practice room");
+            yield return Tap("훈련 기록", "training-roster");
+            yield return Wait("empty history", () => Object.FindObjectsByType<Text>()
+                .Any(t => t.text.Contains("아직 완료한 훈련이 없어요")));
+            yield return Tap("닫기", "empty-history", "훈련 시작");
             yield return Tap("Skill 드럼", "select-session");
             yield return Tap("훈련 시작", "quote");
             yield return Tap("취소", "cancel-before-start", "Skill 보컬");
-            Check(Balance(600), "closing confirmation leaves balance unchanged");
+            Check(Seats(0) && Session("하람", "드럼"), "cancel keeps the quote selection and both seats free");
+            yield return VerifyBoard(0, 600);
+
             yield return Tap("훈련 시작", "start");
-            yield return Tap("훈련 확정", "confirm");
-            yield return Wait("training debit", () => Balance(550) && Find("훈련 시작") == null);
-            yield return Tap("Member 세이지", "second-artist");
-            yield return Tap("Skill 피아노", "second-session");
+            yield return ConfirmTraining("confirm", 600);
+            yield return Wait("first debit", () => Balance(550) && Seats(1));
+            Check(Selected("세이지") && Reachable(Find("훈련 시작")), "next idle member selected with a free seat");
+            yield return VerifyBoard(1, 550);
+            yield return Tap("Skill 피아노", "next-idle");
             yield return Tap("훈련 시작", "second-start");
-            yield return Tap("훈련 확정", "second-confirm");
-            yield return Wait("second debit", () => Balance(500));
+            yield return ConfirmTraining("second-confirm", 550);
+            yield return Wait("second debit", () => Balance(500) && Seats(2));
+            Check(Selected("세이지") && Session("세이지", "피아노"), "last seat keeps the assigned member and skill");
+            yield return VerifyBoard(2, 500);
             yield return Tap("Member 플럼", "third-artist");
+            yield return Wait("full seats", () => Object.FindObjectsByType<Text>()
+                .Any(t => t.text.Contains("자리가 모두 찼어요")));
             Check(Find("훈련 시작") == null, "no third seat");
-            yield return Tap("시설 개선", "facilities");
+            yield return Tap("뒤로", "full");
+            yield return Tap("Training member 0", "practice-active");
+            yield return Wait("room shortcut restores the first assignment", () => Selected("하람") && Session("하람", "드럼"));
+            Check(Find("Skill 보컬") == null && Find("훈련 시작") == null, "busy member cannot change a session or restart");
+            yield return Tap("뒤로", "active-member");
+            yield return Tap("Room upgrade", "facilities");
             yield return Wait("training blocks upgrade", () => GameObject.Find("모든 훈련 종료 후 가능") != null);
             Check(Find("모든 훈련 종료 후 가능") == null, "practice upgrade disabled");
             yield return Tap("뒤로", "locked");
-            yield return Wait("return to training", () => Find("Member 플럼") != null);
-            yield return Tap("뒤로", "return");
             yield return Tap("뒤로", "practice-to-hub");
             foreach (string room in new[] { "Training room", "Recruit room", "Production room" })
             {
@@ -473,9 +525,9 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return Reconnect("SKIPPED", 500);
             yield return Tap("Training room", "reconnected");
             yield return Tap("Room action", "reopen");
-            yield return Wait("both seats restored", () => Object.FindObjectsByType<Text>()
-                .Any(t => t.text == "훈련 좌석   2 / 2"));
-            Check(Balance(500) && Find("훈련 시작") == null, "two trainings persist without a repeat charge");
+            yield return Wait("both seats restored", () => Seats(2));
+            Check(Find("훈련 시작") == null, "no start action when both seats are occupied");
+            yield return VerifyBoard(2, 500);
             yield return Capture("restored");
         }
 

@@ -158,7 +158,7 @@ POST의 모든 필드는 필수이며 숫자는 양의 정수다. `expectedCost`
 | --- | --- |
 | `practiceLevel`, `seatCapacity`, `balance` | 연습실 레벨, 전체 좌석 수, 현재 잔액. 빈 좌석 수는 전체 좌석 수에서 `active` 건수를 뺀 값이다. |
 | `cost`, `durationSeconds`, `expGain` | 새 훈련 1회의 비용, 소요 시간(초), 최대 획득 경험치. 기본 비용은 재화 50, 소요 시간은 300초다. 최대 획득 경험치는 기본 경험치 80에 연습실 배율을 곱한 뒤 소수점을 버린 값이다. |
-| `artists[]` | 소속 멤버의 `id`, `name`, `status`, `skills[]`. `IDLE`일 때 배정할 수 있고 훈련 중에는 `TRAINING`이 된다. |
+| `artists[]` | 소속 멤버의 `id`, `name`, `status`, 잠재력 등급 `potentialGrade`, `remainingSeconds`, `skills[]`. 훈련·일감·녹음의 남은 초는 표시용이며 대기 중이거나 녹음이 끝난 경우 0이다. 배정은 `IDLE`일 때만 가능하다. |
 | `artists[].skills[]` | 세션의 `id`, `name`, 누적 경험치 `exp`, 랭크 `rank`, 다음 랭크의 누적 기준 `nextRankExp`(전문은 0), 추가 경험치 획득이 불가능한지 나타내는 `capped`. |
 | `active[]` | 종료가 빠른 순으로 훈련 `id`, `artistId`, `artistName`, `sessionName`, 남은 초 `remainingSeconds`, 시작 시 확정한 `expGain`을 반환한다. |
 | `recent[]` | 현재 소속 멤버가 마친 훈련 중 종료 시각이 최신인 **최대 4건**. 같은 시각이면 훈련 번호가 큰 순이다. `id`, `artistName`, `sessionName`, `beforeExp`, `afterExp`, `beforeRank`, `afterRank`를 담고 승급했을 때만 `nextRankPossible`을 추가한다. |

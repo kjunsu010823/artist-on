@@ -1,10 +1,11 @@
 using System;
+using System.Collections;
 using MusicTycoon.Core.Net;
 using MusicTycoon.Core.UI;
+using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Hub;
 using UnityEngine;
 using UnityEngine.UI;
-using static MusicTycoon.Features.Hub.HubWidgets;
 using static MusicTycoon.Features.Training.TrainingApi;
 
 namespace MusicTycoon.Features.Training
@@ -14,6 +15,7 @@ namespace MusicTycoon.Features.Training
     {
         private RectTransform page, dialog;
         private TrainingView view;
+        private Picture room;
         private Board board;
         private Artist artist;
         private long requestedArtistId;
@@ -32,10 +34,14 @@ namespace MusicTycoon.Features.Training
 
         private void Awake()
         {
-            var background = Surface(transform, "Practice room", CanvasColor);
-            Fill(background);
-            background.GetComponent<Image>().raycastTarget = true;
-            page = Node(background, "Training");
+            var background = Ui.Fill(Ui.Node(transform, "Practice room"));
+            room = background.gameObject.AddComponent<Picture>();
+            room.Texture = RoomBackground.Load(HubRoomId.Practice)?.GetTexture(HubFacilityLevels.GetLevel(HubRoomId.Practice));
+            room.Radius = 0;
+            room.FocusY = .45f;
+            room.raycastTarget = true;
+            Ui.Fill(Ui.Shape(background, "Shade", null, Theme.Alpha(Theme.Bg, .75f), Image.Type.Simple).rectTransform);
+            page = Ui.Node(background, "Training");
             page.gameObject.AddComponent<SafePage>().BelowHud = true;
             view = new TrainingView(page, SelectArtist, SelectSkill, Reload, History, Confirm);
         }
@@ -90,7 +96,7 @@ namespace MusicTycoon.Features.Training
             board = null;
             busy = false;
             dirty = true;
-            notice = error.message;
+            notice = error?.message ?? "훈련 정보를 확인하지 못했어요.";
             FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
         }
 
@@ -111,33 +117,48 @@ namespace MusicTycoon.Features.Training
             CloseDialog();
             // Timers are for display only. A slot is freed only after the server confirms completion.
             receivedAt = Time.realtimeSinceStartupAsDouble;
-            // Jobs can finish while the practice room stays open.
-            refreshAfter = Array.Exists(data.artists, a => a.status == "ON_GIG") ? 15 : int.MaxValue;
+            refreshAfter = int.MaxValue;
+            foreach (var member in data.artists)
+            {
+                if (member.status == "ON_GIG") refreshAfter = Math.Min(refreshAfter, 15);
+                if (member.status != "IDLE" && member.remainingSeconds > 0)
+                    refreshAfter = Math.Min(refreshAfter, member.remainingSeconds);
+            }
             foreach (var item in data.active)
                 refreshAfter = Math.Min(refreshAfter, Math.Max(1, item.remainingSeconds));
 
+            view.Completions(board, data);
             board = data;
-            var requested = requestedArtistId > 0
-                ? Array.Find(data.active, a => a.artistId == requestedArtistId) : null;
             var preferred = requestedArtistId > 0 ? requestedArtistId : artist?.id;
             requestedArtistId = 0;
-            var previous = Array.Find(data.artists, a => a.id == preferred);
-            artist = previous ?? Array.Find(data.artists, a => a.status == "IDLE")
+            var idle = Array.Find(data.artists, a => a.status == "IDLE");
+            // Only a successful assignment may move the focus to the next available member.
+            bool advance = message != null && data.active.Length < data.seatCapacity && idle != null;
+            artist = advance ? idle : Array.Find(data.artists, a => a.id == preferred) ?? idle
                 ?? (data.artists.Length == 0 ? null : data.artists[0]);
-            // A room shortcut should focus the actual session, even when it isn't the first skill.
-            skill = artist == null ? null :
-                (requested != null && artist.id == requested.artistId
-                    ? Array.Find(artist.skills, s => s.name == requested.sessionName)
-                    : Array.Find(artist.skills, s => s.id == skill?.id)) ?? DefaultSkill(artist);
+            skill = artist == null ? null : SelectedSkill(artist, !advance && artist.id == preferred ? skill : null);
             busy = false;
             dirty = true;
             notice = message;
             HubFacilityLevels.SetLevel(HubRoomId.Practice, data.practiceLevel);
+            var texture = RoomBackground.Load(HubRoomId.Practice)?.GetTexture(data.practiceLevel);
+            if (texture != room.Texture)
+            {
+                room.Texture = texture;
+                room.SetAllDirty();
+            }
+            if (UIRouter.Current == gameObject) AgencyHub.SetTitle($"연습실 Lv.{data.practiceLevel}", null);
             FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
         }
 
-        private static Skill DefaultSkill(Artist member) =>
-            Array.Find(member.skills, s => !s.capped) ?? member.skills[0];
+        private Skill SelectedSkill(Artist member, Skill previous = null)
+        {
+            // Both the practice-room shortcut and an in-page tap should point at the actual session.
+            var active = Array.Find(board.active, a => a.artistId == member.id);
+            return (active == null ? null : Array.Find(member.skills, s => s.name == active.sessionName))
+                ?? Array.Find(member.skills, s => s.id == previous?.id && !s.capped)
+                ?? Array.Find(member.skills, s => !s.capped) ?? member.skills[0];
+        }
 
         private bool Interactive => !busy && board != null && dialog == null;
 
@@ -145,14 +166,14 @@ namespace MusicTycoon.Features.Training
         {
             if (!Interactive || member == artist) return;
             artist = member;
-            skill = DefaultSkill(member);
+            skill = SelectedSkill(member);
             notice = null;
             dirty = true;
         }
 
         private void SelectSkill(Skill session)
         {
-            if (!Interactive) return;
+            if (!Interactive || artist.status != "IDLE" || session.capped) return;
             skill = session;
             notice = null;
             dirty = true;
@@ -160,22 +181,25 @@ namespace MusicTycoon.Features.Training
 
         private void CloseDialog()
         {
-            if (dialog != null) Destroy(dialog.gameObject);
+            if (dialog == null) return;
+            dialog.gameObject.SetActive(false);
+            if (Application.isPlaying) Destroy(dialog.gameObject);
+            else DestroyImmediate(dialog.gameObject);
             dialog = null;
         }
 
         private void History()
         {
-            if (Interactive && board.recent.Length > 0) dialog = view.History(board.recent, CloseDialog);
+            if (Interactive) dialog = view.History(board.recent, CloseDialog);
         }
 
         private string Blocked()
         {
             if (artist == null) return "먼저 아티스트를 영입해 주세요.";
-            if (board.active.Length >= board.seatCapacity) return "연습실 좌석이 가득 찼어요.";
-            if (artist.status != "IDLE") return $"{artist.name} · {TrainingView.Status(artist.status)}";
-            if (skill.capped) return "이 세션은 더 성장할 수 없어요.";
-            if (board.balance < board.cost) return $"재화가 {board.cost - board.balance} 부족해요.";
+            if (board.active.Length >= board.seatCapacity) return "자리가 모두 찼어요";
+            if (artist.status != "IDLE") return TrainingView.Status(artist.status);
+            if (skill.capped) return "지금은 더 오르지 않아요";
+            if (board.balance < board.cost) return $"{board.cost - board.balance:N0} 모자라요";
             return null;
         }
 
@@ -189,30 +213,46 @@ namespace MusicTycoon.Features.Training
                 busy = dirty = true;
                 dialog = view.Spending();
                 string started = $"{artist.name} · {skill.name} 훈련 시작";
-                StartCoroutine(TrainingApi.Start(artist, skill, board.cost, data => Received(data, started), Failed));
+                StartCoroutine(Assign(started));
             });
+        }
+
+        private IEnumerator Assign(string started)
+        {
+            // A fast response can uncover another member's session under the second tap.
+            // Send immediately and keep the modal input shield for the double-tap interval.
+            double releaseAt = Time.realtimeSinceStartupAsDouble + .35;
+            Board result = null;
+            ApiError error = null;
+            yield return TrainingApi.Start(artist, skill, board.cost, data => result = data, e => error = e);
+            while (Time.realtimeSinceStartupAsDouble < releaseAt) yield return null;
+            if (error != null) Failed(error);
+            else Received(result, started);
         }
 
         private void Update()
         {
             if (busy || board == null) return;
-            if (dialog != null && Input.GetKeyDown(KeyCode.Escape)) CloseDialog();
             if (dialog == null && Time.realtimeSinceStartupAsDouble - receivedAt >= refreshAfter) Reload();
         }
 
         private void LateUpdate()
         {
+            // Let the hub see the overlay for the entire Update phase, so Back closes only the modal.
+            if (!busy && dialog != null && Input.GetKeyDown(KeyCode.Escape)) CloseDialog();
             var size = page.rect.size;
             if (size.x <= 0 || size.y <= 0) return;
             if (dirty || size != lastSize)
             {
                 dirty = false;
                 lastSize = size;
-                ScreenKit.Clear(page);
+                if (Application.isPlaying) ScreenKit.Clear(page);
+                else while (page.childCount > 0) DestroyImmediate(page.GetChild(0).gameObject);
                 view.Draw(size, board, artist, skill, busy, notice, board == null ? null : Blocked());
                 elapsed = -1;
             }
-            if (board == null || board.active.Length == 0) return;
+            if (board == null) return;
+            view.Animate();
             int seconds = (int)(Time.realtimeSinceStartupAsDouble - receivedAt);
             if (elapsed == seconds) return;
             elapsed = seconds;

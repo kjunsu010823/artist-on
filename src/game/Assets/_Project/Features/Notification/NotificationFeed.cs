@@ -97,6 +97,24 @@ namespace MusicTycoon.Features.Notification
             if (paused || !Connected) return;
             if (!loading && !writing && Time.unscaledTime >= pollAt)
                 Load(0, false);
+            UpdateToast();
+        }
+
+        private void UpdateToast()
+        {
+            // The mail sheet covers the HUD with a nested canvas, outside the modal detector.
+            // Keep both an interrupted toast and later arrivals in their original order.
+            if (UIRouter.Top?.Id == "Mail")
+            {
+                if (toast.Current != null)
+                {
+                    int queued = pending.Count;
+                    pending.Enqueue(toast.Current);
+                    for (int i = 0; i < queued; i++) pending.Enqueue(pending.Dequeue());
+                    toast.Hide();
+                }
+                return;
+            }
             if (toast.Current != null) toast.Update();
             if (toast.Current == null && pending.Count > 0 && !writing && view == null &&
                 Time.unscaledTime >= checkOverlayAt)
@@ -118,7 +136,14 @@ namespace MusicTycoon.Features.Notification
             view = screen;
             toast.Hide();
             pending.Clear();
+            if (!ready) view.Draw(null, 0, false, null, true);
             if (writing) view.Wait("읽음 상태를 저장하고 있어요.");
+            else if (ready && screen.BrowsingHistory && Connected)
+            {
+                // Returning from a linked screen should not send an older page back to row one.
+                view.Draw(entries, unread, next > 0, null, false);
+                pollAt = 0;
+            }
             else Refresh();
         }
 
@@ -263,7 +288,7 @@ namespace MusicTycoon.Features.Notification
                 if (view == null) UIRouter.Open("Notification");
                 return;
             }
-            if (!UIRouter.Open(route))
+            if (!UIRouter.OpenLinked(route))
                 view?.Draw(entries, unread, next > 0, "연결된 화면을 열 수 없어요.", false);
         }
 

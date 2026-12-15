@@ -40,7 +40,13 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             }
 
             bool Has(string value) => Object.FindObjectsByType<Text>().Any(t => t.text == value);
-            bool Count(int n) => Has($"받지 않은 우편 {n}개") && HubHudState.Current?.UnclaimedMail == n;
+            bool Count(int n)
+            {
+                var badge = GameObject.Find("Mail badge");
+                return HubHudState.Current?.UnclaimedMail == n && (n == 0
+                    ? badge == null
+                    : badge != null && badge.GetComponent<Text>()?.text == n.ToString());
+            }
 
             yield return Post("auth/login", JsonUtility.ToJson(new OperatorLogin { password = password }),
                 body => token = JsonUtility.FromJson<OperatorSession>(body).accessToken);
@@ -48,11 +54,11 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return Tap("건너뛰기", "skip");
             yield return Wait("guide dismissed", () => !GuideVisible());
             yield return Tap("Mail", "empty-hud");
-            yield return Wait("empty inbox", () => Count(0) && Has("받을 우편이 없어요."));
+            yield return Wait("empty inbox", () => Count(0) && Has("받을 우편이 없어요"));
             Check(Find("모두 받기") == null, "empty inbox cannot claim");
             yield return Tap("보유 아이템", "empty-inbox");
-            yield return Wait("empty inventory", () => Has("보유한 아이템이 없어요.") && Reachable(Find("뒤로")));
-            yield return Tap("뒤로", "empty-items");
+            yield return Wait("empty inventory", () => Has("보유한 아이템이 없어요.") && Reachable(Find("닫기")));
+            yield return Tap("닫기", "empty-items");
 
             long user = GameSession.UserId;
             string path = $"users/{user}/";
@@ -84,7 +90,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return Post(path + "revoke-item", Qty(1));
             yield return Tap("새로고침", "five-items");
             yield return Wait("revoked one", () => Has("4개"));
-            yield return Tap("뒤로", "four-items");
+            yield return Tap("닫기", "four-items");
             yield return Reconnect("SKIPPED", 720);
             yield return Tap("Mail", "reconnected");
             yield return Wait("history", () => Count(0) && Has("받음"));

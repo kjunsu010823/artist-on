@@ -24,7 +24,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return Tap("건너뛰기", "skip");
             yield return Wait("guide dismissed", () => !GuideVisible());
             yield return Tap("Notifications", "hub");
-            yield return Wait("empty inbox", () => Object.FindObjectsByType<Text>().Any(t => t.text == "알림이 없어요."));
+            yield return Wait("empty inbox", () => Object.FindObjectsByType<Text>().Any(t => t.text == "새 소식이 없어요"));
             Debug.Log("[TutorialSmoke] Seed notification history now, user " + GameSession.UserId);
             yield return Wait("35 seeded alerts", () => HubHudState.Current?.Notifications == 35 &&
                 Reachable(Find("Notification item 0")));
@@ -33,8 +33,8 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             Check(Find("Notification item 29") != null && Find("Notification item 30") == null,
                 "first page contains 30 alerts");
             scroll.verticalNormalizedPosition = 0;
-            yield return Tap("더 보기", "more");
-            yield return Wait("second page", () => Find("Notification item 34") != null);
+            yield return Wait("automatic second page", () => Find("Notification item 34") != null);
+            scroll = GameObject.Find("Notification list").GetComponent<ScrollRect>();
             Canvas.ForceUpdateCanvases();
             scroll.verticalNormalizedPosition = 0;
             yield return Capture("second-page");
@@ -70,6 +70,21 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             } while (cursor != 0);
             Check(results.Count == 35, "read all includes the next page");
             yield return Capture("read-all");
+            yield return Tap("닫기", "close-inbox");
+            yield return Tap("Auction entry", "original-hub");
+            yield return Wait("original auction", () => UIRouter.Top?.Id == "Auction" && Reachable(Find("Notifications")));
+            var original = UIRouter.Current;
+            yield return Tap("Notifications", "original-auction");
+            yield return Wait("history from auction", () => Reachable(Find("Notification item 0")));
+            yield return Tap("Notification item 0", "auction-alert");
+            yield return Wait("linked auction", () => UIRouter.Top?.Id == "Auction" &&
+                UIRouter.Current != original && Reachable(Find("뒤로")));
+            yield return Tap("뒤로", "linked-auction");
+            yield return Wait("back to source inbox", () => Reachable(Find("Notification item 0")));
+            yield return Tap("닫기", "source-inbox");
+            yield return Wait("original auction restored", () => UIRouter.Current == original &&
+                original != null && Reachable(Find("뒤로")));
+            yield return Capture("restored-auction");
         }
 
         private static IEnumerator NotificationSteps()
@@ -104,9 +119,9 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return Tap("건너뛰기", path + "-skip");
             yield return Wait("guide dismissed", () => !GuideVisible() && Hud(0));
             yield return Tap("Notifications", path + "-hub");
-            yield return Wait("empty notification inbox", () => Has("알림이 없어요.") && Reachable(Find("뒤로")));
+            yield return Wait("empty notification inbox", () => Has("새 소식이 없어요") && Reachable(Find("닫기")));
             Check(Find(row) == null && Find("모두 읽음") == null, path + " new guest has no other guest's alerts");
-            yield return Tap("뒤로", path + "-empty");
+            yield return Tap("닫기", path + "-empty");
             yield return Wait("back on hub", () => Reachable(Find("Production room")));
 
             stage = "recruit and produce";
@@ -180,9 +195,14 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
                     && Reachable(Find("추천 배치")));
                 Check(GameObject.Find(toast) == null, path + " production opened without lingering toast");
                 yield return Tap("뒤로", path + "-production");
-                yield return Wait("return from production", () => Reachable(Find(row)) || Reachable(Find("Production room")));
-                if (Object.FindAnyObjectByType<NotificationScreen>() == null)
+                if (path == ReadVia.Inbox)
+                    yield return Wait("return to inbox", () => Reachable(Find(row)));
+                else
+                {
+                    yield return Wait("return to toast origin", () => Reachable(Find("Production room")) &&
+                        Object.FindAnyObjectByType<NotificationScreen>() == null);
                     yield return Tap("Notifications", path + "-back");
+                }
             }
             yield return Wait("read notification in history", () => Reachable(Find(row)) && Find("모두 읽음") == null);
             NotificationApi.Page saved = null;
@@ -190,7 +210,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             Check(saved != null && saved.unreadCount == 0 && saved.notifications.Length == 1 &&
                 saved.notifications[0].type == "PRODUCTION_DONE" && saved.notifications[0].read,
                 path + " server records one read production alert");
-            yield return Tap("뒤로", path + "-read");
+            yield return Tap("닫기", path + "-read");
             yield return Reconnect("SKIPPED", checked((int)released.balance));
             yield return Tap("Notifications", path + "-reconnected");
             yield return Wait("read history restored", () => Reachable(Find(row)) && Hud(0));
@@ -200,7 +220,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
                 restored.notifications[0].notificationId == saved.notifications[0].notificationId &&
                 restored.notifications[0].read && Find("모두 읽음") == null && GameObject.Find(toast) == null,
                 path + " same read alert after login without replay");
-            yield return Tap("뒤로", path + "-persisted");
+            yield return Tap("닫기", path + "-persisted");
         }
     }
 }

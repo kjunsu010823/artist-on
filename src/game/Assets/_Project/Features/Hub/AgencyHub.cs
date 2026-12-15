@@ -410,7 +410,9 @@ namespace MusicTycoon.Features.Hub
         {
             int index = System.Array.FindIndex(Rooms, item => item.Id == room);
             inside = selected == index;
-            return inside ? action : (RectTransform)hotspots[index].transform;
+            if (inside) return action;
+            // Another room may already be open when the server returns the first-release step.
+            return selected >= 0 ? HomeButton : (RectTransform)hotspots[index].transform;
         }
 
         private void OpenRoute(string route, string label)

@@ -31,6 +31,8 @@ Unity Hub에서 `src/game`을 연다. 기준 에디터는 `6000.6.11f1`이며 An
 Unity -batchmode -nographics -projectPath src/game -executeMethod MusicTycoon.Features.Tutorial.EditorTools.TutorialSmoke.Run -smokeServer http://127.0.0.1:18080/
 ```
 
+**첫 안내 복귀 검증**은 `-smokeGuideRecovery`로 실행한다. 기획실 안내가 도착했을 때 녹음실이 이미 열린 상태를 재현한다. ‘뒤로’와 ‘건너뛰기’는 누를 수 있고 ‘곡 제작’은 차단돼야 한다. ‘뒤로’를 누른 다음 건물에서 기획실을 직접 선택해 첫 발매까지 진행한다. `-smokeReleaseTiming`과 함께 실행할 수 있다.
+
 **첫 발매 시간차 검증**은 위 명령에 `-smokeReleaseTiming`을 추가한다. 에디터에서만 녹음 타이머를 먼저 0초로 만든다. 서버에 시간이 남아 있으면 발매 버튼이 열리지 않고 안내 6단계에서 남은 시간이 복원돼야 한다. 그 뒤 실제 버튼을 한 번 눌러 발매 수익 180, 잔액 780과 재접속을 확인한다.
 
 실기기에서는 `MusicTycoon.Editor.AndroidBuild.BuildGuestQA` 실행 시 `-guestVariant tutorial` 또는 `-guestVariant skip`을 붙여 완료와 건너뛰기를 별도 패키지로 검증한다. 각 패키지는 기존 앱과 별도 저장소를 사용한다. API가 PC의 18080에서 실행되면 마지막 빌드와 설치 뒤 `adb reverse tcp:8080 tcp:18080`으로 연결한다.

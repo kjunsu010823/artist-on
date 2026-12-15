@@ -22,6 +22,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
     /// Run with -batchmode -executeMethod MusicTycoon.Features.Tutorial.EditorTools.TutorialSmoke.Run
     /// [-smokeServer http://127.0.0.1:18080/] [-smokeScreens absoluteFolder]. Do not pass -quit.
     /// Creates two new guests on the local development server. No fixture or device required.
+    /// Add -smokeGuideRecovery to start in the wrong room and follow the guide back to the building.
     /// Add -smokeReleaseTiming to expire only the local clock early and require a server correction.
     /// Add -smokeTraining to exercise training and facilities instead, with the local development fixture.
     /// Add -smokeStudio for a full band through board, picker, cancel, recording, release and unlock (fixture).
@@ -192,6 +193,15 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
                 yield break;
             }
             yield return NewGuest("Play");
+            if (Environment.GetCommandLineArgs().Contains("-smokeGuideRecovery"))
+            {
+                // Recreate the room selected before the guide response arrived, without delaying the real server.
+                Object.FindAnyObjectByType<AgencyHub>().GoToStudio();
+                yield return Capture("unexpected-studio");
+                Check(Reachable(Find("건너뛰기")), "skip remains reachable in another room");
+                Check(Reachable(Find("뒤로")), "guide offers a way back from the wrong room");
+                yield return Tap("뒤로", "guide-back", "곡 제작");
+            }
             yield return Tap("Recruit room", "office", "Production room");
             yield return Tap("아티스트 영입", "recruit");
             yield return Tap("1번으로 무료 영입", "haram", "뒤로");

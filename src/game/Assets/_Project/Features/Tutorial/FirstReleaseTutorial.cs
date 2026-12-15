@@ -182,8 +182,7 @@ namespace MusicTycoon.Features.Tutorial
                 if (hasArtist)
                     overlay.Show(3, "영입을 마쳤어요. 녹음실로 이동하세요.", recruitment.GuideTarget);
                 else
-                    overlay.Show(2, recruitment.Confirming ? "선택한 결과를 확인하고 영입을 확정하세요." :
-                        "초기 능력치를 고르고 하람을 무료로 영입하세요.", recruitment.GuideTarget);
+                    overlay.Show(2, "시작 실력을 고르고 하람을 무료로 영입하세요.", recruitment.GuideTarget);
             }
             else if (studio != null && hasArtist)
             {

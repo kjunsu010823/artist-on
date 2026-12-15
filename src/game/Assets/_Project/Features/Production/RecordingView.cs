@@ -19,7 +19,7 @@ namespace MusicTycoon.Features.Production
         {
             this.screen = screen;
             var song = screen.Current;
-            done = screen.SecondsLeft <= 0;
+            done = screen.CanRelease;
             var body = page.Clear(done ? "녹음 완료" : "녹음 중", .6f);
             bool tall = page.Tall;
             var slots = song.slots ?? System.Array.Empty<ProductionApi.CurrentSlot>();
@@ -62,6 +62,12 @@ namespace MusicTycoon.Features.Production
                 Ui.Place(release, Left(width), ty + 184, width, 72);
                 screen.GuidePrimary = (RectTransform)release.transform;
             }
+            else if (screen.CheckingCompletion)
+            {
+                dial.fillAmount = 1;
+                screen.GuideClock = Ui.Line(body, "녹음 상태를 확인하고 있어요", Theme.Heading, Theme.Ink,
+                    tx, ty + 80, textWidth, 68, true, align).rectTransform;
+            }
             else
             {
                 clock = Ui.Line(body, "", 84, Theme.Ink, tx, ty + 46, textWidth, 96, false, align, Theme.Display);
@@ -83,13 +89,8 @@ namespace MusicTycoon.Features.Production
 
         public void Tick()
         {
-            if (done) return;
+            if (done || clock == null) return;
             float left = screen.SecondsLeft;
-            if (left <= 0)
-            {
-                screen.Build(); // the finished view replaces this one
-                return;
-            }
             dial.fillAmount = 1 - left / screen.TotalSeconds;
             record.localRotation = Quaternion.Euler(0, 0, -Time.unscaledTime * 90 % 360);
             int seconds = Mathf.CeilToInt(left);

@@ -10,6 +10,8 @@ import java.util.Map;
 import com.musictycoon.mail.MailService;
 import com.musictycoon.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
@@ -38,12 +40,55 @@ class ProductionFlowTest extends IntegrationTest {
         assertThat(pending.get("secondsLeft").asLong()).isEqualTo(1);
         assertThat(pending.get("status").asString()).isEqualTo("IN_PROGRESS");
         assertThat(post("/api/v1/productions/" + id + "/release", p.token(), null).code()).isEqualTo("PRODUCTION_NOT_DONE");
+        assertThat(completionNotifications(p)).isZero();
 
         clock.advance(Duration.ofMillis(500));
         JsonNode done = get("/api/v1/productions/current", p.token()).body();
         assertThat(done.get("secondsLeft").asLong()).isZero();
         assertThat(done.get("status").asString()).isEqualTo("DONE");
         release(p, id);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"current", "board", "scheduler"})
+    void confirmedCompletionSurvivesClockRollbackAndPaysOnce(String firstObserver) {
+        Player p = newPlayer(600);
+        long vocal = createArtist(p.agencyId(), Map.of("VOCAL", 120));
+        long id = startAndFinish(p, "BALLAD", Map.of("VOCAL", vocal), Duration.ofSeconds(10));
+        String path = "/api/v1/productions/" + id;
+        if (firstObserver.equals("scheduler")) productions.completeDue();
+        else assertCompleted(p, firstObserver, id);
+
+        // The server clock moves back between completion and the player's tap.
+        clock.advance(Duration.ofSeconds(-2));
+        assertCompleted(p, "current", id);
+        assertCompleted(p, "board", id);
+        JsonNode activity = get("/api/v1/hub/hud", p.token()).body().get("activities").get(0);
+        assertThat(activity.get("kind").asString()).isEqualTo("PRODUCTION");
+        assertThat(activity.get("done").asBoolean()).isTrue();
+        assertThat(activity.get("remainingSeconds").asLong()).isZero();
+        assertThat(post(path + "/cancel", p.token(), null).code()).isEqualTo("CANNOT_CANCEL");
+        assertThat(release(p, id).get("revenue").asLong()).isEqualTo(180);
+        Reply duplicate = post(path + "/release", p.token(), null);
+        assertThat(duplicate.status()).isEqualTo(409);
+        assertThat(duplicate.code()).isEqualTo("ALREADY_RELEASED");
+        assertThat(balance(p.agencyId())).isEqualTo(780);
+        assertThat(completionNotifications(p)).isOne();
+        assertThat(jdbc.sql("""
+                        SELECT COUNT(*) FROM `release` r JOIN production p ON p.id = r.production_id
+                        WHERE p.id = ? AND r.released_at >= p.ends_at
+                        """).param(id).query(Long.class).single()).isOne();
+        assertThat(jdbc.sql("SELECT delta FROM currency_ledger WHERE agency_id = ? AND reason = 'RELEASE_REVENUE'")
+                .param(p.agencyId()).query(Long.class).list()).containsExactly(180L);
+    }
+
+    private void assertCompleted(Player p, String endpoint, long id) {
+        Reply reply = get("/api/v1/productions/" + endpoint, p.token());
+        assertThat(reply.status()).isEqualTo(200);
+        JsonNode current = endpoint.equals("board") ? reply.body().get("current") : reply.body();
+        assertThat(current.get("id").asLong()).isEqualTo(id);
+        assertThat(current.get("status").asString()).isEqualTo("DONE");
+        assertThat(current.get("secondsLeft").asLong()).isZero();
     }
 
     @Test

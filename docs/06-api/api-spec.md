@@ -365,7 +365,7 @@ POST의 모든 필드는 필수이며 숫자는 양의 정수다. `expectedCost`
 
 ```json
 {"releaseId":3,"productionId":7,"genreName":"발라드","songTitle":"그대 눈에 눈이 와요","filledSessions":4,"score":92,
- "revenue":1334,"streakPenaltyPercent":0,"balance":2210,"requiredScore":90,"requiredRevenue":1300,"agencyExp":92,
+ "revenue":1104,"streakPenaltyPercent":0,"balance":2210,"requiredScore":90,"requiredRevenue":1050,"agencyExp":92,
  "unlockPassed":true,"alreadyUnlocked":false,
  "unlockedSong":{"id":3,"title":"그대 눈에 눈이 와요","unlockOrder":3,"flagship":true,"fullMixKey":"mix/ballad/3"},
  "trueEnding":false,"coverKey":"cover/ballad/1"}

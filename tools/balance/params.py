@@ -31,7 +31,7 @@ P = {
     "studio":   {1: {"booths": 1, "time": 1.0}, 2: {"booths": 1, "time": 0.8, "cost": 1000, "agency_lv": 3}, 3: {"booths": 2, "time": 0.6, "cost": 2500, "agency_lv": 4}},
 
     # D-18 unlock thresholds for the 1st, 2nd, 3rd song of a genre (4 parts required)
-    "unlock": [{"score": 66, "revenue": 650}, {"score": 78, "revenue": 900}, {"score": 90, "revenue": 1300}],
+    "unlock": [{"score": 66, "revenue": 650}, {"score": 78, "revenue": 900}, {"score": 90, "revenue": 1050}],
 
     # D-21 gigs
     "gigs": {

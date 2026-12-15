@@ -289,8 +289,26 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
                 yield return AuctionApi.Get(data => board = data, error => failure = error.code);
                 Check(board != null && board.Valid, "valid auction response");
             }
+
             bool Visible(string text) => Object.FindObjectsByType<Text>().Any(t => t.text.Contains(text));
-            bool Ready() => GameObject.Find("Auction clock") != null && Reachable(Find("새로고침"));
+            string Label(string name) => GameObject.Find(name)?.GetComponent<Text>()?.text;
+            bool Ready() => !string.IsNullOrEmpty(Label("Auction clock")) && Reachable(Find("새로고침"));
+            bool NoBids() => Enumerable.Range(0, 3).All(i => Find("Auction bid " + i) == null);
+            bool Quote(int amount, int remaining) => Label("Auction amount") == amount.ToString() &&
+                Label("Auction balance") == remaining.ToString() && Reachable(Find("입찰 확정"));
+
+            IEnumerator Submit(int amount, int remaining)
+            {
+                yield return Wait("quote " + amount, () => Quote(amount, remaining));
+                yield return Capture("confirm-" + amount);
+                var send = Find("입찰 확정");
+                Check(send != null && Hit(send, out var pointer) == send.gameObject &&
+                    ExecuteEvents.Execute(send.gameObject, pointer, ExecuteEvents.pointerClickHandler), "bid " + amount);
+                Check((!send.isActiveAndEnabled || !send.IsInteractable()) && Find("입찰 확정") == null,
+                    "confirmation locks in the same frame");
+                yield return Wait("held " + amount, () => Balance(remaining) && Reachable(Find("Auction held")) &&
+                    Visible("내가 최고가예요") && Visible($"묶인 재화   {amount}"));
+            }
 
             yield return NewGuest("Bid");
             yield return Tap("건너뛰기", "skip");
@@ -302,65 +320,79 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             Check(board.currency == 600 && board.held == 0 && board.ownedCount == 0, "new guest has no bids or artists");
             if (!board.Open)
             {
-                Check(board.preview?.Length == 3 && board.preview.All(l => Visible(l.name)) &&
-                    Object.FindObjectsByType<Text>().Count(t => t.text == "다음 회차 출품 예정") == 3 &&
-                    Visible("다음 개장까지") && Find("Auction bid 0") == null, "closed market shows three previews, no bids");
-                yield return Tap("뒤로", "market-closed-preview");
+                Check(board.preview?.Length == 3 && board.preview.All(l => Visible(l.name) && Visible($"{l.startPrice:N0}")) &&
+                    Visible("다음 출품") && Visible("다음 개장까지") && NoBids(), "three previews with starting prices, no bids");
+                if (board.lots.Length > 0)
+                {
+                    yield return Tap("Auction results", "market-closed-preview");
+                    yield return Wait("last results", () => board.lots.All(l => Visible(l.name)) &&
+                        (Visible("낙찰") || Visible("유찰")) && NoBids());
+                    yield return Tap("Auction results", "market-results");
+                    yield return Wait("return to preview", () => board.preview.All(l => Visible(l.name)) && NoBids());
+                }
+                yield return Tap("뒤로", "market-closed");
                 yield return Wait("back from preview", () => Reachable(Find("Auction entry")) && Balance(600));
                 yield break;
             }
 
-            Check(Visible("마감까지") && board.lots.All(l => !l.CanBid && !string.IsNullOrEmpty(l.blockedReason)
-                    && Visible(l.blockedReason)) && Enumerable.Range(0, 3).All(i => Find("Auction bid " + i) == null),
-                "no bidding before first recruitment");
-            yield return Tap("뒤로", "first-recruit-required");
-            yield return Tap("Recruit room", "office");
-            yield return Tap("Room action", "recruit");
+            Check(Visible("마감까지") && Visible("첫 멤버를 영입하면 참여할 수 있어요") && NoBids() &&
+                board.lots.All(l => !l.CanBid && !string.IsNullOrEmpty(l.blockedReason)), "no bids before recruitment");
+            yield return Tap("영입하러 가기", "first-recruit-required");
+            yield return Wait("free roll revealed", () => Reachable(Find("Roll 1")) &&
+                !Object.FindObjectsByType<RecruitFlip>().Any(f => f.isActiveAndEnabled));
             yield return Tap("1번으로 무료 영입", "haram");
             yield return Wait("free first artist", () => Reachable(Find("일반 영입")) && Balance(600));
             yield return Tap("뒤로", "recruited");
-            yield return Tap("뒤로", "return-home");
-            yield return Tap("Auction entry", "market-reopen");
-            yield return Wait("eligible market", Ready);
+            yield return Wait("return to eligible market", Ready);
             yield return ReadMarket();
-            int index = Array.FindIndex(board.lots, l => l.CanBid && !l.hasBid && l.minimumBid == 500);
+            int index = Array.FindIndex(board.lots, l => l.CanBid && !l.hasBid &&
+                l.potentialGrade == "B" && l.startPrice == 500 && l.minimumBid == 500);
             Check(board.Open && board.ownedCount == 1 && index >= 0, "open QA round with at least one unbid B artist");
             var lot = board.lots[index];
             string offer = "Auction bid " + index;
             yield return Tap(offer, "choose-lot");
+            yield return Wait("minimum bid", () => Quote(500, 100) && !string.IsNullOrEmpty(Label("Bid clock")));
+            Check(Find("Auction decrease") == null, "cannot go below start price");
             yield return Tap("Auction increase", "initial-quote", "뒤로");
-            Check(Visible("입찰 후 사용 가능   50"), "raising the quote updates remaining funds");
-            yield return Tap("Auction decrease", "raised-quote");
-            yield return Tap("취소", "cancel-bid");
+            Check(Quote(550, 50), "raising the quote updates remaining funds");
+            yield return Tap("Auction increase", "raised-quote");
+            Check(Quote(600, 0) && Find("Auction increase") == null, "cannot exceed available funds");
+            yield return Tap("Auction decrease", "max-quote");
+            string clock = Label("Bid clock");
+            yield return Wait("quote survives countdown", () => Label("Bid clock") != clock && Quote(550, 50));
+            yield return Tap("닫기", "cancel-bid");
             yield return ReadMarket();
             Check(Balance(600) && board.currency == 600 && board.held == 0 &&
                 board.lots.Any(l => l.id == lot.id && l.version == lot.version && !l.hasBid),
-                "cancel leaves both the public price and guest balance unchanged");
+                "closing leaves both the public price and guest balance unchanged");
 
             yield return Tap(offer, "choose-again");
-            yield return Tap("입찰 확정", "confirm-500");
-            yield return Wait("500 held", () => Balance(100) && Reachable(Find("Auction held")) && Visible("내가 최고가"));
-            Check(Enumerable.Range(0, 3).All(i => (Find("Auction bid " + i) != null) == (i == index)),
-                "only the leading card permits a raise");
+            yield return Submit(500, 100);
+            Check(Enumerable.Range(0, 3).All(i => (Find("Auction bid " + i) != null) == (i == index)) &&
+                Visible("한 번에 한 명만 입찰할 수 있어요"), "only the leading card permits a raise");
             yield return Tap("Auction held", "held-500");
             Check(Visible(lot.name) && Visible("한 자리 예약 중"), "holding reserves one roster seat");
             yield return Tap("닫기", "reservation");
             yield return Tap(offer, "raise");
-            yield return Wait("raise confirmation", () => Reachable(Find("입찰 확정")));
-            Check(Visible("기존 입찰   500") && Visible("추가 차액   50") && Visible("입찰 후 사용 가능   50"),
-                "550 rebid only costs another 50");
-            yield return Tap("입찰 확정", "confirm-550");
-            yield return Wait("550 held", () => Balance(50) && Visible("묶인 재화   550"));
+            yield return Wait("raise confirmation", () => Quote(550, 50));
+            Check(Visible("기존 입찰   500") && Visible("추가 차액   50") && Find("Auction decrease") == null,
+                "550 rebid only costs another 50 and cannot go below the minimum");
+            yield return Submit(550, 50);
             yield return Tap("뒤로", "held-550");
             yield return Wait("hub after bid", () => Balance(50) && Reachable(Find("Auction entry")));
+            Check(GameObject.Find("Auction held") == null, "held funds stay in the auction");
             yield return Capture("hub-after-bid");
             yield return Reconnect("SKIPPED", 50);
             yield return Tap("Auction entry", "restore-entry");
             yield return Wait("restored bid", () => Ready() && Visible("묶인 재화   550"));
             yield return ReadMarket();
             Check(board.Open && board.currency == 50 && board.held == 550 && board.refunds.Length == 0 &&
-                board.lots.Single(l => l.mine).id == lot.id && Balance(50), "same top bid after login, no second charge");
-            yield return Capture("bid-restored");
+                board.lots.Count(l => l.mine) == 1 && board.lots.Any(l => l.mine && l.id == lot.id &&
+                    l.currentPrice == 550 && l.version == lot.version + 2) && Balance(50),
+                "same top bid after login, exactly two accepted bids and no second charge");
+            yield return Tap("Auction held", "bid-restored");
+            Check(Visible(lot.name) && Visible("한 자리 예약 중"), "reservation survives login");
+            yield return Tap("닫기", "restored-reservation");
         }
 
         private static IEnumerator GigSteps()

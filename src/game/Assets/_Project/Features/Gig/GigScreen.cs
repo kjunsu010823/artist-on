@@ -13,7 +13,6 @@ namespace MusicTycoon.Features.Gig
     [DisallowMultipleComponent]
     public sealed class GigScreen : MonoBehaviour
     {
-        [SerializeField] private Texture2D haram, sage, plum, navy;
         private RectTransform page, dialog;
         private GigView view;
         private Board board;
@@ -48,17 +47,8 @@ namespace MusicTycoon.Features.Gig
             background.GetComponent<Image>().raycastTarget = true;
             page = Node(background, "Gigs");
             page.gameObject.AddComponent<SafePage>().BelowHud = true;
-            view = new GigView(page, Portrait, SelectArtist, SelectSkill, Reload, History, Confirm);
+            view = new GigView(page, SelectArtist, SelectSkill, Reload, History, Confirm);
         }
-
-        private Texture2D Portrait(string name) => name switch
-        {
-            "하람" => haram,
-            "세이지" => sage,
-            "플럼" => plum,
-            "네이비" => navy,
-            _ => null
-        };
 
         private void OnEnable()
         {

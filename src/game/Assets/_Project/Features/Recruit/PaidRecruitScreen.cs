@@ -13,7 +13,6 @@ namespace MusicTycoon.Features.Recruit
     [DisallowMultipleComponent]
     public sealed class PaidRecruitScreen : MonoBehaviour
     {
-        [SerializeField] private Texture2D sage, plum, navy;
         private RectTransform page, dialog;
         private PaidRecruitView view;
         private Board board;
@@ -30,16 +29,8 @@ namespace MusicTycoon.Features.Recruit
             background.GetComponent<Image>().raycastTarget = true;
             page = Node(background, "Paid recruitment");
             page.gameObject.AddComponent<SafePage>().BelowHud = true;
-            view = new PaidRecruitView(page, Portrait, SetSort, ShowCandidate, ShowRefresh, ShowRoster);
+            view = new PaidRecruitView(page, SetSort, ShowCandidate, ShowRefresh, ShowRoster);
         }
-
-        private Texture2D Portrait(string artist) => artist switch
-        {
-            "세이지" => sage,
-            "플럼" => plum,
-            "네이비" => navy,
-            _ => null
-        };
 
         private void OnEnable()
         {

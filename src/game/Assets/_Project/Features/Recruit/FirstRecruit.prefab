@@ -48,4 +48,3 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4a870ef1e11f4723a14ca22587207886, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::MusicTycoon.Features.Recruit.FirstRecruitScreen
-  portrait: {fileID: 2800000, guid: f8bc357aef8a4c2a8934720ca274da22, type: 3}

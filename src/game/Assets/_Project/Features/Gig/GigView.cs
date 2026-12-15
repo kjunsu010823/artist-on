@@ -19,17 +19,15 @@ namespace MusicTycoon.Features.Gig
         private readonly HubWidgets ui = new ScreenKit().Ui;
         private readonly List<(Text label, Active job)> timers = new();
         private readonly RectTransform page;
-        private readonly Func<string, Texture2D> portrait;
         private readonly Action<Artist> selectArtist;
         private readonly Action<Skill> selectSkill;
         private readonly Action<Offer> confirm;
         private readonly UnityAction reload, history;
 
-        internal GigView(RectTransform page, Func<string, Texture2D> portrait, Action<Artist> selectArtist,
+        internal GigView(RectTransform page, Action<Artist> selectArtist,
             Action<Skill> selectSkill, UnityAction reload, UnityAction history, Action<Offer> confirm)
         {
             this.page = page;
-            this.portrait = portrait;
             this.selectArtist = selectArtist;
             this.selectSkill = selectSkill;
             this.reload = reload;
@@ -200,18 +198,7 @@ namespace MusicTycoon.Features.Gig
         {
             var art = Surface(cell, "Portrait", Sage);
             Place(art, 0, 0, width, height);
-            var texture = portrait(member.name);
-            if (texture == null)
-            {
-                Label(art, member.name.Substring(0, 1), 35, Ink, 0, 0, width, height, TextAnchor.MiddleCenter);
-                return;
-            }
-            var image = Node(art, "Character").gameObject.AddComponent<RawImage>();
-            image.raycastTarget = false;
-            image.texture = texture;
-            float scale = Mathf.Min(width / texture.width, height / texture.height);
-            Place(image.rectTransform, (width - texture.width * scale) / 2, (height - texture.height * scale) / 2,
-                texture.width * scale, texture.height * scale);
+            Portraits.Draw(art, member.name);
         }
 
         private float Sessions(RectTransform panel, Artist artist, Skill selected, bool busy, float width, float titleH)

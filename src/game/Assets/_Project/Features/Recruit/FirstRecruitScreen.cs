@@ -12,7 +12,6 @@ namespace MusicTycoon.Features.Recruit
     [DisallowMultipleComponent]
     public sealed class FirstRecruitScreen : MonoBehaviour
     {
-        [SerializeField] private Texture2D portrait;
         private ScreenKit kit;
         private RectTransform page, dialog;
         private FirstRecruitApi.Result result;
@@ -164,7 +163,7 @@ namespace MusicTycoon.Features.Recruit
                 GuideTarget = view.Status(message, busy, Reload);
                 return;
             }
-            view.Draw(result, portrait, selected, busy, message, number =>
+            view.Draw(result, selected, busy, message, number =>
             {
                 if (busy || result.Recruited) return;
                 selected = number;

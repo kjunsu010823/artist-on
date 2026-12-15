@@ -1,3 +1,4 @@
+using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Hub;
 using UnityEngine;
 using UnityEngine.Events;
@@ -8,7 +9,7 @@ namespace MusicTycoon.Features
 {
     /// <summary>
     /// Building blocks for Junsu's screens (production, showcase, settings) and overlays (login, summary, reward,
-    /// ending). Same colors and font as the Hub (HubWidgets). Layout groups stack the content, so a portrait screen
+    /// ending). Shapes, colors and fonts come from Core/UI/Kit; new screens use that kit directly. Layout groups stack the content, so a portrait screen
     /// simply gets a taller list and the action bar stays at the bottom (FR-020).
     /// </summary>
     internal sealed class ScreenKit
@@ -18,7 +19,7 @@ namespace MusicTycoon.Features
 
         internal ScreenKit()
         {
-            Font = Resources.Load<Font>("HubTypography/Korean");
+            Font = Theme.Regular;
             Ui = new HubWidgets(Font);
         }
 
@@ -36,7 +37,7 @@ namespace MusicTycoon.Features
         internal Frame Page(Transform parent, string title, string backLabel, UnityAction back, bool belowHud)
         {
             var frame = new Frame();
-            var background = HubWidgets.Surface(parent, "Page background", HubWidgets.CanvasColor);
+            var background = HubWidgets.Surface(parent, "Page background", Theme.Bg);
             HubWidgets.Fill(background);
             background.GetComponent<Image>().raycastTarget = true;
             frame.Root = HubWidgets.Node(background, "Safe page");
@@ -54,7 +55,8 @@ namespace MusicTycoon.Features
             frame.Title.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
             if (back != null) Button(frame.Header, backLabel, HubWidgets.Control, HubWidgets.Ink, back, 150);
 
-            frame.Body = HubWidgets.Surface(frame.Root, "Body", HubWidgets.Panel);
+            frame.Body = HubWidgets.Surface(frame.Root, "Body", Theme.Surface);
+            Round(frame.Body.GetComponent<Image>(), 18);
             frame.Body.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1;
             var viewport = HubWidgets.Node(frame.Body, "Viewport");
             HubWidgets.Fill(viewport);
@@ -137,11 +139,27 @@ namespace MusicTycoon.Features
         {
             var button = Ui.CaptionButton(parent, caption, caption, surface, ink, click, out Text text);
             text.supportRichText = false;
+            text.font = Theme.Bold;
+            Round(button.image, 14);
+            if (surface == HubWidgets.Accent)
+            {
+                button.image.color = Color.white;
+                var gradient = button.gameObject.AddComponent<VerticalGradient>();
+                gradient.Top = Theme.AmberTop;
+                gradient.Bottom = Theme.AmberBottom;
+                text.color = Theme.AmberInk;
+            }
             var element = button.gameObject.AddComponent<LayoutElement>();
             if (width > 0) element.preferredWidth = width;
             else element.flexibleWidth = 1;
             if (height > 0) element.preferredHeight = height;
             return button;
+        }
+
+        private static void Round(Image image, int radius)
+        {
+            image.sprite = Shapes.Fill(radius);
+            image.type = Image.Type.Sliced;
         }
 
         internal static void SetCaption(Button button, string caption) =>

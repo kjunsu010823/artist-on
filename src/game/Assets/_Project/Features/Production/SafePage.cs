@@ -11,7 +11,10 @@ namespace MusicTycoon.Features
         private Rect lastSafe;
         private Vector2 lastSize;
 
-        private void LateUpdate()
+        private void LateUpdate() => Fit();
+
+        /// <summary>Called once while building so the first frame already has its final size.</summary>
+        internal void Fit()
         {
             var rect = (RectTransform)transform;
             var canvas = GetComponentInParent<Canvas>().rootCanvas;

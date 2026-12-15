@@ -1,0 +1,76 @@
+using System.Collections;
+using System.Linq;
+using MusicTycoon.Core.Net;
+using MusicTycoon.Features.Production;
+using UnityEngine;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace MusicTycoon.Features.Tutorial.EditorTools
+{
+    /// <summary>
+    /// -smokeStudio: a full band from the development fixture, then board, picker, cancel, recording, release,
+    /// unlock and the next song's board. The first production is free and takes 10 s, also with four parts.
+    /// </summary>
+    public static partial class TutorialSmoke
+    {
+        private static IEnumerator StudioSteps()
+        {
+            bool Visible(string text) => Object.FindObjectsByType<Text>().Any(t => t.text.Contains(text));
+            ProductionScreen Studio() => Object.FindAnyObjectByType<ProductionScreen>();
+
+            yield return NewGuest("Studio");
+            yield return Tap("건너뛰기", "skip");
+            yield return Wait("guide dismissed", () => !GuideVisible());
+            Band band = null;
+            yield return ApiClient.Post<Band>("api/v1/dev/agency?full=true", null, data => band = data, error => failure = error.code);
+            Check(band?.artists == 6, "development band");
+
+            yield return Tap("Production room", "hub");
+            yield return Tap("곡 제작", "studio");
+            yield return Wait("empty board", () => Studio() != null && Studio().HasBoard);
+            Check(Find("제작") == null && Visible("멤버를 넣어 주세요"), "an empty board cannot start");
+            yield return Tap("+ 아티스트 투입", "board-empty");
+            yield return new WaitForSecondsRealtime(.3f);
+            yield return Tap("닫기", "picker");
+            yield return Tap("+ 아티스트 투입", "picker-closed");
+            yield return Tap("하람  ·  보컬", "picker-again");
+            Check(Find("빼기 보컬") != null && Visible("이대로 제작"), "one part can start, with a warning");
+            yield return Tap("추천 배치", "board-one");
+            yield return Wait("four parts", () => Visible("해금 기준을 모두 넘었어요"));
+            yield return new WaitForSecondsRealtime(.3f);
+            yield return Capture("board-full");
+            yield return Tap("R&B", "before-genre");
+            Check(Find("빼기 보컬") != null && Find("빼기 드럼") != null && Find("빼기 피아노") == null, "shared sessions keep their member");
+            yield return Tap("발라드", "other-genre");
+            yield return Tap("추천 배치", "back-to-ballad");
+            yield return Tap("제작", "board-ready");
+
+            yield return Wait("recording", () => Studio().HasProgress);
+            yield return Tap("제작 취소", "recording");
+            yield return new WaitForSecondsRealtime(.3f);
+            yield return Tap("계속 녹음", "cancel");
+            yield return Tap("제작 취소", "kept");
+            yield return Tap("제작 취소 확정", "cancel-again");
+            yield return Wait("board after cancel", () => Studio().HasBoard && Balance(600));
+            yield return Tap("추천 배치", "cancelled");
+            yield return Tap("제작", "board-again");
+            ProductionApi.ReleaseResult released = null;
+            void Released(ProductionApi.ReleaseResult value) => released = value;
+            ProductionEvents.Released += Released;
+            try
+            {
+                yield return Tap("발매", "recorded");
+                yield return Wait("released", () => released != null);
+            }
+            finally { ProductionEvents.Released -= Released; }
+            Check(released.HasUnlock && released.filledSessions == 4, "four trained members unlock the first song");
+            yield return new WaitForSecondsRealtime(2);
+            yield return Capture("result");
+            Check(Visible(released.songTitle) && Visible("해금!"), "the result names the song");
+            yield return Tap("보상 보기", "result-again");
+            yield return new WaitForSecondsRealtime(.5f);
+            yield return Capture("reward");
+        }
+    }
+}

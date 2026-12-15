@@ -1,7 +1,11 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
+using MusicTycoon.Core.Net;
 using MusicTycoon.Core.UI;
+using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Ending;
 using MusicTycoon.Features.Hub;
 using MusicTycoon.Features.Playback;
@@ -11,47 +15,67 @@ using UnityEngine.UI;
 
 namespace MusicTycoon.Features.Production
 {
+    internal interface IStudioView
+    {
+        void Tick();
+    }
+
+    /// <summary>What the current line-up would give. Missing is the money short of the cost.</summary>
+    internal struct Forecast
+    {
+        internal int Parts, Score;
+        internal long Revenue, Cost, Seconds, Missing;
+        internal ProductionApi.Target Target;
+    }
+
     /// <summary>
     /// The recording studio's production flow (SCR-009 ~ 012): pick a genre, fill the four slots and listen, start,
     /// wait, release, then the unlock reward and the ending when they happen. Opened by the Hub with
     /// <c>UIRouter.Open("Production")</c>. Everything comes from /api/v1/productions; the server decides the numbers.
+    /// This class owns the data and the requests. The views draw one mode each and are rebuilt after every change.
     /// </summary>
     [DisallowMultipleComponent, RequireComponent(typeof(RectTransform))]
     public sealed class ProductionScreen : MonoBehaviour
     {
         private enum Mode { Loading, Board, Progress, Result, Failed }
 
-        private static readonly Color Pass = new Color32(94, 205, 186, 255);
-        private static readonly Color Fail = new Color32(232, 118, 104, 255);
+        // ---------- what the first-release guide points at (StudioGuide). Null while a target does not exist. ----------
+        [NonSerialized] public RectTransform GuideGenre, GuideVocalSlot, GuideArtist, GuideClock, GuidePrimary;
+        [NonSerialized] public bool HasBoard, HasProgress, GenreChosen;
 
-        private ScreenKit kit;
-        private ScreenKit.Frame frame;
+        // ---------- what the views read ----------
+        internal ProductionApi.Board Board { get; private set; }
+        internal ProductionApi.Genre Genre { get; private set; }
+        internal ProductionApi.Current Current { get; private set; }
+        internal ProductionApi.ReleaseResult Result { get; private set; }
+        internal ProductionApi.CurrentSlot[] ReleasedSlots { get; private set; } = Array.Empty<ProductionApi.CurrentSlot>();
+        internal Dictionary<long, ProductionApi.Artist> Picks { get; } = new();
+        internal long JustPlaced { get; private set; } = -1;
+        internal bool BoothBusy { get; private set; }
+        internal bool Listening => player.IsPlaying;
+        internal string CurrentNotice { get; private set; }
+        internal float[] Shown { get; } = new float[3];
+        internal float TotalSeconds { get; private set; } = 1;
+        internal float SecondsLeft => Mathf.Max(0, endsAtRealtime - Time.realtimeSinceStartup);
+        internal float ResultTime => Time.unscaledTime - resultAt;
+        internal long Refund => Current.cost / 2;
+
+        private KitPage page;
+        private IStudioView view;
+        private KitSheet sheet;
         private StemPlayer player;
-        private Button listenButton, secondButton, mainButton;
-        private Text countdown, notice;
-        private RectTransform progressFill;
-
         private Mode mode;
-        private ProductionApi.Board board;
-        private ProductionApi.Genre genre;
-        private ProductionApi.Current current;
-        private ProductionApi.ReleaseResult result;
-        private ProductionApi.CurrentSlot[] releasedSlots = Array.Empty<ProductionApi.CurrentSlot>();
-        private readonly Dictionary<long, ProductionApi.Artist> picks = new();
-        private long openPicker = -1;
-        private float endsAtRealtime, totalSeconds = 1;
-        private bool busy;
-        private long? balanceWithGig;
+        private long openSession = -1;
+        private bool askingCancel, sheetIsNew, busy, releaseUnknown;
+        private string failure;
+        private long? shownBalance;
+        private float endsAtRealtime, resultAt, noticeUntil;
         private int version;
 
         private void Awake()
         {
-            kit = new ScreenKit();
-            frame = kit.Page(transform, "곡 제작", "녹음실로", () => UIRouter.Close(), belowHud: true);
+            page = new KitPage(transform, HubRoomId.Studio, () => UIRouter.Close());
             player = StemPlayer.Create(transform);
-            listenButton = kit.Button(frame.Footer, "미리듣기", HubWidgets.Control, HubWidgets.Ink, ToggleListen);
-            secondButton = kit.Button(frame.Footer, "", HubWidgets.Control, HubWidgets.Ink, Second);
-            mainButton = kit.Button(frame.Footer, "", HubWidgets.Accent, HubWidgets.CanvasColor, Main);
         }
 
         private void OnEnable() => Reload();
@@ -60,7 +84,11 @@ namespace MusicTycoon.Features.Production
         {
             version++;
             StopAllCoroutines();
-            busy = false;
+            busy = askingCancel = false;
+            openSession = -1;
+            sheet?.Close();
+            sheet = null;
+            view = null;
             player.Stop();
         }
 
@@ -71,186 +99,267 @@ namespace MusicTycoon.Features.Production
 
         private void Update()
         {
-            // A payout can return a member while the studio stays open. Reload keeps valid picks.
-            if (mode == Mode.Board && !busy && balanceWithGig.HasValue &&
-                HubHudState.Current is { } hud && hud.Balance != balanceWithGig.Value)
-                Reload();
-            if (mode != Mode.Progress || countdown == null) return;
-            float left = Mathf.Max(0, endsAtRealtime - Time.realtimeSinceStartup);
-            countdown.text = left > 0 ? "녹음 중   ·   남은 시간 " + Clock(Mathf.CeilToInt(left)) : "제작 완료! 발매할 수 있어요.";
-            if (progressFill != null)
-                progressFill.anchorMax = new Vector2(Mathf.Clamp01(1 - left / totalSeconds), 1);
-            mainButton.interactable = left <= 0 && !busy;
+            if (CurrentNotice != null && Time.unscaledTime > noticeUntil)
+            {
+                CurrentNotice = null;
+                if (!busy) Build();
+            }
+            if (page.Resized()) Build();
+            // A payout changes what is affordable and can return a member. Reload keeps valid picks.
+            if (mode == Mode.Board && !busy && Balance != shownBalance)
+            {
+                shownBalance = Balance;
+                if (Board.artists != null && Board.artists.Any(a => a.status == "ON_GIG")) Reload();
+                else Build();
+            }
+            view?.Tick();
+            sheet?.Tick();
         }
 
         // ---------- data ----------
 
+        private static long? Balance => HubHudState.Current is { } hud ? hud.Balance : null;
+
         private void Reload()
         {
             version++;
-            int mine = version;
+            busy = false;
             player.Stop();
             mode = Mode.Loading;
-            Build();
-            StartCoroutine(ProductionApi.GetBoard(data =>
+            ClearGuide();
+            StartCoroutine(Load(version));
+        }
+
+        private IEnumerator Load(int mine)
+        {
+            // What is already on screen stays until the new board. A quick answer never flashes a placeholder.
+            if (view == null) StartCoroutine(PlaceholderSoon(mine));
+            yield return ProductionApi.GetBoard(data =>
             {
                 if (mine != version) return;
-                board = data;
+                Board = data;
+                BoothBusy = false;
                 if (data.hasCurrent)
                 {
-                    current = data.current;
-                    genre = Find(current.genreId) ?? genre;
-                    StartTimer(current);
+                    Current = data.current;
+                    Genre = Find(Current.genreId) ?? Genre;
+                    StartTimer(Current);
                     mode = Mode.Progress;
                 }
                 else
                 {
-                    current = null;
-                    genre = Find(genre?.id ?? 0) ?? (data.genres != null && data.genres.Length > 0 ? data.genres[0] : null);
+                    Current = null;
+                    Genre = Find(Genre?.id ?? 0) ?? data.genres?.FirstOrDefault();
                     KeepValidPicks();
-                    balanceWithGig = data.artists != null && Array.Exists(data.artists, a => a.status == "ON_GIG")
-                        ? HubHudState.Current?.Balance : null;
+                    shownBalance = Balance;
                     mode = Mode.Board;
+                    if (releaseUnknown) SetNotice("발매했어요. 결과를 불러오지 못했어요");
                 }
+                releaseUnknown = false;
                 Build();
             }, error =>
             {
                 if (mine != version) return;
-                ShowFailure(error.message);
-            }));
+                mode = Mode.Failed;
+                failure = error.code == "NETWORK" ? null : error.message;
+                Build();
+            });
+        }
+
+        private IEnumerator PlaceholderSoon(int mine)
+        {
+            yield return new WaitForSecondsRealtime(.3f);
+            if (mine == version && mode == Mode.Loading) Placeholder();
+        }
+
+        private void Placeholder()
+        {
+            var body = page.Clear("곡 제작", .62f);
+            float bottom = page.FooterTop - 16;
+            void Block(float x, float y, float w, float h)
+            {
+                var card = Ui.Place(Ui.Card(body, "Loading"), x, y, w, h);
+                Ui.Place(Ui.Shape(card, "Line", Shapes.Fill(12), Theme.Raised), 16, 16, w / 2, 32);
+                Ui.Place(Ui.Shape(card, "Area", Shapes.Fill(12), Theme.Raised), 16, 64, w - 32, h - 80);
+            }
+            if (page.Tall)
+            {
+                Block(20, page.Top, page.Width - 40, 282);
+                float y = page.Top + 298, w = (page.Width - 54) / 2, h = (bottom - y - 14) / 2;
+                for (int i = 0; i < 4; i++) Block(20 + i % 2 * (w + 14), y + i / 2 * (h + 14), w, h);
+                return;
+            }
+            Block(20, page.Top, 330, bottom - page.Top);
+            float width = (page.Width - 422) / 4;
+            for (int i = 0; i < 4; i++) Block(366 + i * (width + 12), page.Top, width, bottom - page.Top);
         }
 
         private void StartTimer(ProductionApi.Current c)
         {
             endsAtRealtime = Time.realtimeSinceStartup + c.secondsLeft;
-            totalSeconds = Mathf.Max(1, (float)(ParseTime(c.endsAt) - ParseTime(c.startedAt)).TotalSeconds);
+            TotalSeconds = Mathf.Max(1, (float)(ParseTime(c.endsAt) - ParseTime(c.startedAt)).TotalSeconds);
         }
 
-        private ProductionApi.Genre Find(long id)
-        {
-            foreach (var g in board?.genres ?? Array.Empty<ProductionApi.Genre>())
-                if (g.id == id) return g;
-            return null;
-        }
+        private ProductionApi.Genre Find(long id) => Board?.genres?.FirstOrDefault(g => g.id == id);
 
         /// <summary>After a reload drop picks whose artist is gone or busy, or whose session left the genre.</summary>
         private void KeepValidPicks()
         {
-            var keep = new Dictionary<long, ProductionApi.Artist>();
-            if (genre != null)
-                foreach (var pair in picks)
-                {
-                    var fresh = Artist(pair.Value.id);
-                    if (fresh != null && fresh.status == "IDLE" && HasSession(pair.Key)) keep[pair.Key] = fresh;
-                }
-            picks.Clear();
-            foreach (var pair in keep) picks[pair.Key] = pair.Value;
+            foreach (var pair in Picks.ToArray())
+            {
+                var fresh = Board.artists?.FirstOrDefault(a => a.id == pair.Value.id);
+                if (fresh != null && fresh.status == "IDLE" && Genre != null && Genre.sessions.Any(s => s.id == pair.Key))
+                    Picks[pair.Key] = fresh;
+                else Picks.Remove(pair.Key);
+            }
         }
 
-        private ProductionApi.Artist Artist(long id)
+        // ---------- numbers ----------
+
+        internal Forecast Forecast()
         {
-            foreach (var a in board?.artists ?? Array.Empty<ProductionApi.Artist>())
-                if (a.id == id) return a;
+            int parts = Picks.Count, score = Board.scoring?.Score(Picks.Select(p => p.Value.RankIn(p.Key)).ToList()) ?? 0;
+            var plan = parts > 0 ? Board.plans[parts - 1] : null;
+            long cost = plan?.cost ?? 0;
+            return new Forecast
+            {
+                Parts = parts, Score = score, Target = Genre.target, Cost = cost, Seconds = plan?.seconds ?? 0,
+                Revenue = Board.scoring?.Revenue(score, Genre.streakPenaltyPercent) ?? 0,
+                Missing = Balance is { } balance && balance < cost ? cost - balance : 0
+            };
+        }
+
+        internal int PartScore(int rank) => Board.scoring?.Score(new List<int> { rank }) ?? 0;
+
+        /// <summary>The lowest rank in the released song, or null when everyone is an expert.</summary>
+        internal ProductionApi.CurrentSlot WeakestSlot =>
+            ReleasedSlots.Where(s => s.rank < 3).OrderBy(s => s.rank).FirstOrDefault();
+
+        internal int ScoreAfterRankUp(ProductionApi.CurrentSlot slot) =>
+            Result.score - PartScore(slot.rank) + PartScore(slot.rank + 1);
+
+        internal long RevenueOf(int score) => Board.scoring?.Revenue(score, Result.streakPenaltyPercent) ?? 0;
+
+        /// <summary>The session this artist already plays in the line-up, if it is another one.</summary>
+        internal string PickedElsewhere(long artistId, long sessionId)
+        {
+            foreach (var pair in Picks)
+                if (pair.Key != sessionId && pair.Value.id == artistId)
+                    return Genre.sessions.First(s => s.id == pair.Key).name;
             return null;
         }
 
-        private bool HasSession(long sessionId)
-        {
-            foreach (var s in genre.sessions) if (s.id == sessionId) return true;
-            return false;
-        }
+        // ---------- board ----------
 
-        // ---------- actions ----------
-
-        private void Main()
+        internal void ChooseGenre(ProductionApi.Genre choice)
         {
-            if (busy) return;
-            switch (mode)
+            if (mode != Mode.Board || busy) return;
+            GenreChosen = true;
+            if (choice.id != Genre.id)
             {
-                case Mode.Board: StartProduction(); break;
-                case Mode.Progress: Release(); break;
-                case Mode.Result: AfterResult(); break;
-                case Mode.Failed: Reload(); break;
+                player.Stop();
+                Genre = choice;
+                KeepValidPicks(); // vocals and drums play in both genres
             }
+            Build();
         }
 
-        private void Second()
+        internal void OpenPicker(long session)
         {
-            if (busy) return;
-            if (mode == Mode.Progress)
-                while (UIRouter.Close()) { } // back to the Hub; production keeps going on the server
-            else if (mode == Mode.Result && result != null && !result.unlockPassed)
-                UIRouter.Open("Training");
-            else if (mode == Mode.Board)
-                Recommend();
+            if (mode != Mode.Board || busy) return;
+            openSession = session;
+            sheetIsNew = true;
+            Build();
+        }
+
+        internal void ClosePicker()
+        {
+            openSession = -1;
+            Build();
+        }
+
+        internal void Pick(long session, ProductionApi.Artist artist)
+        {
+            if (mode != Mode.Board || busy) return;
+            Picks[session] = artist;
+            player.SetPart(session, StemPlayer.SoundLevel(artist.RankIn(session)));
+            openSession = -1;
+            JustPlaced = session;
+            Build();
+            JustPlaced = -1;
+        }
+
+        internal void Remove(long session)
+        {
+            if (mode != Mode.Board || busy) return;
+            Picks.Remove(session);
+            player.SetPart(session, 0);
+            openSession = -1;
+            Build();
         }
 
         /// <summary>UX-05: put the highest-ranked free artist in each slot, best matches first.</summary>
-        private void Recommend()
+        internal void Recommend()
         {
-            if (genre == null) return;
+            if (mode != Mode.Board || busy) return;
             var pairs = new List<(int rank, long session, ProductionApi.Artist artist)>();
-            foreach (var session in genre.sessions)
-                foreach (var artist in board.artists ?? Array.Empty<ProductionApi.Artist>())
+            foreach (var session in Genre.sessions)
+                foreach (var artist in Board.artists ?? Array.Empty<ProductionApi.Artist>())
                     if (artist.status == "IDLE") pairs.Add((artist.RankIn(session.id), session.id, artist));
-            pairs.Sort((a, b) => b.rank.CompareTo(a.rank));
-            picks.Clear();
-            var used = new HashSet<long>();
-            foreach (var (rank, session, artist) in pairs)
+            if (pairs.Count == 0)
             {
-                if (picks.ContainsKey(session) || used.Contains(artist.id)) continue;
-                picks[session] = artist;
+                Notice("지금 쉬고 있는 멤버가 없어요");
+                return;
+            }
+            Picks.Clear();
+            var used = new HashSet<long>();
+            foreach (var (_, session, artist) in pairs.OrderByDescending(p => p.rank))
+            {
+                if (Picks.ContainsKey(session) || used.Contains(artist.id)) continue;
+                Picks[session] = artist;
                 used.Add(artist.id);
             }
-            openPicker = -1;
             if (player.IsPlaying) ApplyParts();
             Build();
         }
 
-        private void StartProduction()
+        internal void StartProduction()
         {
-            if (genre == null || picks.Count == 0)
-            {
-                Notice("슬롯에 아티스트를 한 명 이상 넣어 주세요.");
-                return;
-            }
-            var slots = new List<ProductionApi.SlotRequest>();
-            foreach (var pair in picks) slots.Add(new ProductionApi.SlotRequest { sessionId = pair.Key, artistId = pair.Value.id });
+            if (mode != Mode.Board || busy || Picks.Count == 0) return;
             busy = true;
             int mine = version;
-            StartCoroutine(ProductionApi.Start(genre.id, slots.ToArray(), started =>
+            var slots = Picks.Select(p => new ProductionApi.SlotRequest { sessionId = p.Key, artistId = p.Value.id }).ToArray();
+            StartCoroutine(WaitOn(this, mine, "제작"));
+            StartCoroutine(ProductionApi.Start(Genre.id, slots, started =>
             {
                 if (mine != version) return;
                 busy = false;
-                picks.Clear();
-                current = started.current;
-                StartTimer(current);
+                Picks.Clear();
+                Current = started.current;
+                StartTimer(Current);
                 mode = Mode.Progress;
                 player.Stop();
                 RefreshHud();
-                ProductionEvents.RaiseStarted(current);
+                ProductionEvents.RaiseStarted(Current);
                 Build();
-            }, error =>
-            {
-                if (mine != version) return;
-                busy = false;
-                if (error.code == "PRODUCTION_ACTIVE" || error.code == "ARTIST_BUSY") Reload();
-                Notice(error.message);
-            }));
+            }, error => Failed(mine, error, "PRODUCTION_ACTIVE", "ARTIST_BUSY")));
         }
 
-        private void Release()
+        // ---------- recording ----------
+
+        internal void Release()
         {
-            if (current == null) return;
+            if (mode != Mode.Progress || busy || Current == null) return;
             busy = true;
             int mine = version;
-            var slots = current.slots ?? Array.Empty<ProductionApi.CurrentSlot>();
-            StartCoroutine(ProductionApi.Release(current.id, released =>
+            StartCoroutine(WaitOn(this, mine, "발매"));
+            StartCoroutine(ProductionApi.Release(Current.id, released =>
             {
                 if (mine != version) return;
                 busy = false;
-                result = released;
-                releasedSlots = slots;
+                Result = released;
+                ReleasedSlots = Current.slots ?? Array.Empty<ProductionApi.CurrentSlot>();
+                resultAt = Time.unscaledTime;
                 mode = Mode.Result;
                 player.Stop();
                 RefreshHud();
@@ -258,367 +367,193 @@ namespace MusicTycoon.Features.Production
                 Build();
             }, error =>
             {
-                if (mine != version) return;
-                busy = false;
-                if (error.code == "ALREADY_RELEASED" || error.code == "PRODUCTION_NOT_DONE") Reload();
-                Notice(error.message);
+                // The song may be out already. The board tells, and nothing is sent twice.
+                if (mine == version && error.code == "NETWORK") releaseUnknown = true;
+                Failed(mine, error, "ALREADY_RELEASED", "PRODUCTION_NOT_DONE", "NETWORK");
             }));
         }
 
-        private Button cancelButton;
-        private bool cancelArmed;
-
-        /// <summary>Two taps: the first asks, the second cancels (the money cannot come back fully).</summary>
-        private void CancelProduction()
+        internal void AskCancel()
         {
-            if (busy || current == null) return;
-            if (!cancelArmed)
-            {
-                cancelArmed = true;
-                ScreenKit.SetCaption(cancelButton, $"한 번 더 누르면 취소돼요 (+{Money(current.cost / 2)} 환불)");
-                return;
-            }
+            if (mode != Mode.Progress || busy) return;
+            askingCancel = sheetIsNew = true;
+            Build();
+        }
+
+        internal void CloseCancel()
+        {
+            if (busy) return;
+            askingCancel = false;
+            Build();
+        }
+
+        internal void ConfirmCancel()
+        {
+            if (mode != Mode.Progress || busy) return;
             busy = true;
             int mine = version;
-            StartCoroutine(ProductionApi.Cancel(current.id, cancelled =>
+            StartCoroutine(ProductionApi.Cancel(Current.id, _ =>
             {
                 if (mine != version) return;
-                busy = false;
+                askingCancel = false;
                 RefreshHud();
                 Reload();
             }, error =>
             {
-                if (mine != version) return;
-                busy = false;
-                if (error.code == "CANNOT_CANCEL") Reload();
-                Notice(error.message);
+                askingCancel = false;
+                Failed(mine, error, "CANNOT_CANCEL");
             }));
         }
 
-        private void AfterResult()
+        private void Failed(int mine, ApiError error, params string[] reload)
         {
-            var finished = result;
-            result = null;
-            if (finished != null && finished.HasUnlock)
-            {
-                var song = finished.unlockedSong;
-                RewardOverlay.Show(song.id, song.title, song.flagship, song.fullMixKey, song.rewardVideoKey, finished.trueEnding,
-                    () => { if (finished.trueEnding) EndingOverlay.Show(null); });
-            }
-            else if (finished != null && finished.trueEnding)
-            {
-                EndingOverlay.Show(null);
-            }
+            if (mine != version) return;
+            busy = false;
+            if (error.code == "BOOTH_BUSY") BoothBusy = true;
+            SetNotice(error.message);
+            if (reload.Contains(error.code)) Reload();
+            else Build();
+        }
+
+        // ---------- result ----------
+
+        internal void FinishResult() => resultAt -= 10;
+
+        /// <summary>Back to the board with the same people, ready to change one of them.</summary>
+        internal void MakeAgain()
+        {
+            if (mode != Mode.Result) return;
+            Picks.Clear();
+            foreach (var slot in ReleasedSlots) Picks[slot.sessionId] = new ProductionApi.Artist { id = slot.artistId };
             Reload();
         }
 
-        private void ToggleListen()
+        internal void ShowReward()
         {
-            if (player.IsPlaying)
+            if (mode != Mode.Result) return;
+            var finished = Result;
+            var song = finished.unlockedSong;
+            RewardOverlay.Show(song.id, song.title, song.flagship, song.fullMixKey, song.rewardVideoKey, finished.trueEnding,
+                () => { if (finished.trueEnding) EndingOverlay.Show(null); });
+            Reload();
+        }
+
+        internal void LeaveResult()
+        {
+            if (Result.trueEnding && !Result.HasUnlock) EndingOverlay.Show(null);
+            UIRouter.Close();
+        }
+
+        // ---------- sound ----------
+
+        internal void ToggleListen()
+        {
+            if (player.IsPlaying) player.Stop();
+            else
             {
-                player.Stop();
-                ScreenKit.SetCaption(listenButton, mode == Mode.Progress ? "지금 소리 듣기" : "미리듣기");
-                return;
+                if (mode == Mode.Board)
+                {
+                    player.Load(Stems(Genre.stems), StemPlayer.Bpm(Genre.code));
+                    ApplyParts();
+                }
+                else if (mode == Mode.Progress)
+                {
+                    player.Load(Stems(Current.stems), StemPlayer.Bpm(Genre?.code));
+                    foreach (var stem in Current.stems ?? Array.Empty<ProductionApi.Stem>()) player.SetPart(stem.sessionId, stem.soundLevel);
+                }
+                else return;
+                player.Play();
+                if (!player.IsPlaying) SetNotice("세션 음원이 아직 준비 중이에요");
             }
-            if (mode == Mode.Board && genre != null)
-            {
-                player.Load(Stems(genre.stems), StemPlayer.Bpm(genre.code));
-                ApplyParts();
-            }
-            else if (mode == Mode.Progress && current != null)
-            {
-                player.Load(Stems(current.stems), StemPlayer.Bpm(genre?.code));
-                foreach (var stem in current.stems ?? Array.Empty<ProductionApi.Stem>()) player.SetPart(stem.sessionId, stem.soundLevel);
-            }
-            else return;
-            player.Play();
-            if (!player.IsPlaying)
-            {
-                Notice("세션 음원이 아직 준비 중이에요. (스템 " + player.Missing + "개)");
-                return;
-            }
-            ScreenKit.SetCaption(listenButton, "정지");
+            if (!busy) Build();
         }
 
         private void ApplyParts()
         {
             player.ClearParts();
-            foreach (var pair in picks) player.SetPart(pair.Key, StemPlayer.SoundLevel(pair.Value.RankIn(pair.Key)));
+            foreach (var pair in Picks) player.SetPart(pair.Key, StemPlayer.SoundLevel(pair.Value.RankIn(pair.Key)));
         }
 
-        private static IEnumerable<(long, int, string)> Stems(ProductionApi.Stem[] stems)
-        {
-            foreach (var s in stems ?? Array.Empty<ProductionApi.Stem>()) yield return (s.sessionId, s.soundLevel, s.audioKey);
-        }
+        private static IEnumerable<(long, int, string)> Stems(ProductionApi.Stem[] stems) =>
+            (stems ?? Array.Empty<ProductionApi.Stem>()).Select(s => (s.sessionId, s.soundLevel, s.audioKey));
 
         private static void RefreshHud()
         {
-            var hud = UnityEngine.Object.FindAnyObjectByType<HubHudSync>();
+            var hud = FindAnyObjectByType<HubHudSync>();
             if (hud != null) hud.RefreshSoon();
         }
 
-        // ---------- views ----------
+        // ---------- drawing ----------
 
-        private void Build()
+        private void ClearGuide()
         {
-            ScreenKit.Clear(frame.Content);
-            countdown = null;
-            notice = null;
-            progressFill = null;
-            frame.Title.text = genre != null && mode == Mode.Board ? "녹음실 · " + genre.name : "곡 제작";
-            frame.Scroll.verticalNormalizedPosition = 1;
-            listenButton.gameObject.SetActive(mode == Mode.Board || mode == Mode.Progress);
-            ScreenKit.SetCaption(listenButton, mode == Mode.Progress ? "지금 소리 듣기" : "미리듣기");
-            secondButton.gameObject.SetActive(false);
-            mainButton.interactable = true;
+            GuideGenre = GuideVocalSlot = GuideArtist = GuideClock = GuidePrimary = null;
+            HasBoard = HasProgress = false;
+        }
+
+        internal void Build()
+        {
+            if (mode == Mode.Loading) return;
+            ClearGuide();
+            sheet?.Close();
+            sheet = null;
+            view = null;
             switch (mode)
             {
-                case Mode.Loading:
-                    kit.Paragraph(frame.Content, "녹음실 정보를 불러오고 있어요.", 22, HubWidgets.Muted);
-                    mainButton.gameObject.SetActive(false);
+                case Mode.Failed:
+                    page.Clear("곡 제작", .78f);
+                    page.Message("alert", "녹음실에 연결하지 못했어요", failure ?? "인터넷 연결을 확인하고 다시 시도해 주세요.",
+                        "다시 시도", "replay", Reload);
+                    GuidePrimary = FindButton("다시 시도")?.transform as RectTransform;
                     break;
-                case Mode.Board: BuildBoard(); break;
-                case Mode.Progress: BuildProgress(); break;
-                case Mode.Result: BuildResult(); break;
+                case Mode.Board when Genre == null:
+                    page.Clear("곡 제작", .78f);
+                    page.Message("music", "지금 만들 수 있는 장르가 없어요", "", "다시 시도", "replay", Reload);
+                    break;
+                case Mode.Board:
+                    HasBoard = true;
+                    view = new ProductionBoardView(this, page);
+                    var session = Genre.sessions.FirstOrDefault(s => s.id == openSession);
+                    if (session != null) sheet = ArtistPicker.Open(this, transform, session, sheetIsNew);
+                    break;
+                case Mode.Progress:
+                    HasProgress = true;
+                    view = new RecordingView(this, page);
+                    askingCancel &= SecondsLeft > 0;
+                    if (askingCancel) sheet = CancelDialog.Open(this, transform, sheetIsNew);
+                    break;
+                case Mode.Result:
+                    view = new ReleaseResultView(this, page);
+                    break;
             }
-            notice = kit.Paragraph(frame.Content, "", 20, HubWidgets.Accent);
+            sheetIsNew = false;
         }
 
-        private void BuildBoard()
+        private Button FindButton(string label) => GetComponentsInChildren<Button>().FirstOrDefault(b => b.name == label);
+
+        /// <summary>Locks the pressed button at once and changes its words only when the answer takes a while.</summary>
+        private static IEnumerator WaitOn(ProductionScreen screen, int mine, string label)
         {
-            mainButton.gameObject.SetActive(true);
-            if (genre == null)
-            {
-                kit.Paragraph(frame.Content, "지금 제작할 수 있는 장르가 없어요.", 22, HubWidgets.Muted);
-                mainButton.gameObject.SetActive(false);
-                return;
-            }
-
-            var genres = kit.Row(frame.Content, 50);
-            foreach (var g in board.genres)
-            {
-                var choice = g;
-                kit.Button(genres, g.name, g.id == genre.id ? HubWidgets.Selected : HubWidgets.Control,
-                    g.id == genre.id ? HubWidgets.Accent : HubWidgets.Ink, () =>
-                    {
-                        if (choice.id == genre.id) return;
-                        player.Stop();
-                        genre = choice;
-                        picks.Clear();
-                        openPicker = -1;
-                        Build();
-                    });
-            }
-
-            // The song stays a surprise until it is unlocked (SCR-010 "해금 대상 ???").
-            var target = genre.target;
-            string song = target.allUnlocked
-                ? "모든 곡을 해금했어요. 대표곡을 다시 만들어요."
-                : $"해금 대상 ???   ·   {target.unlockOrder}번째 곡{(target.flagship ? " · 대표곡" : "")}\n" +
-                  $"기준  4파트 · 평점 {target.requiredScore} · 매출 {Money(target.requiredRevenue)}";
-            kit.Paragraph(frame.Content, song, 21, HubWidgets.Ink);
-
-            foreach (var session in genre.sessions) BuildSlot(session);
-            BuildForecast();
-
-            secondButton.gameObject.SetActive(true);
-            ScreenKit.SetCaption(secondButton, "추천 배치");
-            ScreenKit.SetCaption(mainButton, "제작");
-            mainButton.interactable = picks.Count > 0;
+            var pressed = screen.FindButton(label);
+            if (pressed == null) yield break;
+            pressed.interactable = false;
+            yield return new WaitForSecondsRealtime(.3f);
+            if (mine == screen.version && screen.busy && pressed != null) pressed.GetComponentInChildren<Text>().text = "보내는 중";
         }
 
-        /// <summary>The line under the slots: parts, expected score and revenue against the target, cost, time, warnings.</summary>
-        private void BuildForecast()
+        internal void Notice(string message)
         {
-            int parts = picks.Count;
-            if (parts == 0)
-            {
-                kit.Paragraph(frame.Content, "빈 슬롯이 있어도 제작할 수 있어요. 채운 파트만 소리가 나요.", 20, HubWidgets.Muted);
-                return;
-            }
-            var ranks = new List<int>();
-            foreach (var pair in picks) ranks.Add(pair.Value.RankIn(pair.Key));
-            var target = genre.target;
-            int score = board.scoring != null ? board.scoring.Score(ranks) : 0;
-            long revenue = board.scoring != null ? board.scoring.Revenue(score, genre.streakPenaltyPercent) : 0;
-            var plan = board.plans[parts - 1];
-            string cost = plan.cost == 0 ? "무료" : Money(plan.cost);
-            kit.Paragraph(frame.Content,
-                $"{parts}/4파트   ·   예상 평점 {score} / {target.requiredScore}   ·   예상 매출 {Money(revenue)} / {Money(target.requiredRevenue)}\n" +
-                $"제작비 {cost}   ·   제작 시간 {Clock((int)plan.seconds)}{(board.tutorial ? "   (첫 제작은 무료)" : "")}",
-                21, HubWidgets.Accent);
-            if (parts < 4) kit.Paragraph(frame.Content, "빈 세션이 있으면 해금되지 않아요.", 20, Fail);
-            if (genre.streakPenaltyPercent > 0)
-                kit.Paragraph(frame.Content, $"같은 장르를 연달아 내서 매출이 {genre.streakPenaltyPercent}% 줄어요.", 20, HubWidgets.Muted);
+            SetNotice(message);
+            Build();
         }
 
-        private void BuildSlot(ProductionApi.Session session)
+        private void SetNotice(string message)
         {
-            picks.TryGetValue(session.id, out var picked);
-            var row = kit.Row(frame.Content, 54);
-            var name = kit.Label(row, $"{session.slotOrder}. {session.name}", 22, HubWidgets.Ink);
-            name.gameObject.AddComponent<LayoutElement>().preferredWidth = 130;
-            string caption = picked == null ? "+ 아티스트 투입"
-                : $"{picked.name} · {RankName(picked.RankIn(session.id))}   트랙 ON";
-            kit.Button(row, caption, picked == null ? HubWidgets.Control : HubWidgets.Selected, HubWidgets.Ink, () =>
-            {
-                openPicker = openPicker == session.id ? -1 : session.id;
-                Build();
-            });
-            if (picked != null)
-                kit.Button(row, "빼기", HubWidgets.Control, HubWidgets.Muted, () =>
-                {
-                    picks.Remove(session.id);
-                    player.SetPart(session.id, 0);
-                    Build();
-                }, 90);
-
-            if (openPicker != session.id) return;
-            // UX-05: sorted by this session's rank; busy artists stay listed with what they are doing.
-            var artists = new List<ProductionApi.Artist>(board.artists ?? Array.Empty<ProductionApi.Artist>());
-            artists.Sort((a, b) =>
-            {
-                int free = (a.status == "IDLE" ? 0 : 1).CompareTo(b.status == "IDLE" ? 0 : 1);
-                return free != 0 ? free : b.RankIn(session.id).CompareTo(a.RankIn(session.id));
-            });
-            if (artists.Count == 0)
-                kit.Paragraph(frame.Content, "   아직 아티스트가 없어요. 기획실에서 영입해 주세요.", 19, HubWidgets.Muted);
-            foreach (var artist in artists)
-            {
-                var choice = artist;
-                int rank = artist.RankIn(session.id);
-                string busyText = artist.status != "IDLE" ? StatusName(artist.status)
-                    : IsPickedElsewhere(artist.id, session.id) ? "다른 세션" : null;
-                string text = $"   {artist.name}  ·  {session.name} {RankName(rank)}  ·  잠재력 {artist.potentialGrade}" +
-                              (busyText == null ? "" : "  ·  " + busyText);
-                var button = kit.Button(frame.Content, text, HubWidgets.Panel, busyText == null ? HubWidgets.Ink : HubWidgets.Muted,
-                    () =>
-                    {
-                        picks[session.id] = choice;
-                        openPicker = -1;
-                        player.SetPart(session.id, StemPlayer.SoundLevel(rank));
-                        Build();
-                    }, 0, 48);
-                button.interactable = busyText == null;
-            }
+            CurrentNotice = message;
+            noticeUntil = Time.unscaledTime + 4;
         }
-
-        private bool IsPickedElsewhere(long artistId, long sessionId)
-        {
-            foreach (var pair in picks)
-                if (pair.Key != sessionId && pair.Value.id == artistId) return true;
-            return false;
-        }
-
-        private void BuildProgress()
-        {
-            frame.Title.text = "녹음실 · 제작 중";
-            kit.Paragraph(frame.Content, $"{current.genreName}   ·   해금 대상 ???", 24, HubWidgets.Ink);
-            var slots = kit.Row(frame.Content, 64);
-            foreach (var slot in current.slots ?? Array.Empty<ProductionApi.CurrentSlot>())
-            {
-                var cell = kit.Label(slots, $"{slot.sessionName}\n{slot.artistName} · {RankName(slot.rank)}", 19,
-                    HubWidgets.Ink, TextAnchor.MiddleCenter);
-                cell.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
-            }
-            var track = HubWidgets.Surface(frame.Content, "Progress track", HubWidgets.Control);
-            track.gameObject.AddComponent<LayoutElement>().preferredHeight = 14;
-            progressFill = HubWidgets.Surface(track, "Progress fill", Pass);
-            progressFill.anchorMin = Vector2.zero;
-            progressFill.anchorMax = new Vector2(0, 1);
-            progressFill.offsetMin = progressFill.offsetMax = Vector2.zero;
-            countdown = kit.Paragraph(frame.Content, "", 23, HubWidgets.Accent);
-            kit.Paragraph(frame.Content, "다른 곳을 둘러봐도 제작은 계속돼요. 끝나면 알림으로 알려 드려요.", 19, HubWidgets.Muted);
-            cancelArmed = false;
-            cancelButton = kit.Button(kit.Row(frame.Content, 46), "제작 취소 (제작비 절반 환불)", HubWidgets.Panel, HubWidgets.Muted,
-                CancelProduction, 320);
-            secondButton.gameObject.SetActive(true);
-            ScreenKit.SetCaption(secondButton, "허브");
-            mainButton.gameObject.SetActive(true);
-            ScreenKit.SetCaption(mainButton, "발매");
-            Update();
-        }
-
-        private void BuildResult()
-        {
-            frame.Title.text = "발매 결과";
-            var r = result;
-            kit.Paragraph(frame.Content, $"발매 결과 · {r.genreName}\n「{r.songTitle}」", 27, HubWidgets.Accent);
-            var credits = new List<string>();
-            foreach (var slot in releasedSlots) credits.Add($"{slot.sessionName} {slot.artistName}");
-            if (credits.Count > 0) kit.Paragraph(frame.Content, string.Join(" · ", credits), 19, HubWidgets.Muted);
-
-            Compare("세션 충족", $"{r.filledSessions} / 4", "기준 4 / 4", r.filledSessions >= 4);
-            Compare("전문가 평점", r.score.ToString(), $"기준 {r.requiredScore}", r.score >= r.requiredScore);
-            string streak = r.streakPenaltyPercent > 0 ? $" (연속 −{r.streakPenaltyPercent}%)" : "";
-            Compare("매출", Money(r.revenue) + streak, $"기준 {Money(r.requiredRevenue)}", r.revenue >= r.requiredRevenue);
-            kit.Paragraph(frame.Content, $"수익 +{Money(r.revenue)}   ·   기획사 경험치 +{r.agencyExp}   ·   잔액 {Money(r.balance)}",
-                21, HubWidgets.Ink);
-
-            mainButton.gameObject.SetActive(true);
-            if (r.HasUnlock)
-            {
-                kit.Paragraph(frame.Content, "해금 조건 달성!", 28, HubWidgets.Accent);
-                ScreenKit.SetCaption(mainButton, "보상 보기");
-            }
-            else if (r.alreadyUnlocked)
-            {
-                kit.Paragraph(frame.Content, "해금 완료 · 이미 해금한 곡이에요.", 22, Pass);
-                ScreenKit.SetCaption(mainButton, "확인");
-            }
-            else
-            {
-                kit.Paragraph(frame.Content, "해금 미달. 연습실에서 랭크를 올리거나 멤버를 채워 보세요.", 21, Fail);
-                secondButton.gameObject.SetActive(true);
-                ScreenKit.SetCaption(secondButton, "연습실로");
-                ScreenKit.SetCaption(mainButton, "확인");
-            }
-        }
-
-        private void Compare(string label, string value, string goal, bool passed)
-        {
-            var row = kit.Row(frame.Content, 46);
-            kit.Label(row, label, 20, HubWidgets.Muted).gameObject.AddComponent<LayoutElement>().preferredWidth = 140;
-            kit.Label(row, value, 23, HubWidgets.Ink).gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
-            kit.Label(row, goal, 19, HubWidgets.Muted, TextAnchor.MiddleRight).gameObject.AddComponent<LayoutElement>().preferredWidth = 180;
-            kit.Label(row, passed ? "통과" : "미달", 20, passed ? Pass : Fail, TextAnchor.MiddleCenter)
-                .gameObject.AddComponent<LayoutElement>().preferredWidth = 70;
-        }
-
-        private void ShowFailure(string message)
-        {
-            mode = Mode.Failed;
-            ScreenKit.Clear(frame.Content);
-            kit.Paragraph(frame.Content, string.IsNullOrEmpty(message) ? "녹음실 정보를 불러오지 못했어요." : message, 22, HubWidgets.Ink);
-            notice = kit.Paragraph(frame.Content, "", 20, HubWidgets.Accent);
-            listenButton.gameObject.SetActive(false);
-            secondButton.gameObject.SetActive(false);
-            mainButton.gameObject.SetActive(true);
-            mainButton.interactable = true;
-            ScreenKit.SetCaption(mainButton, "다시 시도");
-        }
-
-        private void Notice(string message)
-        {
-            if (notice != null) notice.text = message;
-        }
-
-        private static string RankName(int rank) => ProductionApi.RankNames[Mathf.Clamp(rank, 0, 3)];
-
-        private static string StatusName(string status) => status switch
-        {
-            "PRODUCING" => "제작 중",
-            "TRAINING" => "훈련 중",
-            "ON_GIG" => "일감 중",
-            _ => "쉴 수 없음"
-        };
 
         private static DateTimeOffset ParseTime(string iso) =>
             DateTimeOffset.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var t) ? t : DateTimeOffset.UtcNow;
-
-        private static string Money(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
-
-        private static string Clock(int seconds) =>
-            seconds >= 60 ? $"{seconds / 60}분 {seconds % 60:00}초" : $"{seconds}초";
     }
 }

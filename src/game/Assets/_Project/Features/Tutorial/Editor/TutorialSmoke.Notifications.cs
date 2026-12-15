@@ -158,7 +158,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
                 yield return Wait("production destination", () => Object.FindAnyObjectByType<ProductionScreen>() != null
                     && Reachable(Find("추천 배치")));
                 Check(GameObject.Find(toast) == null, path + " production opened without lingering toast");
-                yield return Tap("녹음실로", path + "-production");
+                yield return Tap("뒤로", path + "-production");
                 yield return Wait("return from production", () => Reachable(Find(row)) || Reachable(Find("Production room")));
                 if (Object.FindAnyObjectByType<NotificationScreen>() == null)
                     yield return Tap("Notifications", path + "-back");

@@ -11,7 +11,6 @@ namespace MusicTycoon.Features.Training
     [DisallowMultipleComponent]
     public sealed class TrainingScreen : MonoBehaviour
     {
-        [SerializeField] private Texture2D haram, sage, plum, navy;
         private RectTransform page, dialog;
         private TrainingView view;
         private Board board;
@@ -30,17 +29,8 @@ namespace MusicTycoon.Features.Training
             background.GetComponent<Image>().raycastTarget = true;
             page = Node(background, "Training");
             page.gameObject.AddComponent<SafePage>().BelowHud = true;
-            view = new TrainingView(page, Portrait, SelectArtist, SelectSkill, Reload, History, Confirm);
+            view = new TrainingView(page, SelectArtist, SelectSkill, Reload, History, Confirm);
         }
-
-        private Texture2D Portrait(string name) => name switch
-        {
-            "하람" => haram,
-            "세이지" => sage,
-            "플럼" => plum,
-            "네이비" => navy,
-            _ => null
-        };
 
         private void OnEnable()
         {

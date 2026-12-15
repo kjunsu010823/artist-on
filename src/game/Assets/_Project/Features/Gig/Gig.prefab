@@ -48,7 +48,3 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e9ba9fd3a20642ca9b0f803db37b6ad6, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::MusicTycoon.Features.Gig.GigScreen
-  haram: {fileID: 2800000, guid: f8bc357aef8a4c2a8934720ca274da22, type: 3}
-  sage: {fileID: 2800000, guid: a016d9f3d19549da9344cff75aa6e8c6, type: 3}
-  plum: {fileID: 2800000, guid: e71c920f73d74164b1101ef900e8a164, type: 3}
-  navy: {fileID: 2800000, guid: 0124d1deddf3429fabba37cc92925edc, type: 3}

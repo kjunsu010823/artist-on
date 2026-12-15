@@ -27,8 +27,6 @@ namespace MusicTycoon.Features.Recruit
             this.ui = ui;
             w = size.x - Gap * 2;
             h = size.y;
-            Label(page, "첫 아티스트 영입", 30, Ink, Gap, 10, w - 155, 50);
-            ActionButton(page, "기획실로", Control, Ink, () => UIRouter.Close(), Gap + w - 138, 10, 138, 50);
         }
 
         private Text Label(Transform parent, string copy, int fontSize, Color color, float x, float y,
@@ -65,19 +63,19 @@ namespace MusicTycoon.Features.Recruit
             return (RectTransform)button.transform;
         }
 
-        internal void Draw(FirstRecruitApi.Result data, Texture2D art, int selected, bool busy,
+        internal void Draw(FirstRecruitApi.Result data, int selected, bool busy,
             string message, Action<int> choose)
         {
             bool wide = w > h;
             // The roll columns, reroll and confirm buttons form one free recruitment choice.
             Choices = Node(page, "Free recruitment choices");
-            Place(Choices, Gap, 72, w, h - 84);
-            float body = h - 156;
+            Place(Choices, Gap, Gap, w, h - 2 * Gap);
+            float body = h - 96;
             float heroW = wide ? (w - Gap) * .38f : w;
             float heroH = wide ? body : Mathf.Min(body * .42f, body - 380);
-            Hero(data, art, heroW, heroH);
+            Hero(data, heroW, heroH);
             float x = wide ? heroW + 2 * Gap : Gap;
-            float y = wide ? 72 : 72 + heroH + Gap;
+            float y = wide ? Gap : heroH + 2 * Gap;
             float width = wide ? w - heroW - Gap : w;
             float height = wide ? body : body - heroH - Gap;
             var board = Surface(page, "Starting skill comparison", Panel);
@@ -126,19 +124,14 @@ namespace MusicTycoon.Features.Recruit
             Label(board, message, 18, Muted, 12, height - 43, width - 24, 41, TextAnchor.MiddleCenter);
         }
 
-        private void Hero(FirstRecruitApi.Result data, Texture2D art, float width, float height)
+        private void Hero(FirstRecruitApi.Result data, float width, float height)
         {
             var card = Surface(page, "Artist", new Color32(39, 48, 61, 255));
-            Place(card, Gap, 72, width, height);
+            Place(card, Gap, Gap, width, height);
             float half = width * .49f;
             var stage = Surface(card, "Stage", new Color32(52, 66, 79, 255));
             Place(stage, 0, 0, half, height);
-            var image = Node(stage, "Haram").gameObject.AddComponent<RawImage>();
-            image.texture = art;
-            image.raycastTarget = false;
-            float scale = Mathf.Min((half - 12) / art.width, (height - 12) / art.height);
-            Place(image.rectTransform, (half - art.width * scale) / 2, (height - art.height * scale) / 2,
-                art.width * scale, art.height * scale);
+            Portraits.Draw(stage, data.name, 6, "Haram");
 
             float x = half + 18;
             float space = width - x - 16;

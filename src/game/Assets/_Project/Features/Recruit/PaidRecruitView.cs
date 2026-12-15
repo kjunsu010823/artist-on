@@ -21,17 +21,15 @@ namespace MusicTycoon.Features.Recruit
         private static readonly string[] Ranks = { "입문", "실무", "숙련", "전문" };
         private readonly RectTransform page;
         private readonly HubWidgets ui = new ScreenKit().Ui;
-        private readonly Func<string, Texture2D> portrait;
         private readonly Action<int> sort;
         private readonly Action<Candidate> choose;
         private readonly UnityAction refresh, roster;
         private Text timer;
 
-        internal PaidRecruitView(RectTransform page, Func<string, Texture2D> portrait, Action<int> sort,
+        internal PaidRecruitView(RectTransform page, Action<int> sort,
             Action<Candidate> choose, UnityAction refresh, UnityAction roster)
         {
             this.page = page;
-            this.portrait = portrait;
             this.sort = sort;
             this.choose = choose;
             this.refresh = refresh;
@@ -67,8 +65,6 @@ namespace MusicTycoon.Features.Recruit
             float w = size.x - Gap * 2;
             float h = size.y;
             bool wide = w > h && w > 960;
-            Label(page, "일반 영입", 30, Ink, Gap, 8, w - 372, 50);
-            ActionButton(page, "기획실로", Control, Ink, () => UIRouter.Close(), Gap + w - 124, 8, 124, 50);
             if (board == null)
             {
                 Label(page, notice, 23, Ink, Gap, h / 2 - 72, w, 60, TextAnchor.MiddleCenter);
@@ -77,9 +73,9 @@ namespace MusicTycoon.Features.Recruit
                 return;
             }
 
-            Label(page, $"기획사 Lv.{board.agencyLevel}", 20, Muted, Gap + w - 398, 8, 116, 50, TextAnchor.MiddleRight);
+            Label(page, $"기획사 Lv.{board.agencyLevel}", 20, Muted, Gap, 8, 160, 50);
             ActionButton(page, $"명단  {board.ownedCount} / {board.capacity}", Panel, board.Full ? Accent : Mint,
-                roster, Gap + w - 270, 8, 136, 50, !busy);
+                roster, Gap + w - 136, 8, 136, 50, !busy);
 
             float toolsWidth = wide ? 412 : w;
             float toolsY = wide ? 68 : 128;
@@ -139,17 +135,7 @@ namespace MusicTycoon.Features.Recruit
             int tint = item.name == "세이지" ? 0 : item.name == "플럼" ? 1 : item.name == "네이비" ? 2 : (int)(item.id % 3);
             var stage = Surface(card, "Profile", Stages[tint]);
             Place(stage, 0, 0, artWidth, h);
-            var art = portrait(item.name);
-            if (art != null)
-            {
-                var picture = Node(stage, "Character").gameObject.AddComponent<RawImage>();
-                picture.texture = art;
-                picture.raycastTarget = false;
-                float scale = Mathf.Min((artWidth - 8) / art.width, (h - 8) / art.height);
-                Place(picture.rectTransform, (artWidth - art.width * scale) / 2, (h - art.height * scale) / 2,
-                    art.width * scale, art.height * scale);
-            }
-            else Label(stage, item.name.Substring(0, 1), 62, Ink, 0, 0, artWidth, h, TextAnchor.MiddleCenter);
+            Portraits.Draw(stage, item.name, 4);
 
             float start = artWidth + Gap;
             float span = w - start - Gap;

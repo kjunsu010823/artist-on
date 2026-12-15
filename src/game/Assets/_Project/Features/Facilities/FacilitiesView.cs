@@ -51,15 +51,13 @@ namespace MusicTycoon.Features.Facilities
                 UnityEngine.Object.Destroy(child.gameObject);
             }
             float w = page.rect.width, h = page.rect.height;
-            Label(page, "시설 개선", 32, Ink, Gap, 10, w - 322, 48);
-            ActionButton(page, "뒤로", Control, Ink, back, w - Gap - 102, 10, 102, 48);
             if (board == null)
             {
                 Label(page, notice, 23, Ink, Gap, h / 2 - 70, w - 2 * Gap, 54, TextAnchor.MiddleCenter);
                 if (!busy) ActionButton(page, "다시 확인", Selected, Accent, reload, w / 2 - 104, h / 2, 208, 52);
                 return;
             }
-            Label(page, $"기획사 Lv.{board.agencyLevel}", 22, Muted, w - 300, 10, 160, 48, TextAnchor.MiddleRight);
+            Label(page, $"기획사 Lv.{board.agencyLevel}", 22, Muted, Gap, 10, 180, 48);
             bool wide = w > h;
             float area = h - 130;
             float cardW = wide ? (w - Gap * 4) / 3 : w - 2 * Gap;

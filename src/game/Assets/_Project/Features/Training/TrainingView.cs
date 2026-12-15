@@ -19,16 +19,14 @@ namespace MusicTycoon.Features.Training
         private readonly HubWidgets ui = new ScreenKit().Ui;
         private readonly List<(Text label, Active job)> timers = new();
         private readonly RectTransform page;
-        private readonly Func<string, Texture2D> portrait;
         private readonly Action<Artist> selectArtist;
         private readonly Action<Skill> selectSkill;
         private readonly UnityAction reload, history, confirm;
 
-        internal TrainingView(RectTransform page, Func<string, Texture2D> portrait, Action<Artist> selectArtist,
+        internal TrainingView(RectTransform page, Action<Artist> selectArtist,
             Action<Skill> selectSkill, UnityAction reload, UnityAction history, UnityAction confirm)
         {
             this.page = page;
-            this.portrait = portrait;
             this.selectArtist = selectArtist;
             this.selectSkill = selectSkill;
             this.reload = reload;
@@ -80,7 +78,6 @@ namespace MusicTycoon.Features.Training
             timers.Clear();
             float w = size.x - 2 * Gap, h = size.y - 2 * Gap;
             Label(page, board == null ? "연습실" : $"연습실   Lv.{board.practiceLevel}", 30, Ink, Gap, Gap, w - 350, 52);
-            Button(page, "뒤로", () => UIRouter.Close(), Gap + w - 84, Gap, 84, 52);
             if (board == null)
             {
                 Label(page, notice, 23, Ink, Gap, h / 2 - 68, w, 58, TextAnchor.MiddleCenter);
@@ -88,9 +85,9 @@ namespace MusicTycoon.Features.Training
                 return;
             }
 
-            Button(page, "훈련 기록", history, Gap + w - 336, Gap, 116, 52, !busy && board.recent.Length > 0);
+            Button(page, "훈련 기록", history, Gap + w - 242, Gap, 116, 52, !busy && board.recent.Length > 0);
             Button(page, "시설 개선", () => Facilities.FacilitiesScreen.OpenFor("PRACTICE"),
-                Gap + w - 210, Gap, 116, 52, !busy);
+                Gap + w - 116, Gap, 116, 52, !busy);
 
             if (selected == null)
             {
@@ -159,17 +156,7 @@ namespace MusicTycoon.Features.Training
                 float artW = Mathf.Min(w * .34f, h);
                 var art = Surface(cell, "Portrait", Sage);
                 Place(art, 0, 0, artW, h);
-                var texture = portrait(member.name);
-                if (texture != null)
-                {
-                    var image = Node(art, "Character").gameObject.AddComponent<RawImage>();
-                    image.raycastTarget = false;
-                    image.texture = texture;
-                    float scale = Mathf.Min(artW / texture.width, h / texture.height);
-                    Place(image.rectTransform, (artW - texture.width * scale) / 2, (h - texture.height * scale) / 2,
-                        texture.width * scale, texture.height * scale);
-                }
-                else Label(art, member.name.Substring(0, 1), 35, Ink, 0, 0, artW, h, TextAnchor.MiddleCenter);
+                Portraits.Draw(art, member.name);
                 if (chosen) Place(Surface(cell, "Selected", Accent), 0, 0, 4, h);
                 float span = w - artW - 18;
                 float line = Mathf.Min(40, h * .5f);

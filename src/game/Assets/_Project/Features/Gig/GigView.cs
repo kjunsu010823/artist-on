@@ -19,17 +19,15 @@ namespace MusicTycoon.Features.Gig
         private readonly HubWidgets ui = new ScreenKit().Ui;
         private readonly List<(Text label, Active job)> timers = new();
         private readonly RectTransform page;
-        private readonly Func<string, Texture2D> portrait;
         private readonly Action<Artist> selectArtist;
         private readonly Action<Skill> selectSkill;
         private readonly Action<Offer> confirm;
         private readonly UnityAction reload, history;
 
-        internal GigView(RectTransform page, Func<string, Texture2D> portrait, Action<Artist> selectArtist,
+        internal GigView(RectTransform page, Action<Artist> selectArtist,
             Action<Skill> selectSkill, UnityAction reload, UnityAction history, Action<Offer> confirm)
         {
             this.page = page;
-            this.portrait = portrait;
             this.selectArtist = selectArtist;
             this.selectSkill = selectSkill;
             this.reload = reload;
@@ -71,8 +69,6 @@ namespace MusicTycoon.Features.Gig
             timers.Clear();
             float w = size.x - 2 * Gap, h = size.y - 2 * Gap;
             bool roster = showOffers != null;
-            Label(page, roster ? "아티스트 명단" : "일감", 30, Ink, Gap, Gap, roster ? w - 218 : 78, 52);
-            Button(page, "뒤로", () => UIRouter.Close(), Gap + w - 84, Gap, 84, 52);
             if (board == null)
             {
                 Label(page, notice, 23, Ink, Gap, h / 2 - 68, w, 58, TextAnchor.MiddleCenter);
@@ -83,10 +79,10 @@ namespace MusicTycoon.Features.Gig
             if (!roster)
             {
                 Label(page, $"녹음 부스   {board.occupiedBooths} / {board.boothCapacity}", 21,
-                    board.Full ? Accent : Mint, Gap + 80, Gap, w - 424, 52);
-                Button(page, "정산 기록", history, Gap + w - 218, Gap, 124, 52, !busy && board.recent.Length > 0);
+                    board.Full ? Accent : Mint, Gap, Gap, w - 260, 52);
+                Button(page, "정산 기록", history, Gap + w - 124, Gap, 124, 52, !busy && board.recent.Length > 0);
             }
-            Button(page, "새로고침", reload, Gap + w - (roster ? 202 : 336), Gap, 108, 52, !busy);
+            Button(page, "새로고침", reload, Gap + w - (roster ? 108 : 242), Gap, 108, 52, !busy);
             if (artist == null)
             {
                 Label(page, "먼저 아티스트를 영입해 주세요.", 24, Ink, Gap, h / 2 - 68, w, 58, TextAnchor.MiddleCenter);
@@ -200,18 +196,7 @@ namespace MusicTycoon.Features.Gig
         {
             var art = Surface(cell, "Portrait", Sage);
             Place(art, 0, 0, width, height);
-            var texture = portrait(member.name);
-            if (texture == null)
-            {
-                Label(art, member.name.Substring(0, 1), 35, Ink, 0, 0, width, height, TextAnchor.MiddleCenter);
-                return;
-            }
-            var image = Node(art, "Character").gameObject.AddComponent<RawImage>();
-            image.raycastTarget = false;
-            image.texture = texture;
-            float scale = Mathf.Min(width / texture.width, height / texture.height);
-            Place(image.rectTransform, (width - texture.width * scale) / 2, (height - texture.height * scale) / 2,
-                texture.width * scale, texture.height * scale);
+            Portraits.Draw(art, member.name);
         }
 
         private float Sessions(RectTransform panel, Artist artist, Skill selected, bool busy, float width, float titleH)

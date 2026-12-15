@@ -18,10 +18,20 @@ namespace MusicTycoon.Core.UI
         [SerializeField] private ScreenRoute[] routes = Array.Empty<ScreenRoute>();
 
         private static UIRouter activeRouter;
-        private readonly Stack<(string id, GameObject view)> screens = new();
+        // Keep the title and back action with their screen, including while a child route covers it.
+        internal sealed class Entry
+        {
+            internal readonly string Id;
+            internal GameObject View;
+            internal string Title;
+            internal Action OnBack;
 
-        internal static GameObject Current =>
-            activeRouter != null && activeRouter.screens.TryPeek(out var top) ? top.view : null;
+            internal Entry(string id) => Id = id;
+        }
+
+        private readonly Stack<Entry> screens = new();
+        internal static Entry Top => activeRouter != null && activeRouter.screens.TryPeek(out var top) ? top : null;
+        internal static GameObject Current => Top?.View;
 
         private void OnEnable()
         {
@@ -61,19 +71,30 @@ namespace MusicTycoon.Core.UI
                 // Return to that instance without activating the intervening screens.
                 foreach (var existing in screens)
                 {
-                    if (existing.id != screenId || existing.view == null) continue;
-                    while (screens.Peek().view != existing.view) PopScreen();
-                    existing.view.SetActive(true);
+                    if (existing.Id != screenId || existing.View == null) continue;
+                    while (screens.Peek().View != existing.View) PopScreen();
+                    existing.View.SetActive(true);
                     return true;
                 }
 
-                if (screens.TryPeek(out var current) && current.view != null)
-                    current.view.SetActive(false);
+                if (screens.TryPeek(out var current) && current.View != null)
+                    current.View.SetActive(false);
 
                 Transform parent = screenRoot != null ? screenRoot : transform;
-                GameObject view = Instantiate(route.prefab, parent, false);
-                screens.Push((screenId, view));
-                view.SetActive(true);
+                // Awake/OnEnable can call AgencyHub.SetTitle before Instantiate returns.
+                var entry = new Entry(screenId);
+                screens.Push(entry);
+                try
+                {
+                    entry.View = Instantiate(route.prefab, parent, false);
+                    entry.View.SetActive(true);
+                }
+                catch
+                {
+                    screens.Pop();
+                    if (current?.View != null) current.View.SetActive(true);
+                    throw;
+                }
                 return true;
             }
 
@@ -82,12 +103,13 @@ namespace MusicTycoon.Core.UI
 
         private void PopScreen()
         {
-            var current = screens.Pop();
-            if (current.view != null)
+            var current = screens.Peek();
+            if (current.View != null)
             {
-                current.view.SetActive(false);
-                Destroy(current.view);
+                current.View.SetActive(false);
+                Destroy(current.View);
             }
+            screens.Pop();
         }
 
         public static void CloseAll()
@@ -101,8 +123,8 @@ namespace MusicTycoon.Core.UI
         {
             if (activeRouter == null || activeRouter.screens.Count == 0) return false;
             activeRouter.PopScreen();
-            if (activeRouter.screens.TryPeek(out var previous) && previous.view != null)
-                previous.view.SetActive(true);
+            if (activeRouter.screens.TryPeek(out var previous) && previous.View != null)
+                previous.View.SetActive(true);
 
             return true;
         }

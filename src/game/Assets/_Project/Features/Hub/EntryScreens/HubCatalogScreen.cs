@@ -18,8 +18,8 @@ namespace MusicTycoon.Features.Hub
 
         private HubWidgets ui;
         private Canvas canvas;
-        private RectTransform safe, back, list, viewport, rows, details, statusPanel, retry;
-        private Text title, listTitle, selection, description, status;
+        private RectTransform safe, list, viewport, rows, details, statusPanel, retry;
+        private Text listTitle, selection, description, status;
         private ScrollRect scroll;
         private Button selected;
         private IEnumerator pending;
@@ -36,10 +36,6 @@ namespace MusicTycoon.Features.Hub
             Fill(background);
             background.GetComponent<Image>().raycastTarget = true;
             safe = Node(background, "Screen safe area");
-            title = ui.Text(safe, "Screen title", IsRecruit ? "아티스트 영입" : "곡 제작", 32, Ink);
-            back = (RectTransform)ui.CaptionButton(safe, "Back to room", IsRecruit ? "기획실로" : "녹음실로",
-                Control, Ink, () => UIRouter.Close(), out _).transform;
-
             list = Surface(safe, "Choices", Panel);
             listTitle = ui.Text(list, "List title", IsRecruit ? "영입 후보" : "장르 선택", 21, Accent);
             viewport = Surface(list, "Choice viewport", Color.clear);
@@ -213,10 +209,6 @@ namespace MusicTycoon.Features.Hub
             bool wide = w >= h;
             float pad = Mathf.Clamp(w * .02f, 12, 26);
             float y = HudHeight(wide) + pad;
-            const float header = 50;
-            Place(title.rectTransform, pad, y, w - 3 * pad - 132, header);
-            Place(back, w - pad - 132, y, 132, header);
-            y += header + pad;
             float contentWidth = w - 2 * pad;
             float contentHeight = Mathf.Max(1, h - y - pad);
             float listWidth = wide ? (contentWidth - pad) * .42f : contentWidth;

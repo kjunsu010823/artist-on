@@ -42,10 +42,8 @@ namespace MusicTycoon.Features.Mail
             layout.spacing = 10;
 
             var header = kit.Row(panel, 52);
-            kit.Label(header, "우편함", 28, Ink).gameObject.AddComponent<LayoutElement>().preferredWidth = 96;
             count = FlexibleLabel(header, 19);
             refresh = kit.Button(header, "새로고침", Control, Ink, reload, 116);
-            kit.Button(header, "뒤로", Control, Ink, () => UIRouter.Close(), 84);
 
             var tabs = kit.Row(panel, 50);
             inbox = kit.Button(tabs, "우편 목록", Control, Ink, () => tab(false));

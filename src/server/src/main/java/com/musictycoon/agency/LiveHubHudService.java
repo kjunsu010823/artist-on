@@ -95,7 +95,7 @@ class LiveHubHudService implements HubHudService {
                             r.getTimestamp(4).toInstant(), endsAt, now));
                 }).list());
         song.ifPresent(s -> list.add(new Timed(s.endsAt(),
-                activity(Kind.PRODUCTION, null, s.genreName(), s.startedAt(), s.endsAt(), now))));
+                activity(Kind.PRODUCTION, null, s.genreName(), s.startedAt(), s.endsAt(), s.done() ? s.endsAt() : now))));
         list.sort(Comparator.comparing(Timed::endsAt));
         return list.stream().map(Timed::activity).toList();
     }

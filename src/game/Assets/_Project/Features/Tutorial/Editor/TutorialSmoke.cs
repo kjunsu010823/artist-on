@@ -22,6 +22,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
     /// Run with -batchmode -executeMethod MusicTycoon.Features.Tutorial.EditorTools.TutorialSmoke.Run
     /// [-smokeServer http://127.0.0.1:18080/] [-smokeScreens absoluteFolder]. Do not pass -quit.
     /// Creates two new guests on the local development server. No fixture or device required.
+    /// Add -smokeReleaseTiming to expire only the local clock early and require a server correction.
     /// Add -smokeTraining to exercise training and facilities instead, with the local development fixture.
     /// Add -smokeStudio for a full band through board, picker, cancel, recording, release and unlock (fixture).
     /// Add -smokeGigs for lounge eligibility, parallel assignments, booth use and reconnect.
@@ -216,6 +217,8 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
                 Check(started.cost == 0 && started.secondsLeft <= 10 && started.slots?.Length == 1 &&
                     started.slots[0].artistName == "하람", "free first track, one artist, <= 10 s");
                 yield return Capture("recording");
+                if (Environment.GetCommandLineArgs().Contains("-smokeReleaseTiming"))
+                    yield return EarlyCountdown();
                 yield return Tap("발매", "release", "뒤로");
                 yield return Wait("release event and HUD", () => released != null && Balance(780));
                 Check(released.revenue == 180 && released.balance == 780, "release +180, HUD 780");
@@ -237,6 +240,26 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
         }
 
         [Serializable] private sealed class Band { public int artists; }
+
+        private static IEnumerator EarlyCountdown()
+        {
+            // Only the editor clock changes. The API, real tap, original deadline and payout checks stay intact.
+            var studio = Object.FindAnyObjectByType<ProductionScreen>();
+            var timer = typeof(ProductionScreen).GetField("endsAtRealtime",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Check(studio != null && timer != null && (float)timer.GetValue(studio) - Time.realtimeSinceStartup > 3,
+                "recording still has time on the server");
+            timer.SetValue(studio, Time.realtimeSinceStartup);
+            yield return null;
+            yield return Wait("correct early countdown", () =>
+            {
+                if (studio.GuidePrimary != null || Find("발매") != null)
+                    throw new InvalidOperationException("release enabled before server confirmation");
+                return (float)timer.GetValue(studio) > Time.realtimeSinceStartup;
+            });
+            Check(studio.HasProgress && studio.GuideClock != null && GuideVisible(), "early zero stays on recording guide");
+            yield return Capture("resynced-recording");
+        }
 
         private static IEnumerator AuctionSteps()
         {

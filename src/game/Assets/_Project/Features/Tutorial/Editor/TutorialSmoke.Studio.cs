@@ -95,10 +95,13 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             UIRouter.CloseAll();
 
             UIRouter.Open("Settings");
-            Slider music = null;
-            yield return Wait("settings", () => (music = Object.FindObjectsByType<Slider>().FirstOrDefault(s => s.name == "음악 크기")) != null);
+            Slider MusicSlider() => Object.FindObjectsByType<Slider>().FirstOrDefault(s => s.name == "음악 크기" && s.isActiveAndEnabled);
+            yield return Wait("settings", () => MusicSlider() != null);
             Check(visible(title), "settings name the BGM");
             yield return Capture("settings");
+            // The agency name can arrive during capture and redraw Settings. Only use this slider in this frame.
+            var music = MusicSlider();
+            Check(music != null, "the music slider is still visible");
             var rect = (RectTransform)music.transform;
             var pointer = new PointerEventData(EventSystem.current)
             {
@@ -108,14 +111,16 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             pointer.pressPosition = pointer.position;
             var hits = new System.Collections.Generic.List<RaycastResult>();
             EventSystem.current.RaycastAll(pointer, hits);
+            Check(hits.Count > 0, "the slider center has a raycast target");
             pointer.pointerPressRaycast = hits[0];
             Check(ExecuteEvents.GetEventHandler<IPointerDownHandler>(hits[0].gameObject) == music.gameObject, "the slider takes the press");
             ExecuteEvents.Execute(music.gameObject, pointer, ExecuteEvents.pointerDownHandler);
-            Check(Mathf.Abs(music.value - 50) <= 1, "a press in the middle means half the volume");
+            float pressedVolume = music.value;
+            Check(Mathf.Abs(pressedVolume - 50) <= 1, "a press in the middle means half the volume");
             yield return new WaitForSecondsRealtime(1.5f);
             SettingsApi.Values saved = null;
             yield return SettingsApi.Get(v => saved = v, error => failure = error.code);
-            Check(saved != null && saved.bgmVolume == (int)music.value, "the volume is saved");
+            Check(saved != null && saved.bgmVolume == (int)pressedVolume, "the volume is saved");
 
             yield return Tap("로그아웃", "settings-half");
             yield return new WaitForSecondsRealtime(.3f);

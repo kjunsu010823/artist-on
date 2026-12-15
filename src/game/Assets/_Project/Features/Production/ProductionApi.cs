@@ -161,6 +161,9 @@ namespace MusicTycoon.Features.Production
         public static IEnumerator GetBoard(Action<Board> ok, Action<ApiError> fail) =>
             ApiClient.Get("api/v1/productions/board", ok, fail);
 
+        public static IEnumerator GetCurrent(Action<Current> ok, Action<ApiError> fail) =>
+            ApiClient.Get("api/v1/productions/current", ok, fail);
+
         public static IEnumerator Start(long genreId, SlotRequest[] slots, Action<Started> ok, Action<ApiError> fail) =>
             ApiClient.Post("api/v1/productions", new StartRequest { genreId = genreId, slots = slots }, ok, fail);
 

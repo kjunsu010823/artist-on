@@ -39,6 +39,7 @@ namespace MusicTycoon.Features.Hub
         private Texture2D atlas;
         private Skin skin;
         private const float RestSeconds = 1.2f;
+        private const float Floor = 58, BodyFraction = .72f;
         private int lane;
         private int frame;
         private float facing, breath;
@@ -106,6 +107,13 @@ namespace MusicTycoon.Features.Hub
             SetVerticesDirty();
         }
 
+        // The room detail lays out by the soles of the shoes, without a building sign.
+        internal void FitRoom(float left, float feet, float width, float height)
+        {
+            float body = height / BodyFraction;
+            HubWidgets.Place(rectTransform, left, feet - body, width, body + Floor);
+        }
+
         private void Update()
         {
             // Both 232-frame clips share a clock so two artists never cross or restart on a HUD poll.
@@ -136,15 +144,14 @@ namespace MusicTycoon.Features.Hub
             if (blends == null) return;
             Rect rect = rectTransform.rect;
             // Reserve the 48-unit room sign plus a shadow margin under the shoes.
-            const float floor = 58;
-            if (rect.height <= floor || rect.width <= 0) return;
+            if (rect.height <= Floor || rect.width <= 0) return;
             Pose pose = clip.frames[frame];
             // 3000 covers the full stride and both 355-unit shadow radii. The two lanes
             // keep a 30% center gap while sharing the remaining 70% for parallel travel.
-            float scale = Mathf.Min((rect.height - floor) * .72f / 1525,
+            float scale = Mathf.Min((rect.height - Floor) * BodyFraction / 1525,
                 rect.width * (lane == 0 ? 1 : .70f) / 3000);
             float cx = rect.center.x + lane * rect.width * .15f + facing * (pose.x - clip.frames[^1].x * .5f) * scale;
-            float cy = rect.yMin + floor;
+            float cy = rect.yMin + Floor;
             Shadow(vh, cx, cy, scale * 355, scale * 56);
 
             float[] t = pose.t;

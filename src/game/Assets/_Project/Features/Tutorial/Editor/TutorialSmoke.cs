@@ -200,16 +200,16 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
                 yield return Capture("unexpected-studio");
                 Check(Reachable(Find("건너뛰기")), "skip remains reachable in another room");
                 Check(Reachable(Find("뒤로")), "guide offers a way back from the wrong room");
-                yield return Tap("뒤로", "guide-back", "곡 제작");
+                yield return Tap("뒤로", "guide-back", "Room action");
             }
             yield return Tap("Recruit room", "office", "Production room");
-            yield return Tap("아티스트 영입", "recruit");
+            yield return Tap("Room action", "recruit");
             yield return Tap("1번으로 무료 영입", "haram", "뒤로");
             yield return Tap("다시 고르기", "review");
             yield return Tap("1번으로 무료 영입", "selected");
             yield return Tap("영입 확정", "confirm");
             yield return Tap("녹음실로", "recruited", "일반 영입");
-            yield return Tap("곡 제작", "studio");
+            yield return Tap("Room action", "studio");
             yield return Tap("발라드", "genre", "추천 배치");
             yield return Tap("+ 아티스트 투입", "slot");
             yield return Tap("하람  ·  보컬", "vocal");
@@ -306,7 +306,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
                 "no bidding before first recruitment");
             yield return Tap("뒤로", "first-recruit-required");
             yield return Tap("Recruit room", "office");
-            yield return Tap("아티스트 영입", "recruit");
+            yield return Tap("Room action", "recruit");
             yield return Tap("1번으로 무료 영입", "haram");
             yield return Tap("영입 확정", "confirm-recruit");
             yield return Wait("free first artist", () => Reachable(Find("일반 영입")) && Balance(600));
@@ -361,16 +361,21 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return Tap("건너뛰기", "skip");
             yield return Wait("guide dismissed", () => !GuideVisible());
             yield return Tap("Artist room", "lounge");
-            Check(Reachable(Find("아티스트 명단")) && Find("Room upgrade") == null, "lounge still has roster");
-            yield return Tap("일감 배정", "entry");
-            yield return Wait("empty roster", () => Reachable(Find("영입하기")));
-            yield return Tap("뒤로", "empty");
+            yield return Wait("empty lounge", () => Reachable(Find("Room action")) &&
+                Object.FindObjectsByType<Text>().Any(t => t.text.Contains("아직 멤버가 없어요")));
+            Check(Find("Gig board entry") == null && Find("Room upgrade") == null, "empty lounge offers recruitment only");
+            yield return Tap("Room action", "empty");
+            yield return Wait("first recruitment from lounge", () => Reachable(Find("1번으로 무료 영입")));
+            yield return Tap("뒤로", "recruit");
+            yield return Tap("뒤로", "lounge-to-hub");
 
             Band band = null;
             yield return ApiClient.Post<Band>("api/v1/dev/agency?full=true", null, data => band = data,
                 error => failure = error.code);
             Check(band?.artists == 6, "six members for gig assignment");
-            yield return Tap("아티스트 명단", "reopen");
+            yield return Tap("Artist room", "lounge-with-members");
+            yield return Wait("gig assignment available", () => Reachable(Find("Gig board entry")));
+            yield return Tap("Room action", "reopen");
             yield return Tap("Member 세이지", "roster-stats");
             yield return Tap("일감 배정", "roster-assign");
             yield return Wait("selected member's session", () => Reachable(Find("Gig 피아노 행사 대타")));
@@ -401,7 +406,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return Tap("뒤로", "home");
             yield return Reconnect("SKIPPED", 600);
             yield return Tap("Artist room", "lounge-again");
-            yield return Tap("일감 배정", "restore");
+            yield return Tap("Gig board entry", "restore");
             yield return Wait("restored roster", () => Reachable(Find("Member 하람")));
             GigApi.Board board = null;
             yield return GigApi.Get(data => board = data, error => failure = error.code);
@@ -417,7 +422,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return Tap("건너뛰기", "skip");
             yield return Wait("guide dismissed", () => !GuideVisible());
             yield return Tap("Training room", "practice");
-            yield return Tap("훈련 배정", "open-empty");
+            yield return Tap("Room action", "open-empty");
             yield return Wait("empty roster", () => Reachable(Find("영입하기")));
             yield return Tap("뒤로", "empty");
 
@@ -425,7 +430,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return ApiClient.Post<Band>("api/v1/dev/agency?full=true", null, data => band = data,
                 error => failure = error.code);
             Check(band?.artists == 6, "six test artists");
-            yield return Tap("훈련 배정", "open-training");
+            yield return Tap("Room action", "open-training");
             yield return Tap("Skill 드럼", "select-session");
             yield return Tap("훈련 시작", "quote");
             yield return Tap("취소", "cancel-before-start", "Skill 보컬");
@@ -461,7 +466,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return Tap("뒤로", "home");
             yield return Reconnect("SKIPPED", 500);
             yield return Tap("Training room", "reconnected");
-            yield return Tap("훈련 배정", "reopen");
+            yield return Tap("Room action", "reopen");
             yield return Wait("both seats restored", () => Object.FindObjectsByType<Text>()
                 .Any(t => t.text == "훈련 좌석   2 / 2"));
             Check(Balance(500) && Find("훈련 시작") == null, "two trainings persist without a repeat charge");

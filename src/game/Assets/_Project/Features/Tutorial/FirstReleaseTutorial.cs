@@ -208,12 +208,12 @@ namespace MusicTycoon.Features.Tutorial
                     overlay.Show(step, "‘뒤로’를 눌러 건물로 돌아가세요.", target);
                 }
                 else if (producing)
-                    overlay.Show(ready ? 7 : 6, inside ? "곡 제작을 눌러 작업 중인 곡을 확인하세요." :
+                    overlay.Show(ready ? 7 : 6, inside ? "강조된 버튼을 눌러 녹음 상태를 확인하세요." :
                         ready ? "녹음실에서 완성한 곡을 발매하세요." : "녹음실에서 제작 중인 곡을 확인하세요.", target);
                 else if (hasArtist)
-                    overlay.Show(3, inside ? "곡 제작을 눌러 녹음실을 여세요." : "녹음실에서 첫 곡을 만들어 보세요.", target);
+                    overlay.Show(3, inside ? "‘곡 제작’을 눌러 첫 곡을 만들어 보세요." : "녹음실에서 첫 곡을 만들어 보세요.", target);
                 else
-                    overlay.Show(inside ? 2 : 1, inside ? "아티스트 영입을 눌러 첫 멤버를 만나세요." :
+                    overlay.Show(inside ? 2 : 1, inside ? "‘영입’을 눌러 첫 멤버를 만나세요." :
                         "기획실을 눌러 첫 아티스트를 영입해 보세요.", target);
             }
             else

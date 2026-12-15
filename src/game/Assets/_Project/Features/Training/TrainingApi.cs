@@ -20,7 +20,8 @@ namespace MusicTycoon.Features.Training
         [Serializable] public sealed class Artist
         {
             public long id;
-            public string name, status;
+            public string name, status, potentialGrade;
+            public int remainingSeconds;
             public Skill[] skills;
         }
 

@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 class TrainingService {
     record Board(int practiceLevel, int seatCapacity, long balance, long cost, int durationSeconds, int expGain,
                  List<Artist> artists, List<Active> active, List<Result> recent) {}
-    record Artist(long id, String name, String status, List<Skill> skills) {}
+    record Artist(long id, String name, String status, String potentialGrade, int remainingSeconds, List<Skill> skills) {}
     record Skill(long id, String name, int exp, int rank, int nextRankExp, boolean capped) {}
     record Active(long id, long artistId, String artistName, String sessionName, int remainingSeconds, int expGain) {}
     record Result(long id, String artistName, String sessionName, int beforeExp, int afterExp,
@@ -66,7 +66,7 @@ class TrainingService {
         if (plan.cost() != expectedCost)
             throw conflict("TRAINING_PRICE_CHANGED", "훈련 비용이 바뀌었어요. 다시 확인해 주세요.");
 
-        Artist artist = roster(agencyId, plan.ranks()).stream().filter(a -> a.id() == artistId).findFirst()
+        Artist artist = roster(agencyId, plan.ranks(), now).stream().filter(a -> a.id() == artistId).findFirst()
                 .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "ARTIST_NOT_OWNED", "우리 기획사 아티스트만 훈련할 수 있어요."));
         Skill skill = artist.skills().stream().filter(s -> s.id() == sessionId).findFirst()
                 .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "TRAINING_SESSION_INVALID", "훈련할 세션을 다시 선택해 주세요."));
@@ -99,13 +99,14 @@ class TrainingService {
 
     private Board read(long agencyId, Plan plan, Instant now) {
         return new Board(plan.level(), plan.seats(), wallet.balance(agencyId), plan.cost(), plan.seconds(), plan.gain(),
-                roster(agencyId, plan.ranks()), active(agencyId, now), recent(agencyId, plan.ranks()));
+                roster(agencyId, plan.ranks(), now), active(agencyId, now), recent(agencyId, plan.ranks()));
     }
 
-    private List<Artist> roster(long agencyId, ArtistRanks ranks) {
+    private List<Artist> roster(long agencyId, ArtistRanks ranks, Instant now) {
+        var remaining = ArtistSchedule.remaining(jdbc, agencyId, now);
         var members = new LinkedHashMap<Long, Artist>();
         jdbc.sql("""
-                        SELECT a.id, a.name, a.status, sk.session_id, s.name, sk.exp, sk.limit_rank
+                        SELECT a.id, a.name, a.status, sk.session_id, s.name, sk.exp, sk.limit_rank, a.potential_grade
                         FROM artist a JOIN artist_skill sk ON sk.artist_id = a.id JOIN session s ON s.id = sk.session_id
                         WHERE a.owner_agency_id = ? AND a.status <> 'DISCARDED'
                         ORDER BY a.id, s.id
@@ -113,7 +114,8 @@ class TrainingService {
                     long id = r.getLong(1);
                     Artist artist = members.get(id);
                     if (artist == null) {
-                        artist = new Artist(id, r.getString(2), r.getString(3), new ArrayList<>());
+                        artist = new Artist(id, r.getString(2), r.getString(3), r.getString("potential_grade"),
+                                remaining.getOrDefault(id, 0), new ArrayList<>());
                         members.put(id, artist);
                     }
                     int exp = r.getInt(6), rank = ranks.rankOf(exp);

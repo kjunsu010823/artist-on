@@ -53,12 +53,15 @@ class TrainingTest extends IntegrationTest {
         assertThat(before.get("expGain").asInt()).isEqualTo(80);
         assertThat(before.get("cost").asInt()).isEqualTo(50);
         assertThat(before.get("artists").get(0).get("skills").size()).isEqualTo(6);
+        assertThat(before.get("artists").get(0).get("potentialGrade").asString()).isEqualTo("A");
+        assertThat(before.get("artists").get(0).get("remainingSeconds").asInt()).isZero();
         assertThat(vocal(before).get("nextRankExp").asInt()).isEqualTo(120);
         assertThat(before.toString()).doesNotContain("limitRank", "limit_rank", "nextRankPossible");
 
         JsonNode enrolled = ok(start(p, artist));
         assertThat(enrolled.get("balance").asLong()).isEqualTo(550);
         assertThat(enrolled.get("artists").get(0).get("status").asString()).isEqualTo("TRAINING");
+        assertThat(enrolled.get("artists").get(0).get("remainingSeconds").asInt()).isEqualTo(300);
         JsonNode active = enrolled.get("active").get(0);
         assertThat(active.get("remainingSeconds").asInt()).isEqualTo(300);
         assertThat(active.get("expGain").asInt()).isEqualTo(80);
@@ -72,6 +75,7 @@ class TrainingTest extends IntegrationTest {
         Player back = relogin(p);
         JsonNode waiting = board(back);
         assertThat(waiting.get("active").get(0).get("remainingSeconds").asInt()).isEqualTo(1);
+        assertThat(waiting.get("artists").get(0).get("remainingSeconds").asInt()).isEqualTo(1);
         assertThat(vocal(waiting).get("exp").asInt()).isEqualTo(40);
         assertThat(waiting.get("recent").size()).isZero();
         clock.advance(Duration.ofSeconds(1));

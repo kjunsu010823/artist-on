@@ -177,7 +177,7 @@ Unity -batchmode -projectPath src/game -executeMethod MusicTycoon.Features.Tutor
 
 ### 일반 우편과 아이템 수령 (FR-007 · SCR-018)
 
-HUD의 **우편** 또는 복귀 요약의 **우편 도착 → 받기**에서 우편함을 연다. 미수령 우편 다음에 기한 내 받은 최근 30건을 표시한다. **모두 받기**는 경매 반환금도 포함한다. 경매에서 먼저 받으면 우편함에 **받음**으로 표시된다. **보유 아이템**에서 수량을 확인하며 아이템 사용 효과는 후속 범위다.
+HUD의 **우편** 또는 복귀 요약의 **우편 도착 → 받기**에서 우편함을 연다. 가로에서는 오른쪽 패널, 세로에서는 상단 여백 아래의 패널이다. **닫기**, 패널 바깥 터치, Android 뒤로 가기로 원래 화면에 돌아간다. 미수령 우편 다음에 기한 내 받은 최근 30건을 표시한다. **모두 받기**는 경매 반환금도 포함한다. 경매에서 먼저 받으면 우편함에 **받음**으로 표시된다. **보유 아이템**에서 수량을 확인하며 아이템 사용 효과는 후속 범위다.
 
 **Unity 검증**은 기획사와 아이템을 새로 만들고 실제 운영자 API로 지급·회수한다. 격리된 로컬 서버를 사용한다. 에디터 프로세스의 환경 변수 `MUSIC_TYCOON_MAIL_QA_PASSWORD`에 해당 서버의 로컬 운영자 암호를 설정한다. 아래 예시는 API 포트가 18084인 경우다.
 
@@ -194,9 +194,9 @@ Unity -batchmode -projectPath src/game -executeMethod MusicTycoon.Features.Tutor
 
 ### 앱 안 알림과 알림함 (FR-018 · SCR-017)
 
-HUD의 **알림**에서 최신순 30건을 확인하고 **더 보기**로 이전 기록을 불러온다. 목록을 열어도 읽음 수는 바뀌지 않는다. 한 건을 누르면 읽음 처리 후 제작·훈련·일감·경매 화면으로 이동한다. 이동 대상이 없으면 해당 알림만 읽는다. **모두 읽음**은 다음 페이지를 포함하며 경매 반환금과 우편 수령 상태에는 영향을 주지 않는다.
+HUD의 **알림**에서 최신순 30건을 확인하고 아래로 스크롤하면 이전 기록을 자동으로 불러온다. 목록을 열어도 읽음 수는 바뀌지 않는다. 한 건을 누르면 읽음 처리 후 제작·훈련·일감·경매 화면으로 이동한다. 이동 대상이 없으면 해당 알림만 읽는다. **모두 읽음**은 다음 페이지를 포함하며 경매 반환금과 우편 수령 상태에는 영향을 주지 않는다.
 
-로그인 후 처음 받은 목록은 기존 기록으로 둔다. 앱을 사용하는 동안 5초마다 최신 목록을 조회하며 새 알림을 3초 동안 표시한다. 토스트를 누르면 알림함에서 한 건을 누른 것과 같은 동작을 한다. 튜토리얼과 같은 전체 화면 안내 중에는 표시를 보류한다. 알림함을 보고 있으면 목록에서 변경을 확인할 수 있다. 앱 밖 푸시는 사용하지 않는다.
+로그인 후 처음 받은 목록은 기존 기록으로 둔다. 앱을 사용하는 동안 5초마다 최신 목록을 조회하며 새 알림을 3초 동안 표시한다. 알림함에서 연 화면은 뒤로 가면 알림함으로 돌아간다. 토스트를 눌러 이동했다면 직전에 보던 화면으로 돌아간다. 같은 화면에서 같은 목적지의 토스트를 눌러도 화면이 중복으로 열리지 않는다. 튜토리얼과 같은 전체 화면 안내 중에는 표시를 보류한다. 알림함을 보고 있으면 목록에서 변경을 확인할 수 있다. 앱 밖 푸시는 사용하지 않는다.
 
 | API | 사용 시점 |
 | --- | --- |
@@ -210,7 +210,7 @@ HUD의 **알림**에서 최신순 30건을 확인하고 **더 보기**로 이전
 Unity -batchmode -projectPath src/game -executeMethod MusicTycoon.Features.Tutorial.EditorTools.TutorialSmoke.Run -smokeNotifications -smokeServer http://127.0.0.1:18085/ -smokeScreens C:/Temp/notifications-qa -logFile C:/Temp/notifications.log
 ```
 
-**페이지와 이동 대상 검증**은 위 명령에서 `-smokeNotifications`를 `-smokeNotificationHistory`로 바꿔 별도로 실행한다. 이 경우에만 빈 알림함을 확인한 뒤 일회용 QA DB에 테스트 알림을 넣는다. 로그의 `Seed notification history now, user` 뒤 번호로 MySQL에서 `SET @qa_user = 해당번호;`를 실행한 다음 같은 세션에서 `source tools/unity-check/notification-history.sql`을 실행한다. 새로 만든 NTest 기획사의 알림이 비어 있을 때만 35건을 추가한다. 30건과 5건의 경계, 경매·훈련·일감으로 이동, 대상 없는 알림, 전체 읽음 후 두 페이지의 상태를 검사한다.
+**페이지와 이동 대상 검증**은 위 명령에서 `-smokeNotifications`를 `-smokeNotificationHistory`로 바꿔 별도로 실행한다. 이 경우에만 빈 알림함을 확인한 뒤 일회용 QA DB에 테스트 알림을 넣는다. 로그의 `Seed notification history now, user` 뒤 번호로 MySQL에서 `SET @qa_user = 해당번호;`를 실행한 다음 같은 세션에서 `source tools/unity-check/notification-history.sql`을 실행한다. 새로 만든 NTest 기획사의 알림이 비어 있을 때만 35건을 추가한다. 30건과 5건의 경계, 경매·훈련·일감으로 이동, 대상 없는 알림, 전체 읽음 후 두 페이지의 상태를 검사한다. 경매에서 알림함을 거쳐 다시 경매에 들어간 뒤 알림함과 기존 경매 화면으로 순서대로 복귀하는지도 확인한다.
 
 **Android 실기기 검증**은 `MusicTycoon.Editor.AndroidBuild.BuildGuestQA -guestVariant notification`으로 `Builds/MusicTycoon-notification-qa.apk`를 만든다. 패키지 `com.musictycoon.game.notificationqa`는 기존 게임과 다른 게스트 저장소를 사용한다. 격리 서버가 PC의 18086 포트를 사용한다면 앱 설치 후 `adb reverse tcp:8080 tcp:18086`으로 연결한다.
 

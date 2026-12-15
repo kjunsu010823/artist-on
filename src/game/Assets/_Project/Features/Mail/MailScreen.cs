@@ -1,5 +1,7 @@
 using System;
+using System.Collections;
 using MusicTycoon.Core.Net;
+using MusicTycoon.Core.UI;
 using MusicTycoon.Features.Hub;
 using UnityEngine;
 using static MusicTycoon.Features.Mail.MailApi;
@@ -14,10 +16,16 @@ namespace MusicTycoon.Features.Mail
         private bool busy, sending, inventory;
         private double refreshAt;
 
-        private void Awake() => view = new MailView(transform, Refresh, SelectTab, ClaimLetter);
+        private void Awake() => view = new MailView(transform, Refresh, SelectTab, ClaimLetter, Close);
+
+        private void Close()
+        {
+            if (!sending && UIRouter.Current == gameObject) UIRouter.Close();
+        }
 
         private void OnEnable()
         {
+            AgencyHub.SetTitle("우편함", Close);
             HubReadClient.SessionChanged += ResetSession;
             HubHudState.Changed += CheckBadge;
             ResetSession();
@@ -57,6 +65,8 @@ namespace MusicTycoon.Features.Mail
             if (!busy && board != null && Time.realtimeSinceStartupAsDouble >= refreshAt) Refresh();
         }
 
+        private void LateUpdate() => view.Layout();
+
         private void Refresh() => Load(null);
 
         private void Load(string message)
@@ -68,7 +78,7 @@ namespace MusicTycoon.Features.Mail
                 return;
             }
             busy = true;
-            view.Wait("우편함을 확인하고 있어요.");
+            view.Reading();
             StartCoroutine(Get(data => Receive(data, message), Failed));
         }
 
@@ -78,7 +88,7 @@ namespace MusicTycoon.Features.Mail
             inventory = showInventory;
             view.Draw(board, inventory, null, true);
             // An operator may have revoked an item without changing the mail badge.
-            if (inventory) Refresh();
+            if (inventory && Application.isPlaying) Refresh();
         }
 
         private void ClaimLetter(Letter mail)
@@ -92,11 +102,28 @@ namespace MusicTycoon.Features.Mail
             }
             busy = sending = true;
             view.Wait("우편을 받고 있어요.");
-            StartCoroutine(mail == null ? ClaimAll(Claimed, Failed) : Claim(mail.mailId, Claimed, Failed));
+            StartCoroutine(Send(mail));
         }
 
-        private void Claimed(Board data) => Receive(data, data?.claimedCount > 0
-            ? $"우편 {data.claimedCount}건 수령 완료" : "받을 우편이 없어요.");
+        private IEnumerator Send(Letter mail)
+        {
+            // Keep the old row inert through a double tap, even on a very fast local server.
+            double unlock = Time.realtimeSinceStartupAsDouble + .35;
+            Board result = null;
+            ApiError failure = null;
+            yield return mail == null
+                ? ClaimAll(data => result = data, error => failure = error)
+                : Claim(mail.mailId, data => result = data, error => failure = error);
+            while (Time.realtimeSinceStartupAsDouble < unlock) yield return null;
+            if (failure != null)
+            {
+                Failed(failure);
+                yield break;
+            }
+            bool credited = result != null && result.Valid && result.claimedCount > 0 && result.currency > board.currency;
+            Receive(result, result?.claimedCount > 0 ? $"우편 {result.claimedCount}건 수령 완료" : "받을 우편이 없어요");
+            if (credited) view.FlyCoin(view.ClaimOrigin);
+        }
 
         private void Receive(Board data, string message)
         {
@@ -112,7 +139,12 @@ namespace MusicTycoon.Features.Mail
             double now = Time.realtimeSinceStartupAsDouble;
             refreshAt = inventory ? now + 15 : double.PositiveInfinity;
             foreach (var mail in data.mails)
-                if (mail.remainingSeconds >= 0) refreshAt = Math.Min(refreshAt, now + Math.Max(1, mail.remainingSeconds));
+            {
+                if (mail.remainingSeconds < 0) continue;
+                long next = !mail.claimed && mail.remainingSeconds > MailView.UrgentSeconds
+                    ? mail.remainingSeconds - MailView.UrgentSeconds : mail.remainingSeconds;
+                refreshAt = Math.Min(refreshAt, now + Math.Max(1, next));
+            }
             view.Draw(board, inventory, message, resetScroll);
             FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
         }
@@ -124,8 +156,14 @@ namespace MusicTycoon.Features.Mail
             board = null;
             FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
             // A lost POST response does not mean a lost grant. Only repeat the read.
-            if (reconcile && isActiveAndEnabled && GameSession.HasAgency) Load(error.message);
-            else view.Draw(null, inventory, error.message, true);
+            string message = error?.code switch
+            {
+                "MAIL_EXPIRED" => "수령 기한이 지난 우편이에요.",
+                "MAIL_OVERFLOW" => "재화 또는 아이템 보유 한도를 초과해 받을 수 없어요.",
+                _ => error?.message ?? "우편 정보를 확인할 수 없어요."
+            };
+            if (reconcile && isActiveAndEnabled && GameSession.HasAgency) Load(message);
+            else view.Draw(null, inventory, message, true);
         }
     }
 }

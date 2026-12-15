@@ -34,7 +34,7 @@ namespace MusicTycoon.Features.Notification
         }
 
         public static IEnumerator Get(long beforeId, Action<Page> done, Action<ApiError> fail) =>
-            ApiClient.Get(beforeId > 0 ? $"{Path}?beforeId={beforeId}" : Path, done, fail);
+            ApiClient.Get(beforeId > 0 ? $"{Path}?limit=30&beforeId={beforeId}" : $"{Path}?limit=30", done, fail);
 
         public static IEnumerator Read(long id, Action<ReadResult> done, Action<ApiError> fail) =>
             ApiClient.Post($"{Path}/{id}/read", null, done, fail);

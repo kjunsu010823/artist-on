@@ -1,194 +1,337 @@
 using System;
-using MusicTycoon.Core.UI;
+using MusicTycoon.Core.UI.Kit;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
-using static MusicTycoon.Features.Hub.HubWidgets;
 using static MusicTycoon.Features.Mail.MailApi;
 
 namespace MusicTycoon.Features.Mail
 {
     internal sealed class MailView
     {
-        private static readonly Color Mint = new Color32(79, 209, 197, 255);
-        private readonly ScreenKit kit = new();
-        private readonly Text count, notice;
-        private readonly Button refresh, inbox, inventory, claimAll;
-        private readonly ScrollRect scroll;
-        private readonly CanvasGroup listControls;
+        internal const long UrgentSeconds = 3 * 86400;
+        private readonly RectTransform layer, page;
+        private readonly Button outside;
+        private readonly UnityAction reload, close;
+        private readonly Action<bool> tab;
         private readonly Action<Letter> claim;
+        private Board board;
+        private bool items, dirty, reset, busy, sending;
+        private string notice;
+        private Vector2 lastSize;
+        private CanvasGroup controls;
+        private Button dismiss;
+        private ScrollRect scroll;
+        private RectTransform coin;
+        private Vector3 flightFrom, flightTo;
+        private float flightStart;
+        internal Vector3 ClaimOrigin { get; private set; }
 
-        internal MailView(Transform root, UnityAction reload, Action<bool> tab, Action<Letter> claim)
+        internal MailView(Transform root, UnityAction reload, Action<bool> tab, Action<Letter> claim, UnityAction close)
         {
+            this.reload = reload;
+            this.tab = tab;
             this.claim = claim;
-            var dim = Surface(root, "Mail dim", new Color32(5, 6, 10, 185));
-            Fill(dim);
-            dim.GetComponent<Image>().raycastTarget = true;
-            var page = Node(dim, "Mail page");
-            page.gameObject.AddComponent<SafePage>().BelowHud = true;
-            var dock = page.gameObject.AddComponent<HorizontalLayoutGroup>();
-            dock.padding = new RectOffset(12, 12, 12, 12);
-            dock.childAlignment = TextAnchor.MiddleRight;
-            dock.childControlWidth = dock.childControlHeight = true;
-            dock.childForceExpandWidth = false;
-            dock.childForceExpandHeight = true;
+            this.close = close;
+            // Cover the persistent HUD too. The sheet and its backdrop are siblings so a blank
+            // area inside the sheet cannot bubble up to the outside-close handler.
+            layer = Ui.Fill(Ui.Node(root, "Mail layer"));
+            var canvas = Ui.Isolate(layer).GetComponent<Canvas>();
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = canvas.rootCanvas.sortingOrder + 1;
+            layer.gameObject.AddComponent<GraphicRaycaster>();
+            outside = Ui.Touch(Ui.Fill(Ui.Node(layer, "Mail dim")), close);
+            outside.image.color = Theme.Alpha(Theme.Bg, .77f);
+            page = Ui.Fill(Ui.Node(layer, "Mail page"));
+            page.gameObject.AddComponent<SafePage>();
+        }
 
-            var panel = Surface(page, "Mailbox", Panel);
-            var panelSize = panel.gameObject.AddComponent<LayoutElement>();
-            panelSize.preferredWidth = 744;
-            panelSize.flexibleWidth = 0;
-            var layout = Column(panel);
-            layout.padding = new RectOffset(16, 16, 14, 10);
-            layout.spacing = 10;
+        internal void Reading() => Lock("우편함을 확인하고 있어요.", false);
+        internal void Wait(string text) => Lock(text, true);
 
-            var header = kit.Row(panel, 52);
-            count = FlexibleLabel(header, 19);
-            refresh = kit.Button(header, "새로고침", Control, Ink, reload, 116);
+        private void Lock(string text, bool posting)
+        {
+            sending = posting;
+            busy = dirty = true;
+            notice = text;
+            // The click handler must lock this frame's controls before any rows can be reordered.
+            if (controls != null) controls.interactable = false;
+            outside.interactable = !posting;
+            if (dismiss != null) dismiss.interactable = !posting;
+        }
 
-            var tabs = kit.Row(panel, 50);
-            inbox = kit.Button(tabs, "우편 목록", Control, Ink, () => tab(false));
-            inventory = kit.Button(tabs, "보유 아이템", Control, Ink, () => tab(true));
-            claimAll = kit.Button(tabs, "모두 받기", Selected, Accent, () => claim(null), 148);
+        internal void Draw(Board data, bool inventory, string message, bool resetScroll)
+        {
+            board = data;
+            items = inventory;
+            notice = message;
+            reset |= resetScroll;
+            dirty = outside.interactable = true;
+            busy = sending = false;
+        }
 
-            var viewport = Node(panel, "Mail list");
-            viewport.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1;
+        internal void Layout()
+        {
+            Vector2 size = page.rect.size;
+            if (size.x <= 0 || size.y <= 0) return;
+            if (Application.isPlaying && coin != null && coin.gameObject.activeSelf)
+                Animate(Time.unscaledTime - flightStart);
+            if (!dirty && size == lastSize) return;
+            float offset = !reset && scroll != null ? scroll.content.anchoredPosition.y : 0;
+            reset = dirty = false;
+            lastSize = size;
+            if (Application.isPlaying) ScreenKit.Clear(page);
+            else while (page.childCount > 0) UnityEngine.Object.DestroyImmediate(page.GetChild(0).gameObject);
+            scroll = null;
+
+            bool wide = size.x > size.y;
+            float width = wide ? Mathf.Min(640, size.x) : size.x;
+            float height = wide ? size.y : size.y - Mathf.Min(120, size.y * .14f);
+            var panel = Ui.Place(Ui.Card(page, "Mailbox", radius: 26), size.x - width, size.y - height, width, height);
+            panel.Find("Face").GetComponent<Image>().raycastTarget = true;
+            var body = Ui.Fill(Ui.Node(panel, "Mail controls"));
+            controls = body.gameObject.AddComponent<CanvasGroup>();
+            controls.interactable = !busy;
+            Ui.Line(body, "우편함", 32, Theme.Ink, 23, 16, 118, 72, true);
+            IconButton(body, "새로고침", "replay", width - 176, reload);
+            dismiss = IconButton(panel, "닫기", "close", width - 88, close);
+            dismiss.interactable = !sending;
+
+            float w = width - 46;
+            Tabs(body, w);
+            float y = 183;
+            if (!string.IsNullOrEmpty(notice))
+            {
+                bool inline = notice.Length * 20 <= width - 332;
+                bool success = notice.EndsWith("수령 완료") || notice == "받을 우편이 없어요";
+                var status = Ui.Label(body, notice, 20, busy ? Theme.Muted : success ? Theme.Teal : Theme.Coral,
+                    true, TextAnchor.MiddleCenter);
+                status.name = "Mail notice";
+                if (inline) Ui.Place(status, 144, 16, width - 332, 72);
+                else y += PlaceText(status, 23, y, w, 32) + 8;
+            }
+            if (board == null) return;
+
+            bool collect = !items && board.unclaimedCount > 0;
+            float h = height - y - (collect ? 105 : 21);
+            if (collect) ClaimAllButton(body, w, height - 93);
+            if (items ? board.inventory.Length == 0 : board.mails.Length == 0)
+            {
+                Empty(body, 23, y, w, h);
+                return;
+            }
+
+            var viewport = Ui.Place(Ui.Node(body, "Mail list"), 23, y, w, h);
             viewport.gameObject.AddComponent<Image>().color = Color.clear;
             viewport.gameObject.AddComponent<RectMask2D>();
             scroll = viewport.gameObject.AddComponent<ScrollRect>();
             scroll.viewport = viewport;
             scroll.horizontal = false;
             scroll.movementType = ScrollRect.MovementType.Clamped;
-            var content = scroll.content = Node(viewport, "Letters");
-            content.anchorMin = content.pivot = new Vector2(0, 1);
-            content.anchorMax = Vector2.one;
-            content.offsetMin = content.offsetMax = Vector2.zero;
-            Column(content).spacing = 10;
-            content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            listControls = content.gameObject.AddComponent<CanvasGroup>();
-            notice = FlexibleLabel(kit.Row(panel, 44), 18);
-        }
-
-        private static VerticalLayoutGroup Column(RectTransform parent)
-        {
-            var layout = parent.gameObject.AddComponent<VerticalLayoutGroup>();
-            layout.childControlWidth = layout.childControlHeight = true;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = false;
-            return layout;
-        }
-
-        private Text FlexibleLabel(Transform parent, int size)
-        {
-            var label = kit.Ui.Text(parent, "Label", "", size, Muted);
-            label.supportRichText = false;
-            var layout = label.gameObject.AddComponent<LayoutElement>();
-            layout.preferredWidth = 0;
-            layout.flexibleWidth = 1;
-            return label;
-        }
-
-        internal void Wait(string text)
-        {
-            refresh.interactable = inbox.interactable = inventory.interactable = false;
-            listControls.interactable = false;
-            EnableClaimAll(false);
-            notice.text = text;
-            notice.color = Accent;
-        }
-
-        private void EnableClaimAll(bool available)
-        {
-            claimAll.interactable = available;
-            claimAll.image.color = available ? Selected : Control;
-            claimAll.GetComponentInChildren<Text>(true).color = available ? Accent : Muted;
-        }
-
-        internal void Draw(Board board, bool items, string message, bool resetScroll)
-        {
-            ScreenKit.Clear(scroll.content);
-            if (resetScroll)
-            {
-                scroll.StopMovement();
-                scroll.content.anchoredPosition = Vector2.zero;
-            }
-            refresh.interactable = listControls.interactable = true;
-            inbox.interactable = inventory.interactable = board != null;
-            inbox.image.color = items ? Control : Selected;
-            inventory.image.color = items ? Selected : Control;
-            inbox.GetComponentInChildren<Text>().color = items ? Ink : Accent;
-            inventory.GetComponentInChildren<Text>().color = items ? Accent : Ink;
-            claimAll.gameObject.SetActive(!items);
-            EnableClaimAll(!items && board?.unclaimedCount > 0);
-            count.text = board == null ? "" : $"받지 않은 우편 {board.unclaimedCount}개";
-            notice.color = message == null ? Muted : Accent;
-            notice.text = message ?? (items ? "운영자가 지급한 아이템의 현재 보유량이에요."
-                : "경매 반환금은 기한이 없어요. 일반 우편은 발송 후 30일 안에 받아 주세요.");
-            if (board == null) return;
-
+            var content = scroll.content = Ui.Node(viewport, "Letters");
+            float cursor = 0;
             if (items)
             {
-                foreach (var item in board.inventory) HoldingRow(item);
-                if (board.inventory.Length == 0) Empty("보유한 아이템이 없어요.");
-                return;
+                foreach (var item in board.inventory) cursor += HoldingRow(content, item, w, cursor) + 12;
             }
-            for (int i = 0; i < board.mails.Length; i++) LetterRow(board.mails[i], i);
-            if (board.mails.Length == 0) Empty("받을 우편이 없어요.");
-        }
-
-        private void Empty(string text) =>
-            kit.Label(scroll.content, text, 22, Muted, TextAnchor.MiddleCenter)
-                .gameObject.AddComponent<LayoutElement>().minHeight = 112;
-
-        private RectTransform Card(string name, out RectTransform details)
-        {
-            var card = Surface(scroll.content, name, Control);
-            var row = card.gameObject.AddComponent<HorizontalLayoutGroup>();
-            row.padding = new RectOffset(16, 12, 12, 12);
-            row.spacing = 12;
-            row.childAlignment = TextAnchor.MiddleLeft;
-            row.childControlWidth = row.childControlHeight = true;
-            row.childForceExpandWidth = row.childForceExpandHeight = false;
-            details = Node(card, "Details");
-            var layout = details.gameObject.AddComponent<LayoutElement>();
-            layout.preferredWidth = 0;
-            layout.flexibleWidth = 1;
-            // Wrapped titles and operator-defined item names determine each card's height.
-            Column(details).spacing = 3;
-            return card;
-        }
-
-        private void LetterRow(Letter mail, int index)
-        {
-            var card = Card("Letter " + mail.mailId, out var details);
-            string sender = mail.type switch
-            {
-                "AUCTION_REFUND" => "스토브리그 경매",
-                "ADMIN_GRANT" => "운영자",
-                _ => "보상"
-            };
-            string expiry = mail.remainingSeconds < 0 ? "기한 없음" : mail.expiresAt + "까지";
-            kit.Label(details, $"{sender}  ·  {mail.createdAt}  ·  {expiry}", 17, Muted);
-            bool standardGrant = mail.type == "ADMIN_GRANT" && mail.itemQty > 0 &&
-                mail.title == "운영자 지급 · " + mail.itemName;
-            kit.Label(details, standardGrant ? "운영자 지급" : mail.title, 21, Ink);
-            if (mail.currencyAmount > 0) kit.Label(details, $"재화 {mail.currencyAmount:N0}", 21, Accent);
-            if (mail.itemQty > 0) kit.Label(details, $"{mail.itemName} × {mail.itemQty:N0}", 21, Accent);
-            if (mail.claimed)
-                kit.Label(card, "받음", 21, Mint, TextAnchor.MiddleCenter)
-                    .gameObject.AddComponent<LayoutElement>().preferredWidth = 106;
             else
-                kit.Button(card, "받기", Accent, CanvasColor, () => claim(mail), 106, 56).name = "Mail claim " + index;
+            {
+                // Preserve the response index in button names while keeping receipts below live mail.
+                for (int pass = 0; pass < 2; pass++)
+                    for (int i = 0; i < board.mails.Length; i++)
+                        if (board.mails[i].claimed == (pass == 1))
+                            cursor += LetterRow(content, board.mails[i], i, w, cursor) + 12;
+            }
+            float total = Mathf.Max(h, cursor - 12);
+            Ui.Place(content, 0, -Mathf.Clamp(offset, 0, total - h), w, total);
         }
 
-        private void HoldingRow(Holding item)
+        private static Button IconButton(Transform parent, string name, string icon, float x, UnityAction action)
         {
-            var card = Card("Holding " + item.itemId, out var details);
-            kit.Label(details, item.name, 22, Ink);
-            var amount = kit.Label(card, $"{item.quantity:N0}개", 22, Accent, TextAnchor.MiddleRight);
-            amount.horizontalOverflow = HorizontalWrapMode.Overflow;
-            var layout = amount.gameObject.AddComponent<LayoutElement>();
-            layout.minWidth = Mathf.Ceil(amount.preferredWidth) + 4;
-            layout.minHeight = 44;
+            var button = Ui.Button(parent, name, ButtonKind.Secondary, null, icon, click: action, width: 64, height: 64);
+            button.image.raycastPadding = new Vector4(-9, -9, -9, -9);
+            Ui.Place(button, x, 21, 64, 64);
+            return button;
+        }
+
+        private void Tabs(RectTransform body, float w)
+        {
+            var track = Ui.Place(Ui.Card(body, "Mail tabs"), 23, 96, w, 76);
+            float width = (w - 20) / 2;
+            Tab(false, "우편 목록", "받은 우편", "mail", 7);
+            Tab(true, "보유 아이템", "보유 아이템", "gift", w / 2 + 3);
+
+            void Tab(bool holding, string name, string title, string icon, float x)
+            {
+                var node = Ui.Place(Ui.Node(track, name), x, 8, width, 60);
+                var button = Ui.Touch(node, () => tab(holding));
+                button.image.raycastPadding = new Vector4(0, -8, 0, -8);
+                button.interactable = board != null;
+                bool on = holding == items;
+                if (on)
+                {
+                    Ui.Fill(Ui.Shape(node, "Underline", Shapes.Fill(12), Theme.Amber).rectTransform);
+                    Ui.Fill(Ui.Shape(node, "Selected", Shapes.Fill(12), Theme.Raised).rectTransform, 0, 0, 0, 4);
+                }
+                bool badge = !holding && board?.unclaimedCount > 0;
+                var ink = on ? Theme.Ink : Theme.Muted;
+                var label = Ui.Label(node, title, 24, ink, true, TextAnchor.MiddleCenter);
+                float textWidth = Mathf.Ceil(label.preferredWidth) + 4;
+                float left = (width - textWidth - 34 - (badge ? 46 : 0)) / 2;
+                Ui.Icon(node, icon, 24, ink, left, 17);
+                Ui.Place(label, left + 34, 0, textWidth, 58);
+                if (!badge) return;
+                var pill = Ui.Place(Ui.Shape(node, "Badge", Shapes.Fill(13), Theme.Alert),
+                    left + 42 + textWidth, 16, board.unclaimedCount > 9 ? 38 : 26, 26);
+                Ui.Fill(Ui.Label(pill, board.unclaimedCount > 99 ? "99+" : board.unclaimedCount.ToString(),
+                    18, Theme.Ink, true, TextAnchor.MiddleCenter).rectTransform).name = "Mail badge";
+            }
+        }
+
+        private void ClaimAllButton(Transform parent, float w, float y)
+        {
+            decimal money = 0, quantity = 0;
+            foreach (var letter in board.mails)
+            {
+                if (letter.claimed) continue;
+                money += letter.currencyAmount;
+                quantity += letter.itemQty;
+            }
+            string value = money > 0 ? $"+{money:N0}" : "";
+            if (quantity > 0) value += (money > 0 ? " · " : "") + $"아이템 {quantity:N0}개";
+            var button = Ui.Button(parent, "모두 받기", ButtonKind.Primary, "모두 받기", "gift", value);
+            Ui.Place(button, 23, y, w, 72);
+            button.onClick.AddListener(() => Collect(button, null));
+        }
+
+        private void Collect(Button button, Letter letter)
+        {
+            var rect = (RectTransform)button.transform;
+            ClaimOrigin = rect.TransformPoint(rect.rect.center);
+            claim(letter);
+        }
+
+        private void Empty(Transform body, float x, float y, float w, float h)
+        {
+            float center = y + h / 2;
+            var circle = Ui.Place(Ui.Shape(body, "Empty", Shapes.Circle, Theme.Raised, Image.Type.Simple),
+                x + w / 2 - 52, center - 85, 104, 104);
+            Ui.Icon(circle, items ? "gift" : "mail", 52, Theme.Muted, 26, 26);
+            Ui.Line(body, items ? "보유한 아이템이 없어요." : "받을 우편이 없어요", 26, Theme.Ink,
+                x, center + 32, w, 40, true, TextAnchor.MiddleCenter);
+            Ui.Line(body, items ? "우편으로 받은 아이템이 이곳에 쌓여요." : "경매 반환금과 운영자 선물이 이곳에 와요.",
+                24, Theme.Muted, x, center + 80, w, 38, false, TextAnchor.MiddleCenter);
+        }
+
+        // Keep the normal row at 86 units. Long operator-defined names may wrap instead of clipping.
+        private static float PlaceText(Text label, float x, float y, float width, float minHeight)
+        {
+            Ui.Place(label, x, y, width, minHeight);
+            float h = Mathf.Max(minHeight, Mathf.Ceil(label.preferredHeight));
+            label.rectTransform.sizeDelta = new Vector2(width, h);
+            return h;
+        }
+
+        private static void Symbol(Transform parent, string type, float height)
+        {
+            var (icon, color) = type switch
+            {
+                "AUCTION_REFUND" => ("gavel", Theme.Teal),
+                "ADMIN_GRANT" => ("gift", Theme.Rnb),
+                _ => ("award", Theme.Amber)
+            };
+            var box = Ui.Place(Ui.Shape(parent, "Kind", Shapes.Fill(14), Theme.Alpha(color, .26f)),
+                16, (height - 60) / 2, 60, 60);
+            Ui.Icon(box, icon, 32, Theme.Ink, 14, 14);
+        }
+
+        private float LetterRow(Transform parent, Letter mail, int index, float w, float y)
+        {
+            var card = Ui.Card(parent, "Letter " + mail.mailId);
+            bool refund = mail.type == "AUCTION_REFUND";
+            string sender = refund ? "스토브리그 경매" : mail.type == "ADMIN_GRANT" ? "운영자" : "보상";
+            string expiry = mail.remainingSeconds < 0 ? "기한 없음" : mail.expiresAt + "까지";
+            bool urgent = !mail.claimed && mail.remainingSeconds >= 0 && mail.remainingSeconds <= UrgentSeconds;
+            string title = mail.title;
+            if (mail.itemQty > 0 && title == "운영자 지급 · " + mail.itemName) title = mail.itemName;
+            string value = mail.currencyAmount > 0 ? $"+{mail.currencyAmount:N0}" : $"×{mail.itemQty:N0}";
+            var amount = Ui.Label(card, value, 24, Theme.Amber, true, TextAnchor.MiddleRight);
+            float amountWidth = Mathf.Ceil(amount.preferredWidth) + 4;
+            float available = w - 92 - 110;
+            bool separate = available - amountWidth < 232;
+            float width = separate ? available : available - amountWidth - 14;
+            float bottom = 10 + PlaceText(Ui.Label(card, title, 24, Theme.Ink, true), 92, 10, width, 36);
+            if (mail.itemQty > 0 && title != mail.itemName)
+            {
+                string item = mail.itemName + (mail.currencyAmount > 0 ? $" × {mail.itemQty:N0}" : "");
+                bottom += PlaceText(Ui.Label(card, item, 20, Theme.Amber), 92, bottom, width, 28);
+            }
+            string detail = mail.claimed ? $"{sender} · {mail.createdAt} 발송" : $"{sender} · {expiry}";
+            var meta = Ui.Label(card, detail, 20, urgent ? Theme.Coral : Theme.Muted);
+            meta.name = "Mail expiry";
+            bottom += PlaceText(meta, 92, bottom, width, 30);
+            if (separate)
+            {
+                amount.alignment = TextAnchor.MiddleLeft;
+                bottom += PlaceText(amount, 92, bottom, available, 34);
+            }
+            float h = bottom + 10;
+            Ui.Place(card, 0, y, w, h);
+            Symbol(card, mail.type, h);
+            if (!separate) Ui.Place(amount, w - 110 - amountWidth, (h - 38) / 2, amountWidth, 38);
+            if (mail.claimed)
+            {
+                card.Find("Face").GetComponent<Image>().color = Theme.Alpha(Theme.Bg, .55f);
+                Ui.Icon(card, "check", 22, Theme.Teal, w - 81, h / 2 - 11);
+                Ui.Line(card, "받음", 20, Theme.Teal, w - 56, h / 2 - 17, 50, 34, true);
+            }
+            else
+            {
+                var button = Ui.Button(card, "Mail claim " + index, ButtonKind.Secondary, "받기", width: 79, height: 60);
+                button.image.raycastPadding = new Vector4(-2, -11, -2, -11);
+                button.GetComponentInChildren<Text>().fontSize = 20;
+                Ui.Place(button, w - 96, (h - 60) / 2, 79, 60);
+                button.onClick.AddListener(() => Collect(button, mail));
+            }
+            return h;
+        }
+
+        private static float HoldingRow(Transform parent, Holding item, float w, float y)
+        {
+            var card = Ui.Card(parent, "Holding " + item.itemId);
+            var count = Ui.Label(card, $"{item.quantity:N0}개", 22, Theme.Teal, true, TextAnchor.MiddleRight);
+            float width = Mathf.Ceil(count.preferredWidth) + 8;
+            float h = PlaceText(Ui.Label(card, item.name, 24, Theme.Ink, true), 92, 10, w - width - 130, 66) + 20;
+            Ui.Place(count, w - width - 20, 0, width, h);
+            Ui.Place(card, 0, y, w, h);
+            Symbol(card, "ADMIN_GRANT", h);
+            return h;
+        }
+
+        internal void FlyCoin(Vector3 origin)
+        {
+            var balance = GameObject.Find("Balance")?.transform as RectTransform;
+            if (balance == null) return;
+            if (coin == null)
+            {
+                coin = Ui.Shape(layer, "Mail coin", Shapes.Circle, Theme.Amber, Image.Type.Simple).rectTransform;
+                coin.sizeDelta = new Vector2(42, 42);
+                Ui.Fill(Ui.Icon(coin, "coin", 30, Theme.AmberInk).rectTransform, 5, 5, 5, 5);
+            }
+            flightStart = Time.unscaledTime;
+            flightFrom = origin;
+            flightTo = balance.TransformPoint(balance.rect.center);
+            coin.gameObject.SetActive(true);
+            Animate(0);
+        }
+
+        internal void Animate(float elapsed)
+        {
+            if (coin == null) return;
+            float t = Mathf.Clamp01(elapsed / .4f);
+            coin.position = Vector3.Lerp(flightFrom, flightTo, t) + layer.TransformVector(Vector3.up * (230 * t * (1 - t)));
+            coin.localScale = Vector3.one * (1 - t * .45f);
+            if (t >= 1) coin.gameObject.SetActive(false);
         }
     }
 }

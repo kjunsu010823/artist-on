@@ -14,7 +14,13 @@ namespace MusicTycoon.Features.Notification
             view = new NotificationView(transform, feed.Refresh, feed.More, feed.ReadAll, feed.Select);
         }
 
-        private void OnEnable() => feed.Show(view);
+        private void OnEnable()
+        {
+            view.Open();
+            feed.Show(view);
+        }
+
+        private void LateUpdate() => view.Update();
 
         private void OnDisable()
         {

@@ -60,7 +60,15 @@ namespace MusicTycoon.Core.UI
             return activeRouter.OpenScreen(screenId);
         }
 
-        private bool OpenScreen(string screenId)
+        // A notification is a round trip even when its destination is under the inbox.
+        internal static bool OpenLinked(string screenId)
+        {
+            if (activeRouter == null || string.IsNullOrWhiteSpace(screenId)) return false;
+            if (Top?.Id == screenId && Current != null) return true;
+            return activeRouter.OpenScreen(screenId, keepOrigin: true);
+        }
+
+        private bool OpenScreen(string screenId, bool keepOrigin = false)
         {
             foreach (ScreenRoute route in routes)
             {
@@ -69,12 +77,15 @@ namespace MusicTycoon.Core.UI
 
                 // The persistent HUD can reopen Settings from its own Showcase.
                 // Return to that instance without activating the intervening screens.
-                foreach (var existing in screens)
+                if (!keepOrigin)
                 {
-                    if (existing.Id != screenId || existing.View == null) continue;
-                    while (screens.Peek().View != existing.View) PopScreen();
-                    existing.View.SetActive(true);
-                    return true;
+                    foreach (var existing in screens)
+                    {
+                        if (existing.Id != screenId || existing.View == null) continue;
+                        while (screens.Peek().View != existing.View) PopScreen();
+                        existing.View.SetActive(true);
+                        return true;
+                    }
                 }
 
                 if (screens.TryPeek(out var current) && current.View != null)

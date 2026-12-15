@@ -8,6 +8,7 @@ using MusicTycoon.Features.Account;
 using MusicTycoon.Features.Auction;
 using MusicTycoon.Features.Gig;
 using MusicTycoon.Features.Hub;
+using MusicTycoon.Features.Recruit;
 using MusicTycoon.Features.Production;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -24,6 +25,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
     /// Creates two new guests on the local development server. No fixture or device required.
     /// Add -smokeGuideRecovery to start in the wrong room and follow the guide back to the building.
     /// Add -smokeReleaseTiming to expire only the local clock early and require a server correction.
+    /// Add -smokeRecruit to check rerolls, free recruitment, contract and refresh costs with a new guest.
     /// Add -smokeTraining to exercise training and facilities instead, with the local development fixture.
     /// Add -smokeStudio for a full band through board, picker, cancel, recording, release and unlock (fixture).
     /// Add -smokeGigs for lounge eligibility, parallel assignments, booth use and reconnect.
@@ -186,6 +188,12 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
                 passed = true;
                 yield break;
             }
+            if (Environment.GetCommandLineArgs().Contains("-smokeRecruit"))
+            {
+                yield return RecruitSteps();
+                passed = true;
+                yield break;
+            }
             if (Environment.GetCommandLineArgs().Contains("-smokeTraining"))
             {
                 yield return TrainingSteps();
@@ -204,10 +212,9 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             }
             yield return Tap("Recruit room", "office", "Production room");
             yield return Tap("Room action", "recruit");
+            yield return Wait("first card revealed", () => Reachable(Find("Roll 1")) &&
+                !Object.FindObjectsByType<RecruitFlip>().Any(f => f.isActiveAndEnabled));
             yield return Tap("1번으로 무료 영입", "haram", "뒤로");
-            yield return Tap("다시 고르기", "review");
-            yield return Tap("1번으로 무료 영입", "selected");
-            yield return Tap("영입 확정", "confirm");
             yield return Tap("녹음실로", "recruited", "일반 영입");
             yield return Tap("Room action", "studio");
             yield return Tap("발라드", "genre", "추천 배치");
@@ -308,7 +315,6 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return Tap("Recruit room", "office");
             yield return Tap("Room action", "recruit");
             yield return Tap("1번으로 무료 영입", "haram");
-            yield return Tap("영입 확정", "confirm-recruit");
             yield return Wait("free first artist", () => Reachable(Find("일반 영입")) && Balance(600));
             yield return Tap("뒤로", "recruited");
             yield return Tap("뒤로", "return-home");

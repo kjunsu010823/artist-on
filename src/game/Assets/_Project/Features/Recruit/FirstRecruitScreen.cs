@@ -2,40 +2,43 @@ using System;
 using System.Collections;
 using MusicTycoon.Core.Net;
 using MusicTycoon.Core.UI;
+using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Hub;
 using UnityEngine;
 using UnityEngine.UI;
-using static MusicTycoon.Features.Hub.HubWidgets;
 
 namespace MusicTycoon.Features.Recruit
 {
     [DisallowMultipleComponent]
     public sealed class FirstRecruitScreen : MonoBehaviour
     {
-        private ScreenKit kit;
-        private RectTransform page, dialog;
+        private RectTransform page;
         private FirstRecruitApi.Result result;
-        private int selected;
+        private int selected, reveal;
         private Vector2 lastSize;
-        private bool dirty, busy;
+        private bool dirty, busy, slow, confirming;
+        private float showProgressAt, studioAt;
         private string message;
 
-        internal bool Recruited => result?.Recruited == true;
-        internal bool Confirming => dialog != null;
+        internal bool Recruited => result?.Recruited == true && studioAt == 0;
         internal RectTransform GuideTarget { get; private set; }
 
         private void Awake()
         {
-            kit = new ScreenKit();
-            var background = Surface(transform, "Recruit background", CanvasColor);
-            Fill(background);
-            background.GetComponent<Image>().raycastTarget = true;
-            page = Node(background, "Recruit page");
+            var background = Ui.Fill(Ui.Node(transform, "Recruit background"));
+            var room = background.gameObject.AddComponent<Picture>();
+            room.Texture = RoomBackground.Load(HubRoomId.Office)?.GetTexture(HubFacilityLevels.GetLevel(HubRoomId.Office));
+            room.Radius = 0;
+            room.FocusY = .65f;
+            room.raycastTarget = true;
+            Ui.Fill(Ui.Shape(background, "Shade", null, Theme.Alpha(Theme.Bg, .78f), Image.Type.Simple).rectTransform);
+            page = Ui.Node(background, "Recruit page");
             page.gameObject.AddComponent<SafePage>().BelowHud = true;
         }
 
         private void OnEnable()
         {
+            AgencyHub.SetTitle("첫 영입", null);
             HubReadClient.SessionChanged += Reload;
             Reload();
         }
@@ -44,55 +47,72 @@ namespace MusicTycoon.Features.Recruit
         {
             HubReadClient.SessionChanged -= Reload;
             StopAllCoroutines();
-            CloseDialog();
         }
 
         private void Reload()
         {
             StopAllCoroutines();
-            CloseDialog();
             result = null;
+            studioAt = 0;
+            reveal = selected = 0;
             if (GameSession.HasAgency)
-                Request(FirstRecruitApi.Open(Received, Failed), "영입 기록을 불러오고 있어요.");
+                Request(FirstRecruitApi.Open(Received, Failed));
         }
 
-        private void Request(IEnumerator call, string notice)
+        private void Request(IEnumerator call, bool confirm = false)
         {
-            busy = true;
-            message = notice;
-            dirty = true;
+            busy = dirty = true;
+            confirming = confirm;
+            slow = false;
+            showProgressAt = Time.unscaledTime + .3f;
+            foreach (var button in page.GetComponentsInChildren<Button>()) button.interactable = false;
             StartCoroutine(call);
         }
 
         private void Failed(ApiError error)
         {
-            // A write may have succeeded even when its response was lost. Reopen before another write.
-            result = null;
-            busy = false;
-            message = error.message;
+            busy = slow = false;
             dirty = true;
+            if (error?.code == "REROLL_LIMIT" && result != null)
+            {
+                result.remainingRerolls = 0;
+                return;
+            }
+            // A write may already have succeeded. Only reopen the record on an explicit retry.
+            result = null;
+            message = error?.message ?? "영입 기록을 확인할 수 없어요.";
         }
 
         private void Received(FirstRecruitApi.Result data)
         {
-            busy = false;
-            if (data.status == "INELIGIBLE")
+            busy = slow = false;
+            if (data?.status == "INELIGIBLE")
             {
                 ShowCatalog();
                 return;
             }
-            if ((!data.Recruited && data.status != "AVAILABLE") || data.rolls == null ||
-                data.rolls.Length == 0 || Array.Exists(data.rolls, r => r?.skills?.Length != 6))
+            if (data == null || (!data.Recruited && data.status != "AVAILABLE") ||
+                data.rolls == null || data.rolls.Length is < 1 or > 4 ||
+                Array.Exists(data.rolls, r => r?.skills?.Length != 6 || Array.Exists(r.skills, s => s == null)) ||
+                (data.Recruited && !Array.Exists(data.rolls, r => r.rollNumber == data.selectedRollNumber)))
             {
-                Failed(new ApiError { message = "영입 기록을 확인할 수 없어요." });
+                Failed(null);
                 return;
             }
 
+            // Reroll appends a card. The existing selection changes only on a tap.
+            reveal = !data.Recruited && data.rolls.Length == (result?.rolls.Length ?? 0) + 1
+                ? data.rolls[^1].rollNumber : 0;
             result = data;
-            selected = data.Recruited ? data.selectedRollNumber : data.rolls[^1].rollNumber;
-            message = "";
+            if (data.Recruited)
+            {
+                selected = data.selectedRollNumber;
+                if (confirming && Application.isPlaying) studioAt = Time.unscaledTime + .5f;
+                FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
+            }
+            else if (!Array.Exists(data.rolls, r => r.rollNumber == selected))
+                selected = data.rolls[0].rollNumber;
             dirty = true;
-            if (data.Recruited) FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
         }
 
         private static void ShowCatalog()
@@ -101,81 +121,55 @@ namespace MusicTycoon.Features.Recruit
             UIRouter.Open("PaidRecruit");
         }
 
+        private void Choose(int number)
+        {
+            if (busy || result == null || result.Recruited || selected == number) return;
+            selected = number;
+            dirty = true;
+        }
+
         private void Reroll()
         {
             if (busy || result == null || result.Recruited || result.remainingRerolls <= 0) return;
-            Request(FirstRecruitApi.Reroll(result.rolls.Length, Received, Failed), "새 결과를 불러오고 있어요.");
+            Request(FirstRecruitApi.Reroll(result.rolls.Length, Received, Failed));
         }
 
         private void Confirm()
         {
-            if (busy || dialog == null) return;
-            CloseDialog();
-            Request(FirstRecruitApi.Confirm(selected, Received, Failed), "영입을 확정하고 있어요.");
-        }
-
-        private void CloseDialog()
-        {
-            if (dialog == null) return;
-            Destroy(dialog.gameObject);
-            dirty = true;
-            dialog = null;
-        }
-
-        private void AskToRecruit()
-        {
-            if (busy || dialog != null || result == null || result.Recruited) return;
-            dialog = ScreenKit.OverlayCanvas("Confirm recruitment", 500);
-            var shade = Surface(dialog, "Modal backdrop", new Color32(7, 11, 19, 215));
-            Fill(shade);
-            shade.GetComponent<Image>().raycastTarget = true;
-            var card = Surface(shade, "Contract", Panel);
-            GuideTarget = card;
-            card.anchorMin = card.anchorMax = card.pivot = new Vector2(.5f, .5f);
-            card.sizeDelta = new Vector2(484, 268);
-            var title = kit.Ui.Text(card, "Title", $"{result.name} · 무료 영입", 30, Accent);
-            Place(title.rectTransform, 26, 16, 432, 52);
-            var body = kit.Ui.Text(card, "Selection",
-                $"결과 {selected}번으로 영입할까요?\n확정하면 다른 결과로 바꿀 수 없어요.", 22, Ink);
-            Place(body.rectTransform, 26, 74, 432, 82);
-            var cancel = kit.Ui.CaptionButton(card, "Cancel", "다시 고르기", Control, Ink, CloseDialog, out _);
-            var confirm = kit.Ui.CaptionButton(card, "Confirm", "영입 확정", Accent, CanvasColor, Confirm, out _);
-            Place((RectTransform)cancel.transform, 26, 184, 210, 58);
-            Place((RectTransform)confirm.transform, 248, 184, 210, 58);
-        }
-
-        private void Update()
-        {
-            if (dialog != null && Input.GetKeyDown(KeyCode.Escape)) CloseDialog();
+            if (busy || result == null || result.Recruited) return;
+            Request(FirstRecruitApi.Confirm(selected, Received, Failed), confirm: true);
         }
 
         private void LateUpdate()
         {
+            if (busy && !slow && Time.unscaledTime >= showProgressAt) slow = dirty = true;
+            if (studioAt > 0 && Time.unscaledTime >= studioAt)
+            {
+                studioAt = 0;
+                dirty = true;
+            }
             Vector2 size = page.rect.size;
             if (size.x <= 0 || size.y <= 0 || (!dirty && size == lastSize)) return;
             lastSize = size;
             dirty = false;
-            if (dialog == null) GuideTarget = null;
             ScreenKit.Clear(page);
-            var view = new FirstRecruitView(page, kit.Ui, size);
+            var view = new FirstRecruitView(page, size);
             if (result == null)
             {
-                GuideTarget = view.Status(message, busy, Reload);
+                GuideTarget = view.Status(message, busy, slow, Reload);
                 return;
             }
-            view.Draw(result, selected, busy, message, number =>
-            {
-                if (busy || result.Recruited) return;
-                selected = number;
-                dirty = true;
-            });
+            view.Draw(result, selected, busy, reveal, Choose);
+            reveal = 0;
             if (result.Recruited)
-                GuideTarget = view.Actions("일반 영입", ShowCatalog, "녹음실로", () => FindAnyObjectByType<AgencyHub>().GoToStudio());
+            {
+                var studio = view.Completed(ShowCatalog, () => FindAnyObjectByType<AgencyHub>().GoToStudio(), Recruited);
+                GuideTarget = Recruited ? studio : view.Choices;
+            }
             else
             {
-                view.Actions($"다시 굴리기   {result.remainingRerolls}회 남음", Reroll,
-                    $"{selected}번으로 무료 영입", AskToRecruit, !busy && result.remainingRerolls > 0, !busy);
-                if (dialog == null) GuideTarget = view.Choices;
+                view.Actions(result.remainingRerolls, selected, busy, slow, confirming, Reroll, Confirm);
+                GuideTarget = view.Choices;
             }
         }
     }

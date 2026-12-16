@@ -8,9 +8,15 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 public final class OfficeRoster {
     private OfficeRoster() {}
 
-    public static int capacity(GameConfig config, int level) {
+    record Limits(int capacity, int maxCapacity) {}
+
+    static Limits limits(GameConfig config, int level) {
         String[] sizes = config.get("facility.office.capacity").split(",");
-        return Integer.parseInt(sizes[level - 1].trim());
+        return new Limits(Integer.parseInt(sizes[level - 1].trim()), Integer.parseInt(sizes[sizes.length - 1].trim()));
+    }
+
+    public static int capacity(GameConfig config, int level) {
+        return limits(config, level).capacity();
     }
 
     public static int reserved(JdbcClient jdbc, long agencyId) {

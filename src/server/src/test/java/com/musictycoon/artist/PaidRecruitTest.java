@@ -205,6 +205,7 @@ class PaidRecruitTest extends IntegrationTest {
         JsonNode full = open(p);
         assertThat(full.get("ownedCount").asInt()).isEqualTo(3);
         assertThat(full.get("capacity").asInt()).isEqualTo(3);
+        assertThat(full.get("maxCapacity").asInt()).isEqualTo(6);
         assertThat(full.get("roster").size()).isEqualTo(3);
         assertThat(refresh(p, full).code()).isEqualTo("RECRUIT_CAPACITY_FULL");
         JsonNode last = full.get("items").valueStream().filter(c -> c.get("cost").asInt() == 300)
@@ -248,6 +249,23 @@ class PaidRecruitTest extends IntegrationTest {
     }
 
     @Test
+    void theRecruitBoardUsesTheConfiguredLastOfficeCapacity() {
+        Player p = started(1000);
+        setOfficeLevel(p, 2);
+        String original = jdbc.sql("SELECT `value` FROM game_config WHERE `key` = 'facility.office.capacity'")
+                .query(String.class).single();
+        String update = "UPDATE game_config SET `value` = ? WHERE `key` = 'facility.office.capacity'";
+        try {
+            jdbc.sql(update).param("3,6,8").update();
+            JsonNode board = open(p);
+            assertThat(board.get("capacity").asInt()).isEqualTo(6);
+            assertThat(board.get("maxCapacity").asInt()).isEqualTo(8);
+        } finally {
+            jdbc.sql(update).param(original).update();
+        }
+    }
+
+    @Test
     void upgradedOfficesAndGradeSpecificPricesUseTheLiveRoster() {
         Player p = started(5000);
         setAgencyLevel(p, 3);
@@ -259,16 +277,21 @@ class PaidRecruitTest extends IntegrationTest {
         assertPrices(board, 350, 550);
         JsonNode fourth = ok(confirm(p, item(board, 0)));
         assertThat(fourth.get("ownedCount").asInt()).isEqualTo(4);
+        assertThat(fourth.get("capacity").asInt()).isEqualTo(4);
+        assertThat(fourth.get("maxCapacity").asInt()).isEqualTo(6);
         assertThat(confirm(p, item(fourth, 1)).code()).isEqualTo("RECRUIT_CAPACITY_FULL");
         setOfficeLevel(p, 3);
         JsonNode expanded = ok(refresh(p, fourth));
         assertThat(expanded.get("capacity").asInt()).isEqualTo(6);
+        assertThat(expanded.get("maxCapacity").asInt()).isEqualTo(6);
         assertPrices(expanded, 400, 600);
         JsonNode fifth = ok(confirm(p, item(expanded, 0)));
         JsonNode finalBoard = ok(refresh(p, fifth));
         assertPrices(finalBoard, 400, 600);
         JsonNode sixth = ok(confirm(p, item(finalBoard, 0)));
         assertThat(sixth.get("ownedCount").asInt()).isEqualTo(6);
+        assertThat(sixth.get("capacity").asInt()).isEqualTo(6);
+        assertThat(sixth.get("maxCapacity").asInt()).isEqualTo(6);
         assertThat(confirm(p, item(sixth, 1)).code()).isEqualTo("RECRUIT_CAPACITY_FULL");
         assertThat(open(relogin(p))).isEqualTo(sixth);
     }

@@ -25,10 +25,11 @@ namespace MusicTycoon.Features.Recruit
         [Serializable] internal sealed class Board
         {
             public long boardId, balance;
-            public int remainingSeconds, refreshCost, agencyLevel, ownedCount, capacity, reserved;
+            public int remainingSeconds, refreshCost, agencyLevel, ownedCount, capacity, maxCapacity, reserved;
             public Candidate[] items;
             public Artist[] roster;
             public bool Full => ownedCount + reserved >= capacity;
+            public bool CanExpand => capacity < maxCapacity;
 
             public string Blocked(Candidate option)
             {

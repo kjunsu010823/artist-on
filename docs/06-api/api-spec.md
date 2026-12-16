@@ -61,7 +61,8 @@
 | `POST /refresh` | `{"boardId":8,"expectedCost":50}` | 현재 목록과 교체 비용이 일치할 때 미계약 후보를 교체한다. 같은 목록 번호로 두 번 결제할 수 없다. |
 
 - `boardId`는 교체 전까지 고정된 목록 번호다. `remainingSeconds`, `refreshCost`는 무료 교체까지 남은 초와 즉시 교체 비용이다. `balance`, `agencyLevel`, `ownedCount`, `capacity`로 현재 잔액, 기획사 레벨, 보유 인원과 정원을 확인한다.
-- `reserved`는 경매 최고 입찰로 예약한 자리 수(0 또는 1)다. `ownedCount + reserved ≥ capacity`이면 일반 영입과 유료 교체를 `RECRUIT_CAPACITY_FULL`로 거절한다. 계약금 산정에는 `ownedCount`만 사용한다.
+- `maxCapacity`는 기획실 최고 단계의 정원이다. 세 응답 모두 서버의 `facility.office.capacity` 설정에서 현재 정원과 최대 정원을 함께 읽는다. 만석일 때 `capacity < maxCapacity`이면 시설 개선을 안내한다. 최대 정원이 누락된 이전 서버에서는 증축을 안내하지 않는다.
+- `reserved`는 경매 최고 입찰로 예약한 자리 수(0 또는 1)다. `ownedCount + reserved ≥ capacity`이면 일반 영입과 유료 교체를 `RECRUIT_CAPACITY_FULL`로 거절한다. 예약으로 만석이면 예약 사유를 우선 표시한다. 계약금 산정에는 `ownedCount`만 사용한다.
 - `roster[]`는 소속 아티스트의 `artistId`, `name`, `potentialGrade`를 담는다. `items[]`는 이 세 필드에 후보 번호 `id`, `cost`, `requiredLevel`, `recruited`, 여섯 세션의 `skills[]`를 추가한다. 각 세션은 `code`, `name`, `exp`, `rank`를 제공한다. 성장 한계는 비공개다.
 - `expectedCost`는 사용자가 확인한 금액이다. 서버는 실제 가격과 레벨·정원·잔액을 다시 확인한다. `RECRUIT_BOARD_CHANGED`, `RECRUIT_PRICE_CHANGED`가 오거나 응답을 놓치면 `open`으로 다시 조회한다. 이전 계약을 자동으로 재전송하지 않는다.
 

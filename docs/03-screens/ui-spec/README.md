@@ -793,7 +793,10 @@ SCR-016 차트와 SCR-026 트렌드는 보류, SCR-101~103 운영 웹은 바뀌�
 
 | 상태 | 조건 | 보이는 것 | 문구 | 주 버튼 |
 | --- | --- | --- | --- | --- |
-| 정원 가득 참 | ownedCount + reserved ≥ capacity | 탭 아래 한 줄, 카드 버튼은 모두 보조 | 자리가 없어요. 기획실을 넓히면 한 명 더 영입해요 | 시설 개선 |
+| 정원 가득 참 · 개선 가능 | ownedCount ≥ capacity, reserved = 0, capacity < maxCapacity | 탭 아래 한 줄, 후보는 세션 보기만 허용 | 기획실을 넓히면 더 영입할 수 있어요. | 시설 개선 |
+| 최대 정원 도달 | ownedCount ≥ capacity, reserved = 0, capacity = maxCapacity | 안내에 전체 너비 사용 | 기획실 최대 정원(6명)에 도달했어요. (인원은 서버 값) | 없음 |
+| 경매 예약으로 만석 | ownedCount + reserved ≥ capacity, reserved > 0 | 예약 사유를 우선 표시 | 자리가 없어요. 경매에 1자리 예약 중이에요. | capacity < maxCapacity일 때만 시설 개선 |
+| 최대 정원 정보 없음 | 만석, 예약 없음, maxCapacity 누락 | 안내에 전체 너비 사용 | 기획실 정원이 가득 찼어요. | 없음 |
 | 재화 부족 | balance < cost | 그 카드 버튼이 점선 | 120 모자라요 | 없음 |
 | 레벨 부족 | requiredLevel > agencyLevel | 그 카드 버튼이 점선 | 기획사 Lv.2 필요 | 없음 |
 | 영입 완료 | recruited = true | 카드 위 앰버 띠 | 영입했어요 | 없음 |

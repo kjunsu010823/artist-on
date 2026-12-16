@@ -63,11 +63,19 @@ namespace MusicTycoon.Features.Recruit
             Tools(board, w, wide, filter);
             if (board.Full)
             {
-                string full = board.reserved > 0 ? $"자리가 없어요. 경매에 {board.reserved}자리 예약 중이에요."
-                    : "자리가 없어요. 기획실을 넓히면 한 명 더 영입해요";
-                Ui.Line(page, full, 20, Theme.Coral, 20, top, w - 226, 60, true);
-                Ui.Place(Ui.Button(page, "시설 개선", ButtonKind.Primary, "시설 개선", "upgrade",
-                    click: () => FacilitiesScreen.OpenFor("OFFICE"), height: 60), w - 196, top, 176, 60);
+                string full;
+                if (board.reserved > 0)
+                    full = $"자리가 없어요. 경매에 {board.reserved}자리 예약 중이에요.";
+                else if (board.CanExpand)
+                    full = "기획실을 넓히면 더 영입할 수 있어요.";
+                else if (board.capacity == board.maxCapacity)
+                    full = $"기획실 최대 정원({board.capacity}명)에 도달했어요.";
+                else
+                    full = "기획실 정원이 가득 찼어요."; // Older servers omit maxCapacity.
+                Ui.Line(page, full, 20, Theme.Coral, 20, top, w - (board.CanExpand ? 226 : 40), 60, true);
+                if (board.CanExpand)
+                    Ui.Place(Ui.Button(page, "시설 개선", ButtonKind.Primary, "시설 개선", "upgrade",
+                        click: () => FacilitiesScreen.OpenFor("OFFICE"), height: 60), w - 196, top, 176, 60);
                 top += 80;
             }
             if (!string.IsNullOrEmpty(notice))

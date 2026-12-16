@@ -331,6 +331,23 @@ class AuctionTest extends IntegrationTest {
     }
 
     @Test
+    void reservingTheLastSeatAtTheTopOfficeLevelKeepsTheActualRosterAndLimits() {
+        openRound();
+        Player p = started(5000);
+        jdbc.sql("UPDATE facility SET level = 3 WHERE agency_id = ? AND type = 'OFFICE'").param(p.agencyId()).update();
+        for (int i = 0; i < 4; i++) createArtist(p.agencyId(), Map.of());
+        ok(bid(p, board(p), 0, 1600));
+
+        JsonNode offers = ok(post(RECRUIT + "open", p.token(), "{}"));
+        assertThat(offers.get("ownedCount").asInt()).isEqualTo(5);
+        assertThat(offers.get("reserved").asInt()).isEqualTo(1);
+        assertThat(offers.get("capacity").asInt()).isEqualTo(6);
+        assertThat(offers.get("maxCapacity").asInt()).isEqualTo(6);
+        assertThat(sign(p, offers.get("items").get(0)).code()).isEqualTo("RECRUIT_CAPACITY_FULL");
+        assertThat(balance(p.agencyId())).isEqualTo(3400);
+    }
+
+    @Test
     void oneSeatIsReservedOnlyUntilOutbidAndThePaidRecruitPriceStillUsesActualHeadcount() {
         openRound();
         Player a = started(5000);

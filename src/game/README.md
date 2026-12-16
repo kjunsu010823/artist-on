@@ -8,6 +8,12 @@ Unity 6 · Android (IL2CPP · ARM64) · 패키지명 `com.musictycoon.game`
 - 씬은 `Boot` · `Login` (🟦), `Hub` (🟩) 3개만 둔다. 다른 화면은 프리팹으로 만든다
 - 음원 · 영상 · 그림은 Git LFS로 올린다 (`.gitattributes` 🟩)
 
+## ARTIST ON 로그인 타이틀
+
+로그인 선택 화면은 [타이틀 PNG](Assets/_Project/Features/Account/Resources/ArtistOnTitle.png) 한 장에서 로고·부제목과 작곡실을 나누어 그린다. 가로는 왼쪽에 로고와 로그인 버튼을, 세로는 위에서부터 로고, 작곡실, 로그인 버튼을 배치한다. 원화 크기나 구도가 바뀌면 [LoginTitle.cs](Assets/_Project/Features/Account/LoginTitle.cs)의 원본 픽셀 영역도 함께 확인한다.
+
+Android에서 기존 게임 계정을 유지한 채 첫 화면을 확인하려면 `MusicTycoon.Editor.AndroidBuild.BuildGuestQA`에 `-guestVariant title`을 지정한다. 결과물은 `Builds/MusicTycoon-title-qa.apk`이고 패키지는 `com.musictycoon.game.titleqa`다. 세로와 양쪽 가로에서 부제목, 기기 카메라 여백, 게스트 및 Google 버튼, 연결 실패 후 재시도를 확인한다. Google 계정 인증은 OAuth에 등록한 패키지와 서명으로 별도 검증한다.
+
 ## Hub 실행
 
 Unity Hub에서 `src/game`을 연다. 기준 에디터는 `6000.6.11f1`이며 Android Build Support, SDK/NDK, OpenJDK가 필요하다. `Assets/_Project/Scenes/Hub.unity`를 열고 Play를 누른다. 게스트로 시작해 기획사를 만들면 전경이 열린다. 다음 실행에서는 저장된 게스트로 이어서 접속한다. 건물 안의 방이나 방 이름을 누르면 실내로 들어간다. 실내에서는 다른 방으로 바로 이동하거나 전경으로 돌아갈 수 있다.

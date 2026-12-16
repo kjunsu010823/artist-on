@@ -3,12 +3,13 @@ using UnityEngine;
 namespace MusicTycoon.Features.Playback
 {
     /// <summary>
-    /// The agency BGM (FR-009): an unlocked song's full mix, looping, chosen in the showcase. It steps aside while
-    /// stems or a reward scene play. Clips load from Resources/Audio/&lt;fullMixKey&gt;.
+    /// The agency BGM (FR-009): an unlocked song's full mix, looping, chosen in the showcase, or the default theme
+    /// while none is chosen. It steps aside while stems or a reward scene play. Clips load from Resources/Audio/&lt;fullMixKey&gt;.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class BgmPlayer : MonoBehaviour
     {
+        private const string DefaultTheme = "bgm_default_theme";
         private static BgmPlayer instance;
         private AudioSource source;
         private string currentKey;
@@ -31,16 +32,16 @@ namespace MusicTycoon.Features.Playback
             }
         }
 
-        /// <summary>Empty or null stops the BGM.</summary>
+        /// <summary>Empty or null plays the default theme.</summary>
         public static void PlayMix(string fullMixKey)
         {
             var player = Instance;
+            if (string.IsNullOrEmpty(fullMixKey)) fullMixKey = DefaultTheme;
             if (fullMixKey == player.currentKey) return;
             player.currentKey = fullMixKey;
             player.paused = false;
             player.source.Stop();
             player.source.clip = null;
-            if (string.IsNullOrEmpty(fullMixKey)) return;
             var clip = Resources.Load<AudioClip>("Audio/" + fullMixKey);
             if (clip == null)
             {

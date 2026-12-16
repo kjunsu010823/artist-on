@@ -393,7 +393,7 @@ POST의 모든 필드는 필수이며 숫자는 양의 정수다. `expectedCost`
 | 메서드·경로 | 하는 일 |
 | --- | --- |
 | `GET /api/v1/songs` | 모든 곡과 해금 여부 · 해금 날짜 · 기준(`requiredScore` · `requiredRevenue`), 장르마다 다음에 해금할 곡 표시(`next`, 힌트용), `currentBgmSongId`, `trueEnding`, `unlockedCount/totalCount` |
-| `PUT /api/v1/songs/bgm` | `{"songId":3}` 해금한 곡만. `0`이면 BGM 끔. 잠긴 곡은 409 `SONG_LOCKED` |
+| `PUT /api/v1/songs/bgm` | `{"songId":3}` 해금한 곡만. `0`이면 기본 테마. 잠긴 곡은 409 `SONG_LOCKED` |
 
 ## 자리 비운 사이 요약 · 설정 (준수)
 

@@ -2,6 +2,7 @@ using System;
 using MusicTycoon.Core.UI;
 using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Hub;
+using MusicTycoon.Features.Playback;
 using UnityEngine;
 using UnityEngine.UI;
 using static MusicTycoon.Features.Notification.NotificationApi;
@@ -58,6 +59,7 @@ namespace MusicTycoon.Features.Notification
             expiresAt = startedAt + SlideSeconds + HoldSeconds;
             card.gameObject.SetActive(true);
             card.SetAsLastSibling();
+            Sfx.Play("notice");
             Update();
         }
 

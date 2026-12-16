@@ -3,7 +3,7 @@
 | 문서 ID | ASSET-LIST |
 | 작성자 | A / B |
 | 상태 | 초안 |
-| 최종 수정일 | 2026-11-30 |
+| 최종 수정일 | 2026-12-16 |
 
 # 에셋 목록
 
@@ -141,25 +141,29 @@
 
 | ID | 파일 | 용도 | 우선순위 | 상태 |
 | --- | --- | --- | --- | --- |
-| AST-D11 | `bgm_default_theme.ogg` | 해금 전 기본 테마 (허브 · 메뉴) | 필수 | ⬜ |
+| AST-D11 | `bgm_default_theme.ogg` | 로그인과 허브. 정한 BGM이 없을 때 | 필수 | ✅ |
 | AST-D12 | `bgm_true_ending.ogg` | 진엔딩 곡 (해금 곡 재사용도 가능) | 권장 | ⬜ |
 
 ### 6.3 효과음
 
 | ID | 파일 | 재생 시점 | 우선순위 | 상태 |
 | --- | --- | --- | --- | --- |
-| AST-D13 | `sfx_button.ogg` | 버튼 누름 | 필수 | ⬜ |
+| AST-D13 | `sfx_button.ogg` | 버튼 누름 | 필수 | ✅ |
 | AST-D14 | `sfx_slot_in.ogg` | 슬롯에 아티스트 투입 | 필수 | ⬜ |
 | AST-D15 | `sfx_slot_out.ogg` | 슬롯에서 빼기 | 권장 | ⬜ |
-| AST-D16 | `sfx_coin_gain.ogg` | 수익 · 우편 수령 | 필수 | ⬜ |
+| AST-D16 | `sfx_coin_gain.ogg` | 재화가 바뀔 때 | 필수 | ✅ |
 | AST-D17 | `sfx_coin_spend.ogg` | 비용 지불 · 입찰 | 권장 | ⬜ |
 | AST-D18 | `sfx_release.ogg` | 발매 | 필수 | ⬜ |
-| AST-D19 | `sfx_unlock_fanfare.ogg` | 해금 조건 달성 도장 | 필수 | ⬜ |
-| AST-D20 | `sfx_task_done.ogg` | 제작 · 훈련 완료 토스트 | 권장 | ⬜ |
+| AST-D19 | `sfx_unlock.ogg` | 해금 도장이 찍힐 때. 도장 + 환호 | 필수 | ✅ |
+| AST-D20 | `sfx_notice.ogg` | 알림 토스트 | 권장 | ✅ |
 | AST-D21 | `sfx_bid.ogg` | 입찰 확정 | 권장 | ⬜ |
 | AST-D22 | `sfx_outbid.ogg` | 상회 입찰 알림 | 권장 | ⬜ |
 | AST-D23 | `sfx_won.ogg` | 낙찰 | 권장 | ⬜ |
 | AST-D24 | `sfx_error.ogg` | 재화 부족 · 잠긴 버튼 | 후순위 | ⬜ |
+| AST-D25 | `sfx_record_start.ogg` | 녹음 시작. LP 바늘 내려놓기 | 필수 | ✅ |
+| AST-D26 | `sfx_gauge.ogg` | 발매 결과 막대 3개. 차례로 음이 높아진다 | 필수 | ✅ |
+
+파일은 `src/game/Assets/_Project/Audio/Resources/Audio/`에 있고 `Sfx.Play("이름")`으로 낸다. 같은 이름의 파일로 덮어쓰면 소리가 바뀐다.
 
 ## 7. E. 영상
 
@@ -195,7 +199,12 @@
 
 | 도구 · 출처 | 사용한 에셋 | 이용 조건 확인 | 비고 |
 | --- | --- | --- | --- |
-| (AI 음악 생성 도구) | D01~D12 | ⬜ | 상업적 이용 가능 여부, 출처 표기 의무 |
+| [lofi Compilation](https://opengameart.org/content/lofi-compilation)의 Cat caffe · tad (OpenGameArt) | D11 | ✅ CC0 | 앞뒤를 자르고 44마디(111초)가 이어지게 편집 |
+| [Interface Sounds](https://opengameart.org/content/interface-sounds) · Kenney | D13 `select_002`, D20 `confirmation_001`, D26 `maximize_009` | ✅ CC0 | 크기 조절 |
+| [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects) · Kenney | D16 `handleCoins`, D19 도장 `bookPlace2` | ✅ CC0 | 길이 · 크기 조절. D19는 환호와 합침 |
+| [hooray.wav](https://freesound.org/s/403057/) · Vesperia94 (Freesound) | D19 환호 | ✅ CC0 | 미리듣기 MP3에서 2초 사용 |
+| [Record Player Needle is dropped](https://freesound.org/s/556722/) · Breviceps (Freesound) | D25 | ✅ CC0 | 미리듣기 MP3에서 2초 사용 |
+| (AI 음악 생성 도구) | D01~D10, D12 | ⬜ | 상업적 이용 가능 여부, 출처 표기 의무 |
 | (AI 이미지 생성 도구) | C01~C05 | ⬜ | |
 | (영상 제작 도구) | E01~E03 | ⬜ | |
 | (3D 에셋 스토어) | A01~A10, B01~B12 | ⬜ | 재배포 금지 조건 확인 |

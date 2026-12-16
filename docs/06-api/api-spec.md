@@ -407,6 +407,8 @@ POST의 모든 필드는 필수이며 숫자는 양의 정수다. `expectedCost`
 
 ## 운영자 API (준수, 웹 어드민)
 
+운영 콘솔의 전체 API(관제, 밸런스 패치, 우편 · 공지, 점검 · 잠금 등)는 [admin-api.md](admin-api.md)에 있다. 앱이 새로 받을 수 있는 응답은 503 `MAINTENANCE`(점검)와 503 `FEATURE_LOCKED`(기능 잠금) 둘이며, `message`를 그대로 띄우면 된다.
+
 운영자 계정(admin_user)으로 `POST /admin/api/auth/login {"loginId","password"}` → 120분짜리 운영자 토큰. 플레이어 토큰과 섞어 쓸 수 없다 (서로 401). 같은 아이디로 5번 틀리면 5분간 429 `ADMIN_LOGIN_LOCKED`.
 
 | 메서드·경로 | 역할 | 하는 일 |

@@ -4,7 +4,7 @@ Spring Boot 4 · Java 21 · Gradle · MySQL 8.4 · Flyway
 
 뼈대 🟦 김준수. 패키지 주인은 [../README.md](../README.md) 5장.
 
-- `com.musictycoon.common` · `wallet` · `account` · `music` · `production` · `summary` · `admin` 🟦
+- `com.musictycoon.common` · `wallet` · `account` · `music` · `production` · `summary` · `admin` · `ops` 🟦
 - `com.musictycoon.agency` · `artist` · `gig` · `auction` · `mail` · `notification` · `tutorial` 🟩
 - 첫 마이그레이션은 `docs/05-data/schema.sql`을 그대로 쓴다
 
@@ -16,6 +16,11 @@ Docker Desktop을 켠 상태에서 `src/server`에서 실행한다.
 # 1) Java 없이: DB + API를 컨테이너로 (Unity · 어드민 웹 작업할 때)
 docker compose --profile api up -d --build --wait    # API http://127.0.0.1:8080
 docker compose --profile api down                    # 끄기 (DB 데이터는 남는다)
+
+# 운영 콘솔까지: http://127.0.0.1:8081
+docker compose --profile console up -d --build --wait
+# Prometheus(19090)와 Grafana(13000, admin / local-grafana-1234)까지
+docker compose --profile console --profile metrics up -d --build --wait
 
 # 2) 서버 코드 작업할 때: DB만 컨테이너, API는 Gradle로
 docker compose up -d --wait                          # MySQL 8.4, 127.0.0.1:13306
@@ -29,10 +34,12 @@ $env:MUSIC_TYCOON_DEV_FIXTURES = "true"; .\gradlew.bat bootRun
 - 컨테이너 실행의 첫 운영자는 `admin` / `local-admin-1234` (로컬 전용 기본값)
 - 폰에서 붙을 때 `adb reverse tcp:8080 tcp:8080`
 
-- 처음 시작할 때 Flyway가 `src/main/resources/db/migration`을 적용한다. 테이블 33개와 장르 2개 · 세션 6개가 생긴다
+- 처음 시작할 때 Flyway가 `src/main/resources/db/migration`을 적용한다. 테이블 45개와 장르 2개 · 세션 6개가 생긴다
 - `MUSIC_TYCOON_JWT_SECRET`(32바이트 이상)을 비워 두면 시작할 때마다 임의 키를 쓴다. 재시작하면 기존 토큰은 401이 된다
 - AWS RDS는 `MUSIC_TYCOON_DB_URL` · `MUSIC_TYCOON_DB_USER` · `MUSIC_TYCOON_DB_PASSWORD`로 연결한다. URL에 `connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true`를 붙인다
 - 첫 운영자: `MUSIC_TYCOON_ADMIN_BOOTSTRAP_PASSWORD`(10자 이상)를 주고 한 번 시작하면 `admin`(ADMIN)이 생긴다. 운영자가 한 명이라도 있으면 아무 일도 하지 않는다
+- 지표 수집: `MUSIC_TYCOON_METRICS_TOKEN`을 아는 수집기만 `/actuator/prometheus`를 읽는다. 비우면 아무도 읽을 수 없다
+- 메신저 경보: `MUSIC_TYCOON_ALERT_WEBHOOK_URL`에 Mattermost · Slack · Discord의 수신 웹훅 주소를 넣는다. 비우면 콘솔에만 표시한다. 주소는 비밀이므로 저장소에 올리지 않는다
 - Google 로그인: `MUSIC_TYCOON_GOOGLE_CLIENT_IDS`에 Android · 웹 OAuth 클라이언트 ID를 쉼표로. 비우면 503 `GOOGLE_NOT_CONFIGURED`
 
 ## 기획실 첫 아티스트 무료 영입 (안세영)
@@ -65,6 +72,7 @@ $env:MUSIC_TYCOON_DEV_FIXTURES = "true"; .\gradlew.bat bootRun
 | `music` | `/api/v1/songs/**` | 진열장, BGM 지정 |
 | `summary` | `/api/v1/summary` | 자리 비운 사이 요약 |
 | `admin` | `/admin/api/**` | 운영자 로그인, 유저 검색 · 상세, 지급 · 회수, 제재, 통계, 운영자 계정 |
+| `ops` | `/admin/api/ops/**` | 실시간 관제, 경보, 게임 분석, 밸런스 패치, 전체 우편, 이상 행위, 점검 · 잠금, 감사 로그. [설계](../../docs/07-tech/ops-console.md) · [API](../../docs/06-api/admin-api.md) |
 
 수치는 모두 `game_config`(가안, `V20261213_1100`)에서 읽는다. 짧은 곡 4곡 제목은 가제다 (D-41).
 
@@ -122,7 +130,7 @@ Docker 실행 후 `src/server`에서 `.\gradlew.bat test --tests "*GigTest"`로 
 | --- | --- | --- |
 | 모든 API | `common.auth.CurrentAgency` | `id()` 로그인한 기획사 번호. 토큰 없으면 401, 기획사가 없거나 정지 계정이면 403 |
 | 모든 타이머 | `common.time.GameClock` | `now()` 서버 시각, `today()` 한국 날짜 |
-| 밸런스 값 | `common.config.GameConfig` | `get` · `getInt` · `getLong` · `getDecimal`. 키는 `기능.항목` (예: `auction.extend.seconds`) |
+| 밸런스 값 | `common.config.GameConfig` | `get` · `getInt` · `getLong` · `getDecimal`. 앱 요청 하나에서는 한 번만 읽어 재사용한다. 키는 `기능.항목` (예: `auction.extend.seconds`) |
 | 재화 | `wallet.WalletService` | `spend` · `earn`. 조건부 차감 + 원장 한 줄. 부족하면 `InsufficientCurrencyException` (409) |
 | 부스 | `production.ProductionQuery` | `countBoothUse` 진행 중 제작 수 |
 | 오류 응답 | `common.error.ApiException` | 본문 `{"code", "message"}`. 메시지는 화면에 그대로 띄울 수 있는 한국어 |

@@ -1,6 +1,7 @@
 package com.musictycoon.common.auth;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
@@ -10,12 +11,16 @@ import javax.crypto.spec.SecretKeySpec;
 
 import com.musictycoon.common.MusicTycoonProperties;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import jakarta.servlet.DispatcherType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
@@ -30,6 +35,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.SecurityFilterChain;
 
@@ -46,19 +52,22 @@ class SecurityConfig {
 
     @Bean
     @Order(1)
-    SecurityFilterChain adminApi(HttpSecurity http, SecretKey accessTokenKey, Clock clock) throws Exception {
+    SecurityFilterChain adminApi(HttpSecurity http, SecretKey accessTokenKey, Clock clock, JdbcClient jdbc) throws Exception {
         http.securityMatcher("/admin/api/**")
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
+                        // The end of a live stream comes back as an async dispatch of a request that was already allowed.
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/admin/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/admin/api/auth/password").hasRole("VIEWER")
                         .requestMatchers("/admin/api/admins/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/admin/api/**").hasRole("VIEWER")
                         .anyRequest().hasRole("OPERATOR"))
                 .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt
                         .decoder(decoder(accessTokenKey, clock, AccessTokens.ADMIN))
                         .jwtAuthenticationConverter(token -> new JwtAuthenticationToken(token,
-                                roles(token.getClaimAsString(AccessTokens.ROLE_CLAIM)), token.getSubject()))));
+                                roles(currentRole(jdbc, token.getSubject())), token.getSubject()))));
         return http.build();
     }
 
@@ -77,6 +86,32 @@ class SecurityConfig {
                         .bearerTokenResolver(request -> LOGIN_PATHS.contains(request.getRequestURI()) ? null
                                 : DEFAULT_RESOLVER.resolve(request))
                         .jwt(jwt -> jwt.decoder(decoder(accessTokenKey, clock, AccessTokens.PLAYER))));
+        return http.build();
+    }
+
+    /** The role as it is now, not as it was at login: lowering or disabling an operator works at once. */
+    private static String currentRole(JdbcClient jdbc, String adminId) {
+        return jdbc.sql("SELECT role FROM admin_user WHERE id = ? AND enabled = TRUE").param(Long.parseLong(adminId))
+                .query(String.class).optional()
+                .orElseThrow(() -> new InvalidBearerTokenException("Operator is disabled or gone"));
+    }
+
+    /**
+     * /actuator/prometheus for the metrics collector only, with its own fixed token (MUSIC_TYCOON_METRICS_TOKEN).
+     * Without a token nobody can read it.
+     */
+    @Bean
+    @Order(0)
+    SecurityFilterChain metricsScrape(HttpSecurity http, @Value("${musictycoon.ops.metrics-token:}") String token) throws Exception {
+        byte[] expected = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
+        http.securityMatcher("/actuator/prometheus")
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(requests -> requests.anyRequest().access((authentication, context) -> {
+                    String given = context.getRequest().getHeader("Authorization");
+                    return new AuthorizationDecision(!token.isBlank() && given != null
+                            && MessageDigest.isEqual(expected, given.getBytes(StandardCharsets.UTF_8)));
+                }));
         return http.build();
     }
 

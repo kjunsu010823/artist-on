@@ -5,9 +5,9 @@
 | 문서 ID | DATA-ERD |
 | 작성자 | A / B |
 | 상태 | 초안 |
-| 최종 수정일 | 2026-12-13 |
+| 최종 수정일 | 2026-12-16 |
 
-12월 13일 영입·훈련·시설·일감·경매를 반영한 [실행용 스키마](schema.sql)는 테이블 33개, 외래키 54개다. 아래 Workbench 모델과 그림은 12월 11일 버전이다. 영입 후보와 회차별 결과는 ENT-06·34, 경매 예고와 출품 주력 세션은 ENT-17·18을 참고한다.
+12월 13일 영입·훈련·시설·일감·경매를 반영한 [실행용 스키마](schema.sql)는 테이블 33개였고, 12월 16일 운영 콘솔 테이블 12개를 더해 테이블 45개, 외래키 71개다. 아래 Workbench 모델과 그림은 12월 11일 버전이라 ENT-34 이후 테이블이 없다. 영입 후보와 회차별 결과는 ENT-06·34, 경매 예고와 출품 주력 세션은 ENT-17·18을 참고한다.
 
 음악 타이쿤 데이터 구조의 상세다. 대표 산출물은 저장소 맨 앞의 [ERD.mwb](../../ERD.mwb)(MySQL Workbench 8.0 모델)이다. 테이블 32개, 외래키 51개, MySQL 8.4 (AWS RDS) 기준. 요구사항정의서의 12/11 결정 (D-xx)을 반영했다. Workbench가 그린 화면은 [ERD-workbench.png](erd/ERD-workbench.png)이다. 선을 굵게 그린 전체 ERD는 [ERD.png](erd/ERD.png)(위: 전체 ERD, 아래: 도메인 지도)이고, 같은 그림의 [ERD.svg](erd/ERD.svg)는 내려받아 크롬 · 엣지로 열면 휠로 확대 · 축소, 드래그로 이동하고, 테이블을 누르면 그 테이블의 연결선만 강조된다.
 
@@ -82,6 +82,18 @@
 | ENT-32 | gig_assignment | 아티스트에게 맡긴 일감과 보수 정산 | FR-016 | ✅ |
 | ENT-33 | account_sanction | 계정 제재 기록 (경고 · 기간 정지 · 영구 정지 · 해제) | FR-015 | ✅ |
 | ENT-34 | recruit_roll | 첫 무료 영입의 회차별 초기 경험치 | FR-003 | ✅ |
+| ENT-35 | ops_setting | 점검 모드와 기능 잠금 | FR-015 | ✅ |
+| ENT-36 | ops_minute | 서버별 1분 성능 기록 (30일 보관) | FR-015 | ✅ |
+| ENT-37 | ops_alert_rule | 경보 규칙 | FR-015 | ✅ |
+| ENT-38 | ops_incident | 규칙이 연 인시던트 | FR-015 | ✅ |
+| ENT-39 | ops_incident_note | 인시던트 대응 기록 | FR-015 | ✅ |
+| ENT-40 | balance_patch | 밸런스 패치의 상태 · 검토 · 예약 · 롤백 | FR-015 | ✅ |
+| ENT-41 | balance_patch_change | 패치가 바꾸는 값 (전 · 후) | FR-015 | ✅ |
+| ENT-42 | ops_campaign | 조건에 맞는 유저 전체에게 보내는 우편 · 공지 | FR-015 | ✅ |
+| ENT-43 | ops_campaign_target | 발송 대상과 보냄 여부 | FR-015 | ✅ |
+| ENT-44 | ops_risk_case | 이상 행위 검토 건 | FR-015 | ✅ |
+| ENT-45 | ops_audit | 운영자 조작 기록 (해시 체인) | FR-015 | ✅ |
+| ENT-46 | ops_audit_head | 해시 체인의 끝 (1행) | FR-015 | ✅ |
 
 ## 4. 엔티티 상세
 
@@ -478,7 +490,7 @@
 
 | 테이블 | 컬럼 | 설명 |
 | --- | --- | --- |
-| admin_user | id, login_id (UNIQUE), password_hash, role, last_login_at | 게임 계정과 분리된 운영자 계정 (NFR-003). role: `VIEWER` 조회 전용, `OPERATOR` 지급 · 회수 · 제재, `ADMIN` 운영자 계정 관리 (D-53) |
+| admin_user | id, login_id (UNIQUE), password_hash, role, enabled, last_login_at | 게임 계정과 분리된 운영자 계정 (NFR-003). `enabled`를 끄면 이미 발급한 토큰도 다음 요청부터 401이다. role: `VIEWER` 조회 전용, `OPERATOR` 지급 · 회수 · 제재 · 점검 · 패치 · 우편, `ADMIN` 운영자 계정 관리 (D-53) |
 | admin_audit_log | id, admin_id, target_agency_id, action(`GRANT`, `REVOKE`), currency_delta, item_id, item_qty, reason(필수), before_value, after_value | 지급·회수 이력. 지급은 이 행을 원인으로 우편을 만든다 |
 
 ### ENT-29 game_config (🟡)
@@ -575,6 +587,27 @@
 
 첫 영입을 확정하면 선택한 회차의 경험치를 `artist_skill`에 적용하고 소유 기획사를 기록한다. 영입 시점의 결과는 보존한다. 재굴림 중 `artist_skill.limit_rank`는 그대로 유지하며 응답에는 포함하지 않는다.
 
+### ENT-35 ~ 46 운영 콘솔
+
+설계 이유와 화면은 [운영 콘솔 설계](../07-tech/ops-console.md), 요청 형식은 [운영자 API](../06-api/admin-api.md)에 있다. 게임 기능의 코드는 이 테이블을 읽거나 쓰지 않는다. 다만 `ops` 패키지의 요청 관문이 `ops_setting`을 5초마다 읽어 점검과 잠금을 적용한다.
+
+| 테이블 | 주요 컬럼 | 설명 |
+| --- | --- | --- |
+| ops_setting | key (PK), value (JSON), updated_by | `maintenance`와 `locks` 두 행 |
+| ops_minute | (minute_at, instance) PK, 요청 · 오류 수, p50 · p95 · p99, sql_count, online, heap_mb, cpu, db_active | 24시간 · 7일 그래프. 30일이 지나면 지운다 |
+| ops_alert_rule | metric, comparator(`GT`, `LT`), threshold, for_seconds, severity(`INFO`, `WARN`, `CRIT`), enabled | 기본 규칙 9개는 마이그레이션이 넣는다 |
+| ops_incident | rule_id, status(`OPEN`, `ACK`, `RESOLVED`), opened_value, peak_value, open_rule_id (생성 컬럼, UNIQUE) | 규칙 하나에 열린 인시던트는 하나뿐이다 |
+| ops_incident_note | incident_id, admin_id (NULL = 자동), body | 발생 · 확인 · 종료와 사람이 남긴 기록 |
+| balance_patch | status(`DRAFT`, `REVIEW`, `REJECTED`, `SCHEDULED`, `APPLIED`, `ROLLED_BACK`, `FAILED`, `CANCELLED`), author_id, reviewer_id, apply_at, rollback_of, forecast (JSON), failure | `forecast`는 검토 요청 때 본 시뮬레이션 결과 |
+| balance_patch_change | (patch_id, target) PK, old_value, new_value | `target`은 `config:<key>`, `song:<id>:<column>`, `gig:<id>:<column>`. 적용할 때 `old_value`가 지금 값과 다르면 패치 전체를 멈춘다 |
+| ops_campaign | kind(`MAIL`, `NOTICE`), currency_amount, item_id, item_qty, segment (JSON), reason, status, send_at, target_count, sent_count | 발송을 시작할 때 대상 명단을 확정한다 |
+| ops_campaign_target | (campaign_id, agency_id) UNIQUE, sent | 이 행의 번호가 우편의 `source_id`라서 서버가 중간에 꺼져도 두 번 보내지 않는다 |
+| ops_risk_case | user_id, kind, score, evidence (JSON), hits, status(`OPEN`, `DISMISSED`, `SANCTIONED`), open_user_id (생성 컬럼) | 같은 유저 · 같은 종류의 열린 건은 하나이고 다시 걸리면 `hits`가 늘어난다 |
+| ops_audit | id, at, admin_id (NULL = 예약 작업), action, target_type, target_id, summary, detail, prev_hash, hash | `hash = SHA-256(앞 행의 hash + 이 행)`. 옛 행을 고치거나 지우면 검증에서 드러난다 |
+| ops_audit_head | one = 1 (PK), last_id, last_hash | 이 행을 잠그고 기록하므로 번호가 비지 않고 순서가 하나다 |
+
+재화 지급 · 회수는 지금도 ENT-28 `admin_audit_log`에 전 · 후 잔액을 남기고, 같은 트랜잭션에서 `ops_audit`에도 한 줄을 쓴다. 시간 범위 조회를 위해 `currency_ledger(created_at)`, `release(released_at)`, `production(status, ends_at)` 인덱스를 더했다.
+
 ## 5. 핵심 처리별 데이터 변화
 
 ### 5.1 제작 → 발매 → 해금
@@ -632,6 +665,9 @@
 | 장르 안 곡 순서 | `song(genre_id, unlock_order)` UNIQUE | D-41 |
 | 마감 연장 최대 5번 | `auction_round.extend_count` CHECK 0~5, 마감 시각 = 10분 + 30초 × 횟수 | D-38 |
 | 제재 기록 사유 필수 | `account_sanction.reason` CHECK, 기간 정지만 `ends_at` | D-53 |
+| 규칙마다 열린 인시던트 1건 | `ops_incident(open_rule_id)` UNIQUE (생성 컬럼) | FR-015 |
+| 유저 · 종류마다 열린 검토 건 1건 | `ops_risk_case(open_user_id, kind)` UNIQUE (생성 컬럼) | FR-015 |
+| 전체 우편 한 곳에 한 번 | `ops_campaign_target(campaign_id, agency_id)` UNIQUE + `mail(source_type, source_id)` | FR-015 |
 
 - MySQL 8.4에는 부분 유니크 인덱스가 없어서 "조건을 만족할 때만 값이 들어가는 생성 컬럼 + 일반 유니크 인덱스"로 같은 효과를 낸다 (training · production · bid · gig_assignment).
 
@@ -706,7 +742,9 @@
 | account_sanction | ○ | | | | | | | | ● | ● |
 | admin_user | | | | | | | | | ● | |
 | admin_audit_log | | | | | | | | | ● | |
-| game_config | ○ | ○ | ○ | ○ | | ○ | ○ | | | ○ |
+| ops_setting | ○ | ○ | ○ | ○ | ○ | ○ | ○ | | ● | ○ |
+| ops_* · balance_patch (나머지 11개) | | | | | | | | | ● | ● |
+| game_config | ○ | ○ | ○ | ○ | | ○ | ○ | | ● | ● |
 
 **한눈에 보는 특징**
 
@@ -1170,7 +1208,7 @@ SCR-027 돌아온 사이 요약은 `created_at > 마지막 접속`인 알림을 
 | 테이블 · 컬럼 | 뜻 | 쓰이는 곳 |
 | --- | --- | --- |
 | admin_user.login_id · password_hash | 어드민 로그인 | 게임 계정과 분리된 운영자 계정 |
-| admin_user.role | 권한 | 🔸 권한 종류가 정해지면 사용 |
+| admin_user.role · enabled | 권한 · 사용 여부 | 운영자 계정 화면 |
 | admin_user.last_login_at | 최근 로그인 | 운영자 관리 |
 | admin_audit_log.admin_id · target_agency_id | 누가 누구에게 | SCR-102 이력 표 "운영자 · 대상" |
 | admin_audit_log.action | GRANT / REVOKE | 지급 · 회수 구분 |
@@ -1220,7 +1258,7 @@ ERD는 지금 구조로 진행하고, 아래는 구현하면서 정한다.
 -- 기준 문서: docs/05-data/erd.md (테이블·컬럼 설명, 처리 흐름, 사용처). 대표 산출물: 저장소 맨 앞의 ERD.mwb (MySQL Workbench 모델)
 -- 그림: docs/05-data/erd/ (ERD-workbench.png = Workbench 화면, ERD.png · ERD.svg = 굵은 선 전체 ERD, 도메인별 그림)
 -- 다시 만들기: tools/erd 에서 npm run build (그림), npm run mwb (ERD.mwb, Workbench 8.0 필요)
--- 테이블 33개. 보류 중인 trend_daily(ENT-26)는 만들지 않는다. 요구사항정의서 12/13 결정 (D-xx)을 반영했다.
+-- 테이블 45개(운영 콘솔 12개 포함). 보류 중인 trend_daily(ENT-26)는 만들지 않는다. 요구사항정의서 12/13 결정 (D-xx)을 반영했다.
 -- 모든 테이블에 created_at이 있다. 시각은 서버 기준(한국 시간)으로 저장한다.
 -- Workbench에서는 ERD.mwb를 연다. Workbench 8.0의 Reverse Engineer MySQL Create Script는 생성 컬럼(GENERATED)이 있는
 -- recruit_candidate · training · production · bid를 읽지 못하므로, ERD.mwb는 tools/erd/workbench_build.py가 생성 컬럼을 따로 넣어 만든다.
@@ -1743,6 +1781,7 @@ CREATE TABLE `admin_user` (
     `login_id` VARCHAR(100) NOT NULL,
     `password_hash` VARCHAR(255) NOT NULL,
     `role` VARCHAR(16) NOT NULL COMMENT 'VIEWER 조회 전용, OPERATOR 지급 · 회수 · 제재, ADMIN 운영자 계정 관리 (D-53)',
+    `enabled` BOOLEAN NOT NULL DEFAULT TRUE COMMENT '끄면 발급된 토큰도 바로 막힌다',
     `last_login_at` TIMESTAMP NULL DEFAULT NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
@@ -1806,6 +1845,217 @@ CREATE TABLE `login_history` (
     UNIQUE KEY `uq_login_history_user_date` (`user_id`, `login_date`),
     CONSTRAINT `fk_login_history_user` FOREIGN KEY (`user_id`) REFERENCES `user_account` (`id`)
 ) ENGINE=InnoDB;
+
+-- 운영 콘솔 (FR-015, V20261216_1000__ops_console.sql). 경보 규칙 9개의 기본값은 마이그레이션에만 있다.
+CREATE INDEX `idx_currency_ledger_created` ON `currency_ledger` (`created_at`);
+CREATE INDEX `idx_release_released` ON `release` (`released_at`);
+CREATE INDEX `idx_production_due` ON `production` (`status`, `ends_at`);
+
+-- Switches read on every player request (cached a few seconds): maintenance window and per-feature locks.
+CREATE TABLE `ops_setting` (
+    `key` VARCHAR(40) NOT NULL,
+    `value` TEXT NOT NULL COMMENT 'JSON',
+    `updated_by` BIGINT DEFAULT NULL,
+    `updated_at` TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (`key`),
+    CONSTRAINT `fk_ops_setting_admin` FOREIGN KEY (`updated_by`) REFERENCES `admin_user` (`id`)
+) ENGINE=InnoDB;
+
+-- One row per minute and server: the history behind the live charts. Deleted after 30 days.
+CREATE TABLE `ops_minute` (
+    `minute_at` TIMESTAMP NOT NULL,
+    `instance` VARCHAR(64) NOT NULL,
+    `requests` INT NOT NULL,
+    `client_errors` INT NOT NULL,
+    `server_errors` INT NOT NULL,
+    `p50_ms` DOUBLE NOT NULL,
+    `p95_ms` DOUBLE NOT NULL,
+    `p99_ms` DOUBLE NOT NULL,
+    `sql_count` INT NOT NULL,
+    `online` INT NOT NULL COMMENT '최근 5분 안에 요청한 유저 수',
+    `heap_mb` INT NOT NULL,
+    `cpu` DOUBLE NOT NULL COMMENT '0~1',
+    `db_active` INT NOT NULL,
+    PRIMARY KEY (`minute_at`, `instance`)
+) ENGINE=InnoDB;
+
+CREATE TABLE `ops_alert_rule` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `name` VARCHAR(80) NOT NULL,
+    `metric` VARCHAR(40) NOT NULL,
+    `comparator` VARCHAR(2) NOT NULL,
+    `threshold` DOUBLE NOT NULL,
+    `for_seconds` INT NOT NULL DEFAULT 0 COMMENT '이 시간 동안 계속 넘어야 인시던트를 연다',
+    `severity` VARCHAR(8) NOT NULL,
+    `enabled` BOOLEAN NOT NULL DEFAULT TRUE,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    CONSTRAINT `ck_ops_rule_comparator` CHECK (`comparator` IN ('GT', 'LT')),
+    CONSTRAINT `ck_ops_rule_severity` CHECK (`severity` IN ('INFO', 'WARN', 'CRIT')),
+    CONSTRAINT `ck_ops_rule_for` CHECK (`for_seconds` BETWEEN 0 AND 86400)
+) ENGINE=InnoDB;
+
+CREATE TABLE `ops_incident` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `rule_id` BIGINT NOT NULL,
+    `title` VARCHAR(160) NOT NULL,
+    `metric` VARCHAR(40) NOT NULL,
+    `severity` VARCHAR(8) NOT NULL,
+    `status` VARCHAR(8) NOT NULL DEFAULT 'OPEN',
+    `threshold` DOUBLE NOT NULL,
+    `opened_value` DOUBLE NOT NULL,
+    `peak_value` DOUBLE NOT NULL,
+    `opened_at` TIMESTAMP NOT NULL,
+    `acked_at` TIMESTAMP NULL DEFAULT NULL,
+    `acked_by` BIGINT DEFAULT NULL,
+    `resolved_at` TIMESTAMP NULL DEFAULT NULL,
+    `open_rule_id` BIGINT GENERATED ALWAYS AS (CASE WHEN `status` <> 'RESOLVED' THEN `rule_id` ELSE NULL END) STORED,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_ops_incident_open` (`open_rule_id`) COMMENT '규칙 하나에 열린 인시던트는 하나',
+    KEY `idx_ops_incident_opened` (`opened_at`),
+    CONSTRAINT `fk_ops_incident_rule` FOREIGN KEY (`rule_id`) REFERENCES `ops_alert_rule` (`id`),
+    CONSTRAINT `fk_ops_incident_admin` FOREIGN KEY (`acked_by`) REFERENCES `admin_user` (`id`),
+    CONSTRAINT `ck_ops_incident_status` CHECK (`status` IN ('OPEN', 'ACK', 'RESOLVED'))
+) ENGINE=InnoDB;
+
+CREATE TABLE `ops_incident_note` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `incident_id` BIGINT NOT NULL,
+    `admin_id` BIGINT DEFAULT NULL COMMENT 'NULL이면 시스템',
+    `body` VARCHAR(1000) NOT NULL,
+    `created_at` TIMESTAMP(3) NOT NULL,
+    PRIMARY KEY (`id`),
+    KEY `idx_ops_incident_note` (`incident_id`, `id`),
+    CONSTRAINT `fk_ops_note_incident` FOREIGN KEY (`incident_id`) REFERENCES `ops_incident` (`id`),
+    CONSTRAINT `fk_ops_note_admin` FOREIGN KEY (`admin_id`) REFERENCES `admin_user` (`id`)
+) ENGINE=InnoDB;
+
+-- Balance patches: draft, review by a second operator, apply now or at a time, roll back.
+CREATE TABLE `balance_patch` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `title` VARCHAR(120) NOT NULL,
+    `note` VARCHAR(2000) NOT NULL DEFAULT '',
+    `status` VARCHAR(12) NOT NULL DEFAULT 'DRAFT',
+    `author_id` BIGINT NOT NULL,
+    `reviewer_id` BIGINT DEFAULT NULL,
+    `review_note` VARCHAR(500) DEFAULT NULL,
+    `reviewed_at` TIMESTAMP NULL DEFAULT NULL,
+    `apply_at` TIMESTAMP NULL DEFAULT NULL COMMENT '예약 시각. 비어 있으면 바로 적용',
+    `applied_at` TIMESTAMP NULL DEFAULT NULL,
+    `applied_by` BIGINT DEFAULT NULL,
+    `rollback_of` BIGINT DEFAULT NULL,
+    `forecast` MEDIUMTEXT DEFAULT NULL COMMENT '검토 요청 때의 시뮬레이션 요약 (JSON)',
+    `failure` VARCHAR(500) DEFAULT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_balance_patch_due` (`status`, `apply_at`),
+    CONSTRAINT `fk_patch_author` FOREIGN KEY (`author_id`) REFERENCES `admin_user` (`id`),
+    CONSTRAINT `fk_patch_reviewer` FOREIGN KEY (`reviewer_id`) REFERENCES `admin_user` (`id`),
+    CONSTRAINT `fk_patch_applied_by` FOREIGN KEY (`applied_by`) REFERENCES `admin_user` (`id`),
+    CONSTRAINT `fk_patch_rollback` FOREIGN KEY (`rollback_of`) REFERENCES `balance_patch` (`id`),
+    CONSTRAINT `ck_patch_status` CHECK (`status` IN ('DRAFT', 'REVIEW', 'REJECTED', 'SCHEDULED', 'APPLIED', 'ROLLED_BACK', 'FAILED', 'CANCELLED'))
+) ENGINE=InnoDB;
+
+CREATE TABLE `balance_patch_change` (
+    `patch_id` BIGINT NOT NULL,
+    `target` VARCHAR(140) NOT NULL COMMENT 'config:<key>, song:<id>:<column>, gig:<id>:<column>',
+    `old_value` VARCHAR(1024) NOT NULL COMMENT '초안을 만들 때의 값. 적용할 때 다르면 멈춘다',
+    `new_value` VARCHAR(1024) NOT NULL,
+    PRIMARY KEY (`patch_id`, `target`),
+    CONSTRAINT `fk_patch_change` FOREIGN KEY (`patch_id`) REFERENCES `balance_patch` (`id`)
+) ENGINE=InnoDB;
+
+-- Mail or notice to many agencies at once.
+CREATE TABLE `ops_campaign` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `kind` VARCHAR(8) NOT NULL,
+    `title` VARCHAR(100) NOT NULL COMMENT '우편 제목 또는 공지 첫 문장',
+    `body` VARCHAR(380) NOT NULL DEFAULT '' COMMENT '공지 본문. 우편에는 쓰지 않는다',
+    `currency_amount` BIGINT NOT NULL DEFAULT 0,
+    `item_id` BIGINT DEFAULT NULL,
+    `item_qty` INT NOT NULL DEFAULT 0,
+    `segment` VARCHAR(1000) NOT NULL COMMENT '대상 조건 (JSON)',
+    `reason` VARCHAR(500) NOT NULL,
+    `status` VARCHAR(10) NOT NULL DEFAULT 'SCHEDULED',
+    `send_at` TIMESTAMP NOT NULL,
+    `target_count` INT NOT NULL DEFAULT 0,
+    `sent_count` INT NOT NULL DEFAULT 0,
+    `author_id` BIGINT NOT NULL,
+    `finished_at` TIMESTAMP NULL DEFAULT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_ops_campaign_due` (`status`, `send_at`),
+    CONSTRAINT `fk_campaign_author` FOREIGN KEY (`author_id`) REFERENCES `admin_user` (`id`),
+    CONSTRAINT `fk_campaign_item` FOREIGN KEY (`item_id`) REFERENCES `item` (`id`),
+    CONSTRAINT `ck_campaign_kind` CHECK (`kind` IN ('MAIL', 'NOTICE')),
+    CONSTRAINT `ck_campaign_status` CHECK (`status` IN ('SCHEDULED', 'SENDING', 'DONE', 'CANCELLED')),
+    CONSTRAINT `ck_campaign_gift` CHECK (`kind` = 'NOTICE' OR `currency_amount` > 0 OR `item_qty` > 0)
+) ENGINE=InnoDB;
+
+-- The recipient list is fixed when sending starts. Its id is the mail source, so a retry never sends twice.
+CREATE TABLE `ops_campaign_target` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `campaign_id` BIGINT NOT NULL,
+    `agency_id` BIGINT NOT NULL,
+    `sent` BOOLEAN NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_campaign_target` (`campaign_id`, `agency_id`),
+    KEY `idx_campaign_unsent` (`campaign_id`, `sent`, `id`),
+    CONSTRAINT `fk_campaign_target` FOREIGN KEY (`campaign_id`) REFERENCES `ops_campaign` (`id`),
+    CONSTRAINT `fk_campaign_target_agency` FOREIGN KEY (`agency_id`) REFERENCES `agency` (`id`)
+) ENGINE=InnoDB;
+
+-- Suspicious behaviour found by the detector. A person decides; nothing is sanctioned automatically.
+CREATE TABLE `ops_risk_case` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `user_id` BIGINT NOT NULL,
+    `kind` VARCHAR(24) NOT NULL,
+    `score` INT NOT NULL COMMENT '0~100',
+    `evidence` VARCHAR(1000) NOT NULL COMMENT 'JSON',
+    `status` VARCHAR(10) NOT NULL DEFAULT 'OPEN',
+    `hits` INT NOT NULL DEFAULT 1,
+    `first_seen_at` TIMESTAMP NOT NULL,
+    `last_seen_at` TIMESTAMP NOT NULL,
+    `closed_at` TIMESTAMP NULL DEFAULT NULL,
+    `closed_by` BIGINT DEFAULT NULL,
+    `close_note` VARCHAR(500) DEFAULT NULL,
+    `open_user_id` BIGINT GENERATED ALWAYS AS (CASE WHEN `status` = 'OPEN' THEN `user_id` ELSE NULL END) STORED,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_risk_open` (`open_user_id`, `kind`),
+    KEY `idx_risk_user` (`user_id`, `last_seen_at`),
+    CONSTRAINT `fk_risk_user` FOREIGN KEY (`user_id`) REFERENCES `user_account` (`id`),
+    CONSTRAINT `fk_risk_admin` FOREIGN KEY (`closed_by`) REFERENCES `admin_user` (`id`),
+    CONSTRAINT `ck_risk_status` CHECK (`status` IN ('OPEN', 'DISMISSED', 'SANCTIONED'))
+) ENGINE=InnoDB;
+
+-- Everything an operator changes, in one chain: hash = SHA-256(previous hash + this row). Editing or deleting an old
+-- row breaks every hash after it, and the console can check the whole chain.
+CREATE TABLE `ops_audit` (
+    `id` BIGINT NOT NULL,
+    `at` TIMESTAMP(3) NOT NULL,
+    `admin_id` BIGINT DEFAULT NULL COMMENT 'NULL이면 예약 작업',
+    `action` VARCHAR(40) NOT NULL,
+    `target_type` VARCHAR(24) NOT NULL,
+    `target_id` VARCHAR(64) NOT NULL,
+    `summary` VARCHAR(300) NOT NULL,
+    `detail` TEXT NOT NULL COMMENT 'JSON',
+    `prev_hash` CHAR(64) NOT NULL,
+    `hash` CHAR(64) NOT NULL,
+    PRIMARY KEY (`id`),
+    KEY `idx_ops_audit_target` (`target_type`, `target_id`),
+    KEY `idx_ops_audit_admin` (`admin_id`, `id`),
+    CONSTRAINT `fk_ops_audit_admin` FOREIGN KEY (`admin_id`) REFERENCES `admin_user` (`id`)
+) ENGINE=InnoDB;
+
+-- The end of the chain. Locking this row keeps ids gapless and the order single.
+CREATE TABLE `ops_audit_head` (
+    `one` TINYINT NOT NULL DEFAULT 1,
+    `last_id` BIGINT NOT NULL,
+    `last_hash` CHAR(64) NOT NULL,
+    PRIMARY KEY (`one`),
+    CONSTRAINT `ck_ops_audit_head` CHECK (`one` = 1)
+) ENGINE=InnoDB;
+INSERT INTO `ops_audit_head` (`last_id`, `last_hash`) VALUES (0, REPEAT('0', 64));
 
 -- 여러 행에 걸친 게임 규칙
 -- 계정/기획사와 기본 시설 3종, 아티스트와 세션별 경험치 6행은 각각 생성 트랜잭션에서 함께 등록한다.

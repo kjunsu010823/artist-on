@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 
 import com.musictycoon.common.ItemNames;
 import com.musictycoon.common.config.GameConfig;
@@ -12,6 +13,7 @@ import com.musictycoon.common.error.ApiException;
 import com.musictycoon.common.time.GameClock;
 import com.musictycoon.mail.MailQuery;
 import com.musictycoon.mail.MailService;
+import com.musictycoon.ops.OpsAudit;
 import com.musictycoon.wallet.WalletService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -43,6 +45,7 @@ class AdminUserService {
     record Audit(long id, String action, long currencyDelta, String itemName, int itemQty, String reason,
                  long beforeValue, long afterValue, String adminLoginId, Instant createdAt) {}
 
+    private static final Map<String, String> SANCTION_NAMES = Map.of("WARNING", "경고", "SUSPEND", "기간 정지", "BAN", "영구 정지", "LIFT", "정지 해제");
     private static final String USER_COLUMNS = """
             SELECT u.id, u.provider, u.status, u.created_at, u.last_login_at, a.id, a.name, a.level, a.currency
             FROM user_account u LEFT JOIN agency a ON a.user_id = u.id
@@ -54,15 +57,17 @@ class AdminUserService {
     private final MailService mail;
     private final MailQuery mailbox;
     private final GameConfig config;
+    private final OpsAudit chain;
 
     AdminUserService(JdbcClient jdbc, GameClock clock, WalletService wallet, MailService mail,
-                     MailQuery mailbox, GameConfig config) {
+                     MailQuery mailbox, GameConfig config, OpsAudit chain) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.wallet = wallet;
         this.mail = mail;
         this.mailbox = mailbox;
         this.config = config;
+        this.chain = chain;
     }
 
     /** A number finds that user id; text finds agency names containing it. Blank lists the newest 50. */
@@ -122,7 +127,7 @@ class AdminUserService {
             throw new ApiException(HttpStatus.CONFLICT, "MAIL_OVERFLOW", "지급 후 재화가 보유 한도를 초과합니다.");
         long auditId = audit(adminId, agency, "GRANT", amount, reason, before, before + amount);
         mail.send(agency, MailService.MailType.ADMIN_GRANT, amount, "admin_audit_log", auditId);
-        return audit(auditId);
+        return chained(adminId, userId, audit(auditId));
     }
 
     /** Takes the money at once; refuses (409) when the balance is short. */
@@ -134,7 +139,7 @@ class AdminUserService {
             throw new ApiException(HttpStatus.CONFLICT, "INSUFFICIENT_CURRENCY", "보유 재화(" + before + ")보다 많이 회수할 수 없습니다.");
         long auditId = audit(adminId, agency, "REVOKE", -amount, reason, before, before - amount);
         wallet.spend(agency, amount, "ADMIN_REVOKE", new WalletService.Ref("admin_audit_log", auditId));
-        return audit(auditId);
+        return chained(adminId, userId, audit(auditId));
     }
 
     /** WARNING keeps the status; SUSPEND for some days, BAN for good, LIFT back to ACTIVE (D-53). */
@@ -165,7 +170,10 @@ class AdminUserService {
         if (status != null)
             jdbc.sql("UPDATE user_account SET status = ? WHERE id = ?").params(status, userId).update();
         long id = keys.getKey().longValue();
-        return sanctions(userId).stream().filter(s -> s.id() == id).findFirst().orElseThrow();
+        Sanction saved = sanctions(userId).stream().filter(s -> s.id() == id).findFirst().orElseThrow();
+        chain.write(adminId, "SANCTION_" + kind, "user", userId, "유저 " + userId + " " + SANCTION_NAMES.get(kind) + " · " + saved.reason(),
+                Map.of("sanctionId", id, "reason", saved.reason(), "endsAt", String.valueOf(saved.endsAt())));
+        return saved;
     }
 
     private long audit(long adminId, long agency, String action, long delta, String reason, long before, long after) {
@@ -177,6 +185,15 @@ class AdminUserService {
                 .params(adminId, agency, action, delta, reason.trim(), before, after)
                 .update(keys);
         return keys.getKey().longValue();
+    }
+
+    /** The per-user log above answers "what happened to this player"; the chain proves nobody edited it later. */
+    private Audit chained(long adminId, long userId, Audit a) {
+        String what = a.itemName() == null ? "재화 " + Math.abs(a.currencyDelta()) : a.itemName() + " " + a.itemQty() + "개";
+        chain.write(adminId, a.action(), "user", userId, "유저 " + userId + " " + (a.action().equals("GRANT") ? "지급 " : "회수 ") + what
+                        + " · " + a.reason(),
+                Map.of("logId", a.id(), "before", a.beforeValue(), "after", a.afterValue(), "reason", a.reason()));
+        return a;
     }
 
     private Audit audit(long id) {
@@ -211,7 +228,7 @@ class AdminUserService {
                 .params(agency, "운영자 지급 · " + name, itemId, qty, auditId, Timestamp.from(now),
                         Timestamp.from(now.plus(config.getInt("mail.expire.days"), ChronoUnit.DAYS)))
                 .update();
-        return audit(auditId);
+        return chained(adminId, userId, audit(auditId));
     }
 
     /** Takes items at once; refuses (409) when the player holds fewer. */
@@ -225,7 +242,7 @@ class AdminUserService {
                         """).params(qty, agency, itemId, qty).update();
         if (changed == 0)
             throw new ApiException(HttpStatus.CONFLICT, "INSUFFICIENT_ITEM", "보유 수량(" + before + ")보다 많이 회수할 수 없습니다.");
-        return audit(itemAudit(adminId, agency, "REVOKE", itemId, qty, reason, before, before - qty));
+        return chained(adminId, userId, audit(itemAudit(adminId, agency, "REVOKE", itemId, qty, reason, before, before - qty)));
     }
 
     private long itemAudit(long adminId, long agency, String action, long itemId, int qty, String reason, long before,

@@ -1,6 +1,8 @@
 # Local development. Run from src/server.
 #   docker compose up -d --wait                       MySQL 8.4 only (run the API with gradlew bootRun)
 #   docker compose --profile api up -d --build --wait  MySQL 8.4 + the API in a container (no Java needed)
+#   docker compose --profile console up -d --build --wait                     + the operations console (port 8081)
+#   docker compose --profile console --profile metrics up -d --build --wait   + Prometheus (19090) and Grafana (13000)
 name: musictycoon
 
 services:
@@ -24,7 +26,7 @@ services:
       retries: 30
 
   api:
-    profiles: ["api"]
+    profiles: ["api", "console"]
     build: .
     environment:
       MUSIC_TYCOON_DB_URL: jdbc:mysql://db:3306/music_tycoon?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
@@ -35,6 +37,8 @@ services:
       MUSIC_TYCOON_ADMIN_BOOTSTRAP_PASSWORD: ${MUSIC_TYCOON_ADMIN_BOOTSTRAP_PASSWORD:-local-admin-1234}
       MUSIC_TYCOON_GOOGLE_CLIENT_IDS: ${MUSIC_TYCOON_GOOGLE_CLIENT_IDS:-}
       MUSIC_TYCOON_API_DOCS: ${MUSIC_TYCOON_API_DOCS:-true}
+      MUSIC_TYCOON_METRICS_TOKEN: ${MUSIC_TYCOON_METRICS_TOKEN:-local-metrics-token}
+      MUSIC_TYCOON_ALERT_WEBHOOK_URL: ${MUSIC_TYCOON_ALERT_WEBHOOK_URL:-}
     ports:
       - "127.0.0.1:${MUSIC_TYCOON_API_PORT:-8080}:8080"
     depends_on:
@@ -46,5 +50,58 @@ services:
       timeout: 3s
       retries: 30
 
+  admin:
+    profiles: ["console"]
+    build: ../admin
+    ports:
+      - "127.0.0.1:${MUSIC_TYCOON_ADMIN_PORT:-8081}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  prometheus:
+    profiles: ["metrics"]
+    image: prom/prometheus:v3.15.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=30d"]
+    configs:
+      - source: prometheus
+        target: /etc/prometheus/prometheus.yml
+    ports:
+      - "127.0.0.1:${MUSIC_TYCOON_PROMETHEUS_PORT:-19090}:9090"
+    volumes:
+      - prometheus_data:/prometheus
+
+  grafana:
+    profiles: ["metrics"]
+    image: grafana/grafana:13.2.2
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${MUSIC_TYCOON_GRAFANA_PASSWORD:-local-grafana-1234}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/musictycoon.json
+    ports:
+      - "127.0.0.1:${MUSIC_TYCOON_GRAFANA_PORT:-13000}:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
+configs:
+  prometheus:
+    content: |
+      global:
+        scrape_interval: 10s
+      scrape_configs:
+        - job_name: musictycoon
+          metrics_path: /actuator/prometheus
+          authorization:
+            credentials: ${MUSIC_TYCOON_METRICS_TOKEN:-local-metrics-token}
+          static_configs:
+            - targets: ["api:8080"]
+
 volumes:
   mysql_data:
+  prometheus_data:
+  grafana_data:

@@ -1,9 +1,11 @@
 package com.musictycoon.admin;
 
 import java.util.List;
+import java.util.Map;
 
 import com.musictycoon.common.ItemNames;
 import com.musictycoon.common.error.ApiException;
+import com.musictycoon.ops.OpsAudit;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -13,6 +15,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -37,9 +40,13 @@ class AdminItemController {
                   @Size(max = 40) String type) {}
 
     private final JdbcClient jdbc;
+    private final CurrentAdmin current;
+    private final OpsAudit audit;
 
-    AdminItemController(JdbcClient jdbc) {
+    AdminItemController(JdbcClient jdbc, CurrentAdmin current, OpsAudit audit) {
         this.jdbc = jdbc;
+        this.current = current;
+        this.audit = audit;
     }
 
     @GetMapping
@@ -51,7 +58,8 @@ class AdminItemController {
     }
 
     @PostMapping
-    ResponseEntity<Item> create(@Valid @RequestBody Create body) {
+    @Transactional
+    public ResponseEntity<Item> create(@Valid @RequestBody Create body) {
         try {
             jdbc.sql("INSERT INTO item (code, name, type) VALUES (?, ?, ?)")
                     .params(body.code(), body.name().strip(),
@@ -60,9 +68,10 @@ class AdminItemController {
         } catch (DuplicateKeyException e) {
             throw new ApiException(HttpStatus.CONFLICT, "ITEM_CODE_TAKEN", "이미 있는 아이템 코드입니다.");
         }
-        return ResponseEntity.status(HttpStatus.CREATED).body(
-                jdbc.sql("SELECT id, code, name, type FROM item WHERE code = ?").param(body.code())
+        Item item = jdbc.sql("SELECT id, code, name, type FROM item WHERE code = ?").param(body.code())
                         .query((rs, n) -> new Item(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)))
-                        .single());
+                .single();
+        audit.write(current.id(), "ITEM_CREATE", "item", item.id(), "아이템 추가 " + item.name(), Map.of("code", item.code()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(item);
     }
 }

@@ -1,29 +1,53 @@
 # admin
 
-운영자 웹 (FR-015) 🟦 김준수
+운영 콘솔 (FR-015) 🟦 김준수
 
-- 게임과 따로 띄우는 웹. 서버의 `/admin/api/**`만 부른다
-- 기본 구성: React + Vite (TypeScript)
-- 화면: 유저 검색 (SCR-101) · 지급 · 회수 (SCR-102) · 통계 (SCR-103) · 제재
-- 권한: VIEWER 조회 전용 · OPERATOR 지급 · 회수 · 제재 · ADMIN 운영자 계정 관리
+게임과 따로 띄우는 운영자 웹이다. 서버의 `/admin/api/**`만 부른다. 만든 이유와 구조는 [운영 콘솔 설계](../../docs/07-tech/ops-console.md), 요청 형식은 [운영자 API](../../docs/06-api/admin-api.md)에 있다.
 
-## 실행
+## 바로 띄우기
+
+Docker만 있으면 된다. `src/server`에서 실행한다.
+
+```powershell
+docker compose --profile console up -d --build --wait   # http://127.0.0.1:8081
+```
+
+로컬 첫 운영자는 `admin` / `local-admin-1234`다. 자료가 없으면 화면이 비어 있다. [가상 플레이어 도구](../../tools/player-sim/README.md)로 시험 자료를 채울 수 있다.
+
+## 개발
 
 ```powershell
 npm install
 $env:MUSIC_TYCOON_API = "http://127.0.0.1:8080"   # 서버 주소 (기본값과 같으면 생략)
 npm run dev                                      # http://localhost:5173
-npm run build                                    # dist/ (배포 때 서버와 같은 주소에서 /admin/api를 부르게 둔다)
+npm test                                         # 시뮬레이터와 값 검사 테스트
+npm run build                                    # 타입 검사 후 dist/
 ```
 
-- 개발 중에는 Vite가 `/admin/api`를 서버로 넘긴다
-- 첫 운영자는 서버를 `MUSIC_TYCOON_ADMIN_BOOTSTRAP_PASSWORD`와 함께 한 번 시작해서 만든다 (`src/server/README.md`)
-- 운영자 토큰은 브라우저 탭을 닫으면 사라진다 (sessionStorage)
+- 개발 중에는 Vite가, 배포하면 nginx가 `/admin/api`를 서버로 넘긴다
+- 실시간 경로 `/admin/api/ops/live`는 프록시가 버퍼링하면 안 된다 (`nginx.conf.template`)
+- 토큰은 브라우저 탭을 닫으면 사라진다 (sessionStorage)
 
-| 화면 | 역할 |
+## 화면
+
+| 묶음 | 화면 | 바꿀 수 있는 권한 |
+| --- | --- | --- |
+| 관제 | 컨트롤 룸(`/`), 벽 화면(`/wall`), 서버 성능, 오류, 경보 · 인시던트 | 운영 |
+| 게임 | 경제, 유저 흐름, 경매, 곡 · 콘텐츠 | 보기만 |
+| 운영 | 유저 검색(SCR-101) · 상세(SCR-102), 제재 센터, 우편 · 공지, 밸런스 패치, 점검 · 기능 스위치 | 운영 |
+| 관리 | 아이템, 감사 로그 / 운영자 계정 | 운영 / 관리자 |
+
+이전의 통계 화면(SCR-103)은 경제 · 유저 흐름 · 경매 화면으로 나뉘었다. 조회 권한은 모든 화면을 볼 수 있지만 바꾸는 버튼이 보이지 않는다. `Ctrl K`로 화면과 유저를 바로 찾는다.
+
+## 폴더
+
+| 폴더 | 내용 |
 | --- | --- |
-| 유저 검색 · 상세 (SCR-101 · 102) | 조회는 VIEWER부터. 지급(우편) · 회수(즉시) · 제재는 OPERATOR부터, 사유 필수 |
-| 통계 (SCR-103) | DAU 막대, 날짜별 신규 · 발매 · 재화 발행 · 소모 · 낙찰 |
-| 아이템 | 목록은 VIEWER부터, 등록은 OPERATOR부터. 유저 상세에서 아이템 지급(우편) · 회수(즉시) |
-| 운영자 계정 | ADMIN만. 추가, 역할 변경 (자기 권한은 못 내림) |
+| `src/pages` | 화면 하나에 파일 하나 |
+| `src/ui` | 공용 부품(`kit.tsx`), 차트(`charts.tsx`), 계기판 · 기준선 · 시간 막대(`gauges.tsx`) |
+| `src/lib` | API 호출, 실시간 연결, 형식, 밸런스 값 검사 |
+| `src/sim` | 밸런스 시뮬레이터. 게임 규칙(`engine.ts`), 가상 플레이어(`player.ts`), 비교(`forecast.ts`), Web Worker |
 
+차트를 더할 때는 `charts.tsx`의 함수(`timeLines`, `bars`, `heat`, `scatter`, `flow`, `areas`)로 만들고 `Figure`에 `table`과 함께 넘긴다. 색은 거기서 정한 순서를 그대로 쓴다.
+
+게임 규칙이 바뀌면 `src/sim/engine.ts`도 함께 고친다. `sim.test.ts`가 [경제 설계](../../docs/02-game-design/economy.md)의 두 플레이 장부와 같은지 확인한다.

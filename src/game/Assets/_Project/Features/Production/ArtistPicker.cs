@@ -64,7 +64,7 @@ namespace MusicTycoon.Features.Production
                 string blocked = Blocked(artist);
                 bool best = i == 0 && blocked == null, mine = current != null && current.id == artist.id;
                 var row = Ui.Place(Ui.Card(list, $"{artist.name}  ·  {session.name}", best), 8, 8 + i * (RowHeight + Gap), w, RowHeight);
-                Ui.Place(Ui.Portrait(row, Face(artist.name)), 11, 11, 84, 84);
+                Ui.Place(Ui.Portrait(row, Portraits.Find(artist.name)), 11, 11, 84, 84);
                 Ui.Line(row, artist.name, Theme.Body, Theme.Ink, 111, 16, w - 260, 36, true);
                 Ui.Place(Ui.Ranks(row, rank), 111, 68, 92, 8);
                 Ui.Line(row, Rank(rank), Theme.Caption, Theme.Muted, 213, 57, 80, 30);

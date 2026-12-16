@@ -48,7 +48,6 @@ namespace MusicTycoon.Features.Hub
         private Canvas canvas;
         private RectTransform body, hudSafe, view, overview, notice, exitDialog;
         private HubHeader header;
-        private RectTransform pageBack;
         private UIRouter.Entry displayed;
         private string displayedTitle;
         private readonly UIRouter.Entry roomTitle = new(null);
@@ -304,20 +303,6 @@ namespace MusicTycoon.Features.Hub
             if (page == displayed && page.Title == displayedTitle) return;
             displayed = page;
             displayedTitle = page.Title;
-            // The current KitPage already supplies its own live title and back button in an 84-unit row.
-            // Share that row until those screens adopt SetTitle. Their body still starts below the row.
-            pageBack = null;
-            if (page.Title == null && page.Id is ("Production" or "Showcase" or "Settings") && page.View != null)
-            {
-                var safe = page.View.GetComponentInChildren<SafePage>();
-                if (safe != null && safe.transform.Find("뒤로") is RectTransform back)
-                {
-                    safe.BelowHud = false;
-                    var area = (RectTransform)safe.transform;
-                    area.offsetMax = new Vector2(area.offsetMax.x, 0);
-                    pageBack = back;
-                }
-            }
             string title = page.Title ?? (page.Id switch
             {
                 "Recruit" => "첫 아티스트 영입",
@@ -333,7 +318,7 @@ namespace MusicTycoon.Features.Hub
                 "Settings" => "설정",
                 _ => RoomTitle()
             });
-            header.Navigate(title, pageBack != null);
+            header.Navigate(title);
         }
 
         private void Back()
@@ -403,7 +388,7 @@ namespace MusicTycoon.Features.Hub
             ShowRoom(System.Array.FindIndex(Rooms, room => room.Id == HubRoomId.Studio));
         }
 
-        internal RectTransform HomeButton => pageBack != null && pageBack.gameObject.activeInHierarchy ? pageBack : header.Back;
+        internal RectTransform HomeButton => header.Back;
 
         internal RectTransform GuideTarget(HubRoomId room, out bool inside)
         {

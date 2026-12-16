@@ -28,7 +28,7 @@ namespace MusicTycoon.Features.Unlock
         private bool failed, saving;
         private int version;
 
-        private void Awake() => page = new KitPage(transform, HubRoomId.Lounge, () => UIRouter.Close());
+        private void Awake() => page = new KitPage(transform, HubRoomId.Lounge);
 
         private void OnEnable() => Reload();
 

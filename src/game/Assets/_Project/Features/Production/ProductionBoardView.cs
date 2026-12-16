@@ -163,7 +163,7 @@ namespace MusicTycoon.Features.Production
                 Ui.Line(card, session.name, Theme.Body, Theme.Ink, 48, 8, w - 110, 48, true).horizontalOverflow = HorizontalWrapMode.Overflow;
                 Ui.Place(Ui.Button(card, "빼기 " + session.name, ButtonKind.Secondary, null, "close", null,
                     () => screen.Remove(session.id), 52, 52), w - 60, 6, 52, 52);
-                Ui.Place(Ui.Portrait(card, Face(artist.name), 0), 2, 64, w - 4, h - 64 - 120);
+                Ui.Place(Ui.Portrait(card, Portraits.Find(artist.name), 0), 2, 64, w - 4, h - 64 - 120);
                 Ui.Line(card, artist.name, Theme.Body, Theme.Ink, 14, h - 114, w - 90, 36, true);
                 Ui.Line(card, Rank(rank), Theme.Caption, Theme.Muted, w - 94, h - 114, 80, 36, false, TextAnchor.MiddleRight);
                 Ui.Place(Ui.Ranks(card, rank), 14, h - 74, 92, 8);

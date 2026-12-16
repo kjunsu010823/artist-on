@@ -405,7 +405,37 @@ POST의 모든 필드는 필수이며 숫자는 양의 정수다. `expectedCost`
 
 요약 항목 `kind`: `PRODUCTION` (끝난 제작), `NEWS` (훈련 · 일감 · 경매 알림, 한 줄씩 최대 5개 + "그 밖의 소식"), `MAIL` (HUD와 동일한 수령 가능 우편 수). 일반 우편은 설정된 기한에 도달하는 순간부터 제외하고, 기한 없는 경매 반환금은 수령 전까지 포함한다. `linkTarget`은 Unity `UIRouter` 경로 이름, `action`은 버튼 글자다.
 
+## 앱 사용 기록 (준수)
+
+`POST /api/v1/telemetry`는 앱이 자기 상태를 알리는 요청이다. 앱은 보내고 잊는다. 실패해도 게임에 아무것도 띄우지 않고, 점검 중에도 받는다. 앱 쪽 코드는 `Core/Telemetry/PlayTracker.cs` 하나이고 화면 코드에서 따로 부를 것이 없다.
+
+```json
+{
+  "session": "0f8c…32자리", "playMs": 301215, "foreground": true, "screen": "Auction",
+  "device": "samsung SM-S916N", "os": "Android OS 16",
+  "events": [
+    {"seq": 12, "ago": 4200, "kind": "SCREEN", "name": "Auction", "prev": "Hub", "ms": 12900},
+    {"seq": 13, "ago": 1100, "kind": "TAP", "name": "Bid", "prev": "Auction", "detail": "입찰하기"}
+  ]
+}
+```
+
+응답은 `{"stored": 2}`다.
+
+| 칸 | 뜻 |
+| --- | --- |
+| `session` | 앱을 켤 때마다 만드는 번호. 30분 넘게 나갔다 오면 새로 만든다 |
+| `seq` | 세션 안에서 1씩 늘어난다. 같은 묶음을 다시 보내도 한 번만 저장한다 |
+| `ago` | 보내기 몇 ms 전의 일인지. 휴대폰 시계가 틀려도 되도록 시각 대신 보낸다 |
+| `kind` | `SCREEN` 화면, `TAP` 버튼, `API_ERROR` 실패한 요청, `EXCEPTION` 앱 예외, `PERF` fps, `NET` 응답 시간, `GUIDE` 튜토리얼 단계, `START` `PAUSE` `RESUME` `END` `CRASH` |
+
+한 번에 60건, 64KB까지다. 유저 번호, 기기 모델, 화면과 버튼의 이름만 보내고 **유저가 입력한 글자는 보내지 않는다.** 서버는 사건을 30일 뒤에 지운다.
+
+새 화면을 만들면 서버의 `ops/Screens.java`에 이름을 한 줄 더한다. 없으면 콘솔에 코드 이름이 그대로 나온다.
+
 ## 운영자 API (준수, 웹 어드민)
+
+운영 콘솔의 전체 API(관제, 밸런스 패치, 우편 · 공지, 점검 · 잠금 등)는 [admin-api.md](admin-api.md)에 있다. 앱이 새로 받을 수 있는 응답은 503 `MAINTENANCE`(점검)와 503 `FEATURE_LOCKED`(기능 잠금) 둘이며, `message`를 그대로 띄우면 된다.
 
 운영자 계정(admin_user)으로 `POST /admin/api/auth/login {"loginId","password"}` → 120분짜리 운영자 토큰. 플레이어 토큰과 섞어 쓸 수 없다 (서로 401). 같은 아이디로 5번 틀리면 5분간 429 `ADMIN_LOGIN_LOCKED`.
 

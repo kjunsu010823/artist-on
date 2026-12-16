@@ -1,78 +1,73 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { api, ApiError, can, type Item, type Role } from '../api'
+import { useQuery } from '@tanstack/react-query'
+import { Plus } from 'lucide-react'
+import { useState } from 'react'
+import { get, post } from '../lib/api'
+import { queryClient } from '../lib/query'
+import type { Item } from '../lib/types'
+import { ActionDialog, Field, Load, Module, Page, Table, toast, useCan } from '../ui/kit'
 
-/** Item definitions (D-44): for now only granted and revoked by operators. */
-export default function Items({ role }: { role: Role }) {
-  const [items, setItems] = useState<Item[]>([])
-  const [code, setCode] = useState('')
-  const [name, setName] = useState('')
-  const [type, setType] = useState('')
-  const [note, setNote] = useState('')
-
-  const load = () => api.items().then(setItems, (err) => setNote(message(err)))
-  useEffect(() => {
-    void load()
-  }, [])
-
-  async function create(e: FormEvent) {
-    e.preventDefault()
-    try {
-      await api.createItem(code.trim().toUpperCase(), name, type)
-      setNote(`${name} 아이템을 만들었습니다.`)
-      setCode('')
-      setName('')
-      setType('')
-      void load()
-    } catch (err) {
-      setNote(message(err))
-    }
-  }
-
+export default function Items() {
+  const canOperate = useCan('OPERATOR')
+  const [adding, setAdding] = useState(false)
+  const items = useQuery({ queryKey: ['items'], queryFn: () => get<Item[]>('/items') })
   return (
-    <div>
-      <p className="muted">
-        이번 범위에서 아이템은 운영자 지급 · 회수용입니다. 게임 안 쓰임새(시간 단축권 등)는 다음 범위에서 정합니다.
-      </p>
-      {can.operate(role) && (
-        <form className="row" onSubmit={create}>
-          <input placeholder="코드 (영문 대문자 · 숫자 · _)" value={code} onChange={(e) => setCode(e.target.value)} />
-          <input placeholder="이름" value={name} onChange={(e) => setName(e.target.value)} />
-          <input placeholder="분류 (선택)" value={type} onChange={(e) => setType(e.target.value)} />
-          <button className="primary">아이템 추가</button>
-        </form>
-      )}
-      {note && <p className="note">{note}</p>}
-      <table>
-        <thead>
-          <tr>
-            <th>번호</th>
-            <th>코드</th>
-            <th>이름</th>
-            <th>분류</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((i) => (
-            <tr key={i.id}>
-              <td>{i.id}</td>
-              <td>{i.code}</td>
-              <td>{i.name}</td>
-              <td>{i.type ?? '—'}</td>
-            </tr>
-          ))}
-          {items.length === 0 && (
-            <tr>
-              <td colSpan={4} className="muted">
-                아직 아이템이 없습니다.
-              </td>
-            </tr>
+    <Page
+      title="아이템"
+      about="우편이나 유저 화면에서 지급할 아이템을 등록합니다."
+      tools={
+        canOperate && (
+          <button className="btn main" onClick={() => setAdding(true)}>
+            <Plus /> 아이템 등록
+          </button>
+        )
+      }
+    >
+      <Module flush>
+        <Load query={items}>
+          {(rows) => (
+            <Table
+              rows={rows}
+              rowKey={(i) => i.id}
+              empty="등록한 아이템이 없습니다."
+              columns={[
+                { head: '번호', cell: (i) => <span className="mono">{i.id}</span> },
+                { head: '이름', cell: (i) => i.name },
+                { head: '코드', cell: (i) => <span className="mono">{i.code}</span> },
+                { head: '종류', cell: (i) => i.type ?? '—' },
+              ]}
+            />
           )}
-        </tbody>
-      </table>
-    </div>
+        </Load>
+      </Module>
+      {adding && <AddDialog onClose={() => setAdding(false)} />}
+    </Page>
   )
 }
 
-function message(err: unknown) {
-  return err instanceof ApiError ? err.message : '서버에 연결할 수 없습니다.'
+function AddDialog({ onClose }: { onClose: () => void }) {
+  const [code, setCode] = useState('')
+  const [name, setName] = useState('')
+  const [type, setType] = useState('')
+  return (
+    <ActionDialog
+      title="아이템 등록"
+      action="등록"
+      onClose={onClose}
+      run={async () => {
+        await post('/items', { code, name, type: type || undefined })
+        await queryClient.invalidateQueries({ queryKey: ['items'] })
+        toast('아이템을 등록했습니다.')
+      }}
+    >
+      <Field label="코드" hint="대문자, 숫자, 밑줄. 등록한 뒤에는 바꿀 수 없습니다.">
+        <input className="mono" required pattern="[A-Z0-9_]{2,64}" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+      </Field>
+      <Field label="이름">
+        <input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Field label="종류">
+        <input maxLength={40} value={type} onChange={(e) => setType(e.target.value)} />
+      </Field>
+    </ActionDialog>
+  )
 }

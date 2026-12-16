@@ -48,9 +48,9 @@ src/
 
 테이블을 만들고 고치는 사람이다. 다른 사람은 읽기만 하고, 값을 바꿀 때는 4장의 메서드를 부른다.
 
-### 🟦 김준수 · 17개
+### 🟦 김준수 · 29개
 
-- 계정 · 운영: user_account, login_history, admin_user, admin_audit_log, account_sanction, game_config
+- 계정 · 운영: user_account, login_history, admin_user, admin_audit_log, account_sanction, game_config, ops_*, balance_patch, balance_patch_change
 - 음악 마스터: session, genre, genre_session, song, song_stem
 - 제작 · 발매: production, production_slot, release, unlocked_song
 - 재화: currency_ledger
@@ -112,6 +112,7 @@ src/
 - `production`: 제작 · 발매 · 해금 · 진엔딩
 - `summary`
 - `admin`: 운영자 API `/admin/api/**`. 🟩 테이블은 이 패키지 안의 읽기 전용 쿼리로만 본다
+- `ops`: 운영 콘솔 API `/admin/api/ops/**`. 🟩 테이블은 읽기만 하되 두 가지가 예외다. 전체 우편과 공지는 제목 · 아이템 · 본문이 필요해 `MailService`와 `NotificationService` 대신 `mail`과 `notification`에 500건씩 직접 넣고, 밸런스 패치는 `gig`의 수치를 바꾼다
 
 ### 🟩 안세영
 

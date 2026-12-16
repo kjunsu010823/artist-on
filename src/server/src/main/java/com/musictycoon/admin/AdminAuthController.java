@@ -6,6 +6,7 @@ import java.time.Instant;
 import com.musictycoon.common.auth.AccessTokens;
 import com.musictycoon.common.error.ApiException;
 import com.musictycoon.common.time.GameClock;
+import com.musictycoon.ops.OpsAudit;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -14,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -40,12 +42,17 @@ class AdminAuthController {
     private final PasswordEncoder passwords;
     private final AccessTokens tokens;
     private final GameClock clock;
+    private final CurrentAdmin current;
+    private final OpsAudit audit;
 
-    AdminAuthController(JdbcClient jdbc, PasswordEncoder passwords, AccessTokens tokens, GameClock clock) {
+    AdminAuthController(JdbcClient jdbc, PasswordEncoder passwords, AccessTokens tokens, GameClock clock,
+                        CurrentAdmin current, OpsAudit audit) {
         this.jdbc = jdbc;
         this.passwords = passwords;
         this.tokens = tokens;
         this.clock = clock;
+        this.current = current;
+        this.audit = audit;
     }
 
     @PostMapping("/login")
@@ -56,7 +63,7 @@ class AdminAuthController {
         if (previous != null && previous.lockedUntil() != null && previous.lockedUntil().isAfter(now))
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "ADMIN_LOGIN_LOCKED",
                     "로그인을 여러 번 실패해 잠시 막혔습니다. 5분 뒤에 다시 시도해 주세요.");
-        java.util.Optional<Admin> found = jdbc.sql("SELECT id, login_id, password_hash, role FROM admin_user WHERE login_id = ?")
+        java.util.Optional<Admin> found = jdbc.sql("SELECT id, login_id, password_hash, role FROM admin_user WHERE login_id = ? AND enabled = TRUE")
                 .param(body.loginId())
                 .query((rs, n) -> new Admin(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)))
                 .optional()
@@ -78,5 +85,19 @@ class AdminAuthController {
         AccessTokens.Issued issued = tokens.issueAdmin(admin.id(), admin.role());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(new Session(admin.id(), admin.loginId(), admin.role(), issued.accessToken(), issued.expiresAt()));
+    }
+
+    record Password(@NotBlank @Size(max = 200) String current, @NotBlank @Size(min = 10, max = 200) String next) {}
+
+    @PostMapping("/password")
+    @Transactional
+    public ResponseEntity<Void> password(@Valid @RequestBody Password body) {
+        long id = current.id();
+        String hash = jdbc.sql("SELECT password_hash FROM admin_user WHERE id = ?").param(id).query(String.class).single();
+        if (!passwords.matches(body.current(), hash))
+            throw new ApiException(HttpStatus.CONFLICT, "PASSWORD_WRONG", "지금 비밀번호가 맞지 않습니다.");
+        jdbc.sql("UPDATE admin_user SET password_hash = ? WHERE id = ?").params(passwords.encode(body.next()), id).update();
+        audit.write(id, "PASSWORD_CHANGE", "admin", id, "비밀번호 변경", java.util.Map.of());
+        return ResponseEntity.noContent().build();
     }
 }

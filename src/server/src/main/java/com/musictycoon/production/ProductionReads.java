@@ -10,7 +10,8 @@ import java.util.Optional;
 
 import com.musictycoon.agency.AgencyGrowth;
 import com.musictycoon.agency.FacilityQuery;
-import com.musictycoon.artist.ArtistGrowth;
+import com.musictycoon.artist.ArtistRanks;
+import com.musictycoon.common.config.GameConfig;
 import com.musictycoon.common.time.GameClock;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -54,16 +55,16 @@ class ProductionReads {
     private final GameClock clock;
     private final ProductionRules rules;
     private final ProductionService productions;
-    private final ArtistGrowth artistGrowth;
+    private final GameConfig config;
     private final FacilityQuery facilities;
     private final AgencyGrowth agencyGrowth;
 
-    ProductionReads(JdbcClient jdbc, GameClock clock, ProductionRules rules, ArtistGrowth artistGrowth,
+    ProductionReads(JdbcClient jdbc, GameClock clock, ProductionRules rules, GameConfig config,
                     FacilityQuery facilities, AgencyGrowth agencyGrowth, ProductionService productions) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.rules = rules;
-        this.artistGrowth = artistGrowth;
+        this.config = config;
         this.facilities = facilities;
         this.agencyGrowth = agencyGrowth;
         this.productions = productions;
@@ -173,20 +174,21 @@ class ProductionReads {
     }
 
     private List<Artist> artists(long agencyId) {
-        record A(long id, String name, String grade, String status) {}
+        ArtistRanks ranks = ArtistRanks.load(config);
         List<Artist> artists = new ArrayList<>();
-        for (A a : jdbc.sql("""
-                        SELECT id, name, potential_grade, status FROM artist
-                        WHERE owner_agency_id = ? AND status <> 'DISCARDED' ORDER BY id
+        // One query for the whole roster: the board is the most used screen (one row per artist and session).
+        jdbc.sql("""
+                        SELECT a.id, a.name, a.potential_grade, a.status, k.session_id, k.exp
+                        FROM artist a LEFT JOIN artist_skill k ON k.artist_id = a.id
+                        WHERE a.owner_agency_id = ? AND a.status <> 'DISCARDED' ORDER BY a.id, k.session_id
                         """)
                 .param(agencyId)
-                .query((rs, n) -> new A(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4))).list()) {
-            List<Skill> skills = jdbc.sql("SELECT session_id FROM artist_skill WHERE artist_id = ? ORDER BY session_id")
-                    .param(a.id()).query(Long.class).list().stream()
-                    .map(session -> new Skill(session, artistGrowth.rankOf(a.id(), session)))
-                    .toList();
-            artists.add(new Artist(a.id(), a.name(), a.grade(), a.status(), skills));
-        }
+                .query(rs -> {
+                    if (artists.isEmpty() || artists.getLast().id() != rs.getLong(1))
+                        artists.add(new Artist(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), new ArrayList<>()));
+                    long session = rs.getLong(5);
+                    if (!rs.wasNull()) artists.getLast().skills().add(new Skill(session, ranks.rankOf(rs.getInt(6))));
+                });
         return artists;
     }
 

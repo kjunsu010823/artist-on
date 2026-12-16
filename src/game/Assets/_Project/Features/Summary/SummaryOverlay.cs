@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using MusicTycoon.Core.Net;
+using MusicTycoon.Core.Telemetry;
 using MusicTycoon.Core.UI;
 using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Hub;
@@ -53,6 +54,7 @@ namespace MusicTycoon.Features.Summary
             var hub = FindAnyObjectByType<AgencyHub>();
             if (data == null || !data.show || hub == null) yield break;
             var overlay = new GameObject("Away summary owner").AddComponent<SummaryOverlay>();
+            PlayTracker.Cover("Summary", overlay.gameObject);
             (overlay.data, overlay.hub) = (data, hub);
             overlay.Draw(true);
         }

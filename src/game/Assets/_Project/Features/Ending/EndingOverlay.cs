@@ -1,4 +1,5 @@
 using System;
+using MusicTycoon.Core.Telemetry;
 using MusicTycoon.Core.UI;
 using MusicTycoon.Core.UI.Kit;
 using UnityEngine;
@@ -21,6 +22,7 @@ namespace MusicTycoon.Features.Ending
         public static void Show(Action onClosed)
         {
             var root = ScreenKit.OverlayCanvas("True ending", 950);
+            PlayTracker.Cover("Ending", root.gameObject);
             root.gameObject.AddComponent<EndingOverlay>().Begin(onClosed);
         }
 

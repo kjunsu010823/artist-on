@@ -21,7 +21,11 @@ springdoc:
   swagger-ui.enabled: ${MUSIC_TYCOON_API_DOCS:true}
 
 management:
-  endpoints.web.exposure.include: health
+  # prometheus needs MUSIC_TYCOON_METRICS_TOKEN as a bearer token (SecurityConfig); health is open.
+  endpoints.web.exposure.include: health,prometheus
+  metrics:
+    tags.application: musictycoon
+    distribution.percentiles-histogram.http.server.requests: true
 
 musictycoon:
   zone: Asia/Seoul
@@ -38,3 +42,8 @@ musictycoon:
     access-token-minutes: 120
     # Creates operator "admin" (role ADMIN) on start when there is no operator yet. Leave empty after the first run.
     bootstrap-password: ${MUSIC_TYCOON_ADMIN_BOOTSTRAP_PASSWORD:}
+  ops:
+    # Bearer token for /actuator/prometheus. Empty keeps the endpoint closed.
+    metrics-token: ${MUSIC_TYCOON_METRICS_TOKEN:}
+    # Incoming webhook (Mattermost, Slack or Discord) that receives incidents. Empty turns it off. Never commit it.
+    alert-webhook-url: ${MUSIC_TYCOON_ALERT_WEBHOOK_URL:}

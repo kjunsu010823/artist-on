@@ -1,5 +1,6 @@
 using System.Collections;
 using MusicTycoon.Core.Net;
+using MusicTycoon.Core.Telemetry;
 using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Hub;
 using MusicTycoon.Features.Playback;
@@ -42,6 +43,7 @@ namespace MusicTycoon.Features.Account
         {
             if (open != null) return;
             var root = ScreenKit.OverlayCanvas("Login", Order);
+            PlayTracker.Cover("Login", root.gameObject);
             open = root.gameObject.AddComponent<LoginOverlay>();
             open.Begin(continueSession);
         }

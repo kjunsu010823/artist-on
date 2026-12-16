@@ -1,3 +1,4 @@
+using MusicTycoon.Core.Telemetry;
 using MusicTycoon.Core.UI;
 using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Production;
@@ -124,6 +125,7 @@ namespace MusicTycoon.Features.Tutorial
             if (number != lastStep)
             {
                 lastStep = number;
+                PlayTracker.Guide(number);
                 step.text = number > 0 ? $"첫 발매 {number} / 7" : "첫 발매";
                 fill.anchorMax = new Vector2(number / 7f, 1);
             }

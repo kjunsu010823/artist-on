@@ -180,6 +180,9 @@ class AuctionTest extends IntegrationTest {
         JsonNode leading = ok(bid(b, board(b), 0, 1764));
         assertFunds(leading, 1236, 1764);
         assertThat(leading.get("refunds").size()).isZero();
+        // The operator console shows every price, also the one that the raise overwrote in the bid row.
+        assertThat(ok(get("/admin/api/ops/auctions/" + id(leading) + "/prices", createOperator("VIEWER"))).valueStream()
+                .map(step -> step.get("amount").asLong())).containsExactly(1600L, 1680L, 1764L);
 
         Player back = relogin(a);
         JsonNode outbid = board(back);

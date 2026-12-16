@@ -74,6 +74,11 @@ namespace MusicTycoon.Features.Hub
         private readonly RoomBackground[] interiors = new RoomBackground[Rooms.Length];
         private Texture2D building;
         private int selected = -1;
+
+        /// <summary>The building (Hub) or the open room (Room.Studio). Null without a Hub. Read by PlayTracker.</summary>
+        internal static string ScreenId =>
+            active == null ? null : active.selected < 0 ? "Hub" : "Room." + Rooms[active.selected].Id;
+
         private Rect previousSafe, previousCanvas;
         private bool layoutDirty = true;
         private float hideNoticeAt;

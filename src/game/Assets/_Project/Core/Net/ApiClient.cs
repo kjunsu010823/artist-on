@@ -29,6 +29,18 @@ namespace MusicTycoon.Core.Net
         /// <summary>Raised when the server answers 401 to a logged-in call: the token is gone or expired.</summary>
         public static event Action Unauthorized;
 
+        /// <summary>Every finished call: method, path, status (0: no connection), milliseconds waited, error code.</summary>
+        internal static event Action<string, string, long, double, string> Answered;
+
+        /// <summary>Names the app and its version on every call, so the console can tell versions apart.</summary>
+        private static string App =>
+            (Application.platform switch
+            {
+                RuntimePlatform.Android => "android",
+                RuntimePlatform.IPhonePlayer => "ios",
+                _ => "editor"
+            }) + "/" + Application.version;
+
         public static IEnumerator Get<T>(string path, Action<T> ok, Action<ApiError> fail) where T : class, new() =>
             Send("GET", path, null, ok, fail);
 
@@ -47,28 +59,17 @@ namespace MusicTycoon.Core.Net
         {
             int version = GameSession.Version;
             string token = withToken ? GameSession.AccessToken : null;
-            using var request = new UnityWebRequest(new Uri(GameSession.Server, path.TrimStart('/')), method)
-            {
-                downloadHandler = new DownloadHandlerBuffer(),
-                timeout = TimeoutSeconds,
-                redirectLimit = 0
-            };
-            request.SetRequestHeader("Accept", "application/json");
-            if (body != null)
-            {
-                request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(body)));
-                request.SetRequestHeader("Content-Type", "application/json");
-            }
-            if (!string.IsNullOrEmpty(token))
-                request.SetRequestHeader("Authorization", "Bearer " + token);
-
+            using var request = Request(method, path, body, token);
+            double sentAt = Time.realtimeSinceStartupAsDouble;
             yield return request.SendWebRequest();
+            double waited = (Time.realtimeSinceStartupAsDouble - sentAt) * 1000;
             if (version != GameSession.Version)
                 yield break; // logged out or switched account meanwhile
 
             string text = request.downloadHandler?.text;
             if (request.result == UnityWebRequest.Result.ConnectionError || request.responseCode == 0)
             {
+                Answered?.Invoke(method, path, 0, waited, "NETWORK");
                 fail?.Invoke(ApiError.Network());
                 yield break;
             }
@@ -76,6 +77,7 @@ namespace MusicTycoon.Core.Net
             {
                 var error = Parse<ApiError>(text) ?? new ApiError();
                 error.status = request.responseCode;
+                Answered?.Invoke(method, path, error.status, waited, error.code);
                 // An expired token, or an account an operator restricted meanwhile: log in again (that shows why).
                 if (!string.IsNullOrEmpty(token)
                     && (request.responseCode == 401 || (request.responseCode == 403 && error.code == "ACCOUNT_RESTRICTED")))
@@ -85,9 +87,41 @@ namespace MusicTycoon.Core.Net
                 fail?.Invoke(error);
                 yield break;
             }
+            Answered?.Invoke(method, path, request.responseCode, waited, "");
             T data = string.IsNullOrWhiteSpace(text) ? new T() : Parse<T>(text);
             if (data == null) fail?.Invoke(new ApiError { code = "BAD_RESPONSE", message = "서버 응답을 확인할 수 없습니다." });
             else ok?.Invoke(data);
+        }
+
+        /// <summary>
+        /// For PlayTracker only: sends in the background and answers with the status. It never opens the login screen and
+        /// does not count as a call of the game. 0 when there was no answer.
+        /// </summary>
+        internal static IEnumerator Report(string path, object body, Action<long> done)
+        {
+            using var request = Request("POST", path, body, GameSession.AccessToken);
+            yield return request.SendWebRequest();
+            done(request.result == UnityWebRequest.Result.ConnectionError ? 0 : request.responseCode);
+        }
+
+        private static UnityWebRequest Request(string method, string path, object body, string token)
+        {
+            var request = new UnityWebRequest(new Uri(GameSession.Server, path.TrimStart('/')), method)
+            {
+                downloadHandler = new DownloadHandlerBuffer(),
+                timeout = TimeoutSeconds,
+                redirectLimit = 0
+            };
+            request.SetRequestHeader("Accept", "application/json");
+            request.SetRequestHeader("X-App", App);
+            if (body != null)
+            {
+                request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(body)));
+                request.SetRequestHeader("Content-Type", "application/json");
+            }
+            if (!string.IsNullOrEmpty(token))
+                request.SetRequestHeader("Authorization", "Bearer " + token);
+            return request;
         }
 
         private static T Parse<T>(string json) where T : class, new()
@@ -103,6 +137,10 @@ namespace MusicTycoon.Core.Net
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reset() => Unauthorized = null;
+        private static void Reset()
+        {
+            Unauthorized = null;
+            Answered = null;
+        }
     }
 }

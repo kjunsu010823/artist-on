@@ -52,6 +52,7 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             yield return Wait("paid candidates", () => Reachable(Find("지금 교체")) && Reachable(Find("영입하기")));
             yield return ReadBoard(1, 600);
             var initial = board;
+            Check(initial.maxCapacity >= initial.capacity, "recruit board reports the office limit");
             Check(initial.roster[0].artistId == first.artistId && initial.items.Length == 3 &&
                 initial.items.All(c => !c.recruited && c.cost == 250), "three first offers at 250");
             yield return Tap("드럼", "candidates");
@@ -94,6 +95,36 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
             Check(board.boardId == refreshed.boardId && board.roster.Any(m => m.artistId == first.artistId) &&
                 board.roster.Any(m => m.artistId == hired.artistId), "both artists and new board persist, no second charge");
             yield return Capture("restored-candidates");
+
+            // Render full boards without changing the guest's roster, wallet or auction bids.
+            CheckFullOffice(3, 6, 0, true, "기획실을 넓히면");
+            CheckFullOffice(4, 6, 0, true, "기획실을 넓히면");
+            CheckFullOffice(6, 6, 0, false, "최대 정원(6명)");
+            CheckFullOffice(6, 6, 1, false, "경매에 1자리 예약");
+            CheckFullOffice(4, 4, 0, false, "최대 정원(4명)");
+            CheckFullOffice(3, 0, 0, false, "기획실 정원이 가득");
+        }
+
+        private static void CheckFullOffice(int capacity, int maxCapacity, int reserved, bool upgrade, string message)
+        {
+            var board = new PaidRecruitApi.Board
+            {
+                capacity = capacity, maxCapacity = maxCapacity, ownedCount = capacity - reserved, reserved = reserved,
+                items = System.Array.Empty<PaidRecruitApi.Candidate>()
+            };
+            var page = new GameObject("Full office check", typeof(RectTransform));
+            try
+            {
+                var view = new PaidRecruitView((RectTransform)page.transform, null, null, null, null, null);
+                view.Draw(new Vector2(652, 1329), board, 0, 0, null, false, null, false);
+                Check(page.GetComponentsInChildren<Button>().Any(b => b.name == "시설 개선") == upgrade &&
+                    page.GetComponentsInChildren<Text>().Any(t => t.text.Contains(message)),
+                    $"full office: {board.ownedCount} members + {reserved} reserved, {capacity}/{maxCapacity}, upgrade={upgrade}");
+            }
+            finally
+            {
+                Object.Destroy(page);
+            }
         }
 
         // Inspect the actual button in the same frame, before an HTTP reply can close its dialog.

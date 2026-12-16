@@ -21,13 +21,13 @@ class PaidRecruitService {
     record Item(long id, long artistId, String name, String potentialGrade, int requiredLevel, int cost,
                 boolean recruited, List<FirstRecruitService.Skill> skills) {}
     record Board(long boardId, int remainingSeconds, int refreshCost, long balance, int agencyLevel,
-                 int ownedCount, int capacity, int reserved, List<Member> roster, List<Item> items) {}
+                 int ownedCount, int capacity, int maxCapacity, int reserved, List<Member> roster, List<Item> items) {}
 
-    record Agency(long id, int level, int capacity, int reserved, List<Member> roster) {
+    record Agency(long id, int level, OfficeRoster.Limits limits, int reserved, List<Member> roster) {
         void requireSpace() {
-            if (roster.size() >= capacity)
+            if (roster.size() >= limits.capacity())
                 throw conflict("RECRUIT_CAPACITY_FULL", "기획실 정원이 가득 찼어요.");
-            if (roster.size() + reserved >= capacity)
+            if (roster.size() + reserved >= limits.capacity())
                 throw conflict("RECRUIT_CAPACITY_FULL", "마지막 자리는 경매 최고 입찰자에게 예약돼 있어요.");
         }
     }
@@ -109,7 +109,7 @@ class PaidRecruitService {
                         """).params(price, candidateId, agencyId, batch.id()).update();
         if (signed != 1) throw changed();
         wallet.spend(agencyId, price, "RECRUIT_COST", new WalletService.Ref("recruit_candidate", candidateId));
-        return board(new Agency(agencyId, agency.level(), agency.capacity(), agency.reserved(), roster(agencyId)), batch);
+        return board(new Agency(agencyId, agency.level(), agency.limits(), agency.reserved(), roster(agencyId)), batch);
     }
 
     /** Take a current read before any InnoDB snapshot, including configuration or roster queries. */
@@ -125,7 +125,7 @@ class PaidRecruitService {
                         SELECT EXISTS(SELECT 1 FROM recruit_candidate WHERE agency_id = ? AND status = 'RECRUITED')
                         """).param(agencyId).query(Boolean.class).single())
             throw conflict("FIRST_RECRUIT_REQUIRED", "하람을 먼저 무료로 영입해 주세요.");
-        return new Agency(agencyId, levels.agency(), OfficeRoster.capacity(config, levels.office()),
+        return new Agency(agencyId, levels.agency(), OfficeRoster.limits(config, levels.office()),
                 OfficeRoster.reserved(jdbc, agencyId), roster);
     }
 
@@ -156,7 +156,8 @@ class PaidRecruitService {
         List<Item> items = pool.items(agency, batch);
         long seconds = batch.expiresAt().getEpochSecond() - clock.now().getEpochSecond();
         return new Board(batch.id(), Math.toIntExact(Math.max(0, seconds)), config.getInt("artist.recruit.refresh.cost"),
-                wallet.balance(agency.id()), agency.level(), agency.roster().size(), agency.capacity(), agency.reserved(), agency.roster(), items);
+                wallet.balance(agency.id()), agency.level(), agency.roster().size(), agency.limits().capacity(),
+                agency.limits().maxCapacity(), agency.reserved(), agency.roster(), items);
     }
 
     static int[] values(String csv) {

@@ -17,7 +17,6 @@ namespace MusicTycoon.Features.Hub
         private readonly RectTransform earned, warning;
         private readonly Image settingsIcon;
         private readonly Sprite preferences, login;
-        private readonly Image backdrop;
         private float width;
         private bool wide, atHome;
         private string currentTitle;
@@ -30,7 +29,7 @@ namespace MusicTycoon.Features.Hub
             UnityAction openNotifications, UnityAction openSettings)
         {
             root = Ui.Node(safe, "Agency HUD");
-            backdrop = Ui.Shape(root, "HUD background", null, Theme.Alpha(Theme.Bg, .88f), Image.Type.Simple);
+            var backdrop = Ui.Shape(root, "HUD background", null, Theme.Alpha(Theme.Bg, .88f), Image.Type.Simple);
             Ui.Fill(backdrop.rectTransform);
 
             agency = Ui.Card(root, "Hub home");
@@ -193,13 +192,12 @@ namespace MusicTycoon.Features.Hub
                 label.text = copy.Substring(0, --n) + "…";
         }
 
-        internal void Navigate(string heading, bool pageOwnsTitle)
+        internal void Navigate(string heading)
         {
-            atHome = string.IsNullOrEmpty(heading) && !pageOwnsTitle;
-            backdrop.enabled = !pageOwnsTitle;
-            Back.gameObject.SetActive(!atHome && !pageOwnsTitle);
-            title.gameObject.SetActive(Back.gameObject.activeSelf);
-            currentTitle = title.gameObject.activeSelf ? heading : null;
+            atHome = string.IsNullOrEmpty(heading);
+            Back.gameObject.SetActive(!atHome);
+            title.gameObject.SetActive(!atHome);
+            currentTitle = atHome ? null : heading;
             if (currentTitle != null) Fit(title, currentTitle);
             UpdateAgency(HubHudState.Current);
         }

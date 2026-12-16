@@ -37,15 +37,5 @@ namespace MusicTycoon.Features.Production
         /// <summary>이/가, 을/를, 이에요/예요: the form after a final consonant comes first.</summary>
         internal static string With(string word, string consonant, string vowel) =>
             word + (EndsWithConsonant(word) ? consonant : vowel);
-
-        /// <summary>Replace with Portraits.Find once the shared list is in. Null draws a silhouette.</summary>
-        internal static Texture Face(string artist) => artist switch
-        {
-            "하람" => Resources.Load<Texture2D>("Portraits/haram"),
-            "세이지" => Resources.Load<Texture2D>("Portraits/sage"),
-            "플럼" => Resources.Load<Texture2D>("Portraits/plum"),
-            "네이비" => Resources.Load<Texture2D>("Portraits/navy"),
-            _ => null
-        };
     }
 }

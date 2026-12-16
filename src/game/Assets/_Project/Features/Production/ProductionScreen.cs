@@ -79,7 +79,7 @@ namespace MusicTycoon.Features.Production
 
         private void Awake()
         {
-            page = new KitPage(transform, HubRoomId.Studio, () => UIRouter.Close());
+            page = new KitPage(transform, HubRoomId.Studio);
             player = StemPlayer.Create(transform);
         }
 

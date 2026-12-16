@@ -7,21 +7,19 @@ using UnityEngine.UI;
 namespace MusicTycoon.Features
 {
     /// <summary>
-    /// A routed screen built from the kit: room artwork behind everything, one title row, and a body the screen fills
-    /// with fixed positions. Positions are canvas units from the top left of the safe area below the HUD. The screen
-    /// rebuilds its body when <see cref="Resized"/> says the size changed (rotation, notch).
+    /// A routed screen built from the kit: room artwork behind everything and a body the screen fills with fixed
+    /// positions. The HUD shows the title and the back button. Positions are canvas units from the top left of the safe
+    /// area below the HUD. The screen rebuilds its body when <see cref="Resized"/> says the size changed (rotation, notch).
     /// </summary>
     internal sealed class KitPage
     {
         internal const float Pad = 20, Footer = Theme.ButtonHeight;
-        // The one-line HUD (AgencyHub.SetTitle) takes the title row over. Then this becomes 8 and the row goes away.
-        private const float TitleRow = 84;
 
         internal RectTransform Body { get; private set; }
         internal float Width { get; private set; }
         internal float Height { get; private set; }
         internal bool Tall => Height > Width;
-        internal float Top => TitleRow;
+        internal float Top => 8;
         /// <summary>Top of the button row.</summary>
         internal float FooterTop => Height - Pad - Footer;
 
@@ -29,9 +27,8 @@ namespace MusicTycoon.Features
         private readonly SafePage safe;
         private readonly Picture room;
         private readonly Image shade;
-        private readonly Text title;
 
-        internal KitPage(Transform parent, HubRoomId artwork, Action back)
+        internal KitPage(Transform parent, HubRoomId artwork)
         {
             var background = Ui.Fill(Ui.Node(parent, "Page background"));
             room = background.gameObject.AddComponent<Picture>();
@@ -44,8 +41,6 @@ namespace MusicTycoon.Features
             root = Ui.Node(background, "Safe page");
             safe = root.gameObject.AddComponent<SafePage>();
             safe.BelowHud = true;
-            Ui.Place(Ui.Button(root, "뒤로", ButtonKind.Secondary, null, "back", null, () => back(), 64, 64), Pad, 10, 64, 64);
-            title = Ui.Line(root, "", Theme.Heading, Theme.Ink, 98, 10, 400, 64, true);
             Body = Ui.Fill(Ui.Node(root, "Body"));
             Resized();
         }
@@ -58,14 +53,14 @@ namespace MusicTycoon.Features
             Width = size.x;
             Height = size.y;
             room.FocusY = Tall ? 1 : .76f;
-            title.fontSize = Tall ? Theme.Title : Theme.Heading;
             return true;
         }
 
-        /// <summary>Empties the body. A darker room keeps a busy page readable.</summary>
-        internal RectTransform Clear(string heading, float dark = .7f)
+        /// <summary>Empties the body and titles the HUD. A darker room keeps a busy page readable.</summary>
+        /// <param name="back">What the HUD's back button does. Null closes the screen.</param>
+        internal RectTransform Clear(string heading, float dark = .7f, Action back = null)
         {
-            title.text = heading;
+            AgencyHub.SetTitle(heading, back);
             shade.color = Theme.Alpha(Theme.Bg, dark);
             ScreenKit.Clear(Body);
             return Body;

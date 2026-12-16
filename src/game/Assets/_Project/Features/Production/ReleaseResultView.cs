@@ -32,7 +32,7 @@ namespace MusicTycoon.Features.Production
             this.screen = screen;
             this.page = page;
             result = screen.Result;
-            body = page.Clear("발매 결과", .8f);
+            body = page.Clear("발매 결과", .8f, screen.LeaveResult);
             bool tall = page.Tall, failed = !result.unlockPassed;
             // Pressing anywhere jumps to the last frame of the two-second presentation.
             Ui.Touch(Ui.Fill(Ui.Node(body, "Result skip")), screen.FinishResult);
@@ -180,7 +180,7 @@ namespace MusicTycoon.Features.Production
             var card = Ui.Place(Ui.Card(body, "Help"), x, y, w, 116);
             var weakest = screen.WeakestSlot;
             bool lineUp = result.filledSessions < 4;
-            if (weakest != null && !lineUp) Ui.Place(Ui.Portrait(card, Face(weakest.artistName)), 18, 16, 84, 84);
+            if (weakest != null && !lineUp) Ui.Place(Ui.Portrait(card, Portraits.Find(weakest.artistName)), 18, 16, 84, 84);
             else
             {
                 Ui.Place(Ui.Shape(card, "Icon face", Shapes.Fill(12), Theme.Raised), 18, 16, 84, 84);

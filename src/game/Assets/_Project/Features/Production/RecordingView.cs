@@ -1,3 +1,4 @@
+using MusicTycoon.Core.UI;
 using MusicTycoon.Core.UI.Kit;
 using UnityEngine;
 using UnityEngine.UI;
@@ -102,7 +103,7 @@ namespace MusicTycoon.Features.Production
         private void Member(Transform body, ProductionApi.CurrentSlot slot, int index, float x, float y, float w)
         {
             var card = Ui.Place(Ui.Card(body, "Member " + slot.artistName), x, y, w, 107);
-            Ui.Place(Ui.Portrait(card, Face(slot.artistName)), 12, 15, 76, 76);
+            Ui.Place(Ui.Portrait(card, Portraits.Find(slot.artistName)), 12, 15, 76, 76);
             Ui.Icon(card, Icon(slot.sessionName), 20, Theme.Muted, 102, 14);
             Ui.Line(card, slot.sessionName, Theme.Caption, Theme.Muted, 128, 8, w - 140, 32);
             Ui.Line(card, slot.artistName, Theme.Body, Theme.Ink, 102, 38, w - 114, 34, true);

@@ -30,7 +30,7 @@ namespace MusicTycoon.Features.Settings
         private float saveAt;
         private int version;
 
-        private void Awake() => page = new KitPage(transform, HubRoomId.Lounge, () => UIRouter.Close());
+        private void Awake() => page = new KitPage(transform, HubRoomId.Lounge);
 
         private void OnEnable() => Load();
 

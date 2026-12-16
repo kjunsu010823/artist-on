@@ -117,7 +117,7 @@ namespace MusicTycoon.Features.Facilities
                 !Array.Exists(board.facilities, f => f == item) || board.Blocked(item) != null) return;
             focus = item.type;
             pending = item;
-            // An upgrade button and the confirmation can lie under the same finger.
+            // Ignore input while the confirmation sheet opens.
             if (Application.isPlaying) acceptAfter = Time.unscaledTime + .25f;
             dirty = true;
         }

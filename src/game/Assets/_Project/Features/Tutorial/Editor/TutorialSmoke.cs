@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using MusicTycoon.Core.Net;
 using MusicTycoon.Core.UI;
+using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Account;
 using MusicTycoon.Features.Auction;
 using MusicTycoon.Features.Facilities;
@@ -632,6 +633,45 @@ namespace MusicTycoon.Features.Tutorial.EditorTools
                     Check(Has("훈련이 끝나면 개선할 수 있어요") == waiting &&
                         (waiting || Has($"기획사 Lv.{item.requiredLevel}") && Has($"{item.cost:N0}")),
                         item.type + " explains its own upgrade restriction");
+                }
+                if (!training) yield return VerifyFacilityTouchAreas(board);
+            }
+
+            // The starter cannot upgrade yet. Render the quote separately, without sending a purchase.
+            IEnumerator VerifyFacilityTouchAreas(FacilitiesApi.Board board)
+            {
+                static float Edge(Button button, bool top)
+                {
+                    var graphic = button.targetGraphic;
+                    var rect = graphic.rectTransform;
+                    float y = top ? rect.rect.yMax - graphic.raycastPadding.w : rect.rect.yMin + graphic.raycastPadding.y;
+                    return RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(0, y, 0)).y;
+                }
+
+                var comparison = GameObject.Find("Facility OFFICE").transform.parent;
+                var probe = Ui.Fill(Ui.Node(comparison, "Facility touch check"));
+                var view = new FacilitiesView(probe, null, null, null, null);
+                try
+                {
+                    var office = board.facilities.Single(f => f.type == "OFFICE");
+                    view.Render(board, office.type, "", office, false);
+                    yield return null; // Let the new overlay's CanvasScaler apply the device scale.
+                    view.Animate();
+                    Canvas.ForceUpdateCanvases();
+                    float top = Mathf.Max(Edge(Find("개선 확정"), true), Edge(Find("취소"), true));
+                    view.Close();
+                    view.Render(board, office.type, "", null, false);
+                    Canvas.ForceUpdateCanvases();
+                    foreach (var room in board.facilities)
+                    {
+                        var action = probe.GetComponentsInChildren<Button>().Single(b => b.name == room.Name + " 개선");
+                        Check(Edge(action, false) > top, room.type + " stays clear of repeated confirm and cancel taps");
+                    }
+                }
+                finally
+                {
+                    view.Close();
+                    Object.Destroy(probe.gameObject);
                 }
             }
 

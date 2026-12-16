@@ -12,7 +12,9 @@ namespace MusicTycoon.Features.Facilities
 {
     internal sealed class FacilitiesView
     {
-        private const float Gap = 16, Pad = 19;
+        private const float Gap = 16, Pad = 19, CardMargin = 8;
+        // The sheet and the comparison share a safe bottom edge. A repeated tap must land on the footer.
+        private const float ActionBand = Theme.ButtonHeight + 20;
         private const string Hint = "개선한 효과는 새로 시작하는 작업부터 적용돼요";
         private readonly RectTransform page;
         private readonly Action<Facility> choose;
@@ -79,7 +81,8 @@ namespace MusicTycoon.Features.Facilities
             bool wide = w > h;
             if (wide) Agency(board, w, pending == null);
             float cardW = wide ? (w - 40 - Gap * 2) / 3 : w - 40;
-            float cardH = wide ? h - 71 : (h - 71 - Gap * 2) / 3;
+            float cardsHeight = h - ActionBand - 2 * CardMargin;
+            float cardH = wide ? cardsHeight : (cardsHeight - 2 * Gap) / 3;
             // Even when multiple rooms are affordable there is only one primary action.
             var primary = Array.Find(board.facilities, f => f.type == focus && board.Blocked(f) == null)
                 ?? Array.Find(board.facilities, f => board.Blocked(f) == null);
@@ -88,15 +91,16 @@ namespace MusicTycoon.Features.Facilities
                 var item = board.facilities[i];
                 bool selected = item.type == focus;
                 var card = Ui.Card(page, "Facility " + item.type, selected);
-                Ui.Place(card, 20 + (wide ? i * (cardW + Gap) : 0), 8 + (wide ? 0 : i * (cardH + Gap)), cardW, cardH);
+                Ui.Place(card, 20 + (wide ? i * (cardW + Gap) : 0), CardMargin + (wide ? 0 : i * (cardH + Gap)), cardW, cardH);
                 if (selected) card.Find("Line").name = "Selected";
                 DrawCard(card, cardW, cardH, wide, item, board.Blocked(item), item == primary && pending == null,
                     pending == null && !busy, board.agencyLevel < item.requiredLevel);
             }
             previous = null;
             bool success = !string.IsNullOrEmpty(notice);
-            footer = Ui.Line(page, success ? notice : Hint, 20, success ? Theme.Teal : Theme.Muted, 20, h - 50,
-                w - 40, 34, false, TextAnchor.MiddleCenter);
+            const float footerHeight = 34;
+            footer = Ui.Line(page, success ? notice : Hint, 20, success ? Theme.Teal : Theme.Muted,
+                20, h - (ActionBand + footerHeight) / 2, w - 40, footerHeight, false, TextAnchor.MiddleCenter);
             if (pending != null) ShowConfirm(pending, board.balance, busy);
         }
 
@@ -195,7 +199,7 @@ namespace MusicTycoon.Features.Facilities
                         false, TextAnchor.MiddleRight);
                 }
             }
-            Ui.Place(button, x, h - 89, width, 72);
+            Ui.Place(button, x, h - 17 - Theme.ButtonHeight, width, Theme.ButtonHeight);
         }
 
         private static RawImage Photo(Transform parent, string name, HubRoomId room, Texture texture, float w, float h)
@@ -274,17 +278,17 @@ namespace MusicTycoon.Features.Facilities
             Clear(panel);
             bool wide = w >= h;
             float width = wide ? Mathf.Min(w, 560) : w;
-            float height = Mathf.Min(h, wide ? 652 : 720);
+            float height = wide ? h : Mathf.Min(h, 720);
             const float pad = 25;
             float inner = width - 2 * pad;
-            Ui.Place(panel, w - width, wide ? (h - height) / 2 : h - height, width, height);
+            Ui.Place(panel, w - width, h - height, width, height);
             Ui.Shrink(Ui.Line(panel, $"{quote.Name}을 Lv.{quote.level + 1}로 개선할까요?", 32, Theme.Ink,
                 pad, 20, inner - 84, 60, true), 24);
             var close = Ui.Button(panel, "닫기", ButtonKind.Secondary, null, "close", click: back, width: 64, height: 64);
             close.GetComponent<Image>().raycastPadding = new Vector4(-9, -9, -9, -9);
             Ui.Place(close, width - pad - 64, 20, 64, 64);
 
-            float actionY = height - (wide ? 92 : 114);
+            float actionY = height - ActionBand;
             float summaryY = actionY - 114;
             float photoH = summaryY - 264;
             var picture = Ui.Place(Ui.Node(panel, "Current room"), pad, 100, inner, photoH).gameObject.AddComponent<Picture>();
@@ -301,10 +305,10 @@ namespace MusicTycoon.Features.Facilities
             Ui.Fill(Ui.Shape(summary, "Inset", Shapes.Fill(14), Theme.Track).rectTransform);
             Row("coin", "개선 비용", $"{quote.cost:N0}", 7);
             Row("coin", "개선 뒤 재화", $"{balance:N0} → {balance - quote.cost:N0}", 49);
-            Ui.Place(Ui.Button(panel, "취소", ButtonKind.Secondary, "취소", click: back), pad, actionY, 144, 72);
+            Ui.Place(Ui.Button(panel, "취소", ButtonKind.Secondary, "취소", click: back), pad, actionY, 144, Theme.ButtonHeight);
             Ui.Place(Ui.Button(panel, "개선 확정", sending ? ButtonKind.Blocked : ButtonKind.Primary,
                 sending ? "개선 중" : "개선하기", "coin", $"{quote.cost:N0}", confirm),
-                pad + 160, actionY, inner - 160, 72);
+                pad + 160, actionY, inner - 160, Theme.ButtonHeight);
             if (sending) Lock();
 
             void Row(string icon, string title, string value, float y)

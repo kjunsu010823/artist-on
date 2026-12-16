@@ -86,7 +86,7 @@ namespace MusicTycoon.Features.Account
         {
             string typed = nameField != null ? nameField.text : typedName;
             stage.Clear();
-            stage.Building();
+            if (step != Step.Choices) stage.Building();
             nameField = null;
             if (step == Step.Name) DrawName(typed);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -98,23 +98,14 @@ namespace MusicTycoon.Features.Account
         private void DrawChoices()
         {
             var body = stage.Body;
-            bool tall = stage.Tall;
             // Someone who plays with Google here must not start a second, empty guest agency by mistake.
             bool google = GoogleSignIn.Available, googleFirst = google && GameSession.RemembersGoogle && !HasGuest;
-            float w = tall ? Mathf.Min(572, stage.Width - 40) : 440, x = tall ? (stage.Width - w) / 2 : stage.Width - 36 - w;
             float buttons = google ? 160 : 72;
-            float y = tall ? 90 : (stage.Height - buttons - 268) / 2;
-            const string name = "음악 타이쿤";
-            var align = tall ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft;
-            Ui.Line(body, name, tall ? 92 : 84, Theme.Ink, x, y, w, 100, false, align, Ui.DisplayFor(name));
-            // A wide screen has no room for both this line and an error above the buttons.
-            if (tall || failure == null) Ui.Line(body, "작은 기획사에서 시작하는 음악 경영", Theme.Body, Theme.Ink, x, y + 106, w, 32, false, align);
-
-            y = tall ? stage.Height - 90 - 70 - buttons : y + 198;
+            var choices = LoginTitle.Draw(stage, buttons, failure != null);
+            float x = choices.x, y = choices.y, w = choices.width;
             if (failure != null)
             {
-                // Above the buttons, where the next press happens.
-                Ui.Line(body, failure, Theme.Caption, Theme.Coral, x, y - 76, w, 60, true, align);
+                Ui.Line(body, failure, Theme.Caption, Theme.Coral, x, y - 76, w, 60, true, TextAnchor.MiddleCenter);
             }
             string guest = HasGuest ? "게스트로 이어하기" : "게스트로 시작";
             void Guest(float at) => Choice(guest, offline && !busyGoogle ? "다시 시도" : guest, "play", !googleFirst,

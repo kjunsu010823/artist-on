@@ -27,6 +27,7 @@ namespace MusicTycoon.Editor
             BuildApk(development: true, guest: variant switch
             {
                 "recruit" => (".recruitqa", " QA", "MusicTycoon-guest-qa.apk"),
+                "title" => (".titleqa", " Title QA", "MusicTycoon-title-qa.apk"),
                 "tutorial" => (".tutorialqa", " Tutorial QA", "MusicTycoon-tutorial-qa.apk"),
                 "training" => (".trainingqa", " Training QA", "MusicTycoon-training-qa.apk"),
                 "gig" => (".gigqa", " Gig QA", "MusicTycoon-gig-qa.apk"),
@@ -34,7 +35,7 @@ namespace MusicTycoon.Editor
                 "mail" => (".mailqa", " Mail QA", "MusicTycoon-mail-qa.apk"),
                 "notification" => (".notificationqa", " Notification QA", "MusicTycoon-notification-qa.apk"),
                 "skip" => (".tutorialskipqa", " Tutorial Skip QA", "MusicTycoon-tutorial-skip-qa.apk"),
-                _ => throw new BuildFailedException("Expected -guestVariant recruit, training, gig, auction, mail, notification, tutorial or skip.")
+                _ => throw new BuildFailedException("Expected -guestVariant recruit, title, training, gig, auction, mail, notification, tutorial or skip.")
             });
         }
 

@@ -55,13 +55,15 @@
 | `GET /incidents` · `GET /incidents/{id}` | VIEWER | 최근 100건 · 한 건과 대응 기록 |
 | `POST /incidents/{id}/ack` | OPERATOR | 내가 확인 중임을 표시 |
 | `POST /incidents/{id}/notes` | OPERATOR | `{"body"}` 대응 기록 |
+| `GET /traffic?hours=24&backHours=24` | VIEWER | 초당 요청 · p95 · 오류율 · 동시 접속의 흐름과 `backHours` 전 같은 구간, 기능 · 앱 버전 · 응답 코드별 요청 수, 주고받은 바이트, 바쁨과 응답 시간의 관계, 요청이 많은 유저 (1~720시간) |
+| `GET /traffic/week` | VIEWER | 최근 4주의 요일 × 시간대 평균과 가장 조용한 두 시간 |
 
 `GET /live`가 보내는 이벤트:
 
 | 이벤트 | 언제 | 내용 |
 | --- | --- | --- |
 | `hello` | 연결 직후 | 최근 게임 이벤트와 첫 `snapshot` |
-| `snapshot` | 2초마다 | 채널별 요청 · 지연 · 오류, 접속자, 서버 상태, 진행 중인 작업, 재화 총량 |
+| `snapshot` | 2초마다 | 채널별 요청 · 지연 · 오류, 접속자, 화면별 플레이 중인 유저 수(`present`), 서버 상태, 진행 중인 작업, 재화 총량 |
 | `events` | 생길 때 | 발매 · 해금 · 재화 · 입찰 · 가입 |
 | `incident` · `risk` · `patch` · `campaign` · `control` | 생길 때 | 인시던트 · 이상 행위 · 패치 상태 · 발송 상태 · 점검과 잠금 변경 |
 
@@ -119,6 +121,22 @@
 
 `segment`는 모두 선택이고 함께 적으면 모두 만족하는 기획사만 고른다: `agencyIds`(500곳까지), `minLevel`, `maxLevel`, `provider`, `activeDays`, `inactiveDays`, `ending`. 정지 · 차단된 계정에는 보내지 않는다.
 
+## 유저 흐름과 앱 상태
+
+앱이 [스스로 보낸 사용 기록](api-spec.md#앱-사용-기록-준수)으로 계산한다. 모두 `VIEWER`이고 경로 앞에 `/admin/api/ops`가 붙는다.
+
+| 메서드 · 경로 | 내용 |
+| --- | --- |
+| `GET /flows?days=7` | 화면별 방문 · 머문 시간 · 종료 · 되돌아감 · 실패 · 예외 · fps, 화면 사이 이동, 버튼별 누른 수와 연달아 누름 |
+| `GET /flows/path?start=Hub&forward=true&steps=4` | 한 화면에서 다음으로 간 길. `forward=false`면 그 화면까지 온 길, `start`가 없으면 앱을 켠 때부터 |
+| `GET /flows/funnel?step=SCREEN:Hub&step=TAP:제작` | 한 세션이 이 순서대로 했는지. 단계마다 남은 세션, 걸린 시간의 중앙값, 오지 않은 세션이 끝난 화면 |
+| `GET /sessions?kind=all&query=&userId=&limit=100` | 세션 목록. `kind`는 `all`, `live`, `trouble`(강제 종료 · 예외 · 요청 실패 3번 이상), `long`(30분 초과) |
+| `GET /sessions/summary?days=14` | 하루 세션과 유저, 길이의 중앙값과 상위 10%, 길이 분포, 마지막 화면 |
+| `GET /sessions/{id}` | 세션 하나의 사건 전부와 그동안의 재화 변화. 없으면 404 `SESSION_NOT_FOUND` |
+| `GET /client?days=7` | 무사고 세션 비율, 버전 · 기기 · 화면별 fps, 앱 예외 묶음, 앱이 받은 실패 응답, 유저가 기다린 시간과 서버가 쓴 시간 |
+
+`flows` 세 경로는 `days`(1~30), `platform`, `version`, `who`(`NEW`는 가입 첫날, `RETURNING`은 그 뒤)로 거른다. 세션이 많으면 최근 것부터 정해진 수까지만 계산하고, 전체 수는 `allSessions`에 준다.
+
 ## 게임 분석
 
 모두 `VIEWER`이고 `days`는 1~90이다.
@@ -127,7 +145,7 @@
 | --- | --- |
 | `GET /economy?days=14` | 발행과 소모, 재화 총량, 사유별 흐름, 잔액 분포, 지니 계수, 로렌츠 곡선(`lorenz`, 5% 간격 21점), 원장과 잔액이 다른 기획사 |
 | `GET /activity?minutes=60` | 원장을 1분 단위로 묶은 발행 · 소모와 사유별 건수 (10~180분) |
-| `GET /players?days=14` | DAU, 가입, 재방문율, 첫 곡까지의 단계별 도달 |
+| `GET /players?days=14` | DAU, 가입, 재방문율, 첫 곡까지의 단계별 도달, 날마다 최근 7일의 신규 · 유지 · 복귀 · 이탈(`growth`), 최근 3주에 사흘 넘게 플레이했지만 사흘째 오지 않은 유저 100명까지(`leavers`) |
 | `GET /auctions?days=14` | 회차와 매물, 최근 입찰, 등급별 낙찰가 |
 | `GET /auctions/{roundId}/prices` | 한 회차의 입찰가가 오른 순서. 올려 쓴 입찰까지 원장의 `BID_HOLD`로 되살린다 |
 | `GET /content?days=14` | 곡별 도전과 해금(기간 안에 발매한 4인 편성만), 장르, 평점 분포 |
@@ -163,4 +181,6 @@
 ## 앱에 생긴 변화
 
 - 모든 `/api/**` 응답에 요청 번호 `X-Request-Id`가 붙는다. 문의를 받을 때 이 번호로 로그와 요청 추적을 찾는다.
+- 앱은 모든 요청에 `X-App: android/1.0`처럼 자기 종류와 버전을 적는다. 트래픽을 앱 버전별로 나누는 데만 쓰고, 없으면 `unknown`으로 센다.
+- 앱이 [사용 기록](api-spec.md#앱-사용-기록-준수)을 15초마다 보낸다.
 - 503 `MAINTENANCE`와 `FEATURE_LOCKED`가 새로 생겼다. 앱의 공통 오류 처리가 `message`를 띄우므로 앱 코드는 바꾸지 않았다.

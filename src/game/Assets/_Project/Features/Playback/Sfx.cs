@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using MusicTycoon.Core.UI.Kit;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace MusicTycoon.Features.Playback
 {
@@ -32,7 +33,7 @@ namespace MusicTycoon.Features.Playback
             source.Play();
         }
 
-        private static void Click() => Play("button");
+        private static void Click(Button _) => Play("button");
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset()

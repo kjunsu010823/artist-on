@@ -19,6 +19,10 @@ final class RequestTrace {
     Long userId;
     String route;
     String errorCode;
+    /** platform and version of the app, such as "android 1.0" */
+    String client = Telemetry.UNKNOWN_CLIENT;
+    long bytesIn;
+    long bytesOut;
 
     private RequestTrace(String id) {
         this.id = id;

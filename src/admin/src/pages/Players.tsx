@@ -1,10 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
+import { Mails } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { get } from '../lib/api'
-import { day, dec, num, percent } from '../lib/format'
-import type { PlayerStats } from '../lib/types'
+import { day, dec, num, percent, short } from '../lib/format'
+import type { Leaver, PlayerStats } from '../lib/types'
 import { bars, Figure, heat, ranking, SERIES, timeLines } from '../ui/charts'
 import { useDays } from '../ui/Days'
-import { Load, Module, Page, Stat, Stats } from '../ui/kit'
+import { Load, Module, Page, Stat, Stats, Table, useCan } from '../ui/kit'
 
 const WEEK = ['월', '화', '수', '목', '금', '토', '일']
 
@@ -12,7 +15,7 @@ export default function Players() {
   const [days, control] = useDays()
   const stats = useQuery({ queryKey: ['playerStats', days], queryFn: () => get<PlayerStats>('/ops/players?days=' + days) })
   return (
-    <Page title="유저 흐름" about="가입부터 트루 엔딩까지 어디서 멈추는지, 다시 돌아오는지 봅니다." tools={control}>
+    <Page title="성장·잔존" about="유저가 늘고 있는지, 가입부터 트루 엔딩까지 어디서 멈추는지, 누가 떠나려 하는지 봅니다." tools={control}>
       <Load query={stats}>{(p) => <Body p={p} />}</Load>
     </Page>
   )
@@ -64,6 +67,7 @@ function Body({ p }: { p: PlayerStats }) {
           height={247}
           table={() => ({ heads: ['날짜', '신규'], rows: p.days.map((d) => [day(d.date), d.newUsers]).reverse() })}
         />
+        <Growth p={p} />
         <div className="c5 stack">
           <Module title="가입 뒤 진행" about="이 기간에 가입한 유저 기준">
             <ol style={{ display: 'grid', gap: 11 }}>
@@ -124,7 +128,83 @@ function Body({ p }: { p: PlayerStats }) {
           option={bars(p.firstUnlockMinutes.map((b) => b.label), [{ name: '유저', color: SERIES[0]!, values: p.firstUnlockMinutes.map((b) => b.count) }], { labels: true })}
           table={() => ({ heads: ['구간', '유저'], rows: p.firstUnlockMinutes.map((b) => [b.label, b.count]) })}
         />
+        <Leavers rows={p.leavers} />
       </div>
     </>
+  )
+}
+
+/** Why the weekly number of players moves: the same number of players can be a growing game or a leaking one. */
+function Growth({ p }: { p: PlayerStats }) {
+  const g = p.growth
+  const last = g[g.length - 1]
+  const won = last ? last.joined + last.returned : 0
+  const series = [
+    { name: '신규', color: SERIES[2]!, values: g.map((d) => d.joined) },
+    { name: '유지', color: SERIES[0]!, values: g.map((d) => d.stayed) },
+    { name: '복귀', color: SERIES[3]!, values: g.map((d) => d.returned) },
+    { name: '이탈', color: SERIES[1]!, values: g.map((d) => -d.left) },
+  ]
+  return (
+    <Figure
+      span="c12"
+      title="늘어난 유저와 떠난 유저"
+      about={last ? `최근 7일에 ${num(won)}명이 들어오고 ${num(last.left)}명이 떠남 · 떠난 사람 1명마다 ${last.left ? dec(won / last.left) : '—'}명이 들어옴` : undefined}
+      height={250}
+      legend={series.map((s) => ({ ...s, box: true }))}
+      option={bars(g.map((d) => day(d.date)), series, { exact: (v) => num(Math.abs(v)) + '명', format: (v) => short(Math.abs(v)) })}
+      table={() => ({ heads: ['날짜', '신규', '유지', '복귀', '이탈'], rows: g.map((d) => [day(d.date), d.joined, d.stayed, d.returned, d.left]).reverse() })}
+    />
+  )
+}
+
+/** Regular players who stopped. They can be picked and written to right here. */
+function Leavers({ rows }: { rows: Leaver[] }) {
+  const navigate = useNavigate()
+  const canOperate = useCan('OPERATOR')
+  const [picked, setPicked] = useState<Set<number>>(new Set())
+  const reachable = rows.filter((r) => r.agencyId)
+  const toggle = (id: number) => {
+    const next = new Set(picked)
+    if (!next.delete(id)) next.add(id)
+    setPicked(next)
+  }
+  return (
+    <Module
+      span="c12"
+      title="떠나려는 단골"
+      about="최근 3주에 사흘 넘게 플레이했지만 사흘째 오지 않은 유저"
+      flush
+      tools={
+        canOperate &&
+        reachable.length > 0 && (
+          <>
+            <button className="btn tiny" onClick={() => setPicked(picked.size ? new Set() : new Set(reachable.map((r) => r.agencyId!)))}>
+              {picked.size ? '모두 풀기' : '모두 고르기'}
+            </button>
+            <button className="btn tiny main" disabled={!picked.size} onClick={() => void navigate('/campaigns?agencies=' + [...picked].join(','))}>
+              <Mails /> {picked.size ? `${num(picked.size)}곳에 우편 쓰기` : '우편 쓰기'}
+            </button>
+          </>
+        )
+      }
+    >
+      <Table
+        tall
+        rows={rows}
+        rowKey={(r) => r.userId}
+        empty="떠나려는 단골이 없습니다."
+        columns={[
+          ...(canOperate ? [{ head: '고르기', width: 70, cell: (r: Leaver) => r.agencyId && <input type="checkbox" aria-label={`${r.agency} 고르기`} checked={picked.has(r.agencyId)} onChange={() => toggle(r.agencyId!)} /> }] : []),
+          { head: '유저', cell: (r) => <Link to={'/users/' + r.userId}>{r.agency ?? '유저 ' + r.userId}</Link> },
+          { head: '마지막 접속', cell: (r) => day(r.lastLogin) },
+          { head: '마지막 화면', cell: (r) => r.lastScreen ?? <span className="muted">기록 없음</span> },
+          { head: '접속한 날', num: true, cell: (r) => num(r.loginDays) + '일' },
+          { head: '레벨', num: true, cell: (r) => r.level || '—' },
+          { head: '발매', num: true, cell: (r) => num(r.releases) },
+          { head: '재화', num: true, cell: (r) => num(r.currency) },
+        ]}
+      />
+    </Module>
   )
 }

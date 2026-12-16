@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { get, post } from '../lib/api'
 import { campaignStatus, dateTime, num, percent, provider, toInstant } from '../lib/format'
 import { queryClient } from '../lib/query'
@@ -10,7 +11,10 @@ import { ActionDialog, Dialog, Field, Load, Module, Note, Page, Stat, Stats, Tab
 
 export default function Campaigns() {
   const canOperate = useCan('OPERATOR')
-  const [writing, setWriting] = useState(false)
+  const [params, setParams] = useSearchParams()
+  // Other pages hand over who to write to, such as the players who stopped coming.
+  const [chosen] = useState(() => (params.get('agencies') ?? '').split(',').filter((x) => /^\d+$/.test(x)).map(Number))
+  const [writing, setWriting] = useState(canOperate && chosen.length > 0)
   const [picked, setPicked] = useState<Campaign | null>(null)
   const campaigns = useQuery({
     queryKey: ['campaigns'],
@@ -53,7 +57,15 @@ export default function Campaigns() {
           )}
         </Load>
       </Module>
-      {writing && <WriteDialog onClose={() => setWriting(false)} />}
+      {writing && (
+        <WriteDialog
+          agencyIds={params.has('agencies') ? chosen : []}
+          onClose={() => {
+            setWriting(false)
+            setParams({}, { replace: true })
+          }}
+        />
+      )}
       {picked && <Detail campaign={campaigns.data?.find((c) => c.id === picked.id) ?? picked} onClose={() => setPicked(null)} />}
     </Page>
   )
@@ -147,7 +159,7 @@ interface Preview {
   totalCurrency: number
 }
 
-function WriteDialog({ onClose }: { onClose: () => void }) {
+function WriteDialog({ agencyIds, onClose }: { agencyIds: number[]; onClose: () => void }) {
   const items = useQuery({ queryKey: ['items'], queryFn: () => get<Item[]>('/items') })
   const [kind, setKind] = useState<'MAIL' | 'NOTICE'>('MAIL')
   const [title, setTitle] = useState('')
@@ -157,7 +169,7 @@ function WriteDialog({ onClose }: { onClose: () => void }) {
   const [itemQty, setItemQty] = useState('1')
   const [why, setWhy] = useState('')
   const [sendAt, setSendAt] = useState('')
-  const [who, setWho] = useState<Segment>({})
+  const [who, setWho] = useState<Segment>(agencyIds.length ? { agencyIds } : {})
   const [sure, setSure] = useState(false)
   const mail = kind === 'MAIL'
   const amount = mail ? Number(currency || 0) : 0
@@ -263,6 +275,7 @@ function WriteDialog({ onClose }: { onClose: () => void }) {
           <Field label="기획사 번호로 고르기" hint="쉼표로 나눠 적습니다.">
             <input
               placeholder="12, 35"
+              defaultValue={agencyIds.join(', ')}
               onChange={(e) => {
                 const ids = e.target.value.split(/[\s,]+/).filter((x) => /^\d+$/.test(x)).map(Number)
                 set({ agencyIds: ids.length ? ids : undefined })

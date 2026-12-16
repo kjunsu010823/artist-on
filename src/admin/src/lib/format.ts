@@ -16,6 +16,14 @@ export function short(n: number): string {
 }
 
 export const ms = (n: number) => (n >= 1000 ? fine.format(n / 1000) + '초' : (n < 10 ? fine.format(n) : whole.format(n)) + 'ms')
+/** 1536 → 1.5KB */
+export function bytes(n: number): string {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  const i = n < 1 ? 0 : Math.min(units.length - 1, Math.floor(Math.log(n) / Math.log(1024)))
+  return fine.format(n / 1024 ** i) + units[i]
+}
+/** How much bigger or smaller than before, in percent; null when there was nothing to compare. */
+export const change = (now: number, before: number) => (before > 0 ? (100 * (now - before)) / before : null)
 export const percent = (part: number, all: number) => (all === 0 ? '—' : fine.format((100 * part) / all) + '%')
 
 const KST = 'Asia/Seoul'

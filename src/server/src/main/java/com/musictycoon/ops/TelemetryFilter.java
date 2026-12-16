@@ -18,6 +18,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
 class TelemetryFilter extends OncePerRequestFilter {
     static final String REQUEST_ID = "requestId";
+    /** The game names itself on every call: "android/1.0". */
+    static final String APP_HEADER = "X-App";
+    private static final java.util.regex.Pattern APP = java.util.regex.Pattern.compile("([a-z]{2,10})/([0-9A-Za-z.-]{1,16})");
 
     private final Telemetry telemetry;
 
@@ -37,14 +40,25 @@ class TelemetryFilter extends OncePerRequestFilter {
         RequestTrace trace = RequestTrace.start(id);
         MDC.put(REQUEST_ID, id);
         response.setHeader("X-Request-Id", id);
+        trace.client = client(request.getHeader(APP_HEADER));
+        trace.bytesIn = Math.max(0, request.getContentLengthLong());
+        ByteCounter counted = new ByteCounter(response);
         int status = 500;
         try {
-            chain.doFilter(request, response);
+            chain.doFilter(request, counted);
             status = response.getStatus();
         } finally {
-            telemetry.record(request.getMethod(), request.getRequestURI(), status, trace);
+            trace.bytesOut = counted.bytes();
+            // What the app reports about itself is not play: counting it would hide how much the game really asks.
+            if (!request.getRequestURI().equals(PlayTelemetryController.PATH))
+                telemetry.record(request.getMethod(), request.getRequestURI(), status, trace);
             RequestTrace.clear();
             MDC.remove(REQUEST_ID);
         }
+    }
+
+    static String client(String header) {
+        var app = APP.matcher(header == null ? "" : header);
+        return app.matches() ? app.group(1) + " " + app.group(2) : Telemetry.UNKNOWN_CLIENT;
     }
 }

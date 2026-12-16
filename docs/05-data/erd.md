@@ -7,7 +7,7 @@
 | 상태 | 초안 |
 | 최종 수정일 | 2026-12-16 |
 
-12월 13일 영입·훈련·시설·일감·경매를 반영한 [실행용 스키마](schema.sql)는 테이블 33개였고, 12월 16일 운영 콘솔 테이블 12개를 더해 테이블 45개, 외래키 71개다. 아래 Workbench 모델과 그림은 12월 11일 버전이라 ENT-34 이후 테이블이 없다. 영입 후보와 회차별 결과는 ENT-06·34, 경매 예고와 출품 주력 세션은 ENT-17·18을 참고한다.
+12월 13일 영입·훈련·시설·일감·경매를 반영한 [실행용 스키마](schema.sql)는 테이블 33개였고, 12월 16일 운영 콘솔 테이블 15개를 더해 테이블 48개, 외래키 73개다. 아래 Workbench 모델과 그림은 12월 11일 버전이라 ENT-34 이후 테이블이 없다. 영입 후보와 회차별 결과는 ENT-06·34, 경매 예고와 출품 주력 세션은 ENT-17·18을 참고한다.
 
 음악 타이쿤 데이터 구조의 상세다. 대표 산출물은 저장소 맨 앞의 [ERD.mwb](../../ERD.mwb)(MySQL Workbench 8.0 모델)이다. 테이블 32개, 외래키 51개, MySQL 8.4 (AWS RDS) 기준. 요구사항정의서의 12/11 결정 (D-xx)을 반영했다. Workbench가 그린 화면은 [ERD-workbench.png](erd/ERD-workbench.png)이다. 선을 굵게 그린 전체 ERD는 [ERD.png](erd/ERD.png)(위: 전체 ERD, 아래: 도메인 지도)이고, 같은 그림의 [ERD.svg](erd/ERD.svg)는 내려받아 크롬 · 엣지로 열면 휠로 확대 · 축소, 드래그로 이동하고, 테이블을 누르면 그 테이블의 연결선만 강조된다.
 
@@ -83,7 +83,7 @@
 | ENT-33 | account_sanction | 계정 제재 기록 (경고 · 기간 정지 · 영구 정지 · 해제) | FR-015 | ✅ |
 | ENT-34 | recruit_roll | 첫 무료 영입의 회차별 초기 경험치 | FR-003 | ✅ |
 | ENT-35 | ops_setting | 점검 모드와 기능 잠금 | FR-015 | ✅ |
-| ENT-36 | ops_minute | 서버별 1분 성능 기록 (30일 보관) | FR-015 | ✅ |
+| ENT-36 | ops_minute | 서버별 1분 성능 기록 (60일 보관) | FR-015 | ✅ |
 | ENT-37 | ops_alert_rule | 경보 규칙 | FR-015 | ✅ |
 | ENT-38 | ops_incident | 규칙이 연 인시던트 | FR-015 | ✅ |
 | ENT-39 | ops_incident_note | 인시던트 대응 기록 | FR-015 | ✅ |
@@ -94,6 +94,9 @@
 | ENT-44 | ops_risk_case | 이상 행위 검토 건 | FR-015 | ✅ |
 | ENT-45 | ops_audit | 운영자 조작 기록 (해시 체인) | FR-015 | ✅ |
 | ENT-46 | ops_audit_head | 해시 체인의 끝 (1행) | FR-015 | ✅ |
+| ENT-47 | play_session | 앱을 켜서 끌 때까지의 플레이 한 번 | FR-015 | ✅ |
+| ENT-48 | play_event | 세션 안의 화면 · 버튼 · 실패 · 예외 · fps (30일 보관) | FR-015 | ✅ |
+| ENT-49 | ops_traffic | 기능 · 앱 버전 · 응답 코드별 1분 요청 기록 (60일 보관) | FR-015 | ✅ |
 
 ## 4. 엔티티 상세
 
@@ -587,15 +590,15 @@
 
 첫 영입을 확정하면 선택한 회차의 경험치를 `artist_skill`에 적용하고 소유 기획사를 기록한다. 영입 시점의 결과는 보존한다. 재굴림 중 `artist_skill.limit_rank`는 그대로 유지하며 응답에는 포함하지 않는다.
 
-### ENT-35 ~ 46 운영 콘솔
+### ENT-35 ~ 49 운영 콘솔
 
 설계 이유와 화면은 [운영 콘솔 설계](../07-tech/ops-console.md), 요청 형식은 [운영자 API](../06-api/admin-api.md)에 있다. 게임 기능의 코드는 이 테이블을 읽거나 쓰지 않는다. 다만 `ops` 패키지의 요청 관문이 `ops_setting`을 5초마다 읽어 점검과 잠금을 적용한다.
 
 | 테이블 | 주요 컬럼 | 설명 |
 | --- | --- | --- |
 | ops_setting | key (PK), value (JSON), updated_by | `maintenance`와 `locks` 두 행 |
-| ops_minute | (minute_at, instance) PK, 요청 · 오류 수, p50 · p95 · p99, sql_count, online, heap_mb, cpu, db_active | 24시간 · 7일 그래프. 30일이 지나면 지운다 |
-| ops_alert_rule | metric, comparator(`GT`, `LT`), threshold, for_seconds, severity(`INFO`, `WARN`, `CRIT`), enabled | 기본 규칙 9개는 마이그레이션이 넣는다 |
+| ops_minute | (minute_at, instance) PK, 요청 · 오류 수, p50 · p95 · p99, sql_count, online, heap_mb, cpu, db_active | 긴 기간의 그래프. 지난달과 비교하려고 60일 동안 둔다 |
+| ops_alert_rule | metric, comparator(`GT`, `LT`), threshold, for_seconds, severity(`INFO`, `WARN`, `CRIT`), enabled | 기본 규칙 12개는 마이그레이션이 넣는다 |
 | ops_incident | rule_id, status(`OPEN`, `ACK`, `RESOLVED`), opened_value, peak_value, open_rule_id (생성 컬럼, UNIQUE) | 규칙 하나에 열린 인시던트는 하나뿐이다 |
 | ops_incident_note | incident_id, admin_id (NULL = 자동), body | 발생 · 확인 · 종료와 사람이 남긴 기록 |
 | balance_patch | status(`DRAFT`, `REVIEW`, `REJECTED`, `SCHEDULED`, `APPLIED`, `ROLLED_BACK`, `FAILED`, `CANCELLED`), author_id, reviewer_id, apply_at, rollback_of, forecast (JSON), failure | `forecast`는 검토 요청 때 본 시뮬레이션 결과 |
@@ -605,6 +608,9 @@
 | ops_risk_case | user_id, kind, score, evidence (JSON), hits, status(`OPEN`, `DISMISSED`, `SANCTIONED`), open_user_id (생성 컬럼) | 같은 유저 · 같은 종류의 열린 건은 하나이고 다시 걸리면 `hits`가 늘어난다 |
 | ops_audit | id, at, admin_id (NULL = 예약 작업), action, target_type, target_id, summary, detail, prev_hash, hash | `hash = SHA-256(앞 행의 hash + 이 행)`. 옛 행을 고치거나 지우면 검증에서 드러난다 |
 | ops_audit_head | one = 1 (PK), last_id, last_hash | 이 행을 잠그고 기록하므로 번호가 비지 않고 순서가 하나다 |
+| play_session | client_key (UNIQUE), user_id, platform, app_version, device, os, started_at, last_at, play_ms, foreground, screen, last_seq, crashed | `last_seq`보다 작은 번호로 다시 온 사건은 버린다. `crashed`는 앞에 떠 있다가 종료 신호 없이 끊긴 세션이다 |
+| play_event | (session_id, seq) PK, at, kind, name, prev, ms, value, extra, detail | 숫자 칸의 뜻은 `kind`마다 다르다. 아래 스키마의 주석에 있다 |
+| ops_traffic | (dim, minute_at, instance, name) PK, requests, client_errors, server_errors, p95_ms, bytes_in, bytes_out | `dim`은 `CHANNEL`, `CLIENT`, `STATUS`. 같은 요청을 세 방향으로 한 번씩 센다 |
 
 재화 지급 · 회수는 지금도 ENT-28 `admin_audit_log`에 전 · 후 잔액을 남기고, 같은 트랜잭션에서 `ops_audit`에도 한 줄을 쓴다. 시간 범위 조회를 위해 `currency_ledger(created_at)`, `release(released_at)`, `production(status, ends_at)` 인덱스를 더했다.
 
@@ -1258,7 +1264,7 @@ ERD는 지금 구조로 진행하고, 아래는 구현하면서 정한다.
 -- 기준 문서: docs/05-data/erd.md (테이블·컬럼 설명, 처리 흐름, 사용처). 대표 산출물: 저장소 맨 앞의 ERD.mwb (MySQL Workbench 모델)
 -- 그림: docs/05-data/erd/ (ERD-workbench.png = Workbench 화면, ERD.png · ERD.svg = 굵은 선 전체 ERD, 도메인별 그림)
 -- 다시 만들기: tools/erd 에서 npm run build (그림), npm run mwb (ERD.mwb, Workbench 8.0 필요)
--- 테이블 45개(운영 콘솔 12개 포함). 보류 중인 trend_daily(ENT-26)는 만들지 않는다. 요구사항정의서 12/13 결정 (D-xx)을 반영했다.
+-- 테이블 48개(운영 콘솔 15개 포함). 보류 중인 trend_daily(ENT-26)는 만들지 않는다. 요구사항정의서 12/13 결정 (D-xx)을 반영했다.
 -- 모든 테이블에 created_at이 있다. 시각은 서버 기준(한국 시간)으로 저장한다.
 -- Workbench에서는 ERD.mwb를 연다. Workbench 8.0의 Reverse Engineer MySQL Create Script는 생성 컬럼(GENERATED)이 있는
 -- recruit_candidate · training · production · bid를 읽지 못하므로, ERD.mwb는 tools/erd/workbench_build.py가 생성 컬럼을 따로 넣어 만든다.
@@ -1861,7 +1867,7 @@ CREATE TABLE `ops_setting` (
     CONSTRAINT `fk_ops_setting_admin` FOREIGN KEY (`updated_by`) REFERENCES `admin_user` (`id`)
 ) ENGINE=InnoDB;
 
--- One row per minute and server: the history behind the live charts. Deleted after 30 days.
+-- One row per minute and server: the history behind the live charts. Deleted after 60 days.
 CREATE TABLE `ops_minute` (
     `minute_at` TIMESTAMP NOT NULL,
     `instance` VARCHAR(64) NOT NULL,
@@ -2056,6 +2062,78 @@ CREATE TABLE `ops_audit_head` (
     CONSTRAINT `ck_ops_audit_head` CHECK (`one` = 1)
 ) ENGINE=InnoDB;
 INSERT INTO `ops_audit_head` (`last_id`, `last_hash`) VALUES (0, REPEAT('0', 64));
+
+-- 앱 사용 기록과 트래픽. 유저가 입력한 글자는 저장하지 않는다.
+CREATE TABLE `play_session` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `client_key` CHAR(32) NOT NULL COMMENT '앱이 만든 세션 번호(UUID)',
+    `user_id` BIGINT NOT NULL,
+    `platform` VARCHAR(12) NOT NULL,
+    `app_version` VARCHAR(16) NOT NULL,
+    `device` VARCHAR(60) NOT NULL DEFAULT '',
+    `os` VARCHAR(60) NOT NULL DEFAULT '',
+    `started_at` TIMESTAMP(3) NOT NULL,
+    `last_at` TIMESTAMP(3) NOT NULL COMMENT '마지막으로 소식이 온 시각',
+    `play_ms` BIGINT NOT NULL DEFAULT 0 COMMENT '앱이 앞에 떠 있던 시간',
+    `foreground` BOOLEAN NOT NULL DEFAULT TRUE,
+    `screen` VARCHAR(40) NOT NULL DEFAULT '' COMMENT '지금(끝났다면 마지막) 화면',
+    `last_seq` INT NOT NULL DEFAULT 0 COMMENT '저장한 마지막 사건 번호. 다시 온 묶음을 거른다',
+    `screens` INT NOT NULL DEFAULT 0,
+    `taps` INT NOT NULL DEFAULT 0,
+    `api_errors` INT NOT NULL DEFAULT 0,
+    `exceptions` INT NOT NULL DEFAULT 0,
+    `crashed` BOOLEAN NOT NULL DEFAULT FALSE COMMENT '앱이 앞에 떠 있다가 종료 신호 없이 끊겼다',
+    `start_ms` INT DEFAULT NULL COMMENT '앱을 켜서 첫 화면까지 걸린 시간',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_play_session_key` (`client_key`),
+    KEY `idx_play_session_user` (`user_id`, `started_at`),
+    KEY `idx_play_session_started` (`started_at`),
+    KEY `idx_play_session_last` (`last_at`),
+    CONSTRAINT `fk_play_session_user` FOREIGN KEY (`user_id`) REFERENCES `user_account` (`id`)
+) ENGINE=InnoDB;
+
+-- Raw events, deleted after 30 days. The meaning of ms, value and extra depends on the kind:
+--   SCREEN     name = screen opened, prev = screen left, ms = time spent on the screen left
+--   TAP        name = button, prev = screen, detail = its caption
+--   API_ERROR  name = method and path, prev = screen, value = status (0: no connection), ms = waited, detail = code
+--   EXCEPTION  name = type and message, prev = screen, detail = stack
+--   PERF       name = screen, value = frames per second, ms = longest frame, extra = memory in MB
+--   NET        name = 'api', value = calls, ms = average time the player waited for an answer
+--   GUIDE      name = tutorial step reached, prev = step before, ms = time spent on the step before
+--   START, PAUSE, RESUME, END, CRASH   the app itself; START ms = time from launch to the first screen
+CREATE TABLE `play_event` (
+    `session_id` BIGINT NOT NULL,
+    `seq` INT NOT NULL,
+    `at` TIMESTAMP(3) NOT NULL,
+    `kind` VARCHAR(10) NOT NULL,
+    `name` VARCHAR(120) NOT NULL,
+    `prev` VARCHAR(40) NOT NULL DEFAULT '',
+    `ms` INT DEFAULT NULL,
+    `value` DOUBLE DEFAULT NULL,
+    `extra` INT DEFAULT NULL,
+    `detail` VARCHAR(2000) DEFAULT NULL,
+    PRIMARY KEY (`session_id`, `seq`),
+    KEY `idx_play_event_kind` (`kind`, `at`),
+    KEY `idx_play_event_at` (`at`),
+    CONSTRAINT `fk_play_event_session` FOREIGN KEY (`session_id`) REFERENCES `play_session` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ops_minute split three ways. One row per minute, server, dimension and name that had requests. Deleted after 60 days.
+CREATE TABLE `ops_traffic` (
+    `minute_at` TIMESTAMP NOT NULL,
+    `instance` VARCHAR(64) NOT NULL,
+    `dim` VARCHAR(8) NOT NULL COMMENT 'CHANNEL, CLIENT, STATUS',
+    `name` VARCHAR(40) NOT NULL,
+    `requests` INT NOT NULL,
+    `client_errors` INT NOT NULL,
+    `server_errors` INT NOT NULL,
+    `p95_ms` DOUBLE NOT NULL,
+    `bytes_in` BIGINT NOT NULL,
+    `bytes_out` BIGINT NOT NULL,
+    PRIMARY KEY (`dim`, `minute_at`, `instance`, `name`),
+    KEY `idx_ops_traffic_minute` (`minute_at`),
+    CONSTRAINT `ck_ops_traffic_dim` CHECK (`dim` IN ('CHANNEL', 'CLIENT', 'STATUS'))
+) ENGINE=InnoDB;
 
 -- 여러 행에 걸친 게임 규칙
 -- 계정/기획사와 기본 시설 3종, 아티스트와 세션별 경험치 6행은 각각 생성 트랜잭션에서 함께 등록한다.

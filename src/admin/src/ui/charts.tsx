@@ -187,7 +187,11 @@ export function timeLines(
         return tip(title(i), [...rows, ...during.map((t): [string, string, string] => ['인시던트', t, CRIT])])
       },
     },
-    xAxis: categoryAxis(ticks ?? times.map((t) => (stamp === 'time' ? (long ? day(t) : hhmm(t)) : stamp === 'day' ? day(t) : t)), { boundaryGap: false }),
+    xAxis: categoryAxis(ticks ?? times.map((t) => (stamp === 'time' ? (long ? day(t) : hhmm(t)) : stamp === 'day' ? day(t) : t)), {
+      boundaryGap: false,
+      // Over several days a date belongs where its day starts, once.
+      ...(long && { axisLabel: { ...axisText, hideOverlap: true, interval: (i: number) => i > 0 && day(times[i]!) !== day(times[i - 1]!) } }),
+    }),
     yAxis: valueAxis(format, log ? { type: 'log', min: 1, axisLine: { show: false } } : { max }),
     series: lines.map((l, i) => ({
       name: l.name,
@@ -220,6 +224,8 @@ export function timeLines(
     })),
   }
 }
+
+const below = (s: { values: number[] }) => s.values.some((v) => v < 0)
 
 /** Upright bars. With two or more series they are stacked, separated by a thin gap. */
 export function bars(
@@ -261,7 +267,8 @@ export function bars(
         color: s.color,
         borderColor: SURFACE,
         borderWidth: series.length > 1 && !side && !dense ? 1 : 0,
-        borderRadius: dense ? 0 : side || i === series.length - 1 ? [4, 4, 0, 0] : 0,
+        // Only the end of a stack is round: the last series above zero, and the one below it.
+        borderRadius: dense ? 0 : below(s) ? [0, 0, 4, 4] : side || i === series.length - 1 || below(series[i + 1]!) ? [4, 4, 0, 0] : 0,
       },
       label: labels ? { show: true, position: 'top', color: INK_2, fontSize: 11, formatter: (p: { value: number }) => (p.value ? format(p.value) : '') } : undefined,
       emphasis: { disabled: true },
@@ -303,8 +310,10 @@ export function ranking(names: string[], values: number[], { exact = num, color 
 }
 
 /** A value per cell, one hue from dark (few) to light (many). */
-export function heat(columns: string[], rows: string[], cells: [number, number, number][], exact: (v: number, x: number, y: number) => string, { labels, max, curve }: {
+export function heat(columns: string[], rows: string[], cells: [number, number, number][], exact: (v: number, x: number, y: number) => string, { labels, max, curve, top: above }: {
     labels?: boolean
+    /** column names over the cells, turned, for names that are too long to stand side by side */
+    top?: boolean
     max?: number
     /** spread small values over more of the colors, for counts where a few cells tower over the rest */
     curve?: boolean
@@ -317,8 +326,8 @@ export function heat(columns: string[], rows: string[], cells: [number, number, 
       ...tooltip,
       formatter: (p: { value: [number, number, number] }) => tip(`${rows[p.value[1]]} · ${columns[p.value[0]]}`, [['값', exact(p.value[2], p.value[0], p.value[1])]]),
     },
-    xAxis: categoryAxis(columns, { axisLine: { show: false } }),
-    yAxis: categoryAxis(rows, { inverse: true, axisLine: { show: false } }),
+    xAxis: categoryAxis(columns, { axisLine: { show: false }, ...(above && { position: 'top', axisLabel: { color: INK_3, fontSize: 11, interval: 0, rotate: narrow() ? 60 : 38 } }) }),
+    yAxis: categoryAxis(rows, { inverse: true, axisLine: { show: false }, axisLabel: { ...axisText, hideOverlap: true, interval: rows.length <= 14 ? 0 : 'auto' } }),
     visualMap: { show: false, min: 0, max: curve ? Math.sqrt(top) : top, dimension: curve ? 3 : 2, inRange: { color: RAMP } },
     series: [
       {
@@ -401,29 +410,36 @@ export interface Stream {
 }
 
 /** Where something comes from and where it goes, with the width as the amount. */
-export function flow(nodes: { name: string; color: string }[], streams: Stream[], exact: (v: number) => string = num): EChartsCoreOption {
+export function flow(
+  nodes: { name: string; color: string; /** shown instead of the name, which must be unique */ label?: string; /** column, counted from the left */ depth?: number }[],
+  streams: Stream[],
+  exact: (v: number) => string = num,
+  { measure = '금액', right = 150 }: { measure?: string; right?: number } = {},
+): EChartsCoreOption {
+  const labels = new Map(nodes.map((n) => [n.name, n.label ?? n.name]))
+  const called = (name: string) => labels.get(name) ?? name
   const through = (name: string) => Math.max(sum(streams.filter((s) => s.from === name)), sum(streams.filter((s) => s.to === name)))
   const small = narrow()
   return {
     tooltip: {
       ...tooltip,
       formatter: (p: { dataType: string; name: string; data: { source?: string; target?: string; value: number } }) =>
-        p.dataType === 'edge' ? tip(`${p.data.source} → ${p.data.target}`, [['금액', exact(p.data.value)]]) : tip(p.name, [['금액', exact(through(p.name))]]),
+        p.dataType === 'edge' ? tip(`${called(p.data.source!)} → ${called(p.data.target!)}`, [[measure, exact(p.data.value)]]) : tip(called(p.name), [[measure, exact(through(p.name))]]),
     },
     series: [
       {
         type: 'sankey',
         left: 12,
-        right: small ? 84 : 150,
+        right: small ? 84 : right,
         top: 10,
         bottom: 10,
         nodeWidth: 14,
         nodeGap: 12,
         draggable: false,
-        data: nodes.map((n) => ({ name: n.name, itemStyle: { color: n.color, borderWidth: 0, borderRadius: 2 } })),
+        data: nodes.map((n) => ({ name: n.name, depth: n.depth, itemStyle: { color: n.color, borderWidth: 0, borderRadius: 2 } })),
         links: streams.map((s) => ({ source: s.from, target: s.to, value: s.value })),
         lineStyle: { color: 'gradient', opacity: 0.32, curveness: 0.5 },
-        label: { color: INK, fontSize: 12, fontFamily: FONT, formatter: (p: { name: string }) => (small ? p.name : `${p.name}  {v|${short(through(p.name))}}`), rich: { v: { color: INK_3, fontSize: 11 } } },
+        label: { color: INK, fontSize: 12, fontFamily: FONT, formatter: (p: { name: string }) => (small ? called(p.name) : `${called(p.name)}  {v|${short(through(p.name))}}`), rich: { v: { color: INK_3, fontSize: 11 } } },
         emphasis: { focus: 'adjacency', lineStyle: { opacity: 0.6 } },
       },
     ],

@@ -40,7 +40,7 @@ class Pulse {
                 long spentToday, long supply) {}
 
     record Snapshot(Instant at, long onlineNow, long online5m, Http http, List<Channel> channels, Server server, Game game,
-                    boolean maintenance, boolean databaseSilent) {}
+                    boolean maintenance, boolean databaseSilent, List<Flows.Present> present) {}
 
     private static final Game NOTHING = new Game(0, 0, 0, 0, 0, null, 0, 0, 0, 0, 0, 0, 0);
     private static final long PATIENCE_MS = 1500;
@@ -51,18 +51,21 @@ class Pulse {
     private final Gate gate;
     private final JdbcClient jdbc;
     private final GameClock clock;
+    private final Flows flows;
     private final HikariDataSource pool;
     private final String instance = hostName();
     private volatile Game game = NOTHING;
+    private volatile List<Flows.Present> present = List.of();
     private volatile Instant gameAt = Instant.EPOCH;
     private volatile boolean databaseSilent;
     private CompletableFuture<Void> reading;
 
-    Pulse(Telemetry telemetry, Gate gate, JdbcClient jdbc, GameClock clock, javax.sql.DataSource source) {
+    Pulse(Telemetry telemetry, Gate gate, JdbcClient jdbc, GameClock clock, Flows flows, javax.sql.DataSource source) {
         this.telemetry = telemetry;
         this.gate = gate;
         this.jdbc = jdbc;
         this.clock = clock;
+        this.flows = flows;
         this.pool = unwrap(source);
     }
 
@@ -86,7 +89,7 @@ class Pulse {
         }
         Game counts = game();
         return new Snapshot(Instant.now(), telemetry.online(60), telemetry.online(300), http, channels, server(), counts,
-                gate.inMaintenance(), databaseSilent);
+                gate.inMaintenance(), databaseSilent, present);
     }
 
     Server server() {
@@ -147,6 +150,7 @@ class Pulse {
                 money[0], money[1],
                 // One corrupt balance must not stop the console that is there to find it.
                 count("SELECT LEAST(COALESCE(SUM(currency), 0), 9000000000000000) FROM agency"));
+        present = flows.present();
         gameAt = Instant.now();
     }
 

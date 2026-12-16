@@ -8,6 +8,7 @@ import { ago, clock, countdown, dec, describe, hhmm, ms, num, severity, short, s
 import { useLive } from '../lib/live'
 import type { Channel, GameEvent, GameMinute, HistoryPoint, Incident, Snapshot, Timeline } from '../lib/types'
 import { bars, Figure, heat, OTHER, SERIES, timeLines, zonesOf } from '../ui/charts'
+import Building from '../ui/Building'
 import { Dial } from '../ui/gauges'
 import { Load, Module, Note, Page, Segmented, Stat, Stats, Tag, useCan, useNow } from '../ui/kit'
 
@@ -47,23 +48,26 @@ export default function ControlRoom({ wall }: { wall?: boolean }) {
                 <Traffic wall />
               </div>
               <div className="c5 stack">
+                <Incidents wall />
                 <ChannelHeat wall />
                 <Feed events={live.events} />
               </div>
               <div className="c3 stack">
-                <Incidents wall />
-                <Studio wall snapshot={s} />
+                <Where wall snapshot={s} />
               </div>
             </div>
           ) : (
             <>
               <div className="grid">
-                <Traffic />
-                <Machine snapshot={s} />
+                <Where snapshot={s} />
+                <div className="c7 stack" style={{ alignContent: 'stretch', gridTemplateRows: 'auto 1fr' }}>
+                  <ChannelHeat />
+                  <Incidents />
+                </div>
               </div>
               <div className="grid">
-                <ChannelHeat />
-                <Incidents />
+                <Traffic />
+                <Machine snapshot={s} />
               </div>
               <div className="grid">
                 <Activity />
@@ -254,6 +258,15 @@ function Traffic({ wall }: { wall?: boolean }) {
   )
 }
 
+/** Which room of the building the players are in, by the screen open on their phone. */
+function Where({ snapshot: s, wall }: { snapshot: Snapshot; wall?: boolean }) {
+  return (
+    <Module span={wall ? undefined : 'c5'} title="지금 유저가 있는 곳" about={`${num(s.present.reduce((n, p) => n + p.players, 0))}명이 플레이 중`} flush tools={!wall && <Link className="small soft" to="/sessions?kind=live">세션 보기</Link>}>
+      <Building present={s.present} />
+    </Module>
+  )
+}
+
 /** What the machine has left. A needle in the amber stretch is worth a look, in the red one it is urgent. */
 function Machine({ snapshot: { server, http } }: { snapshot: Snapshot }) {
   return (
@@ -291,10 +304,9 @@ function ChannelHeat({ wall }: { wall?: boolean }) {
   )
   return (
     <Figure
-      span={wall ? undefined : 'c8'}
       title="채널별 1시간"
       about="밝을수록 큰 값 · 1분에 한 칸"
-      height={wall ? 178 : 282}
+      height={wall ? 150 : 282}
       empty={line.isError ? '채널 기록을 불러오지 못했습니다.' : false}
       tools={!wall && <Segmented<View> label="지표" value={view} options={[['count', '요청'], ['p95', '응답 시간'], ['failed', '거절·오류']]} onChange={setView} />}
       option={option}
@@ -375,7 +387,7 @@ function Incidents({ wall }: { wall?: boolean }) {
       <Load query={incidents}>
         {() =>
           open.length ? (
-            <ul>
+            <ul className={wall ? 'side-by-side' : undefined}>
               {open.slice(0, wall ? 2 : 6).map((i) => (
                 <li key={i.id} style={{ padding: '8px 16px', display: 'grid', gap: 3 }}>
                   <div className="row">
@@ -495,7 +507,7 @@ function Elapsed({ from, to, now }: { from: string; to: string; now: number }) {
   )
 }
 
-function Studio({ snapshot: s, wall }: { snapshot: Snapshot; wall?: boolean }) {
+function Studio({ snapshot: s }: { snapshot: Snapshot }) {
   const now = useNow()
   const a = s.game.auction
   const work: [string, number][] = [
@@ -505,7 +517,7 @@ function Studio({ snapshot: s, wall }: { snapshot: Snapshot; wall?: boolean }) {
     ['일감 중', s.game.gigs],
   ]
   return (
-    <Module span={wall ? undefined : 'c4'} title="진행 중인 작업">
+    <Module span="c4" title="진행 중인 작업">
       <ul className="amounts">
         {work.map(([name, n]) => (
           <li key={name}>
@@ -534,11 +546,9 @@ function Studio({ snapshot: s, wall }: { snapshot: Snapshot; wall?: boolean }) {
               입찰 {num(a.bids)}번 · 최고가 {num(a.topPrice)} · 연장 {a.extendCount}번
             </p>
           )}
-          {!wall && (
-            <Link className="small" to="/auctions">
-              경매 현황 보기
-            </Link>
-          )}
+          <Link className="small" to="/auctions">
+            경매 현황 보기
+          </Link>
         </>
       ) : (
         <p className="muted">예정된 회차가 없습니다.</p>

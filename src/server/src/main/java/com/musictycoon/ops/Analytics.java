@@ -44,7 +44,14 @@ class Analytics {
 
     record Step(String id, String label, long count) {}
 
-    record Players(List<Activity> days, List<Cohort> cohorts, List<Step> funnel, long[][] loginHours, List<Bucket> levels,
+    /** Who makes up the last seven days: joined, stayed from the week before, or came back; and who was lost since then. */
+    record Growth(LocalDate date, long joined, long stayed, long returned, long left) {}
+
+    /** Played often, then stopped. @param lastScreen where the last session ended */
+    record Leaver(long userId, Long agencyId, String agency, int level, long currency, LocalDate lastLogin, long loginDays,
+                  long releases, String lastScreen) {}
+
+    record Players(List<Growth> growth, List<Leaver> leavers, List<Activity> days, List<Cohort> cohorts, List<Step> funnel, long[][] loginHours, List<Bucket> levels,
                    List<Bucket> firstUnlockMinutes, long guests, long google) {}
 
     // ---- auction ----
@@ -276,9 +283,58 @@ class Analytics {
         String[] labels = {"60분 미만", "60~90분", "90~120분", "2~3시간", "3~6시간", "6~24시간", "하루 이상"};
         List<Bucket> firstUnlock = new ArrayList<>();
         for (int i = 0; i < unlock.length; i++) firstUnlock.add(new Bucket(labels[i], unlock[i]));
-        return new Players(activity, cohorts, funnel, hours, levels, firstUnlock,
+        return new Players(growth(logins, joinedOn(first), first, today), leavers(today), activity, cohorts, funnel, hours, levels, firstUnlock,
                 count("SELECT COUNT(*) FROM user_account WHERE provider = 'GUEST'"),
                 count("SELECT COUNT(*) FROM user_account WHERE provider = 'GOOGLE'"));
+    }
+
+    private Map<Long, LocalDate> joinedOn(LocalDate first) {
+        Map<Long, LocalDate> joined = new HashMap<>();
+        jdbc.sql("SELECT id, " + day("created_at") + " FROM user_account WHERE created_at >= ?").param(startOf(first.minusDays(6)))
+                .query(r -> {
+                    joined.put(r.getLong(1), r.getDate(2).toLocalDate());
+                });
+        return joined;
+    }
+
+    static List<Growth> growth(Map<LocalDate, java.util.Set<Long>> logins, Map<Long, LocalDate> joined, LocalDate first,
+                               LocalDate today) {
+        List<Growth> list = new ArrayList<>();
+        for (LocalDate d = first; !d.isAfter(today); d = d.plusDays(1)) {
+            java.util.Set<Long> now = between(logins, d, 7);
+            java.util.Set<Long> before = between(logins, d.minusDays(7), 7);
+            long fresh = 0;
+            long stayed = 0;
+            for (long user : now) {
+                LocalDate since = joined.get(user);
+                if (since != null && !since.isBefore(d.minusDays(6))) fresh++;
+                else if (before.contains(user)) stayed++;
+            }
+            list.add(new Growth(d, fresh, stayed, now.size() - fresh - stayed, before.stream().filter(u -> !now.contains(u)).count()));
+        }
+        return list;
+    }
+
+    private static java.util.Set<Long> between(Map<LocalDate, java.util.Set<Long>> logins, LocalDate end, int days) {
+        java.util.Set<Long> users = new java.util.HashSet<>();
+        for (int i = 0; i < days; i++) users.addAll(logins.getOrDefault(end.minusDays(i), java.util.Set.of()));
+        return users;
+    }
+
+    /** At least three days of play in the last three weeks, but none in the last three days. */
+    private List<Leaver> leavers(LocalDate today) {
+        return jdbc.sql("""
+                        SELECT x.user_id, a.id, a.name, COALESCE(a.level, 0), COALESCE(a.currency, 0), x.last_day, x.days,
+                               (SELECT COUNT(*) FROM `release` r WHERE r.agency_id = a.id),
+                               (SELECT s.screen FROM play_session s WHERE s.user_id = x.user_id ORDER BY s.started_at DESC LIMIT 1)
+                        FROM (SELECT user_id, MAX(login_date) last_day, COUNT(*) days FROM login_history WHERE login_date >= ?
+                              GROUP BY user_id HAVING COUNT(*) >= 3 AND MAX(login_date) <= ?) x
+                        JOIN user_account u ON u.id = x.user_id AND u.status = 'ACTIVE' LEFT JOIN agency a ON a.user_id = x.user_id
+                        ORDER BY x.days DESC, a.level DESC, x.user_id LIMIT 100
+                        """).params(Date.valueOf(today.minusDays(20)), Date.valueOf(today.minusDays(3)))
+                .query((r, n) -> new Leaver(r.getLong(1), r.getObject(2, Long.class), r.getString(3), r.getInt(4), r.getLong(5),
+                        r.getDate(6).toLocalDate(), r.getLong(7), r.getLong(8),
+                        r.getString(9) == null ? null : Screens.label(r.getString(9)))).list();
     }
 
     private static final String FUNNEL =
@@ -290,9 +346,7 @@ class Analytics {
 
     private static long distinct(Map<LocalDate, java.util.Set<Long>> logins, LocalDate end, int days) {
         if (days == 1) return logins.getOrDefault(end, java.util.Set.of()).size();
-        java.util.Set<Long> users = new java.util.HashSet<>();
-        for (int i = 0; i < days; i++) users.addAll(logins.getOrDefault(end.minusDays(i), java.util.Set.of()));
-        return users.size();
+        return between(logins, end, days).size();
     }
 
     Auctions auctions(int days) {

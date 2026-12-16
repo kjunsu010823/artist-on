@@ -3,6 +3,7 @@
 // --flood adds one player that hammers the API, to see the request-rate detector work.
 // Accounts and records it makes are real rows: run it against a test server only.
 import { parseArgs } from 'node:util'
+import { LiveApp, secondsOn } from './app.mjs'
 
 const { values: opt } = parseArgs({
   options: {
@@ -32,18 +33,30 @@ class Player {
   constructor(n) {
     this.n = n
     this.eager = 0.3 + Math.random() * 0.7
+    this.app = new LiveApp(async (report) => !!(this.token && (await this.call('POST', '/telemetry', report, true))))
   }
 
-  async call(method, path, body) {
-    tally.requests++
+  /** Opens screens one after another, like a finger would. */
+  async visit(...screens) {
+    for (const screen of screens) {
+      this.app.open(screen)
+      await sleep(secondsOn(screen) * (60 + rnd(140)))
+      if (Math.random() < 0.7) this.app.tap()
+    }
+  }
+
+  async call(method, path, body, quiet) {
+    if (!quiet) tally.requests++
+    const sent = performance.now()
     try {
       const res = await fetch(opt.api + '/api/v1' + path, {
         method,
-        headers: { 'Content-Type': 'application/json', ...(this.token ? { Authorization: 'Bearer ' + this.token } : {}) },
+        headers: { 'Content-Type': 'application/json', 'X-App': this.app.header, ...(this.token ? { Authorization: 'Bearer ' + this.token } : {}) },
         body: body ? JSON.stringify(body) : undefined,
       })
       const text = await res.text()
       const data = text ? JSON.parse(text) : {}
+      if (!quiet) this.app.answered(method, path, res.status, performance.now() - sent, data.code ?? '')
       if (res.ok) return data
       res.status >= 500 ? tally.broken++ : tally.refused++
       const key = `${res.status} ${method} ${path.replace(/\d+/g, '{id}')} ${data.code ?? ''}`
@@ -58,6 +71,7 @@ class Player {
   }
 
   async signUp() {
+    this.app.open('Login')
     const session = this.key ? await this.call('POST', '/auth/guest/session', { guestKey: this.key }) : await this.call('POST', '/auth/guest')
     if (!session) return false
     this.token = session.accessToken
@@ -67,6 +81,7 @@ class Player {
     await sleep(800 + rnd(2500))
     const name = pick(['가상', '연습', '시험', '모의']) + pick(['밴드', '기획', '음반', '공방']) + rnd(9999)
     if (!(await this.call('POST', '/agency', { name }))) return false
+    await this.visit('Hub', 'Room.Office', 'Recruit')
     await this.call('POST', '/artists/first-recruit/open')
     await sleep(1500)
     if (Math.random() < 0.4) await this.call('POST', '/artists/first-recruit/reroll', { expectedRollCount: 1 })
@@ -75,25 +90,44 @@ class Player {
 
   async run() {
     await sleep(rnd(20_000))
+    const reports = setInterval(() => this.away || this.app.report(), 15_000 / PACE)
     while (alive()) {
+      if (Date.now() > this.until) {
+        // Puts the phone away for a while and comes back as a new session.
+        this.away = true
+        await this.app.leave()
+        await sleep(20_000 + rnd(100_000))
+        this.app.begin()
+        this.away = false
+        this.token = null
+        this.until = 0
+      }
+      this.until ||= Date.now() + ((2 + rnd(16)) * 60_000) / PACE
       if (!this.token && !(await this.signUp())) {
         await sleep(5000)
         continue
       }
+      if (this.app.screen === 'Login') this.app.open('Hub')
       await this.call('GET', '/summary')
       const turn = [() => this.produce(), () => this.produce(), () => this.gig(), () => this.train(), () => this.hire(), () => this.upgrade(), () => this.bid(), () => this.look()]
       await pick(turn)()
+      if (Math.random() < 0.7) await this.visit('Hub')
       await sleep((1200 + rnd(5000)) / this.eager)
     }
+    clearInterval(reports)
+    await this.app.leave()
   }
 
   async look() {
-    await this.call('GET', pick(['/songs', '/mail', '/notifications', '/facilities', '/auctions', '/settings']))
+    const [screen, path] = pick([['Showcase', '/songs'], ['Mail', '/mail'], ['Notification', '/notifications'], ['Facilities', '/facilities'], ['Auction', '/auctions'], ['Settings', '/settings'], ['Artist', '/trainings']])
+    await this.visit(...(screen === 'Artist' ? ['Room.Lounge'] : []), screen)
+    await this.call('GET', path)
     const mail = await this.call('GET', '/mail')
     if (mail?.unclaimedCount) await this.call('POST', '/mail/claim-all')
   }
 
   async produce() {
+    await this.visit('Room.Studio', 'Production')
     const board = await this.call('GET', '/productions/board')
     if (!board) return
     if (board.hasCurrent) {
@@ -115,6 +149,7 @@ class Player {
   }
 
   async gig() {
+    await this.visit('Room.Office', 'Gig')
     const board = await this.call('GET', '/gigs')
     const people = (await this.call('GET', '/trainings'))?.artists.filter((a) => a.status === 'IDLE')
     if (!board || !people?.length) return
@@ -125,6 +160,7 @@ class Player {
   }
 
   async train() {
+    await this.visit('Room.Practice', 'Training')
     const room = await this.call('GET', '/trainings')
     if (!room || room.active.length >= room.seatCapacity || room.balance < room.cost + 100) return
     const artist = pick(room.artists.filter((a) => a.status === 'IDLE' && a.skills.some((s) => !s.capped)) ?? [])
@@ -133,6 +169,7 @@ class Player {
   }
 
   async hire() {
+    await this.visit('Room.Office', 'PaidRecruit')
     const board = await this.call('POST', '/artists/recruit/open')
     if (!board || board.ownedCount + board.reserved >= board.capacity) return
     const c = board.items.find((i) => !i.recruited && i.requiredLevel <= board.agencyLevel && i.cost <= board.balance)
@@ -140,12 +177,14 @@ class Player {
   }
 
   async upgrade() {
+    await this.visit('Facilities')
     const all = await this.call('GET', '/facilities')
     const f = all?.facilities.find((x) => x.next && x.requiredLevel <= all.agencyLevel && x.cost <= all.balance && !x.trainingBlocked)
     if (f && (await this.call('POST', '/facilities/upgrade', { type: f.type, expectedLevel: f.level, expectedCost: f.cost }))) tally.upgrades++
   }
 
   async bid() {
+    await this.visit('Auction')
     const house = await this.call('GET', '/auctions')
     if (house?.status !== 'OPEN' || house.lots.some((l) => l.mine)) return
     const lot = pick(house.lots.filter((l) => !l.blockedReason && l.minimumBid > 0 && l.minimumBid <= house.currency))

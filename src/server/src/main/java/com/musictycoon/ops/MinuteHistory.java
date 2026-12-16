@@ -18,7 +18,7 @@ class MinuteHistory implements OpsTasks.Source {
     record Point(Instant at, double rps, double p50, double p95, double p99, long clientErrors, long serverErrors, double sql,
                  int online, int heapMb, double cpu, int dbActive) {}
 
-    private static final Duration KEPT = Duration.ofDays(30);
+    private static final Duration KEPT = Duration.ofDays(60);
 
     private final JdbcClient jdbc;
     private final Telemetry telemetry;

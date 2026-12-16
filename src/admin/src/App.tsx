@@ -15,6 +15,11 @@ import { SessionContext, toast, Toasts, useCan, useNow, useSession } from './ui/
 
 const ControlRoom = lazy(() => import('./pages/ControlRoom'))
 const Server = lazy(() => import('./pages/Server'))
+const Traffic = lazy(() => import('./pages/Traffic'))
+const ClientHealth = lazy(() => import('./pages/ClientHealth'))
+const Flows = lazy(() => import('./pages/Flows'))
+const Sessions = lazy(() => import('./pages/Sessions'))
+const Replay = lazy(() => import('./pages/Replay'))
 const Errors = lazy(() => import('./pages/Errors'))
 const Alerts = lazy(() => import('./pages/Alerts'))
 const Economy = lazy(() => import('./pages/Economy'))
@@ -126,6 +131,11 @@ function Shell({ onLogout }: { onLogout: () => void }) {
               <Route path="/" element={<ControlRoom />} />
               <Route path="/wall" element={<ControlRoom wall />} />
               <Route path="/server" element={<Server />} />
+              <Route path="/traffic" element={<Traffic />} />
+              <Route path="/client" element={<ClientHealth />} />
+              <Route path="/flows" element={<Flows />} />
+              <Route path="/sessions" element={<Sessions />} />
+              <Route path="/sessions/:id" element={<Replay />} />
               <Route path="/errors" element={<Errors />} />
               <Route path="/alerts" element={<Alerts />} />
               <Route path="/economy" element={<Economy />} />

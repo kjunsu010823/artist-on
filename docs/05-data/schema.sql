@@ -2,7 +2,7 @@
 -- 기준 문서: docs/05-data/erd.md (테이블·컬럼 설명, 처리 흐름, 사용처). 대표 산출물: 저장소 맨 앞의 ERD.mwb (MySQL Workbench 모델)
 -- 그림: docs/05-data/erd/ (ERD-workbench.png = Workbench 화면, ERD.png · ERD.svg = 굵은 선 전체 ERD, 도메인별 그림)
 -- 다시 만들기: tools/erd 에서 npm run build (그림), npm run mwb (ERD.mwb, Workbench 8.0 필요)
--- 테이블 45개(운영 콘솔 12개 포함). 보류 중인 trend_daily(ENT-26)는 만들지 않는다. 요구사항정의서 12/13 결정 (D-xx)을 반영했다.
+-- 테이블 48개(운영 콘솔 15개 포함). 보류 중인 trend_daily(ENT-26)는 만들지 않는다. 요구사항정의서 12/13 결정 (D-xx)을 반영했다.
 -- 모든 테이블에 created_at이 있다. 시각은 서버 기준(한국 시간)으로 저장한다.
 -- Workbench에서는 ERD.mwb를 연다. Workbench 8.0의 Reverse Engineer MySQL Create Script는 생성 컬럼(GENERATED)이 있는
 -- recruit_candidate · training · production · bid를 읽지 못하므로, ERD.mwb는 tools/erd/workbench_build.py가 생성 컬럼을 따로 넣어 만든다.
@@ -605,7 +605,7 @@ CREATE TABLE `ops_setting` (
     CONSTRAINT `fk_ops_setting_admin` FOREIGN KEY (`updated_by`) REFERENCES `admin_user` (`id`)
 ) ENGINE=InnoDB;
 
--- One row per minute and server: the history behind the live charts. Deleted after 30 days.
+-- One row per minute and server: the history behind the live charts. Deleted after 60 days.
 CREATE TABLE `ops_minute` (
     `minute_at` TIMESTAMP NOT NULL,
     `instance` VARCHAR(64) NOT NULL,
@@ -800,6 +800,78 @@ CREATE TABLE `ops_audit_head` (
     CONSTRAINT `ck_ops_audit_head` CHECK (`one` = 1)
 ) ENGINE=InnoDB;
 INSERT INTO `ops_audit_head` (`last_id`, `last_hash`) VALUES (0, REPEAT('0', 64));
+
+-- 앱 사용 기록과 트래픽. 유저가 입력한 글자는 저장하지 않는다.
+CREATE TABLE `play_session` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `client_key` CHAR(32) NOT NULL COMMENT '앱이 만든 세션 번호(UUID)',
+    `user_id` BIGINT NOT NULL,
+    `platform` VARCHAR(12) NOT NULL,
+    `app_version` VARCHAR(16) NOT NULL,
+    `device` VARCHAR(60) NOT NULL DEFAULT '',
+    `os` VARCHAR(60) NOT NULL DEFAULT '',
+    `started_at` TIMESTAMP(3) NOT NULL,
+    `last_at` TIMESTAMP(3) NOT NULL COMMENT '마지막으로 소식이 온 시각',
+    `play_ms` BIGINT NOT NULL DEFAULT 0 COMMENT '앱이 앞에 떠 있던 시간',
+    `foreground` BOOLEAN NOT NULL DEFAULT TRUE,
+    `screen` VARCHAR(40) NOT NULL DEFAULT '' COMMENT '지금(끝났다면 마지막) 화면',
+    `last_seq` INT NOT NULL DEFAULT 0 COMMENT '저장한 마지막 사건 번호. 다시 온 묶음을 거른다',
+    `screens` INT NOT NULL DEFAULT 0,
+    `taps` INT NOT NULL DEFAULT 0,
+    `api_errors` INT NOT NULL DEFAULT 0,
+    `exceptions` INT NOT NULL DEFAULT 0,
+    `crashed` BOOLEAN NOT NULL DEFAULT FALSE COMMENT '앱이 앞에 떠 있다가 종료 신호 없이 끊겼다',
+    `start_ms` INT DEFAULT NULL COMMENT '앱을 켜서 첫 화면까지 걸린 시간',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_play_session_key` (`client_key`),
+    KEY `idx_play_session_user` (`user_id`, `started_at`),
+    KEY `idx_play_session_started` (`started_at`),
+    KEY `idx_play_session_last` (`last_at`),
+    CONSTRAINT `fk_play_session_user` FOREIGN KEY (`user_id`) REFERENCES `user_account` (`id`)
+) ENGINE=InnoDB;
+
+-- Raw events, deleted after 30 days. The meaning of ms, value and extra depends on the kind:
+--   SCREEN     name = screen opened, prev = screen left, ms = time spent on the screen left
+--   TAP        name = button, prev = screen, detail = its caption
+--   API_ERROR  name = method and path, prev = screen, value = status (0: no connection), ms = waited, detail = code
+--   EXCEPTION  name = type and message, prev = screen, detail = stack
+--   PERF       name = screen, value = frames per second, ms = longest frame, extra = memory in MB
+--   NET        name = 'api', value = calls, ms = average time the player waited for an answer
+--   GUIDE      name = tutorial step reached, prev = step before, ms = time spent on the step before
+--   START, PAUSE, RESUME, END, CRASH   the app itself; START ms = time from launch to the first screen
+CREATE TABLE `play_event` (
+    `session_id` BIGINT NOT NULL,
+    `seq` INT NOT NULL,
+    `at` TIMESTAMP(3) NOT NULL,
+    `kind` VARCHAR(10) NOT NULL,
+    `name` VARCHAR(120) NOT NULL,
+    `prev` VARCHAR(40) NOT NULL DEFAULT '',
+    `ms` INT DEFAULT NULL,
+    `value` DOUBLE DEFAULT NULL,
+    `extra` INT DEFAULT NULL,
+    `detail` VARCHAR(2000) DEFAULT NULL,
+    PRIMARY KEY (`session_id`, `seq`),
+    KEY `idx_play_event_kind` (`kind`, `at`),
+    KEY `idx_play_event_at` (`at`),
+    CONSTRAINT `fk_play_event_session` FOREIGN KEY (`session_id`) REFERENCES `play_session` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ops_minute split three ways. One row per minute, server, dimension and name that had requests. Deleted after 60 days.
+CREATE TABLE `ops_traffic` (
+    `minute_at` TIMESTAMP NOT NULL,
+    `instance` VARCHAR(64) NOT NULL,
+    `dim` VARCHAR(8) NOT NULL COMMENT 'CHANNEL, CLIENT, STATUS',
+    `name` VARCHAR(40) NOT NULL,
+    `requests` INT NOT NULL,
+    `client_errors` INT NOT NULL,
+    `server_errors` INT NOT NULL,
+    `p95_ms` DOUBLE NOT NULL,
+    `bytes_in` BIGINT NOT NULL,
+    `bytes_out` BIGINT NOT NULL,
+    PRIMARY KEY (`dim`, `minute_at`, `instance`, `name`),
+    KEY `idx_ops_traffic_minute` (`minute_at`),
+    CONSTRAINT `ck_ops_traffic_dim` CHECK (`dim` IN ('CHANNEL', 'CLIENT', 'STATUS'))
+) ENGINE=InnoDB;
 
 -- 여러 행에 걸친 게임 규칙
 -- 계정/기획사와 기본 시설 3종, 아티스트와 세션별 경험치 6행은 각각 생성 트랜잭션에서 함께 등록한다.

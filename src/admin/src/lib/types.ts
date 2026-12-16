@@ -73,6 +73,15 @@ export interface Snapshot {
   maintenance: boolean
   /** the server could not read the database just now; game counts are the last known ones */
   databaseSilent: boolean
+  present: Present[]
+}
+
+export type RoomId = 'STUDIO' | 'OFFICE' | 'LOUNGE' | 'PRACTICE' | 'HUB' | 'OUTSIDE'
+export interface Present {
+  screen: string
+  label: string
+  room: RoomId
+  players: number
 }
 
 export interface GameEvent {
@@ -156,6 +165,7 @@ export interface RouteStat {
   serverErrorRate: number
   sqlPerRequest: number
   sqlMs: number
+  bytesOut: number
 }
 
 export interface Apm {
@@ -254,6 +264,22 @@ export interface PlayerStats {
   firstUnlockMinutes: Bucket[]
   guests: number
   google: number
+  /** the last seven days, counted on every day */
+  growth: { date: string; joined: number; stayed: number; returned: number; left: number }[]
+  leavers: Leaver[]
+}
+
+/** Played on at least three days, then stopped. */
+export interface Leaver {
+  userId: number
+  agencyId?: number
+  agency?: string
+  level: number
+  currency: number
+  lastLogin: string
+  loginDays: number
+  releases: number
+  lastScreen?: string
 }
 
 export interface AuctionLot {
@@ -574,4 +600,171 @@ export interface AuditDay {
   adminLoginId?: string
   action: string
   count: number
+}
+
+// ---- traffic, flows, sessions and the app itself ----
+export interface TrafficLine {
+  rps: (number | null)[]
+  p95: (number | null)[]
+  errorRate: (number | null)[]
+  online: (number | null)[]
+}
+export interface TrafficPart {
+  name: string
+  label: string
+  total: number
+  errorRate: number
+  p95: number
+  requests: number[]
+}
+export interface TrafficSummary {
+  requests: number
+  averageRps: number
+  rps?: { at: string; value: number }
+  online?: { at: string; value: number }
+  errorRate: number
+  p95: number
+  bytesIn: number
+  bytesOut: number
+}
+export interface Traffic {
+  hours: number
+  stepSeconds: number
+  at: string[]
+  line: TrafficLine
+  compared: TrafficLine
+  now: TrafficSummary
+  before: TrafficSummary
+  channels: TrafficPart[]
+  clients: TrafficPart[]
+  statuses: TrafficPart[]
+  bytesIn: number[]
+  bytesOut: number[]
+  /** [requests per second, p95] */
+  minutes: [number, number][]
+  load: { rpsFrom: number; rpsTo: number; p95: number; worst: number }[]
+  talkers: { userId: number; requests: number; peakPerMinute: number; refused: number; lastSeenAt: string }[]
+}
+export interface TrafficWeek {
+  cells: { weekday: number; hour: number; rps: number; online: number }[]
+  quiet?: { weekday: number; hour: number; hours: number; rps: number; online: number; shareOfPeak: number }
+  weeks: number
+}
+
+export interface ScreenStat {
+  id: string
+  label: string
+  room: RoomId
+  visits: number
+  sessions: number
+  dwell: number
+  dwell90: number
+  exits: number
+  bounces: number
+  taps: number
+  apiErrors: number
+  exceptions: number
+  fps?: number
+}
+export interface TapStat {
+  screen: string
+  name: string
+  /** the text on the button, or what it is for */
+  caption: string
+  taps: number
+  sessions: number
+  rage: number
+}
+export interface Flows {
+  sessions: number
+  allSessions: number
+  names: { id: string; label: string; room: RoomId }[]
+  screens: ScreenStat[]
+  moves: { from: string; to: string; count: number }[]
+  buttons: TapStat[]
+  platforms: string[]
+  versions: string[]
+}
+export interface FlowPath {
+  start: string
+  forward: boolean
+  sessions: number
+  nodes: { step: number; id: string; label: string; count: number }[]
+  links: { step: number; from: string; to: string; count: number }[]
+}
+export interface FunnelStep {
+  key: string
+  label: string
+  sessions: number
+  medianSeconds?: number
+  lostAt: { from: string; to: string; count: number }[]
+}
+export interface PlaySession {
+  id: number
+  userId: number
+  agency?: string
+  platform: string
+  version: string
+  device: string
+  os: string
+  startedAt: string
+  lastAt: string
+  playMs: number
+  live: boolean
+  screen: string
+  screens: number
+  taps: number
+  apiErrors: number
+  exceptions: number
+  crashed: boolean
+  startMs?: number
+}
+export interface PlayEvent {
+  seq: number
+  at: string
+  kind: 'SCREEN' | 'TAP' | 'API_ERROR' | 'EXCEPTION' | 'PERF' | 'NET' | 'GUIDE' | 'START' | 'PAUSE' | 'RESUME' | 'END' | 'CRASH'
+  name: string
+  label: string
+  prev: string
+  ms?: number
+  value?: number
+  extra?: number
+  detail?: string
+}
+export interface Replay {
+  session: PlaySession
+  events: PlayEvent[]
+  money: { at: string; delta: number; balance: number; reason: string }[]
+  cut: boolean
+}
+export interface SessionStats {
+  days: { date: string; sessions: number; users: number; median: number; p90: number; perUser: number }[]
+  lengths: { label: string; count: number }[]
+  sessions: number
+  users: number
+  median: number
+  p90: number
+  screensPerSession: number
+  endings: { label: string; count: number }[]
+}
+export interface ClientHealth {
+  sessions: number
+  crashes: number
+  crashFree: number
+  exceptions: number
+  fpsMedian: number
+  fpsLow: number
+  frozenShare: number
+  startMedian: number
+  start90: number
+  playerMs: number
+  serverMs: number
+  days: { date: string; sessions: number; crashFree: number; versions: Record<string, number> }[]
+  versions: { name: string; sessions: number; users: number; crashFree: number; exceptionsPer100: number; fps?: number; startSeconds?: number }[]
+  devices: { name: string; os: string; sessions: number; users: number; fps: number; fpsLow: number; frozen: number; memoryMb: number; crashes: number }[]
+  screens: { screen: string; label: string; samples: number; low: number; median: number; high: number; frozen: number }[]
+  fps: { label: string; count: number }[]
+  problems: { name: string; count: number; sessions: number; users: number; versions: string[]; screens: string[]; first: string; last: string; detail?: string; sampleSession: number }[]
+  apiProblems: { route: string; status: number; code: string; count: number; users: number; waitedMs: number }[]
+  latency: { at: string; player?: number; server?: number }[]
 }

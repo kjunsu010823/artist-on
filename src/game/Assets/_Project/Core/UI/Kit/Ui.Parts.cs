@@ -83,7 +83,7 @@ namespace MusicTycoon.Core.UI.Kit
             var button = node.gameObject.AddComponent<Button>();
             button.transition = Selectable.Transition.None;
             if (click == null) return button;
-            button.onClick.AddListener(() => Clicked?.Invoke());
+            button.onClick.AddListener(() => Clicked?.Invoke(button));
             button.onClick.AddListener(click);
             return button;
         }

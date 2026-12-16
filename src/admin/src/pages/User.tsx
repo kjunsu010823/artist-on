@@ -4,11 +4,12 @@ import { useMemo, useState } from 'react'
 import { useParams } from 'react-router'
 import { RiskRow } from './Risks'
 import SanctionDialog from './SanctionDialog'
+import { SessionTable } from './Sessions'
 import { StatusTag } from './Users'
 import { get, post } from '../lib/api'
 import { ago, artistStatus, dateTime, num, provider, RANKS, reason, room, sanctionKind, signed } from '../lib/format'
 import { queryClient } from '../lib/query'
-import type { Dossier, Item, PlayerDetail } from '../lib/types'
+import type { Dossier, Item, PlayerDetail, PlaySession } from '../lib/types'
 import { Figure, SERIES, timeLines } from '../ui/charts'
 import { ActionDialog, Field, Load, Module, Page, Stat, Stats, Table, Tag, toast, useCan } from '../ui/kit'
 
@@ -141,6 +142,7 @@ function Body({ d, x }: { d: PlayerDetail; x: Dossier }) {
             <p className="muted">아직 영입한 아티스트가 없습니다.</p>
           )}
         </Module>
+        <RecentSessions userId={u.userId} />
         <Module span="c7" title="있었던 일" flush>
           {x.timeline.length ? (
             <ul className="timeline tall">
@@ -216,6 +218,16 @@ function Body({ d, x }: { d: PlayerDetail; x: Dossier }) {
         )}
       </div>
     </>
+  )
+}
+
+/** How the player played lately. Support starts here: what they saw before they wrote in. */
+function RecentSessions({ userId }: { userId: number }) {
+  const sessions = useQuery({ queryKey: ['sessions', 'user', userId], queryFn: () => get<PlaySession[]>(`/ops/sessions?userId=${userId}&limit=8`), refetchInterval: 15_000 })
+  return (
+    <Module span="c12" title="최근 플레이" about="줄을 누르면 화면과 버튼을 처음부터 다시 봅니다" flush>
+      <Load query={sessions}>{(rows) => <SessionTable rows={rows} hideUser empty="앱이 보낸 플레이 기록이 없습니다." />}</Load>
+    </Module>
   )
 }
 

@@ -19,7 +19,10 @@ import org.springframework.stereotype.Component;
 @Component
 class Telemetry {
     record RouteStat(String method, String route, String domain, long count, double perMinute, double p50, double p95,
-                     double p99, double clientErrorRate, double serverErrorRate, double sqlPerRequest, double sqlMs) {}
+                     double p99, double clientErrorRate, double serverErrorRate, double sqlPerRequest, double sqlMs, long bytesOut) {}
+
+    /** A player by requests of the last five minutes. */
+    record Talker(long userId, int requests, int peakPerMinute, int refused, Instant lastSeenAt) {}
 
     record Trace(String id, Instant at, String method, String route, String domain, int status, double ms, int sqlCount,
                  double sqlMs, Long userId, String errorCode, List<RequestTrace.Span> spans) {}
@@ -47,16 +50,18 @@ class Telemetry {
             if (status == 400 || status == 403 || status == 404 || status == 409) refused[i]++;
         }
 
-        /** {requests in the busiest minute, refused in 5 minutes} */
+        /** {requests in the busiest minute, refused in 5 minutes, all in 5 minutes} */
         synchronized int[] recent(long minute) {
             int peak = 0;
             int bad = 0;
+            int all = 0;
             for (int i = 0; i < 5; i++) {
                 if (stamps[i] <= minute - 5 || stamps[i] > minute) continue;
                 peak = Math.max(peak, requests[i]);
                 bad += refused[i];
+                all += requests[i];
             }
-            return new int[] {peak, bad};
+            return new int[] {peak, bad, all};
         }
     }
 
@@ -65,10 +70,14 @@ class Telemetry {
     private static final double SLOW_MS = 300;
     private static final int MANY_SQL = 40;
     private static final int KEPT_TRACES = 400;
+    private static final int MAX_CLIENTS = 40;
+    static final String UNKNOWN_CLIENT = "알 수 없음";
 
     final RollingSeries total = new RollingSeries(SLOT, HOUR_SLOTS);
     private final Map<Domain, RollingSeries> domains = new EnumMap<>(Domain.class);
     private final ConcurrentHashMap<String, RollingSeries> routes = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, RollingSeries> clients = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, RollingSeries> statuses = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, PlayerActivity> players = new ConcurrentHashMap<>();
     private final Deque<Trace> notable = new ArrayDeque<>();
     private final Deque<Trace> latest = new ArrayDeque<>();
@@ -87,10 +96,13 @@ class Telemetry {
         int counted = chosen ? 423 : status;
         String route = trace.route == null ? "(없는 주소)" : trace.route;
 
-        total.record(second, counted, ms, trace.sqlCount, trace.sqlMs);
-        domains.get(domain).record(second, counted, ms, trace.sqlCount, trace.sqlMs);
-        routes.computeIfAbsent(method + " " + route, k -> new RollingSeries(60, 60))
-                .record(second, counted, ms, trace.sqlCount, trace.sqlMs);
+        // The header is free text from outside: past a limit new names share one series.
+        String client = clients.containsKey(trace.client) || clients.size() < MAX_CLIENTS ? trace.client : UNKNOWN_CLIENT;
+        for (RollingSeries series : List.of(total, domains.get(domain),
+                routes.computeIfAbsent(method + " " + route, k -> new RollingSeries(60, 60)),
+                clients.computeIfAbsent(client, k -> new RollingSeries(60, 60)),
+                statuses.computeIfAbsent(Integer.toString(status), k -> new RollingSeries(60, 60))))
+            series.record(second, counted, ms, trace.sqlCount, trace.sqlMs, trace.bytesIn, trace.bytesOut);
         if (trace.userId != null) {
             PlayerActivity activity = players.computeIfAbsent(trace.userId, k -> new PlayerActivity());
             activity.lastSeen = now;
@@ -106,6 +118,11 @@ class Telemetry {
         }
     }
 
+    /** The app said it is open. It counts as being here, not as a request the player made. */
+    void seen(long userId) {
+        players.computeIfAbsent(userId, k -> new PlayerActivity()).lastSeen = Instant.now();
+    }
+
     private static void push(Deque<Trace> queue, Trace row) {
         if (queue.size() >= KEPT_TRACES) queue.removeFirst();
         queue.addLast(row);
@@ -113,6 +130,22 @@ class Telemetry {
 
     RollingSeries domain(Domain d) {
         return domains.get(d);
+    }
+
+    Map<String, RollingSeries> clients() {
+        return clients;
+    }
+
+    Map<String, RollingSeries> statuses() {
+        return statuses;
+    }
+
+    List<Talker> talkers(int limit) {
+        long minute = Instant.now().getEpochSecond() / 60;
+        return players.entrySet().stream().map(e -> {
+            int[] recent = e.getValue().recent(minute);
+            return new Talker(e.getKey(), recent[2], recent[0], recent[1], e.getValue().lastSeen);
+        }).filter(t -> t.requests() > 0).sorted(Comparator.comparingInt(Talker::requests).reversed()).limit(limit).toList();
     }
 
     long online(int seconds) {
@@ -144,7 +177,8 @@ class Telemetry {
             list.add(new RouteStat(parts[0], parts[1], Domain.of(parts[1]).name(), t.count,
                     round(t.count / (double) minutes), round(t.percentile(.5)), round(t.percentile(.95)),
                     round(t.percentile(.99)), round(100.0 * t.clientErrors / t.count),
-                    round(100.0 * t.serverErrors / t.count), round(t.sql / (double) t.count), round(t.sqlMs / t.count)));
+                    round(100.0 * t.serverErrors / t.count), round(t.sql / (double) t.count), round(t.sqlMs / t.count),
+                    t.bytesOut));
         });
         list.sort(Comparator.comparingLong(RouteStat::count).reversed());
         return list;

@@ -1,9 +1,11 @@
 // Fills a LOCAL test database with a month of made-up play: sign-ups, releases, gigs, auctions, money.
 // Money always goes through the ledger, so every balance matches its last ledger row like in the real game.
+// The app's own reports (sessions, screens, taps, errors, frame rates) and the server's traffic are made to match.
 //   node history.mjs --container opsqa-db-1 [--days 30] [--users 420] [--trouble]
 // --trouble plants a few suspicious accounts and one broken balance, to see the detectors and alerts work.
 import { spawnSync } from 'node:child_process'
 import { parseArgs } from 'node:util'
+import { PHONES, versionAt, walk, weigh } from './app.mjs'
 
 const { values: opt } = parseArgs({
   options: {
@@ -121,8 +123,11 @@ function hire(p, at, name, grade, main, exp, limit, origin = 'RECRUIT') {
 function born(at) {
   const google = rnd() < 0.28
   const user = add('user_account', { provider: google ? 'GOOGLE' : 'GUEST', provider_uid: 'history-' + (ids.user_account ?? 100_000), status: 'ACTIVE', last_login_at: at, created_at: at })
-  const p = { user, at, clock: at, balance: 0, exp: 0, artists: [], rooms: { OFFICE: 1, PRACTICE: 1, STUDIO: 1 }, unlocked: genres.map(() => 0), recent: [], love: rnd() ** 1.6, agency: 0, logins: new Set() }
-  if (rnd() < 0.07) return p // left before making an agency
+  const p = { user, at, clock: at, balance: 0, exp: 0, artists: [], rooms: { OFFICE: 1, PRACTICE: 1, STUDIO: 1 }, unlocked: genres.map(() => 0), recent: [], love: rnd() ** 1.6, phone: weigh(PHONES, rnd), patience: rnd(), agency: 0, logins: new Set() }
+  if (rnd() < 0.07) {
+    session(p, at, 0.3 + rnd() * 1.5, true, true)
+    return p // left before making an agency
+  }
   p.agency = add('agency', { user_id: user, name: agencyName(), game_started_at: at + MIN, created_at: at + MIN })
   p.row = rows.agency.at(-1)
   for (const type of Object.keys(C.rooms)) add('facility', { agency_id: p.agency, type, level: 1, created_at: at + MIN })
@@ -132,8 +137,25 @@ function born(at) {
   return p
 }
 
+/** What the app reported during one visit. Single events only for the last two weeks: they are many. */
+function session(p, start, minutes, first, stuckAtLogin) {
+  const daysAgo = (now - start) / DAY
+  const version = versionAt(daysAgo, p.patience)
+  const made = walk({ random: rnd, phone: p.phone, version, minutes: Math.min(minutes, (now - MIN - start) / MIN), first, stuckAtLogin })
+  const count = (kind) => made.events.filter((e) => e.kind === kind).length
+  const id = add('play_session', {
+    client_key: Array.from({ length: 32 }, () => Math.floor(rnd() * 16).toString(16)).join(''), user_id: p.user,
+    platform: p.phone[2].startsWith('iOS') ? 'ios' : 'android', app_version: version, device: p.phone[1], os: p.phone[2],
+    started_at: start, last_at: start + made.playMs, play_ms: made.playMs, foreground: 0, screen: made.screen, last_seq: made.events.length,
+    screens: count('SCREEN'), taps: count('TAP'), api_errors: count('API_ERROR'), exceptions: count('EXCEPTION'), crashed: made.crashed ? 1 : 0, start_ms: made.start,
+  })
+  if (daysAgo < 14) for (const e of made.events) (rows.play_event ??= []).push({ session_id: id, ...e, at: start + e.at })
+}
+
 function play(p, start, minutes) {
+  const first = !p.logins.size
   p.clock = Math.max(p.clock, start)
+  if (p.agency) session(p, first ? p.at : p.clock, minutes, first)
   const day = kday(p.clock)
   if (!p.logins.has(day)) {
     p.logins.add(day)
@@ -348,21 +370,50 @@ for (const p of players)
       for (const s of sessions) (rows.artist_skill ??= []).push({ artist_id: artist.id, session_id: s.id, exp: artist.skills[s.id].exp, limit_rank: artist.skills[s.id].limit })
   }
 
-// ---- server history: the last week, one row a minute ----
-const perHour = new Map()
-for (const r of ledger) perHour.set(Math.floor(r.at / (30 * MIN)), (perHour.get(Math.floor(r.at / (30 * MIN))) ?? 0) + 1)
+// ---- server history: one row a minute, and the same requests split up, five minutes a row ----
+const from = Math.floor((now - DAYS * DAY) / MIN)
+const open = new Float64Array(Math.floor(now / MIN) - from + 2)
+for (const s of rows.play_session)
+  for (let m = Math.max(0, Math.floor(s.started_at / MIN) - from); m <= Math.floor(s.last_at / MIN) - from + 4; m++) if (m < open.length) open[m]++
+const share = (daysAgo) => {
+  const list = new Map()
+  for (let i = 0; i < 40; i++) {
+    const name = (i % 4 ? 'android ' : 'ios ') + versionAt(daysAgo, (i + 0.5) / 40)
+    list.set(name, (list.get(name) ?? 0) + 1 / 40)
+  }
+  return [...list]
+}
+/** [share of requests, kilobytes per answer] */
+const CHANNELS = { HUB: [0.36, 0.6], STUDIO: [0.21, 2.4], TRAINING: [0.1, 2.9], GIG: [0.09, 6.2], RECRUIT: [0.07, 1.8], AUCTION: [0.06, 1.9], MAIL: [0.06, 0.9], FACILITY: [0.03, 0.6], ACCOUNT: [0.02, 0.3] }
+const auctions = list('auction.hours')
+rows.ops_traffic = []
+let sum = { requests: 0, refused: 0, broken: 0, p95: 0 }
 rows.ops_minute = []
 let heap = 180
-for (let t = Math.floor((now - 7 * DAY) / MIN) * MIN; t < now - 5 * MIN; t += MIN) {
-  const x = t / (30 * MIN)
-  const at = Math.floor(x)
-  const busy = (perHour.get(at) ?? 0) * (1 - (x % 1)) + (perHour.get(at + 1) ?? 0) * (x % 1)
-  const online = Math.round(busy / 14 + rnd() * 2)
-  const requests = Math.round(online * 11 + rnd() * 18)
+for (let t = from * MIN; t < now - 5 * MIN; t += MIN) {
+  const online = open[t / MIN - from]
+  const requests = Math.round(online * (9 + rnd() * 5) + rnd() * 8)
   const spike = rnd() < 0.002 ? 5 : 1
   heap = heap > 380 ? 170 : heap + rnd() * 3
   const p50 = 4 + rnd() * 2 + online / 12
   rows.ops_minute.push({ minute_at: t, instance: 'history', requests, client_errors: Math.round(requests * 0.018 * rnd()), server_errors: spike > 1 ? int(1, 4) : 0, p50_ms: p50, p95_ms: (p50 * 4.2 + rnd() * 14) * spike, p99_ms: (p50 * 8 + rnd() * 40) * spike, sql_count: requests * 6, online, heap_mb: Math.round(heap), cpu: Math.min(0.9, 0.03 + requests / 4000 + rnd() * 0.02), db_active: Math.min(10, Math.round(requests / 400)) })
+  const minute = rows.ops_minute.at(-1)
+  sum = { requests: sum.requests + requests, refused: sum.refused + minute.client_errors, broken: sum.broken + minute.server_errors, p95: Math.max(sum.p95, minute.p95_ms) }
+  if ((t / MIN) % 5 || !sum.requests) continue
+  const split = (dim, name, part, kilobytes, refused, broken) => {
+    const n = Math.round(sum.requests * part)
+    if (n) rows.ops_traffic.push({ minute_at: t, instance: 'history', dim, name, requests: n, client_errors: refused, server_errors: broken, p95_ms: sum.p95 * (0.8 + rnd() * 0.3), bytes_in: n * 90, bytes_out: Math.round(n * kilobytes * 1024) })
+  }
+  const hour = new Date(t + KST).getUTCHours()
+  const worst = pick(Object.keys(CHANNELS))
+  for (const [name, [part, kilobytes]] of Object.entries(CHANNELS))
+    split('CHANNEL', name, name === 'AUCTION' && auctions.includes(hour) ? part * 3 : part * (0.85 + rnd() * 0.3), kilobytes, Math.round(sum.refused * part), name === worst ? sum.broken : 0)
+  for (const [name, part] of share((now - t) / DAY)) split('CLIENT', name, part, 2, Math.round(sum.refused * part), name.endsWith('0.9') ? sum.broken : 0)
+  split('STATUS', '200', 0.957, 2, 0, 0)
+  split('STATUS', '201', 0.025, 0.3, 0, 0)
+  for (const [name, n] of [['409', sum.refused * 0.6], ['401', sum.refused * 0.25], ['404', sum.refused * 0.15]]) split('STATUS', name, n / sum.requests, 0.1, Math.round(n), 0)
+  split('STATUS', '500', sum.broken / sum.requests, 0.1, 0, sum.broken)
+  sum = { requests: 0, refused: 0, broken: 0, p95: 0 }
 }
 
 // ---- trouble ----
@@ -384,9 +435,10 @@ ledger.sort((x, y) => x.at - y.at)
 rows.currency_ledger = ledger.map((l, i) => ({ id: 100_001 + i, agency_id: l.agency, delta: l.delta, balance_after: l.after, reason: l.reason, ref_type: l.type, ref_id: l.ref, created_at: l.at }))
 
 // ---- write ----
-const TIME = /(_at)$/
-const quote = (key, v) => (v === null || v === undefined ? 'NULL' : TIME.test(key) ? `'${stamp(v)}'` : typeof v === 'number' ? String(v) : `'${String(v).replace(/'/g, "''")}'`)
-const ORDER = ['user_account', 'agency', 'facility', 'login_history', 'artist', 'artist_skill', 'training', 'gig_assignment', 'production', 'production_slot', 'release', 'unlocked_song', 'auction_round', 'auction_lot', 'bid', 'mail', 'currency_ledger', 'ops_minute']
+const TIME = /(_at|^at)$/
+const precise = (ms) => new Date(ms).toISOString().slice(0, 23).replace('T', ' ')
+const quote = (key, v) => (v === null || v === undefined ? 'NULL' : TIME.test(key) ? `'${v % 1000 ? precise(v) : stamp(v)}'` : typeof v === 'number' ? String(v) : `'${String(v).replace(/'/g, "''")}'`)
+const ORDER = ['user_account', 'agency', 'facility', 'login_history', 'artist', 'artist_skill', 'training', 'gig_assignment', 'production', 'production_slot', 'release', 'unlocked_song', 'auction_round', 'auction_lot', 'bid', 'mail', 'currency_ledger', 'ops_minute', 'ops_traffic', 'play_session', 'play_event']
 let sql = 'SET foreign_key_checks = 0; SET autocommit = 0;\n'
 for (const table of ORDER) {
   const all = rows[table] ?? []

@@ -34,6 +34,8 @@ class OpsWebConfig implements WebMvcConfigurer {
                     trace.route = pattern == null ? null : pattern.toString();
                     trace.userId = userId;
                 }
+                // The app keeps reporting during maintenance: that is how the console sees who is waiting.
+                if (request.getRequestURI().equals(PlayTelemetryController.PATH)) return true;
                 try {
                     gate.check(request.getMethod(), request.getRequestURI(), userId);
                 } catch (ApiException e) {

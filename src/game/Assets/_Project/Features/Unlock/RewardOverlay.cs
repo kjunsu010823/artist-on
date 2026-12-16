@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using MusicTycoon.Core.Telemetry;
 using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Playback;
 using UnityEngine;
@@ -45,6 +46,7 @@ namespace MusicTycoon.Features.Unlock
         public static void Show(Reward reward, Action onClosed)
         {
             var root = ScreenKit.OverlayCanvas("Unlock reward", Order);
+            PlayTracker.Cover("Reward", root.gameObject);
             root.gameObject.AddComponent<RewardOverlay>().Begin(reward, onClosed);
         }
 

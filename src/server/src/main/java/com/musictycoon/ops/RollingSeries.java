@@ -9,6 +9,8 @@ final class RollingSeries {
         long serverErrors;
         long sql;
         double sqlMs;
+        long bytesIn;
+        long bytesOut;
         final long[] bins = new long[LatencyHistogram.BINS];
 
         double percentile(double p) {
@@ -16,7 +18,7 @@ final class RollingSeries {
         }
 
         private void clear() {
-            count = clientErrors = serverErrors = sql = 0;
+            count = clientErrors = serverErrors = sql = bytesIn = bytesOut = 0;
             sqlMs = 0;
             java.util.Arrays.fill(bins, 0);
         }
@@ -27,6 +29,8 @@ final class RollingSeries {
             serverErrors += other.serverErrors;
             sql += other.sql;
             sqlMs += other.sqlMs;
+            bytesIn += other.bytesIn;
+            bytesOut += other.bytesOut;
             for (int i = 0; i < bins.length; i++) bins[i] += other.bins[i];
         }
     }
@@ -42,7 +46,7 @@ final class RollingSeries {
         for (int i = 0; i < size; i++) slots[i] = new Totals();
     }
 
-    synchronized void record(long epochSecond, int status, double ms, int sql, double sqlMs) {
+    synchronized void record(long epochSecond, int status, double ms, int sql, double sqlMs, long bytesIn, long bytesOut) {
         long stamp = epochSecond / slotSeconds;
         int i = (int) (stamp % slots.length);
         if (stamps[i] != stamp) {
@@ -55,6 +59,8 @@ final class RollingSeries {
         else if (status >= 400) slot.clientErrors++;
         slot.sql += sql;
         slot.sqlMs += sqlMs;
+        slot.bytesIn += bytesIn;
+        slot.bytesOut += bytesOut;
         slot.bins[LatencyHistogram.bin(ms)]++;
     }
 

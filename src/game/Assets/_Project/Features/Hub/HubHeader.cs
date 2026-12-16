@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using MusicTycoon.Core.UI.Kit;
+using MusicTycoon.Features.Playback;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -131,6 +132,7 @@ namespace MusicTycoon.Features.Hub
             {
                 start = shown;
                 changedAt = Time.unscaledTimeAsDouble;
+                Sfx.Play("coin_gain");
             }
             ArrangeWallet();
         }

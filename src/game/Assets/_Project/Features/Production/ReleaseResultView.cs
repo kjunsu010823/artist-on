@@ -1,6 +1,7 @@
 using System.Linq;
 using MusicTycoon.Core.UI;
 using MusicTycoon.Core.UI.Kit;
+using MusicTycoon.Features.Playback;
 using UnityEngine;
 using UnityEngine.UI;
 using static MusicTycoon.Features.Production.StudioText;
@@ -26,6 +27,7 @@ namespace MusicTycoon.Features.Production
         private readonly Meter[] meters = new Meter[3];
         private readonly Text earned;
         private readonly ProductionApi.ReleaseResult result;
+        private float heard; // a redraw after a rotation does not repeat the sounds before this time
 
         internal ReleaseResultView(ProductionScreen screen, KitPage page)
         {
@@ -106,12 +108,18 @@ namespace MusicTycoon.Features.Production
                 if (result.HasUnlock) stamp = Stamp();
             }
             Footer();
+            heard = screen.ResultTime;
             Tick();
         }
 
         public void Tick()
         {
             float t = screen.ResultTime;
+            bool Reached(float at) => heard < at && t >= at;
+            for (int i = 0; i < meters.Length; i++)
+                if (Reached(BarsFrom + i * BarTime) && t < StampFrom) Sfx.Play("gauge", 1 + i * .12f); // silent when skipped
+            if (stamp != null && Reached(StampFrom + StampTime)) Sfx.Play("unlock");
+            heard = t;
             cover.localScale = Vector3.one * Mathf.Lerp(.9f, 1, Mathf.Clamp01(t / .2f));
             for (int i = 0; i < meters.Length; i++)
             {

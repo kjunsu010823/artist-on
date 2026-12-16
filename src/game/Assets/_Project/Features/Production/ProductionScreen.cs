@@ -357,6 +357,7 @@ namespace MusicTycoon.Features.Production
                 player.Stop();
                 RefreshHud();
                 ProductionEvents.RaiseStarted(Current);
+                Sfx.Play("record_start");
                 Build();
             }, error => Failed(mine, error, "PRODUCTION_ACTIVE", "ARTIST_BUSY")));
         }

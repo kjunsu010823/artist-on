@@ -173,7 +173,7 @@ namespace MusicTycoon.Features.Unlock
             float inner = w - 48, y = 152, half = (inner - 12) / 2, gap = Mathf.Clamp((h - 466) / 3, 4, 28);
             Bars(card, 32, 24, y, inner, 40).Playing = Playing(song);
             y += 40 + gap;
-            var play = Ui.Button(card, bgm ? "정지" : "재생", ButtonKind.Sound, bgm ? "정지" : "재생", bgm ? "pause" : "play", null,
+            var play = Ui.Button(card, bgm ? "정지" : "재생", ButtonKind.Sound, bgm ? "기본 음악으로" : "재생", bgm ? "replay" : "play", null,
                 () => Play(bgm ? null : song));
             play.interactable = !saving;
             Ui.Place(play, 24, y, half, 72);

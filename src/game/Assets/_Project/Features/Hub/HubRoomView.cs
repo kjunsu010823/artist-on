@@ -60,15 +60,7 @@ namespace MusicTycoon.Features.Hub
                 (RectTransform)Ui.Button(root, name, kind, label, symbol, click: click).transform;
         }
 
-        internal static void MakeTarget(RectTransform node, UnityAction click)
-        {
-            var hit = node.gameObject.AddComponent<Image>();
-            hit.color = Color.clear;
-            var button = node.gameObject.AddComponent<Button>();
-            button.targetGraphic = hit;
-            button.transition = Selectable.Transition.None;
-            button.onClick.AddListener(click);
-        }
+        internal static void MakeTarget(RectTransform node, UnityAction click) => Ui.Touch(node, click);
 
         private void OpenGigs() => open("Gig", "일감 배정");
 

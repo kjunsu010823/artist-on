@@ -28,6 +28,7 @@ namespace MusicTycoon.Features.Settings
         private bool failed, saving, dirty, linking, accountBad;
         private Text soundText;
         private float saveAt;
+        private int heardSfx;
         private int version;
 
         private void Awake() => page = new KitPage(transform, HubRoomId.Lounge);
@@ -68,6 +69,7 @@ namespace MusicTycoon.Features.Settings
             {
                 if (mine != version) return;
                 values = v;
+                heardSfx = v.sfxVolume;
                 Draw();
             }, error =>
             {
@@ -128,7 +130,7 @@ namespace MusicTycoon.Features.Settings
             bool none = string.IsNullOrEmpty(values.currentBgmTitle);
             Ui.Place(Ui.Record(card, 64, none ? Theme.Disabled : Theme.Teal), 24, 236, 64, 64);
             Ui.Line(card, "지금 흐르는 곡", Theme.Caption, Theme.Muted, 104, 234, w - 280, 30);
-            Ui.Shrink(Ui.Line(card, none ? "정한 곡이 없어요" : values.currentBgmTitle, Theme.Body, Theme.Ink, 104, 264, w - 284, 36, true), 16);
+            Ui.Shrink(Ui.Line(card, none ? "기본 음악" : values.currentBgmTitle, Theme.Body, Theme.Ink, 104, 264, w - 284, 36, true), 16);
             Ui.Place(Ui.Button(card, "바꾸기", ButtonKind.Secondary, none ? "고르기" : "바꾸기", "disc", null, () => UIRouter.Open("Showcase")),
                 w - 24 - 152, 232, 152, 72);
             soundText = Ui.Line(card, soundNote ?? "", Theme.Caption, Theme.Coral, 24, 308, w - 48, 30);
@@ -190,6 +192,8 @@ namespace MusicTycoon.Features.Settings
         {
             saving = true;
             dirty = false;
+            if (values.sfxVolume != heardSfx) Sfx.Play("button"); // lets the player hear the new size
+            heardSfx = values.sfxVolume;
             int mine = version;
             StartCoroutine(SettingsApi.Save(values.sfxVolume, values.bgmVolume, _ =>
             {

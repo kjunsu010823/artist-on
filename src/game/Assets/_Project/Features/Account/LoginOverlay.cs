@@ -2,6 +2,7 @@ using System.Collections;
 using MusicTycoon.Core.Net;
 using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Hub;
+using MusicTycoon.Features.Playback;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -49,10 +50,10 @@ namespace MusicTycoon.Features.Account
         {
             stage = new KitStage(transform, GoBack);
             Draw();
-            if (!continueSession) return;
             // Returning players need no tap: the stored guest key, or the Google account used here before.
-            if (HasGuest) ContinueGuest();
-            else if (GameSession.RemembersGoogle && GoogleSignIn.SilentProvider != null) ContinueGoogle();
+            if (continueSession && HasGuest) ContinueGuest();
+            else if (continueSession && GameSession.RemembersGoogle && GoogleSignIn.SilentProvider != null) ContinueGoogle();
+            else BgmPlayer.PlayMix(null);
         }
 
         private void Update()

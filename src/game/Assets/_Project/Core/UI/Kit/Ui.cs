@@ -9,6 +9,9 @@ namespace MusicTycoon.Core.UI.Kit
     /// <summary>부품 공장. 만들기만 하고 배치는 부른 쪽이 한다. 알약 · 랭크 · 초상 같은 조각은 Ui.Parts.cs에 있다.</summary>
     public static partial class Ui
     {
+        /// <summary>버튼이나 누르는 카드가 눌렸다. 효과음이 듣는다.</summary>
+        public static event UnityAction Clicked;
+
         public static RectTransform Node(Transform parent, string name)
         {
             var node = new GameObject(name, typeof(RectTransform)) { layer = parent.gameObject.layer };
@@ -102,6 +105,7 @@ namespace MusicTycoon.Core.UI.Kit
             var button = root.gameObject.AddComponent<Button>();
             button.transition = Selectable.Transition.None;
             button.interactable = kind != ButtonKind.Blocked;
+            button.onClick.AddListener(() => Clicked?.Invoke());
             if (click != null) button.onClick.AddListener(click);
 
             float depth = primary ? 5 : 0;

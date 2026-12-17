@@ -1,3 +1,4 @@
+using MusicTycoon.Core.Net;
 using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Auction;
 using MusicTycoon.Features.Playback;
@@ -53,10 +54,12 @@ namespace MusicTycoon.Features.Hub
             float x = wide ? w - side - 20 : 20;
             float y = wide ? top : h - 169;
             Ui.Place(auction, x, y, side, 141);
-            Ui.Place(collection, wide ? x : x + side + 12, wide ? y + 153 : y, side, 141);
-            Ui.Place(vinyl, side - 87, 55, 80, 80);
+            float collectionWidth = GameSession.Offline && !wide ? w - 40 : side;
+            if (GameSession.Offline) Ui.Place(collection, x, y, collectionWidth, 141);
+            else Ui.Place(collection, wide ? x : x + side + 12, wide ? y + 153 : y, side, 141);
+            Ui.Place(vinyl, collectionWidth - 87, 55, 80, 80);
             float width = wide ? side : 236;
-            Ui.Place(bgm, w - 20 - width, wide ? top + 318 : top, width, 68);
+            Ui.Place(bgm, w - 20 - width, wide ? top + (GameSession.Offline ? 165 : 318) : top, width, 68);
             Ui.Place(toggle, width - 44, 20, 28, 28);
             Ui.Place(track, 62, 3, width - 110, 62);
         }
@@ -76,7 +79,7 @@ namespace MusicTycoon.Features.Hub
 
         internal void Show(bool visible)
         {
-            auction.gameObject.SetActive(visible);
+            auction.gameObject.SetActive(visible && !GameSession.Offline);
             collection.gameObject.SetActive(visible);
             bgm.gameObject.SetActive(visible && Songs?.currentBgmSongId > 0 && track.text.Length > 0);
         }

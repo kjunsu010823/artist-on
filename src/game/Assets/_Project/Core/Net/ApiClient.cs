@@ -58,6 +58,29 @@ namespace MusicTycoon.Core.Net
             bool withToken = true) where T : class, new()
         {
             int version = GameSession.Version;
+#if MUSIC_OFFLINE || UNITY_EDITOR
+            if (GameSession.Offline)
+            {
+                // Let the calling screen finish mounting before delivering the local result.
+                yield return null;
+                if (version != GameSession.Version) yield break;
+                T dataLocal = null;
+                ApiError localError = null;
+                try { dataLocal = OfflineGame.Call<T>(method, path, body); }
+                catch (OfflineGame.GameError e)
+                {
+                    localError = new ApiError { code = e.Code, message = e.Message, status = 409 };
+                }
+                catch (Exception e)
+                {
+                    Debug.LogException(e);
+                    localError = new ApiError { code = "LOCAL_SAVE", message = "기기 저장 공간과 게임 기록을 확인해 주세요." };
+                }
+                if (localError == null) ok?.Invoke(dataLocal);
+                else fail?.Invoke(localError);
+                yield break;
+            }
+#endif
             string token = withToken ? GameSession.AccessToken : null;
             using var request = Request(method, path, body, token);
             double sentAt = Time.realtimeSinceStartupAsDouble;
@@ -99,6 +122,7 @@ namespace MusicTycoon.Core.Net
         /// </summary>
         internal static IEnumerator Report(string path, object body, Action<long> done)
         {
+            if (GameSession.Offline) { done(0); yield break; }
             using var request = Request("POST", path, body, GameSession.AccessToken);
             yield return request.SendWebRequest();
             done(request.result == UnityWebRequest.Result.ConnectionError ? 0 : request.responseCode);

@@ -20,7 +20,7 @@ namespace MusicTycoon.Features.Account
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
         {
-            if (instance != null) return;
+            if (GameSession.Offline || instance != null) return;
             var go = new GameObject("Session keeper");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<SessionKeeper>();

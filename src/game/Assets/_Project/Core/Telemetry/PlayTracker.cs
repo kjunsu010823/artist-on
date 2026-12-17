@@ -82,14 +82,17 @@ namespace MusicTycoon.Core.Telemetry
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
         {
-            if (instance != null) return;
+            if (GameSession.Offline || instance != null) return;
             var go = new GameObject("Play tracker");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<PlayTracker>();
         }
 
         /// <summary>A full-screen view outside the router (login, reward, ending) is open until it is destroyed.</summary>
-        internal static void Cover(string screen, GameObject view) => covers.Add((screen, view));
+        internal static void Cover(string screen, GameObject view)
+        {
+            if (!GameSession.Offline) covers.Add((screen, view));
+        }
 
         /// <summary>The first-release guide reached a step (1 to 7).</summary>
         internal static void Guide(int step)

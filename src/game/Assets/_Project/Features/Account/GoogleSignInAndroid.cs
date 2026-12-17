@@ -18,7 +18,7 @@ namespace MusicTycoon.Features.Account
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Install()
         {
-#if !UNITY_EDITOR
+#if !UNITY_EDITOR && !MUSIC_OFFLINE
             var config = Resources.Load<TextAsset>("GoogleWebClientId");
             string clientId = config == null ? "" : config.text.Trim();
             if (string.IsNullOrEmpty(clientId)) return;

@@ -108,7 +108,8 @@ namespace MusicTycoon.Features.Account
                 Ui.Line(body, failure, Theme.Caption, Theme.Coral, x, y - 76, w, 60, true, TextAnchor.MiddleCenter);
             }
             string guest = HasGuest ? "게스트로 이어하기" : "게스트로 시작";
-            void Guest(float at) => Choice(guest, offline && !busyGoogle ? "다시 시도" : guest, "play", !googleFirst,
+            string guestCaption = GameSession.Offline ? (HasGuest ? "이어서 플레이" : "오프라인으로 시작") : guest;
+            void Guest(float at) => Choice(guest, offline && !busyGoogle ? "다시 시도" : guestCaption, "play", !googleFirst,
                 busy && !busyGoogle, HasGuest ? ContinueGuest : NewGuest, x, at, w);
             void Google(float at)
             {
@@ -117,7 +118,8 @@ namespace MusicTycoon.Features.Account
             }
             if (google) Google(googleFirst ? y : y + 88);
             Guest(googleFirst ? y + 88 : y);
-            Ui.Line(body, google ? "게스트 기록은 이 기기에만 남아요.\n설정에서 언제든 Google과 연동할 수 있어요."
+            Ui.Line(body, GameSession.Offline ? "진행 상황은 이 기기에 자동 저장돼요.\n앱을 지우면 기록도 사라져요."
+                    : google ? "게스트 기록은 이 기기에만 남아요.\n설정에서 언제든 Google과 연동할 수 있어요."
                     : "게스트 기록은 이 기기에만 남아요.\n앱을 지우면 기록도 사라져요.",
                 Theme.Caption, Theme.Muted, x, y + buttons + 14, w, 56, false, TextAnchor.MiddleCenter);
             Version();
@@ -127,7 +129,7 @@ namespace MusicTycoon.Features.Account
             float x, float y, float w, bool white = false)
         {
             var button = Ui.Button(stage.Body, name, primary ? ButtonKind.Primary : ButtonKind.Secondary,
-                waiting ? "연결하는 중" : caption, waiting ? null : icon, null, () => click());
+                waiting ? (GameSession.Offline ? "불러오는 중" : "연결하는 중") : caption, waiting ? null : icon, null, () => click());
             Ui.Place(button, x, y, w, Theme.ButtonHeight);
             button.interactable = !busy;
             if (white)
@@ -354,7 +356,7 @@ namespace MusicTycoon.Features.Account
             }
             // After a lost connection the same name may simply be sent again.
             nameOk = error.code == "NETWORK";
-            failure = nameOk ? "서버에 연결하지 못했어요. 다시 눌러 주세요" : error.message;
+            failure = nameOk && !GameSession.Offline ? "서버에 연결하지 못했어요. 다시 눌러 주세요" : error.message;
             ShowName();
         }
 

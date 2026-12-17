@@ -10,6 +10,14 @@ namespace MusicTycoon.Core.Net
     /// </summary>
     public static class GameSession
     {
+#if MUSIC_OFFLINE
+        public static bool Offline => true;
+#elif UNITY_EDITOR
+        public static bool Offline { get; } = Application.isBatchMode &&
+            Array.IndexOf(Environment.GetCommandLineArgs(), "-offlineSmoke") >= 0;
+#else
+        public static bool Offline => false;
+#endif
         private const string GuestKeyPref = "musictycoon.guestKey";
         private const string ServerPref = "musictycoon.server";
         private const string GooglePref = "musictycoon.google";
@@ -55,6 +63,7 @@ namespace MusicTycoon.Core.Net
 
         private static Uri SavedServer()
         {
+            if (Offline) return new Uri("https://offline.invalid/");
             string saved = PlayerPrefs.GetString(ServerPref, "");
             if (IsAllowedServer(saved)) return new Uri(saved);
             var built = Resources.Load<TextAsset>(ServerAddressResource);

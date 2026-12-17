@@ -8,6 +8,23 @@ Unity 6 · Android (IL2CPP · ARM64) · 패키지명 `com.musictycoon.game`
 - 씬은 `Boot` · `Login` (🟦), `Hub` (🟩) 3개만 둔다. 다른 화면은 프리팹으로 만든다
 - 음원 · 영상 · 그림은 Git LFS로 올린다 (`.gitattributes` 🟩)
 
+## Android 오프라인 플레이
+
+Android로 전환한 뒤 **Music Tycoon → Build Offline Android APK**를 실행한다. 결과물은 `Builds/MusicTycoon-offline.apk`이며 패키지는 `com.musictycoon.game.offline`이다. 처음에는 **오프라인으로 시작**을 누르고 기획사 이름을 정한다. 이후에는 같은 기기에서 마지막 기록으로 이어진다.
+
+- 기존 앱과 서버 계정을 가져오거나 동기화하지 않는다. 오프라인 앱을 삭제하면 기기의 기록도 지워진다. 같은 패키지를 업데이트하면 기록은 유지된다.
+- 영입, 제작, 발매, 훈련, 일감, 시설, 해금, 설정과 알림은 기기에서 처리한다. 기기 시각을 기준으로 마감 시간을 저장하고 다음 실행이나 화면 조회 시 완료된 작업을 정산한다.
+- 경매와 Google 계정 연동을 표시하지 않는다. 운영 서버 우편과 다른 기기의 데이터는 받을 수 없다.
+- 오프라인 빌드에만 `MUSIC_OFFLINE`을 지정한다. `Core/Offline`은 로컬 규칙을 구현하며 API 응답 형식은 기존 화면과 공유한다. 서버 밸런스가 바뀌면 같은 값이 필요한 로컬 규칙도 갱신해야 한다.
+
+저장 공간이 별도인 기기 검증용 앱은 빌드 명령에 `-offlineQA`를 추가해 만든다. 패키지는 `com.musictycoon.game.offlineqa`이다. Unity 편집기에서 아래 두 검사는 별도 임시 기록을 사용한다. 첫 명령은 시간과 재화를 조정해 후반 진행을 검사하고 둘째 명령은 실제 첫 발매 안내와 건너뛰기를 검사한다.
+
+```sh
+Unity -batchmode -nographics -projectPath src/game -offlineSmoke -executeMethod OfflineRegression.Run -quit
+Unity -batchmode -nographics -projectPath src/game -offlineSmoke -executeMethod MusicTycoon.Features.Tutorial.EditorTools.TutorialSmoke.Run
+Unity -batchmode -nographics -projectPath src/game -buildTarget Android -executeMethod MusicTycoon.Editor.AndroidBuild.BuildOffline -quit
+```
+
 ## ARTIST ON 로그인 타이틀
 
 로그인 선택 화면은 [타이틀 PNG](Assets/_Project/Features/Account/Resources/ArtistOnTitle.png) 한 장에서 로고·부제목과 작곡실을 나누어 그린다. 가로는 왼쪽에 로고와 로그인 버튼을, 세로는 위에서부터 로고, 작곡실, 로그인 버튼을 배치한다. 원화 크기나 구도가 바뀌면 [LoginTitle.cs](Assets/_Project/Features/Account/LoginTitle.cs)의 원본 픽셀 영역도 함께 확인한다.

@@ -135,7 +135,8 @@ namespace MusicTycoon.Features.Notification
             }
             bool empty = this.entries.Count == 0;
             placeholder.text = entries == null ? "알림을 불러오지 못했어요." : empty ? "새 소식이 없어요" : "";
-            subtitle.text = empty && entries != null ? "녹음, 훈련, 경매 소식이 이곳에 와요." : "";
+            subtitle.text = empty && entries != null
+                ? (MusicTycoon.Core.Net.GameSession.Offline ? "녹음, 훈련, 일감 소식이 이곳에 와요." : "녹음, 훈련, 경매 소식이 이곳에 와요.") : "";
             Status(message, entries == null || retryMore ? Theme.Coral : Theme.Teal);
             Arrange();
         }

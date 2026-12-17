@@ -219,7 +219,8 @@ namespace MusicTycoon.Features.Mail
             Ui.Icon(circle, items ? "gift" : "mail", 52, Theme.Muted, 26, 26);
             Ui.Line(body, items ? "보유한 아이템이 없어요." : "받을 우편이 없어요", 26, Theme.Ink,
                 x, center + 32, w, 40, true, TextAnchor.MiddleCenter);
-            Ui.Line(body, items ? "우편으로 받은 아이템이 이곳에 쌓여요." : "경매 반환금과 운영자 선물이 이곳에 와요.",
+            Ui.Line(body, items ? "우편으로 받은 아이템이 이곳에 쌓여요." :
+                    MusicTycoon.Core.Net.GameSession.Offline ? "오프라인에서는 서버 우편을 받을 수 없어요." : "경매 반환금과 운영자 선물이 이곳에 와요.",
                 24, Theme.Muted, x, center + 80, w, 38, false, TextAnchor.MiddleCenter);
         }
 

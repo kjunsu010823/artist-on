@@ -16,6 +16,18 @@ namespace MusicTycoon.Editor
         [MenuItem("Music Tycoon/Build Development Android APK")]
         public static void BuildDevelopment() => BuildApk(development: true);
 
+        // QA and the player's offline game each own a separate save directory.
+        [MenuItem("Music Tycoon/Build Offline Android APK")]
+        public static void BuildOffline()
+        {
+            bool qa = Environment.GetCommandLineArgs().Contains("-offlineQA");
+            BuildApk(development: false, guest: qa
+                ? (".offlineqa", " Offline QA", "MusicTycoon-offline-qa.apk")
+                : (".offline", " Offline", "MusicTycoon-offline.apk"), offline: true);
+        }
+
+        internal static bool BuildingOffline { get; private set; }
+
         // Keep a separate Android data directory for first-run tests without erasing the main guest.
         [MenuItem("Music Tycoon/Build Guest QA Android APK")]
         public static void BuildGuestQA()
@@ -39,7 +51,8 @@ namespace MusicTycoon.Editor
             });
         }
 
-        private static void BuildApk(bool development, (string idSuffix, string nameSuffix, string filename)? guest = null)
+        private static void BuildApk(bool development, (string idSuffix, string nameSuffix, string filename)? guest = null,
+            bool offline = false)
         {
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
                 throw new InvalidOperationException("Switch the active build target to Android first.");
@@ -57,9 +70,10 @@ namespace MusicTycoon.Editor
             var previousName = PlayerSettings.productName;
             var previousHttpOption = PlayerSettings.insecureHttpOption;
             var previousAppBundle = EditorUserBuildSettings.buildAppBundle;
-            using var address = BuildServerAddress.FromCommandLine();
+            using var address = offline ? null : BuildServerAddress.FromCommandLine();
             try
             {
+                BuildingOffline = offline;
                 if (guest.HasValue)
                 {
                     PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, previousId + guest.Value.idSuffix);
@@ -67,19 +81,22 @@ namespace MusicTycoon.Editor
                 }
                 PlayerSettings.insecureHttpOption = development ? InsecureHttpOption.DevelopmentOnly : InsecureHttpOption.NotAllowed;
                 EditorUserBuildSettings.buildAppBundle = false;
-                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                var player = new BuildPlayerOptions
                 {
                     scenes = scenes,
                     locationPathName = output,
                     target = BuildTarget.Android,
                     options = development ? BuildOptions.Development : BuildOptions.None
-                });
+                };
+                if (offline) player.extraScriptingDefines = new[] { "MUSIC_OFFLINE" };
+                var report = BuildPipeline.BuildPlayer(player);
                 if (report.summary.result != BuildResult.Succeeded)
                     throw new BuildFailedException($"Android APK build failed. See the build log ({report.summary.totalErrors} errors).");
                 Debug.Log($"Android APK: {output}");
             }
             finally
             {
+                BuildingOffline = false;
                 if (guest.HasValue)
                 {
                     PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, previousId);
@@ -87,7 +104,47 @@ namespace MusicTycoon.Editor
                 }
                 PlayerSettings.insecureHttpOption = previousHttpOption;
                 EditorUserBuildSettings.buildAppBundle = previousAppBundle;
+#if UNITY_ANDROID
+                if (offline) OfflineAndroidManifest.Cleanup();
+#endif
             }
         }
     }
+
+#if UNITY_ANDROID
+    // The release overlay outranks unityLibrary and plug-in manifests. Leave Unity's generated main manifest intact.
+    public sealed class OfflineAndroidManifest : UnityEditor.Android.IPostGenerateGradleAndroidProject
+    {
+        private const string Overlay = @"<manifest xmlns:android=""http://schemas.android.com/apk/res/android""
+          xmlns:tools=""http://schemas.android.com/tools"">
+    <!-- Music Tycoon offline APK -->
+    <uses-permission android:name=""android.permission.INTERNET"" tools:node=""remove"" />
+    <uses-permission android:name=""android.permission.ACCESS_NETWORK_STATE"" tools:node=""remove"" />
+    <application android:allowBackup=""false"" tools:replace=""android:allowBackup"" />
+</manifest>";
+        private static string generated;
+        public int callbackOrder => 1000;
+
+        public void OnPostGenerateGradleAndroidProject(string path)
+        {
+            var launcher = Path.GetFullPath(Path.Combine(path, "..", "launcher", "src"));
+            var file = Path.Combine(launcher, "release", "AndroidManifest.xml");
+            // An interrupted build might have left our overlay in Unity's incremental Gradle project.
+            if (File.Exists(file) && File.ReadAllText(file) == Overlay) File.Delete(file);
+            if (!AndroidBuild.BuildingOffline) return;
+            if (!File.Exists(Path.Combine(launcher, "main", "AndroidManifest.xml")) || File.Exists(file))
+                throw new BuildFailedException($"Cannot safely install the offline manifest at {file}.");
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            generated = file;
+            File.WriteAllText(file, Overlay);
+        }
+
+        internal static void Cleanup()
+        {
+            if (generated != null && File.Exists(generated) && File.ReadAllText(generated) == Overlay)
+                File.Delete(generated);
+            generated = null;
+        }
+    }
+#endif
 }

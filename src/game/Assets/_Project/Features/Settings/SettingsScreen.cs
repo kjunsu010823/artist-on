@@ -159,7 +159,8 @@ namespace MusicTycoon.Features.Settings
             Ui.Place(Ui.Shape(box, "Icon face", Shapes.Fill(12), Theme.Raised), 16, 14, 60, 60);
             Ui.Icon(box, "disc", 32, Theme.Amber, 30, 28);
             Ui.Shrink(Ui.Line(box, agency ?? "내 기획사", Theme.Body, Theme.Ink, 92, 10, w - 160, 36, true), 16);
-            Ui.Line(box, values.googleLinked ? "Google 계정과 연결됨" : "게스트로 플레이 중", Theme.Caption, Theme.Muted, 92, 46, w - 160, 30);
+            Ui.Line(box, GameSession.Offline ? "오프라인 · 기기에 저장" :
+                values.googleLinked ? "Google 계정과 연결됨" : "게스트로 플레이 중", Theme.Caption, Theme.Muted, 92, 46, w - 160, 30);
 
             bool google = GoogleSignIn.Available;
             string note = accountNote ?? (values.googleLinked ? "다른 기기에서도 Google로 이어서 할 수 있어요"
@@ -181,7 +182,7 @@ namespace MusicTycoon.Features.Settings
 
         private void Logout(Transform parent, float x, float y)
         {
-            var button = Ui.Button(parent, "로그아웃", ButtonKind.Quiet, "로그아웃", null, null, () => AskLogout(true));
+            var button = Ui.Button(parent, "로그아웃", ButtonKind.Quiet, GameSession.Offline ? "타이틀로" : "로그아웃", null, null, () => AskLogout(true));
             button.GetComponentInChildren<Text>().fontSize = Theme.Caption;
             Ui.Place(button, x, y, 130, 56);
         }
@@ -248,10 +249,10 @@ namespace MusicTycoon.Features.Settings
             sheet = new KitSheet("Logout", this, 618, 296, true, CloseSheet, animate);
             float w = sheet.Width - 56;
             bool linked = values != null && values.googleLinked;
-            Ui.Line(sheet.Panel, "로그아웃할까요?", Theme.Heading, Theme.Ink, 28, 24, w, 46, true);
+            Ui.Line(sheet.Panel, GameSession.Offline ? "타이틀로 돌아갈까요?" : "로그아웃할까요?", Theme.Heading, Theme.Ink, 28, 24, w, 46, true);
             Ui.Line(sheet.Panel, linked ? "같은 Google 계정으로 다시 들어오면\n지금 기록 그대로 이어서 할 수 있어요."
                 : "이 기기에서는 다시 이어 할 수 있어요.\n앱을 지우거나 기기를 바꾸면 기록이 사라져요.", Theme.Body, Theme.Muted, 28, 78, w, 80);
-            var leave = Ui.Button(sheet.Panel, "로그아웃 확정", ButtonKind.Secondary, "로그아웃", null, null, () =>
+            var leave = Ui.Button(sheet.Panel, "로그아웃 확정", ButtonKind.Secondary, GameSession.Offline ? "돌아가기" : "로그아웃", null, null, () =>
             {
                 UIRouter.CloseAll();
                 GameSession.SignOut();

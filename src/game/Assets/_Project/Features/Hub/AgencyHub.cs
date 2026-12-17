@@ -258,7 +258,7 @@ namespace MusicTycoon.Features.Hub
         private System.Collections.IEnumerator LoadHome()
         {
             void Retry(ApiError _) => retryLinks = Time.unscaledTime + 15;
-            yield return AuctionApi.Get(ApplyAuction, Retry);
+            if (!GameSession.Offline) yield return AuctionApi.Get(ApplyAuction, Retry);
             yield return SongsApi.Get(ApplySongs, Retry);
             yield return LoadArtists();
         }

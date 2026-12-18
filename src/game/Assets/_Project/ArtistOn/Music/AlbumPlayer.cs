@@ -17,7 +17,7 @@ namespace MusicTycoon.ArtistOn
         static readonly string[] Genre = { "발라드", "R&B" };
         static readonly string[] Sessions = { "보컬", "피아노", "스트링", "드럼", "신스 패드", "베이스" };
         static readonly string[] Stem = { "vocal","piano","strings","drum","synth_pad","bass" };
-        static readonly int[][] Parts = { new[] {0,1,2,3}, new[] {0,4,5,3} };
+        static int[][] Parts => Agency.Parts;
         static readonly int[] Points = { 15,18,21,25 };
         static readonly string[] Art = { "Haram","Sage","Plum","Navy" };
         static string Key(int id) => (id<4?"ballad/":"rnb/") + ((id-1)%3+1);

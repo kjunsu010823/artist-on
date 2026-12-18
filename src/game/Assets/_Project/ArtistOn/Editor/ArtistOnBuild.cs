@@ -1,0 +1,78 @@
+#if UNITY_ANDROID
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace MusicTycoon.ArtistOn.Editor
+{
+    // Isolate the serverless game from the existing online client, even in a shared checkout.
+    public sealed class ArtistOnBuild : IProcessSceneWithReport, UnityEditor.Android.IPostGenerateGradleAndroidProject
+    {
+        static bool building;
+        static string overlay;
+        public int callbackOrder=>990;
+        public void OnProcessScene(Scene scene,BuildReport report)
+        {
+            if(!building||report==null)return;
+            foreach(var go in scene.GetRootGameObjects())
+                if(go.name=="Hub UI")UnityEngine.Object.DestroyImmediate(go);
+        }
+        const string Manifest=@"<manifest xmlns:android=""http://schemas.android.com/apk/res/android"" xmlns:tools=""http://schemas.android.com/tools"">
+    <!-- ARTIST ON standalone -->
+    <uses-permission android:name=""android.permission.INTERNET"" tools:node=""remove"" />
+    <uses-permission android:name=""android.permission.ACCESS_NETWORK_STATE"" tools:node=""remove"" />
+    <application android:allowBackup=""false"" tools:replace=""android:allowBackup"" />
+</manifest>";
+        public void OnPostGenerateGradleAndroidProject(string path)
+        {
+            var folder=Path.GetFullPath(Path.Combine(path,"..","launcher","src"));
+            var target=Path.Combine(folder,"release","AndroidManifest.xml");
+            bool own=File.Exists(target)&&File.ReadAllText(target)==Manifest;
+            if(!building){ if(own) File.Delete(target); return; }
+            if(!File.Exists(Path.Combine(folder,"main","AndroidManifest.xml"))||File.Exists(target)&&!own)
+                throw new BuildFailedException("Unexpected Android launcher configuration");
+            Directory.CreateDirectory(Path.GetDirectoryName(target));
+            File.WriteAllText(target,Manifest);
+            overlay=target;
+        }
+        [MenuItem("Music Tycoon/Build ARTIST ON local")]
+        public static void Run()
+        {
+            bool qa=Environment.GetCommandLineArgs().Contains("-artistQA");
+            string previous=PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
+            string product=PlayerSettings.productName;
+            bool bundle=EditorUserBuildSettings.buildAppBundle;
+            string path=Path.GetFullPath(Path.Combine(Application.dataPath,"..","Builds",qa?"ArtistOn-QA.apk":"ArtistOn.apk"));
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            try
+            {
+                building=true;
+                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.musictycoon.game.artiston"+(qa?"qa":""));
+                PlayerSettings.productName=qa?"ARTIST ON QA":"ARTIST ON";
+                EditorUserBuildSettings.buildAppBundle=false;
+                var options=new BuildPlayerOptions{
+                    scenes=new[]{"Assets/_Project/Scenes/Hub.unity"}, locationPathName=path, target=BuildTarget.Android,
+                    extraScriptingDefines=qa?new[]{"ARTIST_ON_LOCAL","ARTIST_ON_QA"}:new[]{"ARTIST_ON_LOCAL"},
+                    options=BuildOptions.None
+                };
+                var result=BuildPipeline.BuildPlayer(options);
+                if(result.summary.result!=BuildResult.Succeeded)throw new BuildFailedException(result.summary.result.ToString());
+                Debug.Log("Android APK: "+path);
+            }
+            finally
+            {
+                building=false;
+                if(overlay!=null&&File.Exists(overlay)&&File.ReadAllText(overlay)==Manifest)File.Delete(overlay);
+                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,previous);
+                PlayerSettings.productName=product;
+                EditorUserBuildSettings.buildAppBundle=bundle;
+            }
+        }
+    }
+}
+#endif

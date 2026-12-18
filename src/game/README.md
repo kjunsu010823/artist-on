@@ -293,3 +293,19 @@ Unity -batchmode -projectPath src/game -executeMethod MusicTycoon.Features.Produ
 ```
 
 Windows 11 스마트 앱 컨트롤이 켜져 있으면 Unity 빌드 도구(서명 없는 DLL)가 막혀 스크립트가 컴파일되지 않는다.
+
+### ARTIST ON 기기 저장 버전
+
+Unity 6000.6.11f1에서 Android로 전환한 뒤 **Music Tycoon → Build ARTIST ON local**을 선택한다. 이 빌드는 Hub 씬과 로컬 저장소를 사용한다. 빌드 시에만 `ARTIST_ON_LOCAL`을 정의해 로그인과 서버 통계를 끄고 최종 매니페스트에서 네트워크 권한을 제거한다. 기본 온라인 앱과 패키지 및 저장 경로가 다르다.
+
+저장소 루트에서 아래 명령으로 검증과 빌드를 각각 실행할 수 있다. 같은 Unity 프로젝트를 연 에디터는 먼저 닫는다.
+
+```powershell
+Unity -batchmode -quit -nographics -buildTarget Android -projectPath src/game -executeMethod MusicTycoon.ArtistOn.Editor.ArtistOnChecks.Run -logFile checks.log
+Unity -batchmode -quit -nographics -buildTarget Android -projectPath src/game -executeMethod MusicTycoon.ArtistOn.Editor.ArtistOnBuild.Run -logFile build.log
+```
+
+- `src/game/Builds/ArtistOn.apk`는 플레이용 앱으로 패키지는 `com.musictycoon.game.artiston`이다. 기존 네 멤버 중 한 명을 선택한 다음 기획실에서 시작해 연습실, 작업실, 휴게실, 녹음실을 연다. 첫 매니저에게 운영을 맡기면 안내가 끝난다.
+- 빌드 명령에 `-artistQA`를 추가하면 별도 패키지 `com.musictycoon.game.artistonqa`와 `ArtistOn-QA.apk`를 만든다. QA 앱은 자체 오디오만 음소거한다. 실기기에서는 신규 계약부터 배치, 강제 종료 후 복원, 집중 모드 진입과 재생기 조작을 확인한다.
+- 앱을 닫은 동안 최대 30일을 다음 실행에서 정산한다. 경매 상대는 기기에서 계산한다. 기기 간 동기화는 없으며 앱 데이터 삭제 시 진행 기록도 사라진다.
+- 홈에서 기본 90초 동안 입력이 없으면 앱 내부 집중 화면으로 전환한다. 화면 켜 두기는 설정에서 선택한다. 기기 잠금 정책은 그대로 유지한다.

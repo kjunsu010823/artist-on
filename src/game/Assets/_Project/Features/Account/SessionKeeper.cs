@@ -17,7 +17,9 @@ namespace MusicTycoon.Features.Account
         private bool renewing;
         private float nextCheck;
 
+#if !ARTIST_ON_LOCAL
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+#endif
         private static void Install()
         {
             if (instance != null) return;

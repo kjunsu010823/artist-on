@@ -56,12 +56,15 @@ CREATE TABLE `song` (
     `required_revenue` BIGINT NOT NULL,
     `full_mix_key` VARCHAR(255) NOT NULL,
     `reward_video_key` VARCHAR(255) DEFAULT NULL COMMENT '보상 영상. 지금은 「불 꺼진 방」만, 나머지는 간단한 픽셀 연출 (D-46)',
+    `bpm` DECIMAL(5, 2) NOT NULL DEFAULT 90.00 COMMENT '4/4 템포. 마디마다 세션을 켜고 끈다',
+    `first_beat_ms` SMALLINT NOT NULL DEFAULT 0 COMMENT '스템에서 첫 마디가 시작하는 위치 (ms)',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_song_genre_order` (`genre_id`, `unlock_order`),
     CONSTRAINT `fk_song_genre` FOREIGN KEY (`genre_id`) REFERENCES `genre` (`id`),
     CONSTRAINT `ck_song_order` CHECK (`unlock_order` BETWEEN 1 AND 3),
-    CONSTRAINT `ck_song_unlock_thresholds` CHECK (`required_score` >= 0 AND `required_revenue` >= 0)
+    CONSTRAINT `ck_song_unlock_thresholds` CHECK (`required_score` >= 0 AND `required_revenue` >= 0),
+    CONSTRAINT `ck_song_tempo` CHECK (`bpm` BETWEEN 30 AND 300 AND `first_beat_ms` >= 0)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `song_stem` (

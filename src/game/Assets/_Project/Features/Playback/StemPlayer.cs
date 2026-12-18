@@ -20,6 +20,8 @@ namespace MusicTycoon.Features.Playback
         private readonly Dictionary<long, int> wanted = new();
         private double startDsp = -1;
         private double barSeconds = 240.0 / 90;
+        private double firstBar;               // seconds into the stems where bar 1 starts
+        private double loopSeconds;            // stem length; the bar grid restarts with each loop
         private Coroutine pendingChange;
 
         public int Missing { get; private set; }
@@ -32,15 +34,20 @@ namespace MusicTycoon.Features.Playback
             return go.AddComponent<StemPlayer>();
         }
 
-        /// <summary>Replaces the song. <paramref name="bpm"/> sets the bar length (4/4) for part changes.</summary>
-        public void Load(IEnumerable<(long sessionId, int soundLevel, string audioKey)> stems, int bpm)
+        /// <summary>
+        /// Replaces the song. <paramref name="bpm"/> sets the bar length (4/4) and <paramref name="firstBeatMs"/> where
+        /// bar 1 starts in the stems; part changes land on that grid.
+        /// </summary>
+        public void Load(IEnumerable<(long sessionId, int soundLevel, string audioKey)> stems, double bpm, int firstBeatMs)
         {
             Stop();
             foreach (var source in sources.Values) Destroy(source);
             sources.Clear();
             wanted.Clear();
             Missing = 0;
-            barSeconds = 240.0 / Mathf.Max(30, bpm);
+            barSeconds = 240.0 / System.Math.Max(30, bpm);
+            firstBar = System.Math.Max(0, firstBeatMs) / 1000.0;
+            loopSeconds = 0;
             foreach (var (sessionId, soundLevel, audioKey) in stems)
             {
                 var clip = Resources.Load<AudioClip>("Audio/" + audioKey);
@@ -55,6 +62,7 @@ namespace MusicTycoon.Features.Playback
                 source.playOnAwake = false;
                 source.volume = 0;
                 sources[(sessionId, soundLevel)] = source;
+                loopSeconds = System.Math.Max(loopSeconds, (double)clip.samples / clip.frequency);
             }
         }
 
@@ -77,7 +85,7 @@ namespace MusicTycoon.Features.Playback
             startDsp = -1;
         }
 
-        /// <summary>Level 0 mutes the session; 1 rough, 2 skilled (rank 2~3). Applied at the next bar while playing.</summary>
+        /// <summary>Level 0 mutes the session; <see cref="Skilled"/> plays it. Applied at the next bar while playing.</summary>
         public void SetPart(long sessionId, int soundLevel)
         {
             wanted[sessionId] = soundLevel;
@@ -95,9 +103,12 @@ namespace MusicTycoon.Features.Playback
 
         private IEnumerator ApplyAtNextBar()
         {
-            double now = AudioSettings.dspTime;
-            double elapsed = System.Math.Max(0, now - startDsp);
-            double next = startDsp + System.Math.Ceiling(elapsed / barSeconds) * barSeconds;
+            double elapsed = System.Math.Max(0, AudioSettings.dspTime - startDsp);
+            double loop = loopSeconds > 0 ? loopSeconds : double.MaxValue;
+            double inLoop = elapsed % loop;
+            double bar = firstBar + System.Math.Max(0, System.Math.Ceiling((inLoop - firstBar) / barSeconds)) * barSeconds;
+            if (bar > loop) bar = loop + firstBar;     // the next bar line is in the next loop
+            double next = startDsp + (elapsed - inLoop) + bar;
             while (AudioSettings.dspTime < next - Fade) yield return null;
             ApplyNow();
             pendingChange = null;
@@ -126,10 +137,10 @@ namespace MusicTycoon.Features.Playback
             if (IsPlaying) ApplyNow();
         }
 
-        /// <summary>Rank 0~1 (입문 · 실무) plays the rough stem, 2~3 (숙련 · 전문) the skilled one (D-42).</summary>
-        public static int SoundLevel(int rank) => rank >= 2 ? 2 : 1;
+        /// <summary>The one stem level songs have: every rank plays the skilled take (D-42, 12/18).</summary>
+        public const int Skilled = 2;
 
-        /// <summary>Tempo per genre from the asset list (발라드 72, R&B 90).</summary>
-        public static int Bpm(string genreCode) => genreCode == "BALLAD" ? 72 : 90;
+        /// <summary>The song's tempo from the server, or the genre default from the asset list (발라드 72, R&B 90).</summary>
+        public static double Bpm(double songBpm, string genreCode) => songBpm > 0 ? songBpm : genreCode == "BALLAD" ? 72 : 90;
     }
 }

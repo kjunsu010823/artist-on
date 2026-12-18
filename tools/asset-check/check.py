@@ -1,7 +1,7 @@
 """Lists the audio and video files the game expects and which are still missing.
 
-The keys come from the server (migration V20261213_1100): stems/<genre>/<order>/<session>_<level>,
-mix/<genre>/<order>, video/rnb/3. Unity loads them from Resources, so a key maps to
+The keys come from the server (migrations V20261213_1100, V20261218_1000): stems/<genre>/<order>/<session>_2
+(only the skilled level since D-42 on 12/18), mix/<genre>/<order>, video/rnb/3. Unity loads them from Resources, so a key maps to
   src/game/Assets/_Project/Audio/Resources/Audio/<key>.(ogg|mp3|wav)
   src/game/Assets/_Project/Video/Resources/Video/<key>.mp4
 
@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parents[2] / "src/game/Assets/_Project"
 AUDIO = ROOT / "Audio/Resources/Audio"
 VIDEO = ROOT / "Video/Resources/Video"
 SESSIONS = {"ballad": ["vocal", "piano", "strings", "drum"], "rnb": ["vocal", "synth_pad", "bass", "drum"]}
-TITLES = {("ballad", 1): "임시 1", ("ballad", 2): "임시 2", ("ballad", 3): "그대 눈에 눈이 와요",
-          ("rnb", 1): "임시 3", ("rnb", 2): "임시 4", ("rnb", 3): "불 꺼진 방"}
+TITLES = {("ballad", 1): "첫눈에", ("ballad", 2): "안녕 그대 안녕", ("ballad", 3): "그대 눈에 눈이 와요",
+          ("rnb", 1): "얼어 죽어도 아이스", ("rnb", 2): "Just Right", ("rnb", 3): "불 꺼진 방"}
 
 
 def expected():
@@ -25,8 +25,7 @@ def expected():
         for order in (1, 2, 3):
             song = TITLES[(genre, order)]
             for session in sessions:
-                for level in (1, 2):
-                    yield "스템", f"stems/{genre}/{order}/{session}_{level}", song, AUDIO, (".ogg", ".mp3", ".wav")
+                yield "스템", f"stems/{genre}/{order}/{session}_2", song, AUDIO, (".ogg", ".mp3", ".wav")
             yield "완성 믹스", f"mix/{genre}/{order}", song, AUDIO, (".ogg", ".mp3", ".wav")
     yield "보상 영상", "video/rnb/3", "불 꺼진 방", VIDEO, (".mp4",)
 

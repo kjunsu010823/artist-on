@@ -121,19 +121,21 @@
 
 ### 6.1 해금 곡 스템 (필수)
 
-| ID | 파일 | 장르 · 세션 | 상태 |
-| --- | --- | --- | --- |
-| AST-D01 | `stem_ballad_t1_vocal.ogg` | 발라드 · 보컬 | ⬜ |
-| AST-D02 | `stem_ballad_t1_piano.ogg` | 발라드 · 피아노 | ⬜ |
-| AST-D03 | `stem_ballad_t1_strings.ogg` | 발라드 · 스트링 | ⬜ |
-| AST-D04 | `stem_ballad_t1_drum.ogg` | 발라드 · 드럼 | ⬜ |
-| AST-D05 | `stem_rnb_t1_vocal.ogg` | R&B · 보컬 | ⬜ |
-| AST-D06 | `stem_rnb_t1_synthpad.ogg` | R&B · 신스패드 | ⬜ |
-| AST-D07 | `stem_rnb_t1_bass.ogg` | R&B · 베이스 | ⬜ |
-| AST-D08 | `stem_rnb_t1_drum.ogg` | R&B · 드럼 | ⬜ |
-| AST-D09 | `mix_ballad_t1_full.ogg` | 발라드 완성 음원 (보상 씬 · 진열장) | ⬜ |
-| AST-D10 | `mix_rnb_t1_full.ogg` | R&B 완성 음원 (보상 씬 · 진열장) | ⬜ |
+곡마다 세션 4개의 능숙한 연주 스템 하나씩이다 (24개). 서툰 연주 스템은 12/18에 뺐다 (D-42). 짧은 곡은 스템만 만들고, 완성 음원은 `python tools/asset-check/make_placeholders.py`가 진짜 스템 4개(WAV)를 합쳐 만든다.
 
+| ID | 곡 | 파일 (`Audio/Resources/Audio/` 아래) | 상태 |
+| --- | --- | --- | --- |
+| AST-D01 | 첫눈에 | `stems/ballad/1/{vocal,piano,strings,drum}_2.wav` (피아노 = Keyboard, 스트링 = Guitar) | ✅ |
+| AST-D02 | 안녕 그대 안녕 | `stems/ballad/2/{vocal,piano,strings,drum}_2.wav` (피아노 = Keyboard, 스트링 = Guitar) | ✅ |
+| AST-D03 | 그대 눈에 눈이 와요 (대표곡) | `stems/ballad/3/{vocal,piano,strings,drum}_2.wav` | ⬜ |
+| AST-D04 | 얼어 죽어도 아이스 | `stems/rnb/1/{vocal,synth_pad,bass,drum}_2.wav` | ✅ |
+| AST-D05 | Just Right | `stems/rnb/2/{vocal,synth_pad,bass,drum}_2.wav` (신스패드 = Keyboard) | ✅ |
+| AST-D06 | 불 꺼진 방 (대표곡) | `stems/rnb/3/{vocal,synth_pad,bass,drum}_2.wav` | ⬜ |
+| AST-D09 | 짧은 곡 완성 음원 4개 | `mix/<ballad·rnb>/<1·2>.wav`, 스템을 합쳐 만든다 | ⬜ |
+| AST-D10 | 대표곡 완성 음원 2개 | `mix/ballad/3.mp3`, `mix/rnb/3.mp3` | ✅ |
+
+- 같은 곡의 스템 4개는 길이와 시작점이 같아야 한다. 앞쪽 무음도 자르지 않는다.
+- 곡마다 템포와 첫 마디 위치를 `song.bpm` · `song.first_beat_ms`에 넣는다. 템포는 킥 드럼으로, 첫 마디는 키보드 · 베이스 · 기타의 화음이 바뀌는 박으로 쟀다: 첫눈에 74.85 BPM · 160ms, 안녕 그대 안녕 67.54 · 720ms, 얼어 죽어도 아이스 98 · 1065ms, Just Right 85.66 · 308ms (곡 중간에 박이 0.1초쯤 흔들린다). 아직 안 잰 곡은 장르 기본값(발라드 72, R&B 90)이다.
 - 곡 기준(제안): 발라드 72 BPM · E♭ 장조, R&B 90 BPM · F 단조, 둘 다 4/4 · 16마디 루프. 프롬프트는 [디자인 컨셉 6.7](../03-screens/design-concept.md#67-음원-해금-곡--스템).
 - 휴대폰 스피커에서 켜고 끄는 차이가 잘 들리는지 직접 확인한다. 베이스는 폰에서 약하게 들리므로 시연은 이어폰이나 스피커로 한다.
 

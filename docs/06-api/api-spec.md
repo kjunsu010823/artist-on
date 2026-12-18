@@ -356,8 +356,8 @@ POST의 모든 필드는 필수이며 숫자는 양의 정수다. `expectedCost`
 
 | 메서드·경로 | 하는 일 |
 | --- | --- |
-| `GET /api/v1/productions/board` | 녹음실 한 번에: 장르별 세션 순서 · 이번 곡 · 해금 기준 · 스템 키 · 지금 연속 발매 감소율(`streakPenaltyPercent`), 내 아티스트와 세션별 랭크 · 상태, 파트 수별 제작비 · 시간, 예상 평점 · 매출 계산값(`scoring`: base · rankBonus · revenuePerPoint · agencyMultiplier), 진행 중 제작 (`hasCurrent`) |
-| `GET /api/v1/productions/current` | 진행 중이거나 발매를 기다리는 제작. 없으면 404 `NO_PRODUCTION` |
+| `GET /api/v1/productions/board` | 녹음실 한 번에: 장르별 세션 순서 · 이번 곡 · 해금 기준 · 곡 템포(`target.bpm` · `target.firstBeatMs`) · 스템 키 · 지금 연속 발매 감소율(`streakPenaltyPercent`), 내 아티스트와 세션별 랭크 · 상태, 파트 수별 제작비 · 시간, 예상 평점 · 매출 계산값(`scoring`: base · rankBonus · revenuePerPoint · agencyMultiplier), 진행 중 제작 (`hasCurrent`) |
+| `GET /api/v1/productions/current` | 진행 중이거나 발매를 기다리는 제작과 그 곡의 스템 · 템포(`bpm` · `firstBeatMs`). 없으면 404 `NO_PRODUCTION` |
 | `POST /api/v1/productions` | `{"genreId":1,"slots":[{"sessionId":1,"artistId":5}]}` → 201 `{"productionId","current"}` |
 | `POST /api/v1/productions/{id}/release` | 끝난 제작을 발매. 평점 · 매출 · 연속 발매 감소 · 잔액 · 해금 · 진엔딩 |
 | `POST /api/v1/productions/{id}/cancel` | 진행 중인 제작 취소. 제작비 절반 환불 `{"refund","balance"}`, 아티스트는 대기실로. 끝난 제작은 409 `CANNOT_CANCEL` |

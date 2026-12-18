@@ -298,7 +298,7 @@ namespace MusicTycoon.Features.Production
         {
             if (mode != Mode.Board || busy) return;
             Picks[session] = artist;
-            player.SetPart(session, StemPlayer.SoundLevel(artist.RankIn(session)));
+            player.SetPart(session, StemPlayer.Skilled);
             openSession = -1;
             JustPlaced = session;
             Build();
@@ -502,12 +502,12 @@ namespace MusicTycoon.Features.Production
             {
                 if (mode == Mode.Board)
                 {
-                    player.Load(Stems(Genre.stems), StemPlayer.Bpm(Genre.code));
+                    player.Load(Stems(Genre.stems), StemPlayer.Bpm(Genre.target?.bpm ?? 0, Genre.code), Genre.target?.firstBeatMs ?? 0);
                     ApplyParts();
                 }
                 else if (mode == Mode.Progress)
                 {
-                    player.Load(Stems(Current.stems), StemPlayer.Bpm(Genre?.code));
+                    player.Load(Stems(Current.stems), StemPlayer.Bpm(Current.bpm, Genre?.code), Current.firstBeatMs);
                     foreach (var stem in Current.stems ?? Array.Empty<ProductionApi.Stem>()) player.SetPart(stem.sessionId, stem.soundLevel);
                 }
                 else return;
@@ -520,7 +520,7 @@ namespace MusicTycoon.Features.Production
         private void ApplyParts()
         {
             player.ClearParts();
-            foreach (var pair in Picks) player.SetPart(pair.Key, StemPlayer.SoundLevel(pair.Value.RankIn(pair.Key)));
+            foreach (var pair in Picks) player.SetPart(pair.Key, StemPlayer.Skilled);
         }
 
         private static IEnumerable<(long, int, string)> Stems(ProductionApi.Stem[] stems) =>

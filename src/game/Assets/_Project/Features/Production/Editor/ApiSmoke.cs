@@ -118,8 +118,8 @@ namespace MusicTycoon.Features.Production.EditorTools
             ProductionApi.Board board = null;
             yield return ProductionApi.GetBoard(b => board = b, Error);
             Check(board != null && board.tutorial && board.genres.Length == 2 && board.artists.Length >= 6
-                  && board.scoring != null && board.scoring.@base == 15 && board.genres[0].stems.Length == 8,
-                "board parsed (tutorial, 2 genres, 6 artists, scoring, 8 stems)");
+                  && board.scoring != null && board.scoring.@base == 15 && board.genres[0].stems.Length == 4,
+                "board parsed (tutorial, 2 genres, 6 artists, scoring, 4 stems)");
             if (failed) yield break;
 
             var ballad = board.genres[0];
@@ -161,7 +161,7 @@ namespace MusicTycoon.Features.Production.EditorTools
 
             SongsApi.Showcase showcase = null;
             yield return SongsApi.Get(s => showcase = s, Error);
-            Check(showcase != null && showcase.totalCount == 6 && showcase.songs[0].title == "임시 1", "showcase parsed");
+            Check(showcase != null && showcase.totalCount == 6 && showcase.songs[0].title == "첫눈에", "showcase parsed");
 
             SettingsApi.Values settings = null;
             yield return SettingsApi.Get(v => settings = v, Error);

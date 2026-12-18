@@ -100,7 +100,10 @@ class ProductionFlowTest extends IntegrationTest {
         assertThat(board.get("tutorial").asBoolean()).isTrue();
         assertThat(board.get("plans").get(0).get("cost").asLong()).isZero();
         assertThat(board.get("genres").size()).isEqualTo(2);
-        assertThat(board.get("genres").get(0).get("stems").size()).isEqualTo(8);
+        assertThat(board.get("genres").get(0).get("stems").size()).isEqualTo(4);
+        assertThat(board.get("genres").get(0).get("target").get("bpm").asDouble()).isEqualTo(74.85);
+        assertThat(board.get("genres").get(1).get("target").get("bpm").asDouble()).isEqualTo(98.0);
+        assertThat(board.get("genres").get(1).get("target").get("firstBeatMs").asInt()).isEqualTo(1065);
         assertThat(board.get("artists").get(0).get("skills").size()).isEqualTo(6);
         assertThat(board.get("scoring").get("base").asInt()).isEqualTo(15);
         assertThat(board.get("scoring").get("rankBonus").get(3).asInt()).isEqualTo(10);
@@ -112,7 +115,8 @@ class ProductionFlowTest extends IntegrationTest {
         long id = started.body().get("productionId").asLong();
         JsonNode current = started.body().get("current");
         assertThat(current.get("secondsLeft").asLong()).isEqualTo(10);
-        assertThat(current.get("stems").get(0).get("audioKey").asString()).isEqualTo("stems/ballad/1/vocal_1");
+        assertThat(current.get("stems").get(0).get("audioKey").asString()).isEqualTo("stems/ballad/1/vocal_2");
+        assertThat(current.get("bpm").asDouble()).isEqualTo(74.85);
         assertThat(artistStatus(vocal)).isEqualTo("PRODUCING");
         assertThat(balance(p.agencyId())).isEqualTo(600);
 
@@ -124,7 +128,7 @@ class ProductionFlowTest extends IntegrationTest {
         assertThat(released.body().get("revenue").asLong()).isEqualTo(180);  // 18 x 10
         assertThat(released.body().get("balance").asLong()).isEqualTo(780);
         assertThat(released.body().get("unlockPassed").asBoolean()).isFalse();
-        assertThat(released.body().get("songTitle").asString()).isEqualTo("임시 1");
+        assertThat(released.body().get("songTitle").asString()).isEqualTo("첫눈에");
         assertThat(released.body().get("genreName").asString()).isEqualTo("발라드");
         assertThat(released.body().get("requiredScore").asInt()).isEqualTo(66);
         assertThat(released.body().get("requiredRevenue").asLong()).isEqualTo(650);
@@ -196,8 +200,8 @@ class ProductionFlowTest extends IntegrationTest {
                 ending = result.get("trueEnding").asBoolean();
             }
         }
-        assertThat(unlocked).containsExactly("임시 1", "임시 2", "그대 눈에 눈이 와요",
-                "임시 3", "임시 4", "불 꺼진 방");
+        assertThat(unlocked).containsExactly("첫눈에", "안녕 그대 안녕", "그대 눈에 눈이 와요",
+                "얼어 죽어도 아이스", "Just Right", "불 꺼진 방");
         assertThat(ending).isTrue();
 
         p = relogin(p);

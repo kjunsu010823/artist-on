@@ -270,11 +270,11 @@ Unity 배치 작업이 끝날 때 ADB 서버가 종료되면 USB 포트 연결�
 
 | 종류 | 폴더 · 이름 | 지금 |
 | --- | --- | --- |
-| 스템 48개 | `Audio/Resources/Audio/stems/<ballad·rnb>/<1~3>/<vocal·piano·strings·drum·synth_pad·bass>_<1·2>.ogg` | 48개 모두 임시 (합성 WAV) |
-| 완성 믹스 6개 | `Audio/Resources/Audio/mix/<ballad·rnb>/<1~3>.ogg` | 대표곡 2개는 진짜 (`mix/ballad/3.mp3` 그대 눈에 눈이 와요, `mix/rnb/3.mp3` 불 꺼진 방), 짧은 곡 4개(임시 1~4)는 임시 |
+| 스템 24개 | `Audio/Resources/Audio/stems/<ballad·rnb>/<1~3>/<vocal·piano·strings·drum·synth_pad·bass>_2.ogg` | 24개 모두 임시 (합성 WAV) |
+| 완성 믹스 6개 | `Audio/Resources/Audio/mix/<ballad·rnb>/<1~3>.ogg` | 대표곡 2개는 진짜 (`mix/ballad/3.mp3` 그대 눈에 눈이 와요, `mix/rnb/3.mp3` 불 꺼진 방). 짧은 곡 4개는 임시이고, 진짜 스템 4개가 WAV로 들어오면 그 합으로 바뀐다 |
 | 보상 영상 | `Video/Resources/Video/video/rnb/3.mp4` | 「불 꺼진 방」 1절 뮤직비디오 최종본 |
 
-스템 `_1`은 서툰 연주(입문 · 실무), `_2`는 능숙한 연주(숙련 · 전문)다. 같은 곡의 스템은 길이 · BPM · 시작점을 맞춘다 (발라드 72, R&B 90). 빠진 파일과 임시 파일은 `python tools/asset-check/check.py`로 본다. 진짜 파일로 바꾸는 방법은 `tools/asset-check/README.md`. 파일을 넣으면 Unity가 `.meta`를 만들고, 음원 · 영상은 Git LFS로 올라간다.
+스템은 능숙한 연주 `_2` 하나만 있고, 모든 랭크가 이 스템을 재생한다 (D-42, 12/18). 같은 곡의 스템은 길이 · BPM · 시작점을 맞춘다. 곡의 템포와 첫 마디 위치는 서버 `song.bpm` · `song.first_beat_ms`에서 오고, 세션은 그 마디에 맞춰 켜진다. 빠진 파일과 임시 파일은 `python tools/asset-check/check.py`로 본다. 진짜 파일로 바꾸는 방법은 `tools/asset-check/README.md`. 파일을 넣으면 Unity가 `.meta`를 만들고, 음원 · 영상은 Git LFS로 올라간다.
 
 ### Google 로그인 (Android)
 

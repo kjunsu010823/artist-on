@@ -20,6 +20,8 @@ namespace MusicTycoon.Features.Production
             public int requiredScore;
             public long requiredRevenue;
             public bool allUnlocked;
+            public double bpm;          // the song's bar grid (NFR-007); 0 from an older server
+            public int firstBeatMs;
         }
 
         [Serializable] public sealed class Stem { public long sessionId; public int soundLevel; public string audioKey; }
@@ -102,6 +104,8 @@ namespace MusicTycoon.Features.Production
             public long cost;
             public CurrentSlot[] slots;
             public Stem[] stems;
+            public double bpm;
+            public int firstBeatMs;
         }
 
         [Serializable]

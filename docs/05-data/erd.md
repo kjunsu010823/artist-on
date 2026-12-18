@@ -249,6 +249,8 @@
 | required_revenue | BIGINT | NOT NULL | 해금 기준 매출, 발매 1건 기준 (가안 650 · 900 · 1,050) |
 | full_mix_key | VARCHAR(100) | NOT NULL | 완성 음원 (전체 세션 믹스) |
 | reward_video_key | VARCHAR(255) | NULL | 해금 보상 영상. 지금은 「불 꺼진 방」만, 나머지는 NULL이고 간단한 픽셀 연출 (D-46) |
+| bpm | DECIMAL(5,2) | NOT NULL, 기본 90, 30~300 | 4/4 템포. 세션을 마디에 맞춰 켜고 끈다 (NFR-007) |
+| first_beat_ms | SMALLINT | NOT NULL, 기본 0 | 스템에서 첫 마디가 시작하는 위치 (ms) |
 
 - `UNIQUE (genre_id, unlock_order)`
 - 제작 대상 곡은 "그 장르에서 아직 해금하지 않은 가장 앞 순서의 곡"이다. 해금은 순서대로만 일어난다. 모두 해금했으면 대표곡을 다시 쓴다.
@@ -260,7 +262,7 @@
 | --- | --- | --- | --- |
 | song_id | BIGINT | PK, FK | |
 | session_id | BIGINT | PK, FK | 해당 장르의 4세션만 |
-| sound_level | TINYINT | PK, 1~2 | 1 서툰 연주 (입문 · 실무), 2 능숙한 연주 (숙련 · 전문) (D-42) |
+| sound_level | TINYINT | PK, 1~2 | 1 서툰 연주 (입문 · 실무), 2 능숙한 연주 (숙련 · 전문) (D-42). 12/18부터 2만 쓴다 |
 | audio_key | VARCHAR(100) | NOT NULL | 세션별 OGG 스템 |
 
 - 곡마다 4세션 × 2단계 = 8행. 6곡이면 48행.
@@ -1008,6 +1010,7 @@ flowchart LR
 | required_score · required_revenue | 해금 기준 평점 · 매출 | SCR-009 "해금 조건", SCR-012 기준선 비교, 해금 판정 |
 | full_mix_key | 완성 음원 파일 | SCR-013 · SCR-014 재생, BGM (에셋 D09 · D10) |
 | reward_video_key | 해금 보상 영상 파일 | SCR-013 영상 (에셋 E01 · E02) |
+| bpm · first_beat_ms | 곡의 템포와 첫 마디 위치 | SCR-010 · SCR-011에서 슬롯을 채우면 다음 마디에 세션을 켠다 |
 
 ##### song_stem · 곡 스템 (FR-008)
 
@@ -1318,12 +1321,15 @@ CREATE TABLE `song` (
     `required_revenue` BIGINT NOT NULL,
     `full_mix_key` VARCHAR(255) NOT NULL,
     `reward_video_key` VARCHAR(255) DEFAULT NULL COMMENT '보상 영상. 지금은 「불 꺼진 방」만, 나머지는 간단한 픽셀 연출 (D-46)',
+    `bpm` DECIMAL(5, 2) NOT NULL DEFAULT 90.00 COMMENT '4/4 템포. 마디마다 세션을 켜고 끈다',
+    `first_beat_ms` SMALLINT NOT NULL DEFAULT 0 COMMENT '스템에서 첫 마디가 시작하는 위치 (ms)',
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_song_genre_order` (`genre_id`, `unlock_order`),
     CONSTRAINT `fk_song_genre` FOREIGN KEY (`genre_id`) REFERENCES `genre` (`id`),
     CONSTRAINT `ck_song_order` CHECK (`unlock_order` BETWEEN 1 AND 3),
-    CONSTRAINT `ck_song_unlock_thresholds` CHECK (`required_score` >= 0 AND `required_revenue` >= 0)
+    CONSTRAINT `ck_song_unlock_thresholds` CHECK (`required_score` >= 0 AND `required_revenue` >= 0),
+    CONSTRAINT `ck_song_tempo` CHECK (`bpm` BETWEEN 30 AND 300 AND `first_beat_ms` >= 0)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `song_stem` (

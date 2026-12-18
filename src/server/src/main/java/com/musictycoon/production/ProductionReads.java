@@ -35,8 +35,9 @@ class ProductionReads {
 
     record Session(long id, String code, String name, int slotOrder) {}
 
+    /** bpm and firstBeatMs: the song's bar grid, where the board switches parts (NFR-007). */
     record Target(long songId, String title, int unlockOrder, boolean flagship, int requiredScore, long requiredRevenue,
-                  boolean allUnlocked) {}
+                  boolean allUnlocked, BigDecimal bpm, int firstBeatMs) {}
 
     record Stem(long sessionId, int soundLevel, String audioKey) {}
 
@@ -47,7 +48,8 @@ class ProductionReads {
     record Plan(int parts, long cost, long seconds) {}
 
     record Current(long id, long genreId, String genreName, String songTitle, String status, Instant startedAt,
-                   Instant endsAt, long secondsLeft, long cost, List<CurrentSlot> slots, List<Stem> stems) {}
+                   Instant endsAt, long secondsLeft, long cost, List<CurrentSlot> slots, List<Stem> stems,
+                   BigDecimal bpm, int firstBeatMs) {}
 
     record CurrentSlot(long sessionId, String sessionName, long artistId, String artistName, int rank) {}
 
@@ -89,15 +91,17 @@ class ProductionReads {
         // Commit DONE before reporting it. A later request can see an earlier wall clock.
         Instant checkedAt = productions.completeDueForAgency(agencyId);
         record Head(long id, long genreId, String genreName, String songTitle, long songId, String status,
-                    Instant startedAt, Instant endsAt, long cost) {}
+                    Instant startedAt, Instant endsAt, long cost, BigDecimal bpm, int firstBeatMs) {}
         Optional<Head> head = jdbc.sql("""
-                        SELECT p.id, p.genre_id, g.name, s.title, s.id, p.status, p.started_at, p.ends_at, p.cost
+                        SELECT p.id, p.genre_id, g.name, s.title, s.id, p.status, p.started_at, p.ends_at, p.cost,
+                               s.bpm, s.first_beat_ms
                         FROM production p JOIN genre g ON g.id = p.genre_id JOIN song s ON s.id = p.target_song_id
                         WHERE p.agency_id = ? AND p.status IN ('IN_PROGRESS', 'DONE')
                         """)
                 .param(agencyId)
                 .query((rs, n) -> new Head(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getLong(5),
-                        rs.getString(6), rs.getTimestamp(7).toInstant(), rs.getTimestamp(8).toInstant(), rs.getLong(9)))
+                        rs.getString(6), rs.getTimestamp(7).toInstant(), rs.getTimestamp(8).toInstant(), rs.getLong(9),
+                        rs.getBigDecimal(10), rs.getInt(11)))
                 .optional();
         return head.map(h -> {
             List<CurrentSlot> slots = jdbc.sql("""
@@ -111,21 +115,18 @@ class ProductionReads {
                     .list();
             List<Stem> stems = new ArrayList<>();
             for (CurrentSlot slot : slots) {
-                int level = soundLevel(slot.rank());
                 jdbc.sql("SELECT audio_key FROM song_stem WHERE song_id = ? AND session_id = ? AND sound_level = ?")
-                        .params(h.songId(), slot.sessionId(), level).query(String.class).optional()
-                        .ifPresent(key -> stems.add(new Stem(slot.sessionId(), level, key)));
+                        .params(h.songId(), slot.sessionId(), SKILLED).query(String.class).optional()
+                        .ifPresent(key -> stems.add(new Stem(slot.sessionId(), SKILLED, key)));
             }
             long left = "DONE".equals(h.status()) ? 0 : Math.max(1, Duration.between(checkedAt, h.endsAt()).toSeconds());
             return new Current(h.id(), h.genreId(), h.genreName(), h.songTitle(), h.status(), h.startedAt(), h.endsAt(),
-                    left, h.cost(), slots, stems);
+                    left, h.cost(), slots, stems, h.bpm(), h.firstBeatMs());
         });
     }
 
-    /** Rank 0~1 (입문 · 실무) plays the rough stem, 2~3 (숙련 · 전문) the skilled one (D-42). */
-    static int soundLevel(int rank) {
-        return rank >= 2 ? 2 : 1;
-    }
+    /** Songs have one stem level, the skilled take, for every rank (D-42, 12/18). Rank still changes the score. */
+    static final int SKILLED = 2;
 
     private List<Genre> genres(long agencyId) {
         List<Genre> genres = new ArrayList<>();
@@ -140,22 +141,23 @@ class ProductionReads {
                     .query((rs, n) -> new Session(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getInt(4)))
                     .list();
             Optional<Target> next = jdbc.sql("""
-                            SELECT s.id, s.title, s.unlock_order, s.is_flagship, s.required_score, s.required_revenue
+                            SELECT s.id, s.title, s.unlock_order, s.is_flagship, s.required_score, s.required_revenue,
+                                   s.bpm, s.first_beat_ms
                             FROM song s WHERE s.genre_id = ? AND NOT EXISTS (
                                 SELECT 1 FROM unlocked_song u WHERE u.agency_id = ? AND u.song_id = s.id)
                             ORDER BY s.unlock_order LIMIT 1
                             """)
                     .params(g.id(), agencyId)
                     .query((rs, n) -> new Target(rs.getLong(1), rs.getString(2), rs.getInt(3), rs.getBoolean(4),
-                            rs.getInt(5), rs.getLong(6), false))
+                            rs.getInt(5), rs.getLong(6), false, rs.getBigDecimal(7), rs.getInt(8)))
                     .optional();
             Target target = next.orElseGet(() -> jdbc.sql("""
-                            SELECT id, title, unlock_order, is_flagship, required_score, required_revenue FROM song
-                            WHERE genre_id = ? ORDER BY is_flagship DESC, unlock_order DESC LIMIT 1
+                            SELECT id, title, unlock_order, is_flagship, required_score, required_revenue, bpm, first_beat_ms
+                            FROM song WHERE genre_id = ? ORDER BY is_flagship DESC, unlock_order DESC LIMIT 1
                             """)
                     .param(g.id())
                     .query((rs, n) -> new Target(rs.getLong(1), rs.getString(2), rs.getInt(3), rs.getBoolean(4),
-                            rs.getInt(5), rs.getLong(6), true))
+                            rs.getInt(5), rs.getLong(6), true, rs.getBigDecimal(7), rs.getInt(8)))
                     .optional().orElse(null));
             List<Stem> stems = target == null ? List.of() : jdbc.sql("""
                             SELECT session_id, sound_level, audio_key FROM song_stem WHERE song_id = ?

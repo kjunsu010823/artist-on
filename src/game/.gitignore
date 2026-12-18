@@ -18,3 +18,6 @@
 *.aab
 /Assets/_Project/Core/Net/Resources/
 /Assets/_Project/Core/Net/Resources.meta
+
+# Gradle caches left by Android library builds
+/Assets/**/*.androidlib/.gradle/

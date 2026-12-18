@@ -1,0 +1,275 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace MusicTycoon.ArtistOn
+{
+    [Serializable]
+    public sealed class Artist
+    {
+        public int id, potential, job, session, energy = 120, rest, progress, ticks;
+        public string name;
+        public bool intensive, follow = true;
+        public double[] xp = new double[6];
+        public int Room => rest > 0 ? 4 : job;
+        public int Main => id == 2 ? 3 : id == 3 ? 2 : id;
+        public int Score => (int)xp.Sum() + (int)(Math.Min(480, xp[Main]) / 4);
+        public int Rank => Score >= 108000 ? 3 : Score >= 15800 ? 2 : Score >= 750 ? 1 : 0;
+        public int Skill(int s) => xp[s] >= 51562 ? 3 : xp[s] >= 13162 ? 2 : xp[s] >= 120 ? 1 : 0;
+        // A re-contract can only open additional caps. Sessions stay in the same order.
+        static readonly int[][] Order = {
+            new[]{0,4,1,2,3,5}, new[]{1,4,0,5,3,2}, new[]{3,0,5,2,1,4}, new[]{2,5,4,0,1,3}
+        };
+        public int Cap(int s)
+        {
+            int n = Array.IndexOf(Order[id],s);
+            if (n < potential) return 51562;
+            if (potential == 3) return 13162;
+            if (n == 0) return 51561;
+            return n <= potential + 1 ? 13162 : 13161;
+        }
+        public bool SelectNext()
+        {
+            foreach (int i in Order[id])
+                if (xp[i] < Cap(i)) {session = i; return true;}
+            return false;
+        }
+    }
+
+    [Serializable]
+    public sealed partial class Agency
+    {
+        public const string Grades = "CBAS";
+        public static readonly string[] Names = {"윤하람","세이지","플럼","네이비"};
+        public static readonly string[] Sessions = {"보컬","피아노","스트링","드럼","신스패드","베이스"};
+        public static readonly string[] Skills = {"입문","실무","숙련","전문"};
+        public static readonly string[] Rooms = {"기획실","작업실","연습실","녹음실","휴게실"};
+        public static readonly string[] Staff = {"매니저","스카우터","트레이너","프로듀서"};
+        public string title = "아티스트 온";
+        public long money = 150000, clock, revision, earned, spent, debt, principal;
+        public int format = 1, rank, seed = 20261219, idleDelay = 90, lesson, studioTicks;
+        public bool guided = true, noSleep;
+        public int[] staff = {-1,-1,-1,-1}, rooms = {1,0,0,0,0};
+        public List<Artist> artists = new();
+        public long published, contracts;
+        public double payrollRemainder, interestRemainder;
+        public bool Max => rank==3 && rooms.All(x=>x==3);
+        public bool Intensive => Max && staff[2]==3;
+        public bool Automated => staff[0]>=0;
+        public long LoanLimit => new long[]{150000,1000000,10000000,100000000}[rank];
+        public int Roll(int max)
+        {
+            if (max<1) throw new ArgumentOutOfRangeException(nameof(max));
+            uint x = (uint)seed;
+            if (x==0) x=1967221;
+            x ^= x<<13; x ^= x>>17; x ^= x<<5; seed=unchecked((int)x);
+            return (int)((x*(ulong)max)>>32);
+        }
+
+        partial void Supply(int seconds);
+        partial void Effect(Artist a, int key, ref double value);
+        partial void FirstBlocks();
+        public double Bonus(Artist a,int key)
+        {
+            double v = 0;
+            Effect(a,key,ref v);
+            return v;
+        }
+        public bool Spend(long amount)
+        {
+            if(amount<0 || amount>money) return false;
+            spent+=amount; money-=amount; return true;
+        }
+        void Give(long amount) { money+=amount; earned+=amount; }
+        public bool Loan()
+        {
+            if(principal>0 || debt>0) return false;
+            principal=debt=LoanLimit;money+=principal;return true;
+        }
+        public long Repay()
+        {
+            long pay=Math.Min(debt,money);
+            debt-=pay; money-=pay; principal=Math.Min(debt,principal);
+            if(debt==0) interestRemainder=0;
+            return pay;
+        }
+        public long DailyBill
+        {
+            get
+            {
+                long value=0;
+                foreach(int grade in staff) if(grade>=0)value+=Salary[grade];
+                value+=Rent[rank];
+                foreach(int lv in rooms) if(lv>0)value+=Maintenance[rank];
+                return value;
+            }
+        }
+        static readonly long[] Salary = {30000,450000,5000000,50000000};
+        static readonly long[] Rent = {45000,500000,5000000,50000000};
+        static readonly long[] Maintenance = {5000,50000,500000,5000000};
+        static readonly long[] Tuition = {400,4000,40000,400000};
+        static readonly int[] SessionPay = {15,18,21,25};
+        public static long StaffCost(int from) => from switch {-1=>100000,0=>200000,1=>2000000,2=>20000000,_=>0};
+        public long RoomCost(int i)
+        {
+            if(rooms[i]==0) return 0; // first room of each kind is the onboarding grant
+            if(rooms[i]==1) return new long[]{800000,900000,1000000,1300000,1000000}[i];
+            return rooms[i]==2 ? new long[]{3200000000L,3600000000L,4000000000L,5200000000L,4000000000L}[i] : 0;
+        }
+        public string ImproveRoom(int i)
+        {
+            int level=rooms[i];
+            if(level>=3)return "최고 시설이에요.";
+            if(level>0 && rank < (level==1?1:3))return level==1?"기획사 B부터 개선할 수 있어요.":"기획사 S부터 개선할 수 있어요.";
+            if(!Spend(RoomCost(i)))return "개선비가 부족해요.";
+            rooms[i]++;
+            if(rooms.All(v=>v>0))lesson=6;
+            return "";
+        }
+        public string Hire(int i)
+        {
+            if(artists.Count==0)return "첫 아티스트를 먼저 선택해 주세요.";
+            if(staff[i]>=rank)return "기획사를 먼저 승급해 주세요.";
+            if(staff[i]<0 && i!=0 && rank<1)return "기획사 B부터 채용할 수 있어요.";
+            if(!Spend(i==0 && staff[0]<0?0:StaffCost(staff[i])))return "채용 또는 승급 비용이 부족해요.";
+            staff[i]++;return "";
+        }
+        public long Permit => new long[]{120000,13000000,300000000,0}[rank];
+        public string Promote()
+        {
+            if(rank==3)return "최고 랭크예요.";
+            if(rooms.Any(v=>v<1) || !Automated) return "시설 다섯 곳과 매니저가 필요해요.";
+            if(!artists.Any(x=>x.Rank>rank))return $"종합 {Grades[rank+1]} 아티스트가 필요해요.";
+            if(rank>0 && artists.Count<4)return "네 명을 모두 영입해 주세요.";
+            if(!Spend(Permit))return "승급 비용이 부족해요.";
+            rank++; return "";
+        }
+        public bool Assign(Artist a,int job)
+        {
+            if(job<0||job>4||(job>0 && rooms[job]==0))return false;
+            if(job==4){if(a.energy>=120||a.rest>0)return false; Rest(a);return true;}
+            if(job==2 && a.xp[a.session]>=a.Cap(a.session) && !a.SelectNext()) return false;
+            if(a.job==3 || job==3)studioTicks=0;
+            a.job=job;a.ticks=0;return true;
+        }
+        void Rest(Artist a)
+        {
+            if(a.rest>0)return;
+            int n=rooms[4]<=1?60:rooms[4]==2?40:30;
+            a.rest=Math.Max(1, (n*(120-a.energy)+119)/120);
+            if(!Automated) a.job=0;
+            if(a.job==3)studioTicks=0;
+        }
+        public long Work(Artist a)
+        {
+            double rate=Bonus(a,5);
+            return (long)(rate*(1L<<(rank*2))*(1+Bonus(a,0)+.1*(rooms[1]-1)+.04*Math.Max(0,staff[0]))*(1+.1*rank));
+        }
+        public long LessonCost(Artist a) => (long)Math.Ceiling(Tuition[a.Rank]*.5*(1-Bonus(a,2))*(Intensive&&a.intensive?2:1));
+        public double LessonXp(Artist a) => (a.Rank==0?12.5:8.5)*(1+Bonus(a,1)+.1*Math.Max(0,rooms[2]-1)+.05*Math.Max(0,staff[2]))*(Intensive&&a.intensive?2:1);
+        public int Cycle => rooms[3]>=3 ? 10 : rooms[3]==2 ? 15 : 20;
+        long Cut(Artist a) => 1000L*(1L<<(rank*2))*(1L<<a.Rank)/8;
+        public long RecordCost(int[] ids)
+        {
+            long sum=0;
+            foreach(int i in ids){ var a=artists.Find(x=>x.id==i); if(a==null)return 0; sum+=Cut(a); }
+            return sum*80;
+        }
+        long Margin(List<Artist> team,bool formal)
+        {
+            double gross=0,baseSum=0;
+            foreach(var a in team)
+            {
+                int part=0;
+                for(int j=0;j<6;j++)part=Math.Max(part,a.Skill(j));
+                baseSum+=Cut(a);
+                gross+=10*SessionPay[part]*Cut(a)*(1+Bonus(a,3)+Math.Max(0,staff[3])*.03);
+            }
+            double fee=baseSum/team.Count*(team.Count==1?100:team.Count==2?180:team.Count==3?250:320);
+            double volume=formal?1:rooms[3]>=3?.6:rooms[3]==2?.825:1;
+            return (long)((gross-fee)*volume*(1+rank*.1));
+        }
+        public bool Release(int[] ids,out long profit,out string reason)
+        {
+            profit=0;reason="";
+            if(rooms[3]==0||ids==null||ids.Length!=4||ids.Distinct().Count()!=4||artists.Count!=4||artists.Any(x=>!ids.Contains(x.id))){
+                reason="녹음실과 서로 다른 아티스트 네 명이 필요해요.";return false;}
+            if(artists.Any(x=>x.energy<20||x.rest>0)){reason="네 명 모두 휴식을 마치고 체력 20 이상이 필요해요.";return false;}
+            long fee=RecordCost(ids);
+            if(!Spend(fee)){reason="제작비가 부족해요.";return false;}
+            profit=Margin(artists,true);Give(fee+profit);published++;studioTicks=0;
+            foreach(var a in artists){a.energy-=20;if(a.energy==0)Rest(a);}
+            return true;
+        }
+        [NonSerialized] List<Artist> group;
+        public int Advance(long now)
+        {
+            if(clock==0){clock=now;return 0;}
+            if(now<=clock)return 0;
+            int steps=(int)Math.Min(2880L*30,(now-clock)/30);
+            if(steps==0)return 0;
+            clock=now-(now-clock)%30;
+            if(artists.Count>0)for(int i=0;i<steps;i++) Tick();
+            return steps;
+        }
+        void Tick()
+        {
+            Supply(30);
+            group??=new List<Artist>(4);
+            group.Clear();
+            foreach(var a in artists)
+            {
+                if(a.rest>0){if(--a.rest==0){a.energy=120;a.progress=0;} continue;}
+                if(a.job==0)continue;
+                if(a.energy<=0){Rest(a);continue;}
+                if(a.job==3){group.Add(a);continue;}
+                if(a.job==1)
+                {
+                    long rate=Work(a);
+                    if(rate<=0){a.job=0;continue;}
+                    Give((rate+(a.ticks%2))/2);
+                    // Five half-minute ticks consume four points of stamina.
+                    a.progress+=4;
+                }
+                if(a.job==2)
+                {
+                    if(a.xp[a.session]>=a.Cap(a.session)&&(!a.follow||!a.SelectNext())){a.job=0;continue;}
+                    if(!Spend(LessonCost(a))){a.job=0;continue;}
+                    a.xp[a.session]=Math.Min(a.Cap(a.session),a.xp[a.session]+LessonXp(a));
+                    a.progress+=6;
+                }
+                a.energy=Math.Max(0,a.energy-a.progress/5);
+                a.progress%=5;
+                if(++a.ticks>=10&&!Automated)a.job=0;
+                if(a.energy==0)Rest(a);
+            }
+            if(group.Count>0 && ++studioTicks>=Cycle)
+            {
+                studioTicks=0;
+                double cuts=0;
+                foreach(var a in group)cuts+=Cut(a);
+                long fee=(long)(cuts/group.Count*(group.Count==1?100:group.Count==2?180:group.Count==3?250:320)*(rooms[3]>=3?.6:rooms[3]==2?.825:1));
+                if(Spend(fee))
+                {
+                    Give(fee+Margin(group,false)); contracts++;
+                    foreach(var a in group)
+                    {
+                        a.energy=Math.Max(0,a.energy-Cycle);
+                        if(!Automated)a.job=0;
+                        if(a.energy==0)Rest(a);
+                    }
+                }
+                else foreach(var a in group)a.job=0;
+            }
+            // No bankruptcy loop while the studio is empty. No late charges or forced debt.
+            if(Automated && rooms[1]>0 && rooms[2]>0 && rooms[3]>0 && rooms[4]>0)
+            {
+                payrollRemainder+=DailyBill/2880d;
+                long bill=(long)payrollRemainder;
+                payrollRemainder-=bill; Spend(Math.Min(money,bill));
+            }
+            interestRemainder+=principal*.02/2880;
+            debt+=(long)interestRemainder;interestRemainder-=(long)interestRemainder;
+        }
+    }
+}

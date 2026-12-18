@@ -28,7 +28,9 @@ namespace MusicTycoon.Features.Account
         private bool busy, busyGoogle, offline;
         private string failure;
 
+#if !ARTIST_ON_LOCAL
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+#endif
         private static void OpenOnStart()
         {
             ApiClient.Unauthorized += OnUnauthorized;

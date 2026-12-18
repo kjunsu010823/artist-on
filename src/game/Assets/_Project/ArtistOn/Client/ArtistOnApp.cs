@@ -1,0 +1,279 @@
+using System;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using MusicTycoon.Core.UI;
+using MusicTycoon.Core.UI.Kit;
+using static MusicTycoon.ArtistOn.Agency;
+
+namespace MusicTycoon.ArtistOn
+{
+    public sealed partial class ArtistOnApp : MonoBehaviour
+    {
+        enum Page { Title, Start, Home, Build, People, Office, Scout, Auction, Puzzle, Studio, Music, Money, Options, Idle }
+        Agency a;
+        AgencyStore store;
+        AgencyWorld world;
+        AlbumPlayer player;
+        RectTransform safe,scene,view,toast,review;
+        Canvas canvas;
+        Rect previous;
+        float w,h,touched,check,toastUntil,nextScene;
+        int artist, focus=-1, selected, bidUnits, lot, next;
+        bool loaded;
+        Page page;
+        Text wallet,clockLabel;
+        InputField nameField;
+        string draftName;
+        string afterStart;
+        const float Pad=22;
+        static long Now=>DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        static readonly Color Mint=Theme.Hex(0x7BE2C3), Lilac=Theme.Hex(0xBDAAFF),Night=Theme.Hex(0x121724);
+        bool Wide=>w>=h;
+        static string Cash(long n)
+        {
+            if(n<0)return "-"+Cash(-n);
+            return n>=100000000?(n/100000000d).ToString("0.##")+"억":
+                n>=100000?(n/10000d).ToString("#,0.##")+"만":n.ToString("N0");
+        }
+#if ARTIST_ON_LOCAL
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Launch()
+        {
+            var old=GameObject.Find("Hub UI");
+            if(old)old.SetActive(false);
+            var host=new GameObject("ARTIST ON",typeof(RectTransform),typeof(Canvas),typeof(GraphicRaycaster));
+            host.AddComponent<ArtistOnApp>();
+        }
+#endif
+        void Start()
+        {
+#if ARTIST_ON_QA
+            AudioListener.volume=0;
+#endif
+            QualitySettings.vSyncCount=0;
+            Application.targetFrameRate=30;
+            if(Camera.main){Camera.main.cullingMask=0;Camera.main.clearFlags=CameraClearFlags.SolidColor;Camera.main.backgroundColor=Night;}
+            if(!EventSystem.current)new GameObject("Input",typeof(EventSystem),typeof(StandaloneInputModule));
+            canvas=GetComponent<Canvas>();
+            canvas.renderMode=RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder=500;
+            Ui.Fill(Ui.Shape(transform,"Night",null,Night,Image.Type.Simple).rectTransform);
+            safe=Ui.Node(transform,"Safe Area");
+            Layout();
+            scene=Ui.Node(safe,"Diorama");
+            store=new AgencyStore(Application.persistentDataPath);
+            try { a=store.Load(); }
+            catch(Exception e)
+            {
+                Debug.LogException(e);
+                Txt(safe,"저장 기록을 열 수 없어요. 원본은 그대로 보존했어요.",28,Theme.Ink,16,0,w-32,h,true,true);
+                return;
+            }
+            Puzzles.Init(a);
+            world=gameObject.AddComponent<AgencyWorld>();
+            world.Init(scene,a);
+            player=gameObject.AddComponent<AlbumPlayer>();
+            selected=0; draftName=a.title;
+            if(a.artists.Count>0)
+            {
+                artist=a.artists[0].id;
+                player.Init(a,Save);
+            }
+            loaded=true;
+            Progress(true);
+            Go(a.artists.Count==0?Page.Title:Page.Home);
+            if(!string.IsNullOrEmpty(afterStart))Notify(afterStart,6);
+        }
+        void Layout()
+        {
+            Rect r=Screen.safeArea;
+            if(r.width<1||r.height<1)r=new Rect(0,0,Screen.width,Screen.height);
+            previous=r;
+            float k=Mathf.Min(r.width,r.height)/720f;
+            canvas.scaleFactor=k;w=r.width/k;h=r.height/k;
+            Ui.Place(safe,r.x/k,(Screen.height-r.yMax)/k,w,h);
+        }
+        void Progress(bool returning)
+        {
+            long now=Now,old=a.money;
+            int count=a.Advance(now);
+            bool settled=a.Settle(now);
+            if(count>0||settled)
+            {
+                Save();world.Refresh();
+                if(wallet)wallet.text=Cash(a.money)+" 원";
+                if(view && !review && (page==Page.People||page==Page.Money||page==Page.Auction))Go(page);
+                if(returning&&a.artists.Count>0&&(count>=2||settled))
+                {
+                    afterStart=settled?a.settlement:$"자리 비운 동안  ·  {count/2}분   {((a.money-old)>=0?"+":"")}{Cash(a.money-old)}원";
+                    if(view)Notify(afterStart,6);
+                }
+            }
+        }
+        void Save()
+        {
+            if(!loaded)return;
+            try{store.Write(a);}
+            catch(Exception e){Debug.LogException(e);Notify("저장에 실패했어요. 기기의 여유 공간을 확인해 주세요.",8);}
+        }
+        void OnApplicationPause(bool pause)
+        {
+            if(!loaded)return;
+            if(pause)Save();
+            else{Progress(true);touched=Time.unscaledTime;}
+        }
+        void OnApplicationQuit(){if(loaded)Save();}
+        void Update()
+        {
+            if(!loaded)return;
+            float t=Time.unscaledTime;
+            if(previous!=Screen.safeArea && Screen.safeArea.width>0)
+            {
+                Layout();
+                if(page!=Page.Puzzle && page!=Page.Music && page!=Page.Studio)Go(page);
+            }
+            if(toast&&t>=toastUntil)Destroy(toast.gameObject);
+            if(Input.touchCount>0||Input.GetMouseButton(0)||Input.anyKeyDown)touched=t;
+            if(Input.GetKeyDown(KeyCode.Escape))
+            {
+                if(review){Destroy(review.gameObject);return;}
+                if(page==Page.Start)Go(Page.Title);
+                else if(page==Page.Idle)Go(Page.Home);
+                else if(page!=Page.Home&&page!=Page.Title)Go(Page.Home);
+                else {Save(); Application.Quit();}
+                return;
+            }
+            if(t>=check)
+            {
+                check=t+1;
+                Progress(false);
+                if(page==Page.Idle)
+                {
+                    if(clockLabel)clockLabel.text=DateTime.Now.ToString("HH:mm");
+                    if(t>=nextScene)
+                    {
+                        nextScene=t+45;
+                        var rooms=a.artists.Select(x=>x.Room).Distinct().Append(-1).ToArray();
+                        next=(next+1)%rooms.Length;
+                        world.Focus(rooms[next],true);
+                    }
+                }
+                else if(page==Page.Home && a.idleDelay>0 && t-touched>=a.idleDelay)Go(Page.Idle);
+            }
+        }
+        void Go(Page p)
+        {
+            if(nameField)draftName=nameField.text;
+            if(view){view.gameObject.SetActive(false);Destroy(view.gameObject);}
+            if(toast)Destroy(toast.gameObject);
+            page=p;
+            touched=Time.unscaledTime;
+            wallet=null;clockLabel=null;nameField=null;review=null;
+            view=Ui.Fill(Ui.Node(safe,p.ToString()));
+            scene.gameObject.SetActive(p==Page.Home||p==Page.Idle);
+            Application.targetFrameRate=p==Page.Idle?12:30;
+            Screen.sleepTimeout=p==Page.Idle && a.noSleep ? SleepTimeout.NeverSleep:SleepTimeout.SystemSetting;
+            switch(p)
+            {
+                case Page.Title: Title();break;
+                case Page.Start: First();break;
+                case Page.Home: Home();break;
+                case Page.Build: Facilities();break;
+                case Page.Money: Money();break;
+                case Page.Options: Options();break;
+                case Page.Office: Office();break;
+                case Page.Scout: Scout();break;
+                case Page.Auction: Auction();break;
+                case Page.People: People();break;
+                case Page.Puzzle: Puzzles.Show(view,a,artist,Save,()=>Go(Page.Home));break;
+                case Page.Studio: case Page.Music: player.Show(view,p==Page.Studio,()=>Go(Page.Home));break;
+                case Page.Idle: Idle();break;
+            }
+        }
+        RectTransform Plate(Transform parent,string title,float x,float y,float width,float height,Color ink,int radius=16)
+        {
+            var m=Ui.Shape(parent,title,radius==0?null:Shapes.Fill(radius),ink,radius==0?Image.Type.Simple:Image.Type.Sliced);
+            return Ui.Place(m,x,y,width,height);
+        }
+        Text Txt(Transform parent,string text,int size,Color color,float x,float y,float width,float height,bool bold=false,bool center=false)
+        {
+            return Ui.Shrink(Ui.Line(parent,text,size,color,x,y,width,height,bold,center?TextAnchor.MiddleCenter:TextAnchor.MiddleLeft),Math.Max(12,size-10));
+        }
+        Button Btn(Transform parent,string text,float x,float y,float width,float height,Action click,int kind=0)
+        {
+            Color bg=click==null?Theme.Track:kind==1?Theme.Amber:kind==2?Theme.Hex(0x21403E):kind==3?Theme.Hex(0x393251):Theme.Raised;
+            var rt=Plate(parent,text,x,y,width,height,bg,15);
+            var image=rt.GetComponent<Image>();image.raycastTarget=true;
+            var b=rt.gameObject.AddComponent<Button>();b.targetGraphic=image;b.interactable=click!=null;
+            if(click!=null)b.onClick.AddListener(()=>{if(rt && rt.gameObject.activeInHierarchy){touched=Time.unscaledTime;click();}});
+            Txt(rt,text,22,click==null?Theme.Disabled:kind==1?Theme.AmberInk:kind==2?Mint:kind==3?Lilac:Theme.Ink,6,2,width-12,height-4,true,true);
+            return b;
+        }
+        void Notify(string msg,float seconds=3.5f)
+        {
+            if(!safe||string.IsNullOrEmpty(msg))return;
+            if(toast)Destroy(toast.gameObject);
+            float width=Math.Min(w-44,800);
+            toast=Plate(safe,"Notice",(w-width)/2,92,width,62,Theme.Hex(0x35425B));
+            Txt(toast,msg,21,Color.white,12,0,width-24,62,true,true);
+            toastUntil=Time.unscaledTime+seconds;
+        }
+        void Done(string msg="",Page? dest=null)
+        {
+            Save();world.Refresh();Go(dest??page);Notify(msg);
+        }
+        void Header(string title,Page back=Page.Home)
+        {
+            Btn(view,"‹  돌아가기",Pad,13,130,62,()=>Go(back));
+            Txt(view,title,30,Theme.Ink,172,12,w-395,64,true);
+            wallet=Txt(view,Cash(a.money)+" 원",24,Theme.Amber,w-220,12,198,64,true,true);
+        }
+        void Title()
+        {
+            var art=Resources.Load<Texture2D>("ArtistOnTitle");
+            if(art)
+            {
+                var pic=Ui.Node(view,"Title art").gameObject.AddComponent<RawImage>();pic.texture=art;
+                float scale=Math.Max(w/art.width,h/art.height);
+                Ui.Place(pic,(w-art.width*scale)/2,(h-art.height*scale)/2,art.width*scale,art.height*scale);
+            }
+            Plate(view,"Shade",0,0,w,h,new Color(.03f,.045f,.1f,.35f),0);
+            var glass=Plate(view,"Welcome",36,h-278,Math.Min(608,w-72),236,Theme.Hex(0x101827,.94f),24);
+            Txt(glass,"ARTIST  ON",45,Theme.Ink,28,10,420,70,true);
+            Txt(glass,"나의 작은 기획사   /   기기에 저장되는 싱글 플레이",21,Mint,30,74,glass.rect.width-60,42);
+            Btn(glass,"첫 멤버 만나기   ›",28,133,glass.rect.width-56,75,()=>Go(Page.Start),1);
+        }
+        void First()
+        {
+            Header("첫 멤버를 선택해 주세요",Page.Title);
+            float row=Wide?1:2, cw=(w-44-12*(4/row-1))/(4/row),ch=(h-306-12*(row-1))/row;
+            var box=Plate(view,"Agency name",22,90,w-44,66,Theme.Raised);
+            Txt(box,"기획사 이름",20,Mint,16,0,135,66,true);
+            var field=Plate(box,"Agency",155,5,w-220,56,Theme.Track);
+            var text=Txt(field,draftName,23,Theme.Ink,15,0,w-250,56);
+            var face=field.GetComponent<Image>();face.raycastTarget=true;
+            nameField=field.gameObject.AddComponent<InputField>();nameField.targetGraphic=face;
+            nameField.textComponent=text;nameField.characterLimit=12;nameField.text=draftName;
+            for(int i=0;i<4;i++)
+            {
+                int id=i;
+                float x=22+(Wide?i:i%2)*(cw+12),y=174+(Wide?0:i/2)*(ch+12);
+                var b=Btn(view,"",x,y,cw,ch,()=>{selected=id;Go(Page.Start);},selected==i?2:0);
+                var boxArt=Ui.Place(Ui.Node(b.transform,"Portrait"),4,5,cw-8,ch-100);
+                Portraits.Draw(boxArt,Names[i]);
+                Txt(b.transform,Names[i],26,Theme.Ink,0,ch-89,cw,40,true,true);
+                Txt(b.transform,Sessions[new Artist{id=i}.Main]+"   ·   잠재 B   ·   특성 ?",19,Mint,0,ch-49,cw,36,false,true);
+            }
+            Btn(view,"무료 계약   ·   "+Names[selected],22,h-108,w-44,78,()=>{
+                var title=nameField.text.Trim();
+                if(title.Length<2){Notify("기획사 이름은 두 글자 이상으로 지어 주세요.");return;}
+                if(!a.StartAgency(selected))return;
+                a.title=title;artist=selected;focus=0;a.clock=Now;
+                player.Init(a,Save);
+                Done(Names[selected]+" 합류  ·  첫 외주 조각을 배치했어요.",Page.Home);
+            },1);
+        }
+    }
+}

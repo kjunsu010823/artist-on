@@ -79,7 +79,9 @@ namespace MusicTycoon.Core.Telemetry
         private int calls;
         private double callMs;
 
+#if !ARTIST_ON_LOCAL
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+#endif
         private static void Install()
         {
             if (instance != null) return;

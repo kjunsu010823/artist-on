@@ -15,7 +15,9 @@ namespace MusicTycoon.Features.Account
 #if UNITY_ANDROID // The Java bridge classes stay out of iOS and desktop builds.
         private static readonly ConcurrentQueue<Action> mainThread = new();
 
+#if !ARTIST_ON_LOCAL
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+#endif
         private static void Install()
         {
 #if !UNITY_EDITOR

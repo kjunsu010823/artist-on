@@ -1,0 +1,234 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+
+namespace MusicTycoon.ArtistOn.Editor
+{
+    // Unity -batchmode -quit -executeMethod MusicTycoon.ArtistOn.Editor.ArtistOnChecks.Run
+    public static class ArtistOnChecks
+    {
+        const long Epoch = 1800000000L;
+        static int checks;
+        static void Require(bool condition, string test)
+        {
+            if (!condition) throw new InvalidOperationException("LOCAL_TEST failed: " + test);
+            checks++;
+        }
+
+        static void Step(Agency a, int ticks)
+        {
+            int actual = a.Advance(a.clock + ticks * 30L);
+            Require(actual == ticks, "30 second tick count");
+        }
+
+        public static void Run()
+        {
+            checks = 0;
+            Puzzles.Smoke();
+            checks++;
+            AlbumPlayer.Smoke();
+            checks++;
+            string path = Path.Combine(Path.GetTempPath(), "ArtistOnChecks-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(path);
+            try
+            {
+                var store = new AgencyStore(path);
+                var a = store.Load();
+                a.seed = 20261219;
+                Onboarding(a);
+                Roster(a);
+                Recording(a);
+                Offline(a);
+                AuctionAndPersistence(a, store);
+                Premium(a, store);
+                LoanAndLimits();
+            }
+            finally
+            {
+                // This test creates just two alternating save slots. Leave unexpected files alone.
+                foreach (string file in new[]{"studio-0.json","studio-1.json","studio-0.json.tmp","studio-1.json.tmp"})
+                    File.Delete(Path.Combine(path, file));
+                if (!Directory.EnumerateFileSystemEntries(path).Any()) Directory.Delete(path);
+            }
+            Debug.Log("LOCAL_TEST PASS checks=" + checks +
+                " | puzzle, music, onboarding, rooms, staff, scouting, training, rest, recording, offline, save, auction, loans");
+        }
+
+        static void Onboarding(Agency a)
+        {
+            Require(a.artists.Count == 0 && a.Hire(0) != "", "empty agency");
+            Require(!a.StartAgency(-1) && !a.StartAgency(4), "invalid starter");
+            Require(a.StartAgency(0) && !a.StartAgency(1) && a.artists.Count == 1, "one starter");
+            var x = a.Find(0);
+            Require(x != null && x.xp[x.Main]>0 && a.Bonus(x,5)>0, "starter earns");
+            Require(!a.Assign(x,1) && a.Promote()!="", "locked room and agency grade");
+            long starting = a.money;
+            for (int i=1;i<5;i++) Require(a.ImproveRoom(i)=="", "open " + Agency.Rooms[i]);
+            Require(a.rooms.All(v=>v==1) && a.money==starting, "five rooms");
+            Require(a.Advance(Epoch)==0 && a.Advance(Epoch+29)==0 && a.Advance(Epoch-1)==0, "time boundary");
+            Require(a.Assign(x,1), "manual contract assignment");
+            Step(a,10);
+            Require(x.job==0 && a.money>starting && x.energy<120, "manual work payout and stop");
+            Require(a.Assign(x,4) && x.rest>0, "manual rest");
+            Step(a,x.rest);
+            Require(x.energy==120 && x.rest==0, "rest restores energy");
+            Require(a.Hire(1)!="" && a.Hire(0)=="" && a.Automated, "manager before other staff");
+            Require(a.Assign(x,2), "training assignment");
+            double previous = x.xp[x.Main];
+            long before = a.money;
+            Step(a,100);
+            Require(x.xp[x.Main]>previous && x.Rank>=1 && a.money<before, "paid training and promotion");
+            Require(x.energy==0 && x.rest>0 && x.job==2, "automatic rest");
+            double paused = x.xp[x.Main];
+            Step(a,x.rest);
+            Require(x.energy==120 && x.xp[x.Main]==paused, "no training during rest");
+            Step(a,1);
+            Require(x.xp[x.Main]>paused && a.Assign(x,0), "training resumes");
+            Require(a.puzzle.blocks.Count>4, "manager supply");
+        }
+
+        static void Roster(Agency a)
+        {
+            // Isolate progression and transaction rules from the duration of saving for facilities.
+            a.money = 500000000000L;
+            Require(a.Promote()=="" && a.rank==1, "agency B");
+            Require(a.Search(true,true)!="", "premium lock");
+            for(int i=1;i<4;i++)
+                Require(a.Hire(i)=="", "hire " + Agency.Staff[i]);
+            for (int i=1;i<4;i++)
+            {
+                long prev=a.money;
+                Require(a.Search(false,false)=="" && a.offers.Count==5, "regular scouting");
+                var candidate=a.offers.FirstOrDefault(r=>a.Find(r.id)==null);
+                Require(a.CanSign(candidate) && a.Sign(candidate) && !a.Sign(candidate), "sign once");
+                Require(a.money==prev-a.SearchFee-a.Signing, "search and signing debit");
+            }
+            Require(a.artists.Select(x=>x.id).Distinct().Count()==4, "unique roster");
+            var first=a.Find(0);
+            for(int i=0;i<6;i++) first.xp[i]=first.Cap(i);
+            Require(first.Rank==3 && a.Promote()=="" && a.Promote()=="" && a.rank==3, "agency A and S");
+            for(int i=0;i<4;i++)
+                for(int step=a.staff[i];step<3;step++) Require(a.Hire(i)=="", "upgrade " + Agency.Staff[i]);
+            for(int i=0;i<5;i++)
+                for(int step=a.rooms[i];step<3;step++) Require(a.ImproveRoom(i)=="", "upgrade " + Agency.Rooms[i]);
+            Require(a.staff.All(g=>g==3) && a.Max && a.Advanced && a.Intensive, "senior staff and rooms");
+            Require(a.Promote()!="" && a.ImproveRoom(0)!="" && a.Hire(0)!="", "upper bounds");
+        }
+
+        static void Recording(Agency a)
+        {
+            int[] ids = a.artists.Select(x=>x.id).ToArray();
+            var demo=JsonUtility.FromJson<Agency>(JsonUtility.ToJson(a));
+            demo.music.genre=0;
+            foreach(var member in demo.artists)
+            {
+                member.xp=new double[6];
+                member.xp[member.Main]=120;
+                member.energy=120;
+            }
+            Require(demo.Release(new[]{0,1,3,2},out long matched,out _),"main roles");
+            Require(demo.Release(new[]{1,3,2,0},out long swapped,out _) && swapped<matched,"pay uses assigned sessions");
+            long old=a.money, spent=a.spent, earned=a.earned, cost=a.RecordCost(ids);
+            Require(cost>0 && !a.Release(new[]{0,0,1,2},out _,out _) && a.money==old, "invalid lineup");
+            a.money=cost-1;
+            Require(!a.Release(ids,out _,out _) && a.money==cost-1 && a.published==0, "unaffordable album");
+            a.money=old;
+            int[] energy=a.artists.Select(x=>x.energy).ToArray();
+            Require(a.Release(ids,out long profit,out _) && profit>0 && a.published==1, "formal album");
+            Require(a.money==old+profit && a.spent==spent+cost && a.earned==earned+cost+profit, "album accounting");
+            Require(a.artists.Select((x,i)=>x.energy==energy[i]-20).All(v=>v), "album fatigue");
+            foreach(var x in a.artists) Require(a.Assign(x,3), "assign studio");
+            old=a.money; earned=a.earned; spent=a.spent;
+            long count=a.contracts;
+            Step(a,a.Cycle-1);
+            Require(a.contracts==count, "no early payout");
+            Step(a,1);
+            Require(a.contracts==count+1 && a.earned>earned && a.money>old, "studio payout after one cycle");
+            Require(a.money-old==a.earned-earned-(a.spent-spent), "studio ledger with payroll");
+        }
+
+        static void Offline(Agency a)
+        {
+            var b=JsonUtility.FromJson<Agency>(JsonUtility.ToJson(a));
+            long from=a.clock, old=a.money, earned=a.earned, spent=a.spent;
+            Step(a,2880);
+            for(int i=1;i<=2880;i++) b.Advance(from+i*30L);
+            Require(a.money-old==a.earned-earned-(a.spent-spent), "day ledger");
+            Require(a.money==b.money && a.contracts==b.contracts && a.seed==b.seed &&
+                a.puzzle.nextId==b.puzzle.nextId && a.artists.Select(x=>x.energy).SequenceEqual(b.artists.Select(x=>x.energy)),
+                "one offline day matches individual ticks");
+            Require(a.money>=0 && a.artists.All(x=>x.energy>=0 && x.energy<=120 && x.rest>=0), "bounded resources");
+            long balanced=a.money;
+            Require(a.Advance(a.clock)==0 && a.money==balanced, "no duplicate offline payout");
+        }
+
+        static void AuctionAndPersistence(Agency a, AgencyStore store)
+        {
+            long now=a.clock, before=a.money, spent=a.spent;
+            int id=Agency.Lot(now,0);
+            a.seed=20261219; // First 13-way rival roll exceeds the starting price.
+            Require(a.Bid(id,Agency.StartingBid+1,now)!="" && a.money==before, "bid increment");
+            Require(a.Bid(id,Agency.StartingBid,now)=="" && a.money==before-Agency.StartingBid, "bid reservation");
+            Require(a.Bid(id,Agency.StartingBid,now)!="" && !a.Settle(a.due-1), "one outstanding bid");
+            store.Write(a);
+            var saved=store.Load();
+            Require(saved.auctionId==id && saved.bid==a.bid && saved.due==a.due && saved.seed==a.seed, "saved auction");
+            Require(saved.Settle(saved.due) && saved.money==before && saved.spent==spent &&
+                !saved.Settle(now+86400), "single refund");
+            long next=saved.clock+21600;
+            int other=Agency.Lot(next,1);
+            long amount=Agency.StartingBid+12*Agency.Increment;
+            Require(saved.Bid(other,amount,next)=="" && saved.Settle(saved.due), "winning bid");
+            Require(saved.Find(other).potential==3 && saved.money==before-amount && saved.artists.Count==4, "auction upgrade");
+            Require(saved.Bid(Agency.Lot(next+21600,0),amount,next+21600)!="", "auction cooldown");
+            store.Write(saved);
+            var loaded=store.Load();
+            Require(loaded.revision==saved.revision && loaded.money==saved.money && loaded.nextBid==saved.nextBid &&
+                loaded.Find(other).potential==3 && loaded.published==a.published && loaded.contracts==a.contracts &&
+                loaded.puzzle.blocks.Count==a.puzzle.blocks.Count && loaded.Work(loaded.Find(0))==a.Work(a.Find(0)),
+                "latest snapshot, earnings and puzzle survive reload");
+            // The premium test continues from the original branch with all four targets eligible.
+            a.revision=loaded.revision;
+        }
+
+        static void Premium(Agency a, AgencyStore store)
+        {
+            a.misses=99;
+            long old=a.money;
+            Require(a.SChance==1 && a.Search(true,true)=="" && a.lastSearch==1, "pity at bundle 100");
+            Require(a.money==old-10*a.SearchFee && a.misses==0 && a.offers.Count(r=>r.grade==3)==1, "one premium charge");
+            Require(a.Search(true,true)!="", "unclaimed premium protected");
+            store.Write(a);
+            a=store.Load();
+            Require(a.premium && a.offers.Count==5 && a.offers.Count(r=>r.grade==3)==1, "saved draw result");
+            var r=a.offers.First(o=>o.grade==3);
+            var x=a.Find(r.id);
+            var xp=(double[])x.xp.Clone();
+            string puzzle=JsonUtility.ToJson(a.puzzle);
+            int stamina=x.energy;
+            old=a.money;
+            Require(a.Sign(r) && a.money==old && x.potential==3 && a.artists.Count==4, "premium contract");
+            Require(x==a.Find(r.id) && x.xp.SequenceEqual(xp) && x.energy==stamina &&
+                puzzle==JsonUtility.ToJson(a.puzzle), "preserved progression");
+            for(int i=0;i<3;i++) {
+                Require(a.Search(true,true)=="" && a.lastSearch<=100, "bounded bulk search");
+                Require(a.Sign(a.offers.FirstOrDefault(o=>o.grade==3)), "new eligible S contract");
+            }
+            old=a.money;
+            Require(a.Remaining(3)==0 && a.Search(true,true)!="" && a.money==old, "no premium charge after completion");
+        }
+
+        static void LoanAndLimits()
+        {
+            var a=new Agency {clock=Epoch,money=0};
+            Require(a.Loan() && !a.Loan() && a.money==a.LoanLimit, "one loan");
+            Require(a.StartAgency(0), "borrower starter");
+            Step(a,2880);
+            Require(a.debt>a.principal && a.Repay()==a.LoanLimit && a.money==0, "interest and partial repayment");
+            a.money=a.debt;
+            Require(a.Repay()>0 && a.principal==0 && a.debt==0, "final repayment");
+            Require(a.Advance(a.clock+31*86400L)==30*2880 && a.Advance(a.clock)==0, "offline cap");
+        }
+    }
+}

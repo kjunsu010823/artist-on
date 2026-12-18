@@ -109,6 +109,7 @@ namespace MusicTycoon.ArtistOn
         static readonly long[] Maintenance = {5000,50000,500000,5000000};
         static readonly long[] Tuition = {400,4000,40000,400000};
         static readonly int[] SessionPay = {15,18,21,25};
+        internal static readonly int[][] Parts = { new[] {0,1,2,3}, new[] {0,4,5,3} };
         public static long StaffCost(int from) => from switch {-1=>100000,0=>200000,1=>2000000,2=>20000000,_=>0};
         public long RoomCost(int i)
         {
@@ -175,13 +176,15 @@ namespace MusicTycoon.ArtistOn
             foreach(int i in ids){ var a=artists.Find(x=>x.id==i); if(a==null)return 0; sum+=Cut(a); }
             return sum*80;
         }
-        long Margin(List<Artist> team,bool formal)
+        long Margin(List<Artist> team,int[] lineup=null)
         {
+            bool formal=lineup!=null;
             double gross=0,baseSum=0;
             foreach(var a in team)
             {
                 int part=0;
-                for(int j=0;j<6;j++)part=Math.Max(part,a.Skill(j));
+                if(formal)part=a.Skill(Parts[music.genre][Array.IndexOf(lineup,a.id)]);
+                else for(int j=0;j<6;j++)part=Math.Max(part,a.Skill(j));
                 baseSum+=Cut(a);
                 gross+=10*SessionPay[part]*Cut(a)*(1+Bonus(a,3)+Math.Max(0,staff[3])*.03);
             }
@@ -197,7 +200,7 @@ namespace MusicTycoon.ArtistOn
             if(artists.Any(x=>x.energy<20||x.rest>0)){reason="네 명 모두 휴식을 마치고 체력 20 이상이 필요해요.";return false;}
             long fee=RecordCost(ids);
             if(!Spend(fee)){reason="제작비가 부족해요.";return false;}
-            profit=Margin(artists,true);Give(fee+profit);published++;studioTicks=0;
+            profit=Margin(artists,ids);Give(fee+profit);published++;studioTicks=0;
             foreach(var a in artists){a.energy-=20;if(a.energy==0)Rest(a);}
             return true;
         }
@@ -251,7 +254,7 @@ namespace MusicTycoon.ArtistOn
                 long fee=(long)(cuts/group.Count*(group.Count==1?100:group.Count==2?180:group.Count==3?250:320)*(rooms[3]>=3?.6:rooms[3]==2?.825:1));
                 if(Spend(fee))
                 {
-                    Give(fee+Margin(group,false)); contracts++;
+                    Give(fee+Margin(group)); contracts++;
                     foreach(var a in group)
                     {
                         a.energy=Math.Max(0,a.energy-Cycle);

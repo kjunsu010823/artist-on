@@ -35,7 +35,7 @@ namespace MusicTycoon.ArtistOn
             if (lineup == null || lineup.Length != 8)
             {
                 lineup = new[] { -1,-1,-1,-1, -1,-1,-1,-1 };
-                arranged = new bool[2];
+                arrangedFor = new[] { -1,-1 };
             }
             if (arrangedFor == null || arrangedFor.Length != 2) arrangedFor = new[] { -1, -1 };
             if (!Available(current)) current = 0;

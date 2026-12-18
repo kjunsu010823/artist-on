@@ -1,0 +1,350 @@
+using System;
+using System.Collections.Generic;
+using MusicTycoon.Core.UI.Kit;
+using MusicTycoon.Features.Playback;
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.Video;
+
+namespace MusicTycoon.ArtistOn
+{
+    // Keep this component on the app host, not on a temporary panel.
+    public sealed partial class AlbumPlayer : MonoBehaviour
+    {
+        static readonly string[] Titles = { "작업실의 오후", "첫눈에", "안녕 그대 안녕", "그대 눈에 눈이 와요", "얼어 죽어도 아이스", "Just Right", "불 꺼진 방" };
+        static readonly double[] Bpm = { 0,74.85,67.54,72,98,85.66,90 };
+        static readonly int[] Beat = { 0,160,720,0,1065,308,0 };
+        static readonly string[] Genre = { "발라드", "R&B" };
+        static readonly string[] Sessions = { "보컬", "피아노", "스트링", "드럼", "신스 패드", "베이스" };
+        static readonly string[] Stem = { "vocal","piano","strings","drum","synth_pad","bass" };
+        static readonly int[][] Parts = { new[] {0,1,2,3}, new[] {0,4,5,3} };
+        static readonly int[] Points = { 15,18,21,25 };
+        static readonly string[] Art = { "Haram","Sage","Plum","Navy" };
+        static string Key(int id) => (id<4?"ballad/":"rnb/") + ((id-1)%3+1);
+        static string ClipKey(int id) => id==0 ? "Audio/bgm_default_theme" : "Audio/mix/" + Key(id);
+        static string Subtitle(int id) => id==0 ? "ARTIST ON  ·  기본 음악" : Genre[(id-1)/3] + (id%3==0 ? "  ·  대표곡" : "  ·  Track 0"+((id-1)%3+1));
+        static Color Tint(int id) => id==0 ? Theme.Teal : id<4 ? Theme.Ballad : Theme.Rnb;
+        static long Now => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        Agency agency;
+        MusicState m;
+        Action save, back;
+        AudioSource source;
+        StemPlayer stems;
+        int previewId;
+        readonly List<int> previous = new();
+        readonly List<int> bag = new();
+        readonly System.Random rng = new();
+        RectTransform panel, body;
+        Vector2 panelSize;
+        float refreshAt;
+        bool artworkOpen, ending, recording, appPaused, ducked, played;
+        int releaseId;
+        string feedback;
+        bool fresh;
+        VideoPlayer video;
+        RenderTexture videoImage;
+        AudioSource movieSound;
+        float videoStart;
+        bool videoError;
+        bool Previewing => stems != null && stems.IsPlaying;
+        bool Listening => !m.paused && !Previewing && video == null;
+        int Style => m.genre;
+        int Target => m.Target(Style);
+
+        public void Init(Agency a, Action save)
+        {
+            if (a == null) throw new ArgumentNullException(nameof(a));
+            agency = a;
+            this.save = save;
+            if (a.music == null) a.music = new MusicState();
+            m = a.music;
+            m.Validate();
+            AudioPrefs.Set(Mathf.RoundToInt(AudioPrefs.Sfx*100),Mathf.RoundToInt(m.volume*100));
+            previous.Clear();
+            bag.Clear();
+            if (source == null)
+            {
+                source = gameObject.AddComponent<AudioSource>();
+                source.playOnAwake = false;
+                source.spatialBlend = 0;
+            }
+            if (!ducked) { BgmPlayer.Duck(true); ducked = true; }
+            Load(m.current, false);
+        }
+
+        void OnApplicationPause(bool paused) { appPaused = paused; }
+        void OnDestroy()
+        {
+            CloseMovie();
+            if (stems != null) stems.Stop();
+            if (source != null) source.Stop();
+            if (ducked) BgmPlayer.Duck(false);
+        }
+
+        void Update()
+        {
+            if (m == null || source == null || appPaused) return;
+            if (panel == null || !panel.gameObject.activeInHierarchy)
+            {
+                if (Previewing) StopPreview();
+                if (video != null || videoImage != null) { CloseMovie(); Resume(); }
+            }
+            else if (panel.rect.size != panelSize) Draw();
+            if (video != null && (videoError || (!video.isPrepared && Time.unscaledTime-videoStart > 6)))
+            {
+                CloseMovie();
+                Resume();
+                feedback = "영상을 불러오지 못해 음원으로 재생해요.";
+                Draw();
+            }
+            if (Listening && source.clip != null && !AudioListener.pause)
+            {
+                if (source.isPlaying) played = true;
+                else if (played) { played = false; Advance(1,true); }
+            }
+            if (Time.unscaledTime >= refreshAt)
+            {
+                refreshAt = Time.unscaledTime+.2f;
+                UpdateProgress();
+                if (panel != null && recording && !artworkOpen && pickSlot < 0) UpdateStudio();
+            }
+        }
+
+        void Load(int id, bool play = true)
+        {
+            if (!m.Available(id)) return;
+            source.Stop();
+            source.clip = Resources.Load<AudioClip>(ClipKey(id));
+            if (source.clip == null)
+            {
+                Debug.LogWarning("Missing music " + ClipKey(id));
+                id = 0;
+                source.clip = Resources.Load<AudioClip>(ClipKey(0));
+            }
+            m.current = id;
+            if (play) m.paused = false;
+            source.volume = m.volume;
+            source.loop = m.repeat==1 || (m.Count==0 && m.repeat==0);
+            played = false;
+            if (source.clip != null && Listening) source.Play();
+        }
+
+        void Resume()
+        {
+            if (source == null || source.clip == null || !Listening) return;
+            if (source.timeSamples > 0) source.UnPause();
+            else if (!source.isPlaying) source.Play();
+        }
+
+        void Toggle()
+        {
+            StopPreview();
+            m.paused = !m.paused;
+            if (m.paused) source.Pause(); else Resume();
+            Changed();
+        }
+
+        void Changed(bool redraw = true)
+        {
+            save?.Invoke();
+            RefreshBar();
+            if (redraw && panel != null && !recording && !artworkOpen) Draw();
+        }
+
+        void SelectTrack(int id)
+        {
+            if (!m.Available(id)) return;
+            if (id == m.current) { Toggle(); return; }
+            StopPreview();
+            if (m.shuffle) Remember();
+            bag.Remove(id);
+            Load(id);
+            Changed();
+        }
+
+        void Remember()
+        {
+            if (previous.Count >= 64) previous.RemoveAt(0);
+            previous.Add(m.current);
+        }
+
+        // Explicit skips override one-track repeat. The default theme remains selectable,
+        // but once any music is unlocked only the collected tracks auto-advance.
+        void Advance(int dir, bool automatic = false)
+        {
+            if (!automatic) StopPreview();
+            int id = m.current;
+            if (m.shuffle && m.Count > 0)
+            {
+                if (dir < 0 && previous.Count > 0)
+                {
+                    bag.Remove(id);
+                    if (id>0) bag.Add(id);
+                    id = previous[previous.Count-1];
+                    previous.RemoveAt(previous.Count-1);
+                }
+                else
+                {
+                    if (bag.Count == 0)
+                    {
+                        if (automatic && m.repeat==2 && previous.Count>0) { FinishQueue(); return; }
+                        for (int i=1;i<=6;i++) if (m.Available(i) && (i!=id || m.Count==1)) bag.Add(i);
+                        for (int i=bag.Count-1;i>0;i--)
+                        {
+                            int j = rng.Next(i+1);
+                            (bag[i],bag[j]) = (bag[j],bag[i]);
+                        }
+                    }
+                    Remember();
+                    id = bag[bag.Count-1];
+                    bag.RemoveAt(bag.Count-1);
+                }
+            }
+            else if (m.Count > 0)
+            {
+                do
+                {
+                    id += dir;
+                    if (id>6) id = 1;
+                    if (id<1) id = 6;
+                } while (!m.Available(id));
+                if (automatic && m.repeat==2 && id<=m.current) { FinishQueue(); return; }
+            }
+            else if (automatic && m.repeat==2) { FinishQueue(); return; }
+            Load(id);
+            Changed();
+        }
+
+        void FinishQueue()
+        {
+            source.Stop();
+            played = false;
+            previous.Clear();
+            m.paused = true;
+            Changed();
+        }
+
+        void ToggleShuffle()
+        {
+            m.shuffle = !m.shuffle;
+            previous.Clear(); bag.Clear();
+            Changed();
+        }
+
+        void Repeat()
+        {
+            m.repeat = (m.repeat+1)%3;
+            source.loop = m.repeat==1 || (m.Count==0 && m.repeat==0);
+            Changed();
+        }
+
+        void TogglePreview()
+        {
+            if (Previewing) StopPreview();
+            else
+            {
+                if (stems==null) stems = StemPlayer.Create(transform);
+                if (previewId != Target)
+                {
+                    var keys = new List<(long,int,string)>();
+                    foreach (int s in Parts[Style])
+                        keys.Add((s+1,StemPlayer.Skilled,"stems/"+Key(Target)+"/"+Stem[s]+"_2"));
+                    stems.Load(keys,Bpm[Target],Beat[Target]);
+                    previewId = Target;
+                }
+                source.Pause();
+                SetPreviewParts();
+                stems.Play();
+                if (!Previewing) Resume();
+            }
+            UpdateStudio();
+        }
+
+        void SetPreviewParts()
+        {
+            for (int i=0;i<4;i++)
+            {
+                int s = Parts[Style][i];
+                var artist = Assigned(i);
+                stems.SetPart(s+1,artist==null ? 0 : StemPlayer.Skilled);
+            }
+        }
+
+        void StopPreview()
+        {
+            if (!Previewing) return;
+            stems.Stop();
+            Resume();
+        }
+
+        void Movie()
+        {
+            var clip = Resources.Load<VideoClip>("Video/video/rnb/3");
+            if (clip == null || !m.Available(6) || video != null) return;
+            source.Pause();
+            videoImage = new RenderTexture((int)clip.width,(int)clip.height,0);
+            video = gameObject.AddComponent<VideoPlayer>();
+            video.playOnAwake = false;
+            video.clip = clip;
+            video.isLooping = true;
+            video.renderMode = VideoRenderMode.RenderTexture;
+            video.targetTexture = videoImage;
+            movieSound = gameObject.AddComponent<AudioSource>();
+            movieSound.playOnAwake = false;
+            movieSound.volume = m.volume;
+            video.audioOutputMode = VideoAudioOutputMode.AudioSource;
+            video.SetTargetAudioSource(0,movieSound);
+            video.errorReceived += MovieError;
+            videoStart = Time.unscaledTime;
+            video.Play();
+        }
+
+        void MovieError(VideoPlayer sender, string error) { videoError = true; }
+
+        void CloseMovie()
+        {
+            if (video != null)
+            {
+                video.errorReceived -= MovieError;
+                video.Stop();
+                video.targetTexture = null;
+                Destroy(video);
+            }
+            if (movieSound != null) { movieSound.Stop(); Destroy(movieSound); }
+            if (videoImage != null) { videoImage.Release(); Destroy(videoImage); }
+            video = null;
+            movieSound = null;
+            videoImage = null;
+            videoError = false;
+        }
+
+        public static void Smoke()
+        {
+            var test = new MusicState();
+            test.Validate();
+            if (test.Count != 0 || !test.Available(0) || MusicState.Qualifies(1,3,90,1100)
+                || MusicState.Qualifies(1,4,65,900) || MusicState.Qualifies(2,4,78,899))
+                throw new InvalidOperationException("Album conditions");
+            long t = 1800000000L;
+            for (int i=1;i<=6;i++)
+            {
+                int g=(i-1)/3;
+                if (test.Target(g)!=i || !test.Commit(g,92,MusicState.Index(92,3,3,0),t)
+                    || (i<6 && test.endingAt!=0) || test.Penalty(g,t+1,out _)!=10 || test.Penalty(g,t+1200,out _)!=0)
+                    throw new InvalidOperationException("Album completion " + i);
+                t+=1200;
+            }
+            var misses = new MusicState();
+            for(int i=0; i<4; i++)
+                if (misses.Commit(1,65,900,t+i)) throw new InvalidOperationException("Award on low score");
+            if (misses.Penalty(1,t+10,out _)!=30 || misses.Penalty(0,t+10,out _)!=0 || misses.Target(1)!=4)
+                throw new InvalidOperationException("Genre penalty");
+            var stored = JsonUtility.FromJson<MusicState>(JsonUtility.ToJson(test));
+            if (stored.Count!=6 || stored.endingAt==0 || stored.Commit(0,100,1200,t))
+                throw new InvalidOperationException("Album serialization");
+            for (int i=0;i<=6;i++)
+                if (Resources.Load<AudioClip>(ClipKey(i))==null)
+                    throw new InvalidOperationException("Missing audio " + ClipKey(i));
+        }
+    }
+}

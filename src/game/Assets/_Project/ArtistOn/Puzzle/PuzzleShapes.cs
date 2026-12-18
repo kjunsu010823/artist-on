@@ -1,0 +1,94 @@
+using System;
+using System.Collections.Generic;
+
+namespace MusicTycoon.ArtistOn
+{
+    public static partial class Puzzles
+    {
+        // Border padding makes the four adjacency checks branch free. Offsets are relative
+        // to the first occupied square on the top row, including on the reflected shapes.
+        const int Step = 24, Origin = Step + 1, Size = Step * 18;
+        static readonly int[] Neighbors = { -1, 1, -Step, Step };
+
+        internal sealed class Map
+        {
+            internal string name;
+            internal int w, h;
+            internal int[] cells, zone = new int[Size], weight = new int[Size], max = new int[4];
+            internal Map(string name, string pattern)
+            {
+                this.name = name;
+                var rows = pattern.Split('/');
+                w = rows[0].Length; h = rows.Length;
+                var valid = new List<int>();
+                for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    var ch = rows[y][x];
+                    if (ch == '.') continue;
+                    int i = Origin + y * Step + x;
+                    zone[i] = (ch - '1') % 4;
+                    weight[i] = ch > '4' ? 2 : 1;
+                    max[zone[i]] += 2 * weight[i];
+                    valid.Add(i);
+                }
+                cells = valid.ToArray();
+            }
+        }
+
+        // 1..4 are ordinary cells, 5..8 the corresponding starred cells.
+        // v0.4 templates, with v0.12's one-cell correction on the level meter.
+        static readonly Map[] Maps = {
+            new Map("연습실", "22211/26151/22144/37384/33344"),
+            new Map("음표", "...22../...2111/...6251/...22.1/.3344../37384../.344..."),
+            new Map("볼륨", "......1/.....51/.222111/2262334/.337348/.....44/......4"),
+            new Map("레벨 미터", "...22../...62../...22.1/33.4415/73.84.1/3344411"),
+            new Map("재생 버튼", "2......./222...../26111.../2215111./22114444/3334484./37344.../333...../3......."),
+            new Map("겹음표", "......1111/..22222151/..26....11/..22....41/..23....44/..33..448./3373..4444/.333......"),
+            new Map("헤드폰", "...2211.../..222111../.26....51./.2......1./22......11/33......44/373....484/333....444/.33....44."),
+            new Map("마이크", "....21..../...2211.../...2651.../...2211.../.3.2211.4./.3..21..4./.33....44./..733484../....34..../...3344..."),
+            new Map("팬 하트", ".222..111./2222..1111/2262211511/2222111144/3333334444/.33734484./..333444../...3344.../....34...."),
+            new Map("카세트", "222222115111/26..2111..11/22..2211..11/222333144444/3333....4844/337......444/.3333334444."),
+            new Map("일렉 기타", ".........111/.........111/........111./.......215../...22.221.../..2262211.../.2222..11.../.223..4444../333344444.../3373448...../333344....../.33344......"),
+            new Map("그랜드 피아노", "..222......./.222211...../.262211111../.2221115111./.22......11./.33......44./333333444444/337333444844/.3........4./.3........4."),
+            new Map("LP 레코드", "....2211..../..22621511../.2222211111./.2222211111./22222..11111/2222....1111/3333....4444/33333..44444/.3733344484./.3333344444./..33334444../....3344...."),
+            new Map("왕관", "......21....../.2...2211...1./.22..2211..11./.222222111111./.226222111511./.22222..11111./.3333....4444./.33333..44444./..3733344484../..3333344444../.333333444444."),
+            new Map("트로피", "...22221111.../22222221111111/22.62221151.11/.2.22211111.1./.22.221144.44./..3333334444../....333344..../.....3348...../.....3744...../.....3344...../.....3344...../....333444..../...33334444..."),
+            new Map("스타", "......21....../......21....../.....2211...../.....2211...../....222115..../22226211111111/22222211111111/.222233344444./...33333444.../...33334444.../..3373..4484../.3333....4444./.333......444./.33........44."),
+        };
+        static Map Layout(int id, int rank) => Maps[4 * rank + (id & 3)];
+        static int[][][] Variants() {
+            string[] templates = {
+                "##", "##/#.", "###", "###/#..", "##/##", "###/.#.", "####", "##./.##",
+                ".##/##./.#.", "#####", "#./#./#./##", "##/##/#.", "##../.###", "###/.#./.#.",
+                "#.#/###", "#../#../###", "#../##./.##", ".#./###/.#.", "####/.#..", "##./.#./.##"
+            };
+            var result = new int[templates.Length][][];
+            for (int i = 0; i < templates.Length; i++) {
+                result[i] = new int[8][];
+                var rows = templates[i].Split('/');
+                for (int t = 0; t < 8; t++) {
+                    var points = new List<int>();
+                    for (int y = 0; y < rows.Length; y++)
+                    for (int x = 0; x < rows[y].Length; x++) {
+                        if (rows[y][x] != '#') continue;
+                        int u = t < 4 ? x : -x, v = y;
+                        for (int r = 0; r < (t & 3); r++) (u,v) = (-v,u);
+                        points.Add(u + Step*v);
+                    }
+                    points.Sort();
+                    int first = points[0];
+                    for (int k = 0; k < points.Count; k++) points[k] -= first;
+                    result[i][t] = points.ToArray();
+                }
+            }
+            return result;
+        }
+        static readonly int[][][] ShapesOf = Variants();
+        static readonly int[] Start = { 0,1,3,8,20 };
+        static int[] Shape(PuzzleBlock p, int turn) => ShapesOf[p.shape][turn & 7];
+        static int Count(PuzzleBlock p) => Shape(p,0).Length;
+        static int Mirror(int t) => ((4 - (t & 3)) & 3) | ((t ^ 4) & 4);
+        static int Rotate(int t) => (t & 4) | ((t + 1) & 3);
+    }
+}

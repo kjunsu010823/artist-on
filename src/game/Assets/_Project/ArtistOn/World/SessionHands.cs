@@ -27,7 +27,31 @@ namespace MusicTycoon.ArtistOn
                 }
                 return;
             }
-            gear.BeginKeys();
+            gear.BeginFrame();
+            if(gear.Part==0)
+            {
+                var lips=body+Lips[who];
+                var mouth=renderer.transform.TransformPoint(new Vector3(lips.x-512,bottom-lips.y,0));
+                Reach(gear,-1,gear.Microphone(mouth,grip),grip,false,true);
+                V hand=V.Lerp(Resting(1),right+new V(164+100*phrase.Reach,
+                    191-312*phrase.Reach+23*Sin(beat)),grip);
+                Arm(true,Elbow(1,hand),hand);
+                Fingers(hand,1);
+                return;
+            }
+            if(gear.Part==3)
+            {
+                for(int side=-1;side<=1;side+=2)
+                    Reach(gear,side,gear.Drumstick(side,phrase,grip),grip,false,true);
+                return;
+            }
+            if(gear.Part==2 || gear.Part==5)
+            {
+                gear.StringTargets(phrase,grip,out var bow,out var neck);
+                Reach(gear,1,neck,grip,false,true);
+                Reach(gear,-1,bow,grip,gear.Part==5,true);
+                return;
+            }
             for(int i=0;i<2;i++)
             {
                 Vector3 hit=gear.KeyTip(i,phrase,grip,out bool pressed);
@@ -94,7 +118,10 @@ namespace MusicTycoon.ArtistOn
                 points[i]=p;
             }
             if(touching && grip>=1)
-                gear.CheckContact(renderer.transform.TransformPoint(fingers?points[at]:centre),target);
+            {
+                Vector3 anchor=fingers?points[at]:(points[first]+points[first+Sides/2])*.5f;
+                gear.CheckContact(renderer.transform.TransformPoint(anchor),target);
+            }
         }
     }
 }

@@ -39,7 +39,7 @@ namespace MusicTycoon.ArtistOn
                 int part=id<0?DefaultParts[j]:a.Find(id).session;
                 gear[j]??=new SessionGear(stage);
                 gear[j].Place(part,room.localPosition+Foot(j),a.rooms[2]);
-                if(id<0)gear[j].Park();
+                gear[j].Park();
             }
         }
 

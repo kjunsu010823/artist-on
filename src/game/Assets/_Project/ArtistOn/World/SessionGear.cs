@@ -16,7 +16,7 @@ namespace MusicTycoon.ArtistOn
         internal int Level { get; private set; }
         internal int Pressed { get; private set; }
         internal float ContactError { get; private set; }
-        internal static bool Supports(int part) => part==1 || part==4;
+        internal static bool Supports(int part) => part>=0 && part<6;
 
         internal SessionGear(Transform stage) { this.stage=stage; }
 
@@ -45,7 +45,14 @@ namespace MusicTycoon.ArtistOn
                 Part=part;
                 Level=level;
                 root=Node(stage,"Session gear "+part,floor);
-                BuildKeys(part==4);
+                switch(part)
+                {
+                    case 0: BuildMic(); break;
+                    case 1: case 4: BuildKeys(part==4); break;
+                    case 3: BuildDrums(); break;
+                    default: BuildStrings(part==5); break;
+                }
+                Park();
             }
             root.localPosition=floor;
             if(!root.gameObject.activeSelf)root.gameObject.SetActive(true);
@@ -77,7 +84,13 @@ namespace MusicTycoon.ArtistOn
         internal void Park()
         {
             if(root==null)return;
-            ResetKeys();
+            switch(Part)
+            {
+                case 0: AimMic(MicRest); break;
+                case 1: case 4: ResetKeys(); break;
+                case 3: ParkDrums(); break;
+                default: HoldStrings(Part==5,0,0); break;
+            }
             ContactError=0;
             Pressed=0;
         }
@@ -188,9 +201,9 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        internal void BeginKeys()
+        internal void BeginFrame()
         {
-            ResetKeys();
+            if(Part==1 || Part==4)ResetKeys();
             Pressed=0;
             ContactError=0;
         }

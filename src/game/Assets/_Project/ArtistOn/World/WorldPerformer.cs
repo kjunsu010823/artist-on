@@ -44,7 +44,7 @@ namespace MusicTycoon.ArtistOn
         readonly PerformanceRig rig;
         readonly Vector2[] source = new Vector2[2 * (Rows+1)];
         int part = -1;
-        bool Singing => part == 0 && (identity == 0 || identity == 2);
+        bool Singing => gear==null && part == 0 && (identity == 0 || identity == 2);
         float Floor => Singing ? (identity == 0 ? 1522 : 1508) : Feet[identity];
         readonly Transform root, tag;
         readonly Mesh body, disc, icon;
@@ -261,6 +261,7 @@ namespace MusicTycoon.ArtistOn
             seat=floor;
             pending=-1;
             bay=slot;
+            bool changedGear=(gear==null)!=(instrument==null);
             gear=instrument;
             member=artistData;
             string name=member.name;
@@ -272,7 +273,7 @@ namespace MusicTycoon.ArtistOn
                 _ => Mathf.Clamp(id, 0, Cast.Length - 1)
             };
             int next = place switch { 0 => 8, 1 => 6, 4 => 7, _ => Mathf.Clamp(session, 0, 5) };
-            if (identity != key || part != next)
+            if (identity != key || part != next || changedGear)
             {
                 identity = key;
                 part = next;

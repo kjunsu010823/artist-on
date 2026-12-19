@@ -22,6 +22,7 @@ namespace MusicTycoon.ArtistOn
             AlbumPlayer.CheckMusicGrid();
             AgencySky.Verify();
             CharacterActing.Verify();
+            Agency.VerifyBonds();
             ReviewTransitions(Path.Combine(output, "transitions.csv"));
             var pages = new[] { "Tour", "Home", "Office", "Work", "Practice", "Choose", "Rookie",
                                 "Recording", "Release", "Lounge", "Piece", "Focus", "FocusMusic",
@@ -29,6 +30,7 @@ namespace MusicTycoon.ArtistOn
                                 "PracticeBeat", "AltBand", "Quiet", "FocusRooms", "FocusBand",
                                 "FocusAlt", "FocusOffice", "FocusRecording", "FocusLounge",
                                 "FocusIntro", "FocusLift", "FocusEnd", "FocusTired",
+                                "FocusBond", "FocusDuet", "FocusHaram", "FocusSage", "FocusPlum", "FocusNavy", "FocusBallad", "FocusRnb",
                                 "CityMorning", "CityDay", "CityRain", "CitySnow", "CityCycle" };
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             int count = 0;
@@ -153,7 +155,23 @@ namespace MusicTycoon.ArtistOn
                 scene = Ui.Node(safe, "View");
                 int startSecond = label switch { "FocusIntro" => 0, "FocusLift" => 57, "FocusEnd" => 105, _ => 60 };
                 bool variant = label is "FocusIntro" or "FocusLift" or "FocusEnd" or "FocusTired";
-                SeedReview(variant ? "FocusBand" : label);
+                int track = label switch { "FocusBallad" => 1, "FocusRnb" => 4, _ => 0 };
+                int solo = label switch { "FocusHaram" => 0, "FocusSage" => 1, "FocusPlum" => 2, "FocusNavy" => 3, _ => -1 };
+                variant |= label is "FocusBond" or "FocusDuet" || solo>=0 || track>0;
+                SeedReview(label=="FocusDuet" ? "FocusAlt" : variant ? "FocusBand" : label);
+                if (track>0)
+                {
+                    startSecond=170;
+                    a.music.unlocked[track-1]=1;
+                    a.music.current=track;
+                }
+                if (solo>=0)
+                {
+                    a.artists[solo].rest=10;
+                    a.artists[solo].energy=45;
+                }
+                if (label=="FocusBond") a.Together(3,30);
+                if (label=="FocusDuet") a.Together(12,10);
                 if (label=="FocusTired") foreach (var artist in a.artists) artist.energy=12;
                 world = gameObject.AddComponent<AgencyWorld>();
                 world.Init(scene, a);
@@ -201,7 +219,7 @@ namespace MusicTycoon.ArtistOn
                             view.Find("Focus dock/Now playing/Music bar/음악 보관함").GetComponent<Button>().onClick.Invoke();
                         if(label=="FocusRooms")FocusRooms();
                         if(label=="Quiet")QuietFocus(true);
-                        int pin = label switch {
+                        int pin = solo>=0 ? 4 : variant ? 2 : label switch {
                             "FocusOffice" => 0, "FocusBand" or "FocusAlt" or "FocusIntro" or "FocusLift" or "FocusEnd" or "FocusTired" => 2,
                             "FocusRecording" => 3, "FocusLounge" => 4, _ => -1
                         };
@@ -226,7 +244,7 @@ namespace MusicTycoon.ArtistOn
                 UpdateRoomTimer();
                 Canvas.ForceUpdateCanvases();
                 float moment = label=="PracticeBeat" ? .32f : 0;
-                player.ReviewPlayback(startSecond+moment);
+                player.ReviewPlayback(startSecond+moment,track);
                 world.ReviewSky = AgencySky.Scenario(label,moment);
                 if (scene.gameObject.activeSelf) world.RenderFrame(10+moment);
                 Canvas.ForceUpdateCanvases();
@@ -249,7 +267,7 @@ namespace MusicTycoon.ArtistOn
                     {
                         if(i>0)
                         {
-                            player.ReviewPlayback(startSecond+i/(double)fps);
+                            player.ReviewPlayback(startSecond+i/(double)fps,track);
                             world.ReviewSky = AgencySky.Scenario(label,i/(float)fps);
                             world.RenderFrame(10f+i/(float)fps);
                             Canvas.ForceUpdateCanvases();

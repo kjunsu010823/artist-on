@@ -280,6 +280,37 @@ namespace MusicTycoon.ArtistOn
             float gap = Min(.63f,span*.24f);
             V position = V.Lerp(lead+V.right*(side*gap),other-V.right*(side*gap),travel);
             position.y += 2.72f + .24f*Sin(PI*travel);
+            if(cue.Bond>0)
+            {
+                V centre=(lead+other)*.5f+V.up*(2.84f+.15f*Sin(PI*travel));
+                float a=cue.Chorus;
+                if (cue.Bond==2)
+                {
+                    // 弧形双音汇合，四角星的亮度跟随两人共同动作。
+                    float radius=.16f+.069f*Sin(PI*travel);
+                    Halo(centre,.58f,.44f,0xFF668F,a*.52f);
+                    for(int k=-1;k<=1;k+=2)
+                    {
+                        V point=centre+new V(radius*.42f*k,.025f);
+                        Halo(point,radius*.57f,radius*.56f,0xFF839B,a,Front,true);
+                        Line(point+V.up*.048f,point+V.up*.069f,.054f,Pearl,a);
+                    }
+                    int n=vertices.Count;
+                    Point(centre+new V(-.94f*radius,0),Front,0xFF839B,a);
+                    Point(centre+new V(.94f*radius,0),Front,0xFF839B,a);
+                    Point(centre-V.up*radius,Front,0xFF436B,a);
+                    Tri(n,n+1,n+2);
+                }
+                for(int i=-1;i<=1;i+=2)
+                {
+                    float x=i*(.33f+.13f*Sin(PI*travel));
+                    V star=centre+new V(x,.084f*i);
+                    Halo(star,.18f,.18f,Amber,a*.6f);
+                    Line(star+V.up*.115f,star-V.up*.115f,.032f,Pearl,a);
+                    Line(star+V.right*.078f,star-V.right*.078f,.026f,Pearl,a);
+                }
+                if(cue.Bond==2)return;
+            }
             int color = travel<.97f ? Ice : 0xFFDA78;
             Halo(position,.29f,.29f,color,power*.32f);
             Halo(position,.092f,.067f,0x1A1634,power,Front,true);

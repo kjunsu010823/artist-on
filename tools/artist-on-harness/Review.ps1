@@ -65,7 +65,7 @@ try {
     if ($errors.logs.Count) { throw "Unity errors detected. Inspect $run/errors.json" }
     $pass = (Select-String -LiteralPath $log -SimpleMatch 'LOCAL_TEST PASS checks=' | Select-Object -Last 1).Line
     $rows = @(Import-Csv -LiteralPath "$shots/states.csv")
-    if (!$pass -or $check.returnValue -ne 114 -or $rows.Count -ne $check.returnValue -or
+    if (!$pass -or $check.returnValue -ne 138 -or $rows.Count -ne $check.returnValue -or
         @($rows.image | Sort-Object -Unique).Count -ne $rows.Count) { throw "Incomplete checks or captures. Inspect $log" }
     foreach ($row in $rows) {
         if ((Get-Item -LiteralPath "$shots/$($row.image)").Length -lt 100) { throw "Invalid capture $($row.image)" }
@@ -94,9 +94,14 @@ finally {
 }
 if ($unity.ExitCode -ne 0) { throw "Batch editor exited with $($unity.ExitCode). Inspect $log" }
 if ($Motion) {
-    $music = "$game/Assets/_Project/Audio/Resources/Audio/bgm_default_theme.ogg"
-    foreach ($name in 'Practice','AltBand','Focus','FocusOffice','FocusBand','FocusAlt','FocusRecording','FocusLounge','CityRain','CitySnow','CityCycle','FocusIntro','FocusLift','FocusEnd','FocusTired') {
-        $startSecond = switch($name){ 'FocusIntro' {0} 'FocusLift' {57} 'FocusEnd' {105} default {60} }
+    $audio = "$game/Assets/_Project/Audio/Resources/Audio"
+    foreach ($name in 'Practice','AltBand','Focus','FocusOffice','FocusBand','FocusAlt','FocusRecording','FocusLounge','CityRain','CitySnow','CityCycle','FocusIntro','FocusLift','FocusEnd','FocusTired','FocusBond','FocusDuet','FocusHaram','FocusSage','FocusPlum','FocusNavy','FocusBallad','FocusRnb') {
+        $music = switch ($name) {
+            'FocusBallad' { "$audio/mix/ballad/1.wav" }
+            'FocusRnb' { "$audio/mix/rnb/1.wav" }
+            default { "$audio/bgm_default_theme.ogg" }
+        }
+        $startSecond = switch($name){ 'FocusIntro' {0} 'FocusLift' {57} 'FocusEnd' {105} 'FocusBallad' {170} 'FocusRnb' {170} default {60} }
         $fps = if ($name -like 'Focus*') { 8 } elseif ($name -like 'City*') { 10 } else { 20 }
         $raw = Join-Path $run "$name.rgb"
         if ((Get-Item -LiteralPath $raw).Length -ne (1460*720*3*6*$fps)) { throw "Incomplete frames for $name" }

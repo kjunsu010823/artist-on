@@ -86,13 +86,13 @@ namespace MusicTycoon.ArtistOn
 
 #if UNITY_EDITOR
         int reviewCursor = -1;
-        internal void ReviewPlayback(double seconds)
+        internal void ReviewPlayback(double seconds,int expectedTrack)
         {
-            if (!Application.isBatchMode || source == null || source.clip == null || m.current != 0)
-                throw new InvalidOperationException("Expected the default review track");
+            if (!Application.isBatchMode || source == null || source.clip == null || m.current != expectedTrack)
+                throw new InvalidOperationException("Unexpected review track");
             reviewCursor = (int)Math.Round(seconds * source.clip.frequency) % source.clip.samples;
-            if (Math.Abs(ReadPerformance(out _).Value - seconds*95/60) > .001)
-                throw new InvalidOperationException("Default song cursor drift");
+            if (Math.Abs(ReadPerformance(out _).Value - (seconds-MixOriginMs[m.current]*.001)*MixTempo[m.current]/60) > .001)
+                throw new InvalidOperationException("Song cursor drift");
         }
 
         internal static void CheckMusicGrid()

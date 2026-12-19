@@ -612,7 +612,7 @@ namespace MusicTycoon.ArtistOn
             sky.SetVector(SkyTimeId,new Vector4(season.Hour,now,0,0));
             dusk.SetPropertyBlock(sky);
             for (int r=0; r<cues.Length; r++)
-                cues[r] = assigned[r]>1 ? MemberCue.At(people,r,songBeat,now,playing) : default;
+                cues[r] = assigned[r]>1 ? MemberCue.At(people,r,songBeat,now,playing,agency) : default;
             foreach (var person in people)
                 if (person.OnStage) person.Pose(now,Quaternion.identity,idle,songBeat,cues[person.Room],strength);
             bool detail = Built(focus);

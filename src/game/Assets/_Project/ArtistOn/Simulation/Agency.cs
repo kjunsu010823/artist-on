@@ -266,6 +266,7 @@ namespace MusicTycoon.ArtistOn
             Supply(30);
             group??=new List<Artist>(4);
             group.Clear();
+            int learners=0;
             foreach(var a in artists)
             {
                 if(a.rest>0){if(--a.rest==0){a.energy=120;a.progress=0;} continue;}
@@ -294,6 +295,7 @@ namespace MusicTycoon.ArtistOn
                         report.tuition+=cost;
                         report.xp[a.id]+=a.xp[a.session]-before;
                     }
+                    learners |= 1<<a.id;
                     a.progress+=6;
                 }
                 a.energy=Math.Max(0,a.energy-a.progress/5);
@@ -301,6 +303,7 @@ namespace MusicTycoon.ArtistOn
                 if(++a.ticks>=10&&!Automated)a.job=0;
                 if(a.energy==0)Rest(a);
             }
+            Together(learners,1);
             if(group.Count>0 && ++studioTicks>=Cycle)
             {
                 studioTicks=0;
@@ -311,6 +314,9 @@ namespace MusicTycoon.ArtistOn
                 {
                     long gross=fee+Margin(group);
                     Give(gross); contracts++;
+                    int band=0;
+                    foreach(var artist in group) band |= 1<<artist.id;
+                    Together(band,6);
                     if(report!=null)
                     {
                         report.studio+=gross;

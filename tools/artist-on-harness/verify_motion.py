@@ -48,7 +48,8 @@ def verify(before, after):
     results = []
     for name in ("Practice", "AltBand", "FocusBand", "FocusAlt", "FocusRecording", "Focus",
                  "FocusOffice", "FocusLounge", "CityCycle", "CityRain", "CitySnow",
-                 "FocusIntro", "FocusLift", "FocusEnd", "FocusTired"):
+                 "FocusIntro", "FocusLift", "FocusEnd", "FocusTired",
+                 "FocusBond", "FocusDuet", "FocusHaram", "FocusSage", "FocusPlum", "FocusNavy", "FocusBallad", "FocusRnb"):
         (prev, old_audio), (curr, audio) = [sample(root / (name + ".mp4")) for root in (before, after)]
         require(old_audio == audio, f"Comparison audio differs in {name}")
         changes = sum(moved(a, b) for a, b in zip(prev, curr))

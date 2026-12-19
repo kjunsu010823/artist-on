@@ -7,12 +7,15 @@ namespace MusicTycoon.ArtistOn
     internal readonly struct MemberCue
     {
         internal readonly WorldPerformer Lead, Partner;
-        internal readonly float Prompt, Reply, Travel;
+        internal readonly float Prompt, Reply, Travel, Chorus;
+        internal readonly int Bond;
 
-        MemberCue(WorldPerformer lead, WorldPerformer partner, float phase)
+        MemberCue(WorldPerformer lead, WorldPerformer partner, float phase, int bond)
         {
             Lead = lead;
             Partner = partner;
+            Bond = bond;
+            Chorus = bond<1 ? 0 : SmoothStep(0,1,phase/1.1f)*SmoothStep(0,1,(4.1f-phase)/1.25f);
             Prompt = Envelope(phase);
             Reply = Envelope(phase-1.82f);
             Travel = SmoothStep(0,1,InverseLerp(.4f,2.5f,phase));
@@ -20,7 +23,7 @@ namespace MusicTycoon.ArtistOn
 
         static float Envelope(float t) => SmoothStep(0,1,t/.87f) * SmoothStep(0,1,(2.28f-t)/1.14f);
 
-        internal static MemberCue At(WorldPerformer[] group, int room, float beat, float now, bool playing)
+        internal static MemberCue At(WorldPerformer[] group, int room, float beat, float now, bool playing, Agency agency=null)
         {
             if (room<0 || (!playing && (room==2 || room==3))) return default;
             float clock = room==2 || room==3 ? beat+2 : now*.91f;
@@ -45,7 +48,8 @@ namespace MusicTycoon.ArtistOn
             {
                 var candidate=group[(lead+i*direction+group.Length)%group.Length];
                 if (!candidate.OnStage || candidate.Room!=room || skip-- > 0) continue;
-                return new MemberCue(group[lead],candidate,phase);
+                int bond=agency?.Friendship(group[lead].ArtistId,candidate.ArtistId) ?? 0;
+                return new MemberCue(group[lead],candidate,phase,bond);
             }
             return default;
         }
@@ -62,6 +66,14 @@ namespace MusicTycoon.ArtistOn
             roll -= side*lean*(person.Part==0 ? .071f : .114f);
             lift += (start ? 31 : -42)*amount - 9*listen;
             smile = Max(smile, .92f*lean);
+            if (Bond==0) return;
+            // 熟悉时接拍回应，亲密时两人同时靠近、抬肩再落下。
+            float echo = start ? Reply : Prompt;
+            float together = Bond==2 ? Chorus : echo*.58f;
+            sway += side*64*together;
+            roll -= side*.116f*together;
+            lift += together*(Bond==2 ? 53*Cos(Travel*PI*2) : 48);
+            smile = Max(smile,Chorus);
         }
     }
 }

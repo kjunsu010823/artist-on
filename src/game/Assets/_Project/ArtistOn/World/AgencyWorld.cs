@@ -34,6 +34,7 @@ namespace MusicTycoon.ArtistOn
         readonly WorldPerformer[] people = new WorldPerformer[4];
         readonly MemberCue[] cues = new MemberCue[5];
         readonly int[] interiors=new int[5];
+        readonly PracticeLayout practice=new();
         RoomAtmosphere atmosphere;
         MaterialPropertyBlock sky;
 
@@ -294,6 +295,7 @@ namespace MusicTycoon.ArtistOn
             mask|=agency.rooms[2]<<8;
             if (placedRooms != mask) PlaceStructure(mask,slots);
 
+            practice.Arrange(stage,rooms[2],agency,show!=null);
             int visible = 0;
             if (agency.artists != null)
                 foreach (var artist in agency.artists)
@@ -306,7 +308,9 @@ namespace MusicTycoon.ArtistOn
                     Vector3 seat = rooms[room].localPosition + WorldPerformer.Seat(room, assigned[room]++);
                     if(show!=null)seat=rooms[room].localPosition+new Vector3(artist.id==show.a?-1.57f:1.57f,
                         room==2?.028f:.065f,-1.50f);
-                    people[visible++].Assign(artist,room,seat,part);
+                    int slot=room==2 && show==null ? practice.Bay(artist.id) : -1;
+                    if(slot>=0)seat=rooms[room].localPosition+PracticeLayout.Foot(slot);
+                    people[visible++].Assign(artist,room,seat,part,practice.Instrument(slot));
                 }
             for (int i = visible; i < people.Length; ++i) people[i].Hide();
 
@@ -551,7 +555,7 @@ namespace MusicTycoon.ArtistOn
                         left = Mathf.Min(left,actor.SeatPosition.x);
                         right = Mathf.Max(right,actor.SeatPosition.x);
                     }
-            const float margin = .97f;
+            float margin = focus == 2 ? 1.23f : .97f;
             target = Mathf.Min(plannedHeight,Mathf.Max(target,(right-left+margin*2)/lens.aspect));
             float x = Mathf.Lerp(a.x,b.x,drift);
             float half = lens.aspect*target*.5f;
@@ -702,8 +706,17 @@ namespace MusicTycoon.ArtistOn
                 throw new System.InvalidOperationException("Ensemble cue timing or partner mismatch");
         }
 
+        internal void VerifyHands()
+        {
+            practice.Check(agency);
+            int total=0;
+            foreach(var actor in people) if(actor.OnStage && actor.Room==2) total+=actor.CheckHands();
+            if(total==0)throw new System.InvalidOperationException("No 3D contacts");
+            Debug.Log("GEAR PASS key/touch samples="+total);
+        }
         internal void VerifyPracticeSet()
         {
+            practice.Check(agency);
             Transform room=rooms[2];
             var floor=room.Find("Oak floor and plaster").GetComponent<MeshFilter>().sharedMesh;
             if(floor.bounds.size.z<6 || floor.bounds.size.x<12 || room.Find("Combo amp")==null ||
@@ -809,6 +822,7 @@ namespace MusicTycoon.ArtistOn
             if (image) image.texture = null;
             FreeTarget(ref spare);
             FreeTarget(ref surface);
+            practice.Dispose();
             StudioInterior.Release(rooms[2]);
             if (atmosphere != null) atmosphere.Dispose();
             foreach (var p in people) p?.Dispose();

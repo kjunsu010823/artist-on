@@ -54,7 +54,8 @@ namespace MusicTycoon.ArtistOn
         PerformancePhrase phrase;
         int who;
 
-        internal void Sample(int id, int part, float t, V shift, float foot, bool singing, PerformancePhrase timing, float pause)
+        internal void Sample(int id, int part, float t, V shift, float foot, bool singing, PerformancePhrase timing, float pause,
+            SessionGear gear=null, float grip=1f)
         {
             // The two finished vocal drawings already have a microphone and
             // hand. Other parts use the hands-free pose and jointed sleeves.
@@ -69,6 +70,13 @@ namespace MusicTycoon.ArtistOn
             clock = t;
             beat = part < 6 ? timing.Beat * PI : t * 4.19f + id * 1.71f;
             Jacket();
+            if (gear!=null && gear.Part==part && SessionGear.Supports(part))
+            {
+                PlayGear(gear, Clamp01(grip));
+                Submit();
+                mesh.bounds = new Bounds(new Vector3(0,733,0), new Vector3(1700,1900,2));
+                return;
+            }
             switch (part)
             {
                 case 0: Vocal(); break;

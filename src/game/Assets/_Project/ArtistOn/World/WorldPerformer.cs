@@ -199,9 +199,11 @@ namespace MusicTycoon.ArtistOn
             r.SetPropertyBlock(block);
         }
 
+        SessionGear gear;
         Artist member;
-        public void Assign(Artist artistData, int place, Vector3 floor, int performancePart=-1)
+        public void Assign(Artist artistData, int place, Vector3 floor, int performancePart=-1, SessionGear instrument=null)
         {
+            gear=instrument;
             member=artistData;
             string name=member.name;
             int id=member.id, session=performancePart>=0?performancePart:member.session;
@@ -276,7 +278,7 @@ namespace MusicTycoon.ArtistOn
                 lift += pause * (part == 7 ? -22 : 14);
                 roll = .019f * breath + pause * (part == 7 ? .046f : part == 6 ? .115f : -.088f);
             }
-            float sit = room == 4 ? 145 : 0;
+            float sit = room == 4 ? 145 : gear!=null && (part is 1 or 3 or 4) ? 118 : 0;
             float cycle = Mathf.Repeat(time + identity*1.16f + .16f,3.35f + identity*.18f);
             float blink = 1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.074f,.21f,Mathf.Abs(cycle-.12f)));
             float smile = part==7 ? pause : performing ? phrase.Reach*.48f : pause*.54f;
@@ -325,11 +327,28 @@ namespace MusicTycoon.ArtistOn
                 points[i*2+1] = Joint(i*2+1, y, x, h, pivot, sin, cos);
             }
             body.SetVertices(points, 0, points.Length, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
-            rig.Sample(identity, part, time, new Vector2(sway, sit-lift), foot, Singing, phrase, pause);
+            rig.Sample(identity, part, time, new Vector2(sway, sit-lift), foot, Singing, phrase, pause,gear,1);
             if (tag.gameObject.activeSelf == idle) tag.gameObject.SetActive(!idle);
             if (!idle) tag.localPosition = new Vector3(.44f, 2.81f + .045f * breath, -.065f);
         }
 
+#if UNITY_EDITOR
+        internal int CheckHands()
+        {
+            if(gear==null)return 0;
+            int contacts=0;
+            float maxError=0;
+            for(int k=0;k<32;k++)
+            {
+                Pose(20f+k*.125f,Quaternion.identity,true,k*.25f,default,.8f);
+                contacts+=gear.Pressed;
+                maxError=Mathf.Max(maxError,gear.ContactError);
+            }
+            if(contacts==0 || !float.IsFinite(maxError) || maxError>.0002f)
+                throw new System.InvalidOperationException($"Hand contact part={part} count={contacts} error={maxError}");
+            return contacts;
+        }
+#endif
         internal void Dispose()
         {
             rig.Dispose();

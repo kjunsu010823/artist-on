@@ -118,6 +118,12 @@ namespace MusicTycoon.ArtistOn
                     Check(cells.Select(t=>t.rectTransform.sizeDelta).Distinct().Count()==1,"fixed shape scale");
                     var scroll=Modal().GetComponentInChildren<ScrollRect>();
                     Check(scroll && scroll.vertical && scroll.content.rect.height>((RectTransform)scroll.transform).rect.height,"shape list scrolls");
+                    var two=(RectTransform)shapes[0].transform;
+                    var three=(RectTransform)shapes[ShapeGroups[0].Length].transform;
+                    Check(Mathf.Approximately(two.anchoredPosition.x,three.anchoredPosition.x) &&
+                        three.anchoredPosition.y<=two.anchoredPosition.y-two.rect.height,"separate left-aligned 2/3-cell rows");
+                    var tail=(RectTransform)shapes.Last().transform;
+                    Check(tail.rect.height-tail.anchoredPosition.y<=scroll.content.rect.height,"last shape fully reachable");
                     scroll.content.anchoredPosition=new Vector2(0,85);
                     Click("Filter 3");
                     Check(Mathf.Abs(Modal().GetComponentInChildren<ScrollRect>().content.anchoredPosition.y-85)<.01f,

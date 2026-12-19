@@ -69,6 +69,7 @@ namespace MusicTycoon.ArtistOn
         internal static bool Mix { get; private set; }
         internal static bool BudgetTest { get; private set; }
         internal static bool Soak { get; private set; }
+        internal static int SoakWindow { get; private set; }
         internal static long SoakId { get; private set; }
         internal static double StartDsp { get; private set; }
 
@@ -84,6 +85,7 @@ namespace MusicTycoon.ArtistOn
             if (Soak)
             {
                 AudioListener.volume = 0;
+                SoakWindow = intent.Call<int>("getIntExtra", "soakWindow", 450) == 300 ? 300 : 450;
                 string key = intent.Call<string>("getStringExtra", "soakId");
                 SoakId = long.TryParse(key, out long value) && value > 0 ? value :
                     DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();

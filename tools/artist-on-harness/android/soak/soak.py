@@ -1,4 +1,4 @@
-"""Read a 30-minute ABBA run from ARTIST ON Moments. Only 'start' launches the app."""
+"""Read a 20- or 30-minute ABBA run from ARTIST ON Moments. Only 'start' launches the app."""
 from pathlib import Path
 import argparse, csv, io, json, math, re, statistics, subprocess, sys, time
 
@@ -45,9 +45,9 @@ class Client:
         run=str(time.time_ns()//1_000_000)
         self.out.mkdir(parents=True,exist_ok=True)
         with self.request.open("x",encoding="utf-8") as f:
-            f.write(encode({"run":run,"package":PACKAGE,"policy":ORDER,"intervalSeconds":15,"durationSeconds":1800}))
+            f.write(encode({"run":run,"package":PACKAGE,"policy":ORDER,"intervalSeconds":15,"durationSeconds":4*self.opts.window}))
         reply=self.call("shell","am","start","-S","-W","-n",names[-1],"--es","stage","after",
-                        "--ez","soak","true","--es","soakId",run,"--ei","wait","6","--ei","at","60",
+                        "--ez","soak","true","--es","soakId",run,"--ei","soakWindow",str(self.opts.window),"--ei","wait","6","--ei","at","60",
                         "--es","orient","wide",timeout=50)
         check("Error" not in reply and "Exception" not in reply, "The Moments launcher returned an error")
         self.restore()
@@ -141,31 +141,38 @@ def analyse(out):
         print("No complete interval in this run. Check run.status.",flush=True)
         if state["state"]=="aborted":sys.exit(2)
         return
+    window=int(state.get("window","450"))
+    check(window in {300,450},"Unknown ABBA phase duration")
+    count=window//15
+    total=count*4
+    if (out/"request.json").is_file():
+        request=json.loads((out/"request.json").read_text(encoding="utf-8"))
+        check(request["durationSeconds"]==4*window and request["run"]==state["run"],"Requested run or duration does not match device")
     limits=rows[1:]
     faults=[]
     def verify(ok,why):
         if not ok: faults.append(why)
     verify(state["state"]=="completed" and state["reason"]=="complete","Run did not complete")
-    verify(int(state["samples"])==len(limits)==120,"Need 120 measured windows plus the initial row")
+    verify(int(state["samples"])==len(limits)==total,f"Need {total} measured windows plus the initial row")
     verify(all(abs(r["elapsed"]-15*i)<2 for i,r in enumerate(rows)),"Skipped sampling boundary")
     verify(all(abs(r["dt"]-(r["elapsed"]-prev["elapsed"]))<.002 for prev,r in zip(rows,limits)),"Time accounting mismatch")
-    verify(abs(rows[-1]["elapsed"]-1800)<2,"Not 30 elapsed minutes")
+    verify(abs(rows[-1]["elapsed"]-4*window)<2,f"Not {window*4//60} elapsed minutes")
     verify(len(set((r["width"],r["height"]) for r in rows))==1,"Resolution changed")
     verify(all(r["playing"]==1 and r["renders"]>0 and r["frames"]>0 for r in limits),"Stopped playback or rendering")
     verify(all(r["batteryDeciC"]!=-1 and r["plugged"]!=-1 and r["thermal"]!=-1 for r in rows),"Missing device readings")
     verify(all(0<r["dt"]<18 for r in limits),"Invalid sampling period")
     check(all(r["dt"]>0 for r in limits),"Nonpositive interval length")
-    verify(all(r["phase"]==1+i//30 and i<120 and r["policy"]==ORDER[i//30] for i,r in enumerate(limits)),
+    verify(all(r["phase"]==1+i//count and i<total and r["policy"]==ORDER[i//count] for i,r in enumerate(limits)),
            "Unexpected policy order")
     verify(all(r["trackMs"]!=p["trackMs"] for r,p in zip(limits,rows)),"Audio position did not advance")
     verify(all(abs(r["appFps"]-r["frames"]/r["dt"])<.02 and abs(r["worldFps"]-r["renders"]/r["dt"])<.02 for r in limits),"FPS arithmetic mismatch")
     phases=[]
     for k,policy in enumerate(ORDER):
-        part=limits[k*30:(k+1)*30]
+        part=limits[k*count:(k+1)*count]
         if not part:break
-        current=digest(part,rows[k*30])
+        current=digest(part,rows[k*count])
         current.update(phase=k+1,policy=policy)
-        if len(part)==30:
+        if len(part)==count:
             if policy=="full":
                 verify(current["targets"]==[30],f"Phase {k+1} did not hold a 30-fps target")
             else:
@@ -175,19 +182,19 @@ def analyse(out):
     for policy in ("full","adaptive"):
         group=[(i,s) for i,s in enumerate(limits) if s["policy"]==policy]
         if not group:continue
-        for segment,lo,hi in [("all",0,30),("0to60",0,4),("60to180",4,12),("180to450",12,30)]:
-            chosen=[item for i,item in group if lo<=i%30<hi]
+        for segment,lo,hi in [("all",0,count),("0to60",0,4),("60to180",4,12),(f"180to{window}",12,count)]:
+            chosen=[item for i,item in group if lo<=i%count<hi]
             if not chosen: continue
             sec=sum(s["dt"] for s in chosen)
             metrics[policy+"_"+segment]=dict(seconds=round(sec,4),
                 appFps=round(sum(s["frames"] for s in chosen)/sec,3),
                 worldFps=round(sum(s["renders"] for s in chosen)/sec,3))
     modeDiff={}
-    if len(limits)==120:
-        diffs=[abs(limits[i]["trackMs"]-limits[j]["trackMs"]) for start,end in ((0,30),(90,60))
-            for i,j in zip(range(start,start+30),range(end,end+30))]
+    if len(limits)==total:
+        diffs=[abs(limits[i]["trackMs"]-limits[j]["trackMs"]) for start,end in ((0,count),(3*count,2*count))
+            for i,j in zip(range(start,start+count),range(end,end+count))]
         modeDiff["medianMatchedTrackDeltaMs"]=round(statistics.median(diffs),2)
-        for segment in ("all","180to450"):
+        for segment in ("all",f"180to{window}"):
             f=metrics.get("full_"+segment,{})
             b=metrics.get("adaptive_"+segment,{})
             if f.get("worldFps",0)>0 and b:
@@ -208,6 +215,7 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("action",choices=["start","status","collect","watch","analyse"])
     parser.add_argument("--out",type=Path,required=True)
+    parser.add_argument("--window",type=int,choices=(300,450),default=450,help="Seconds per phase on start")
     parser.add_argument("--serial",help="Specified USB serial only")
     parser.add_argument("--adb",default="adb")
     parser.add_argument("--port",type=int,help="ADB server port, not a device address")

@@ -1,6 +1,6 @@
 # ARTIST ON · Android 합주 장시간 대기 검증
 
-테스트 앱 `com.musictycoon.game.artistonmoments`의 안드로이드 빌드에서만 시행한다. 실험용 옵션은 `--es stage after --ez soak true`다. 두 옵션이 함께 전달될 때에만 화면 녹화용 실험 경로에서 분기한다. 이때 하네스는 합주를 실제 시간으로 1,800초 실행하고 프레임과 열 상태만 수집한다. 다른 앱 내용, 전체 기기 로그, 화면과 오디오 파일은 수집하지 않는다.
+테스트 앱 `com.musictycoon.game.artistonmoments`의 안드로이드 빌드에서만 시행한다. 실험용 옵션은 `--es stage after --ez soak true`다. 두 옵션이 함께 전달될 때에만 화면 녹화용 실험 경로에서 분기한다. 이때 하네스는 합주를 실제 시간으로 1,800초 또는 1,200초 실행한다. 앱 실행 상태와 기기 열 상태, 배터리, 장면 렌더 횟수, 화면 크기 및 멈춤 조건을 확인한다. 다른 앱 내용, 전체 기기 로그, 화면과 오디오 파일은 수집하지 않는다.
 
 ## 실험 구성
 
@@ -13,9 +13,13 @@
 | 900~1,350초 | B · 자동 | 같은 위치로 되감기 |
 | 1,350~1,800초 | A · 30fps 고정 | 같은 위치로 되감기 |
 
+기본 설정은 위 표와 같이 450초씩 4구간이다. 기기 사용 시간이 짧을 때는 시작할 때만 `--window 300`을 지정하면 300초씩 4구간으로 총 20분을 기록한다. 이 경우도 3분 경과 후의 렌더 속도를 구간마다 2분씩 비교한다.
+
 두 자동 구간에서 방치 시간은 각각 0초부터 다시 센다. 실험 조건은 4인 합주와 연습실 고정이며, 인게임 경제와 체력 변화를 일시 정지한다. 합주·카메라·곡 구간 연출은 전체 실험에서 유지하며 발열과 기기 화면 갱신 조건은 강제로 바꾸지 않는다. 소리는 테스트 앱 내부에서만 끈다. 대기 시간 중에는 앱의 자동 잠금 방지 옵션을 사용한 뒤 종료와 함께 해제한다.
 
-실험 중 포커스 상실, 앱 일시정지, 터치나 키 입력, 해상도·합주 상태 변경, 재생 중단 시 해당 실행을 종료한다. [Android의 심각한 열 제한 상태](https://developer.android.com/reference/android/os/PowerManager#THERMAL_STATUS_SEVERE) 이상이거나 배터리 온도가 42°C에 도달하면 중단한다. 42°C는 이번 검토에서 선택한 보수적 중단선이다. 고유 기기의 허용 범위로 해석하지 않는다.
+실험 중 포커스 상실, 앱 일시정지, 뒤로 가기, 화면을 0.35초 이상 누르기, 해상도·합주 상태 변경, 재생 중단 시 해당 실행을 종료한다. [Android의 심각한 열 제한 상태](https://developer.android.com/reference/android/os/PowerManager#THERMAL_STATUS_SEVERE) 이상이거나 배터리 온도가 42°C에 도달하면 중단한다. 42°C는 이번 검토에서 선택한 보수적 중단선이다. 고유 기기의 허용 범위로 해석하지 않는다.
+
+화면을 짧게 누르거나 키 신호가 들어오면 각각 `touches`, `keys`에 발생 횟수만 기록한다. 좌표나 누른 키는 기록하지 않는다. 테스트에서 무입력 시간은 각 구간의 시작 시점부터 계산하며, 짧은 입력에 따라 바뀌지 않는다. 결과를 검토할 때 신호 유무와 장면이 유지됐는지를 확인한다. 일반 실행에서는 터치에 맞춰 즉시 원래 설정으로 돌아간다.
 
 ## 실행
 
@@ -35,7 +39,7 @@ $opts = @('--adb', $adb, '--serial', $serial, '--out', $out)
 
 ## 결과와 한계
 
-앱 내부 파일 경로는 `/sdcard/Android/data/com.musictycoon.game.artistonmoments/files/soak-<run>.csv`와 같은 이름의 `.status`다. `run`은 `request.json`에 보존한 숫자 식별자다. 앱은 시작 시점과 이후 15초 간격으로 120회, 총 121행을 기록한다.
+앱 내부 파일 경로는 `/sdcard/Android/data/com.musictycoon.game.artistonmoments/files/soak-<run>.csv`와 같은 이름의 `.status`다. `run`은 `request.json`에 보존한 숫자 식별자다. 앱은 시작 시점과 이후 15초 간격으로 기본 120회로 총 121행을 기록한다. 20분이면 80회로 총 81행이다.
 
 수집한 `raw.csv`에는 프레임 간 최대 시간, 앱 루프와 사옥 렌더 횟수, 재생 위치, 목표 프레임 속도, 배터리 온도, 잔량과 충전·전원 상태, Android 열 상태가 포함된다. 배터리 원시값은 [BatteryManager](https://developer.android.com/reference/android/os/BatteryManager)와 [Android HealthInfo의 0.1°C 단위](https://android.googlesource.com/platform/hardware/interfaces/%2B/master/health/aidl/android/hardware/health/HealthInfo.aidl)를 따른다. 열 상태는 OS의 정수 단계이며 배터리 온도와 구분한다. 알 수 없는 값은 -1 또는 null로 남긴다.
 

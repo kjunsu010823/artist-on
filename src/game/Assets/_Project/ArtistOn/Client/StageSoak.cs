@@ -26,7 +26,10 @@ namespace MusicTycoon.ArtistOn
     [DefaultExecutionOrder(-300)]
     public sealed class StageSoak : MonoBehaviour
     {
-        const int Interval = 15, PhaseSeconds = 450, Phases = 4, StopTemperature = 420;
+        const int Interval = 15, Phases = 4, StopTemperature = 420;
+        static int PhaseSeconds => StageProbe.SoakWindow;
+        int touchEvents, keyEvents;
+        double heldSince = -1;
         const string Header = "unixMs,elapsed,phase,policy,inPhase,dt,target,frames,renders,appFps,worldFps,maxFrameMs,slow100ms,trackMs,playing,batteryDeciC,level,scale,plugged,status,thermal,width,height";
         static readonly UTF8Encoding Utf8 = new(false);
         static int phase, renders;
@@ -125,7 +128,19 @@ namespace MusicTycoon.ArtistOn
         {
             double now = Time.realtimeSinceStartupAsDouble;
             if (!Application.isFocused || AudioListener.pause) { Stop("focus"); return; }
-            if (Input.touchCount > 0 || Input.GetMouseButton(0) || Input.anyKeyDown) { Stop("input"); return; }
+            // A transient key event (including a volume key) must not invalidate the whole run.
+            // Leave immediately on Back or focus loss. Holding the screen also cancels.
+            if (Input.GetKeyDown(KeyCode.Escape)) { Stop("back"); return; }
+            if (Input.touchCount > 0 || Input.GetMouseButton(0))
+            {
+                if (heldSince < 0) { heldSince = now; touchEvents++; }
+                if (now - heldSince >= .35) { Stop("hold"); return; }
+            }
+            else
+            {
+                heldSince = -1;
+                if (Input.anyKeyDown) keyEvents++;
+            }
             if (!app.SoakScene) { Stop("scene"); return; }
             if (!running)
             {
@@ -186,7 +201,7 @@ namespace MusicTycoon.ArtistOn
 
         void Publish(string state, string reason)
         {
-            string message = FormattableString.Invariant($"ON_SOAK run={id} state={state} reason={reason} phase={phase+1} samples={samples} elapsed={Elapsed:F2} batteryDeciC={temp} thermal={thermal} plugged={plugged}");
+            string message = FormattableString.Invariant($"ON_SOAK run={id} state={state} reason={reason} phase={phase+1} samples={samples} elapsed={Elapsed:F2} batteryDeciC={temp} thermal={thermal} plugged={plugged} window={PhaseSeconds} touches={touchEvents} keys={keyEvents}");
             if (statusPath != null) File.WriteAllText(statusPath, message + "\n", Utf8);
             Debug.Log(message);
         }

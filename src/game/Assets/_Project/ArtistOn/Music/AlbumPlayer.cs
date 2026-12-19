@@ -320,6 +320,9 @@ namespace MusicTycoon.ArtistOn
 
         public static void Smoke()
         {
+#if UNITY_EDITOR
+            ArtistOnApp.CheckPlaybackPages();
+#endif
             var test = new MusicState();
             test.Validate();
             if (test.Count != 0 || !test.Available(0) || MusicState.Qualifies(1,3,90,1100)

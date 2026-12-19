@@ -40,7 +40,8 @@ namespace MusicTycoon.ArtistOn
         readonly PracticeLayout practice=new();
         RainPractice rain;
         internal bool RainVisible { get; private set; }
-        bool rehearsal;
+        bool roomView;
+        RainFacility facility;
         RoomAtmosphere atmosphere;
         MaterialPropertyBlock sky;
 
@@ -83,7 +84,7 @@ namespace MusicTycoon.ArtistOn
 
         public void ResetView()
         {
-            rehearsal = false;
+            roomView = false;
             focus = follow = -1;
             manual = false;
             dirty = true;
@@ -157,9 +158,9 @@ namespace MusicTycoon.ArtistOn
         public void Focus(int room, bool idle, bool roomSheet = false)
         {
             int requested = Mathf.Clamp(room, -1, 4);
-            bool preview = requested == 2 && (roomSheet || idle);
-            if (focus == requested && this.idle == idle && rehearsal == preview) return;
-            rehearsal = preview;
+            bool preview = requested>=0 && (roomSheet || idle);
+            if (focus == requested && this.idle == idle && roomView == preview) return;
+            roomView = preview;
             this.idle = idle;
             focus = requested;
             follow = -1;
@@ -695,11 +696,18 @@ namespace MusicTycoon.ArtistOn
                 atmosphere.Sample(detail ? rooms[focus] : null, focus, now, detail && assigned[focus] > 0,
                     songBeat, detail ? cues[focus] : default, season,strength,GenreOfSong);
             RainVisible = false;
-            if (rehearsal && focus==2 && detail && show==null && RainPractice.Supports(people))
+            if (roomView && focus==2 && detail && show==null && RainPractice.Supports(people))
             {
                 rain ??= new RainPractice();
                 using (RenderWorld.Auto()) RainVisible=rain.Draw(surface,people,agency.rooms[2],now,
                     songBeat,strength,playing,cues[2]);
+            }
+            else if(roomView && detail && show==null && RainFacility.Supports(focus))
+            {
+                facility ??= new RainFacility();
+                using (RenderWorld.Auto())
+                    RainVisible=facility.Draw(surface,agency,focus,people,now,songBeat,strength,playing);
+                if(facility.Walking) nextFrame=now;
             }
             if(!RainVisible && idle && focus>=0)
             {
@@ -820,7 +828,7 @@ namespace MusicTycoon.ArtistOn
         internal void VerifyPracticeSet()
         {
             practice.Check(agency);
-            if (rehearsal && RainPractice.Supports(people))
+            if (roomView && focus==2 && RainPractice.Supports(people))
             {
                 if (!RainVisible) throw new System.InvalidOperationException("Missing rain practice");
                 rain.Verify(agency);
@@ -937,6 +945,7 @@ namespace MusicTycoon.ArtistOn
             FreeTarget(ref surface);
             practice.Dispose();
             rain?.Dispose();
+            facility?.Dispose();
             foreach(var room in rooms)StudioInterior.Release(room);
             foreach(var room in vacant)StudioInterior.Release(room);
             if (atmosphere != null) atmosphere.Dispose();

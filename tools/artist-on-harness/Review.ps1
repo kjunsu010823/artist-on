@@ -6,9 +6,11 @@ param(
     [string]$Python = 'python',
     [switch]$Studio,
     [switch]$Rooms,
+    [switch]$Facilities,
     [switch]$Motion
 )
 $ErrorActionPreference = 'Stop'
+if ($Facilities) { $Rooms = $true }
 $repo = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
 $game = Join-Path $repo 'src/game'
 $version = ((Get-Content "$game/ProjectSettings/ProjectVersion.txt" -First 1) -split ' ')[-1]
@@ -45,6 +47,7 @@ try {
     }
     if ($Rooms) { $launch += '-artistRooms' }
     elseif ($Studio) { $launch += '-artistStudio' }
+    if ($Facilities) { $launch += '-artistFacilities' }
     $unity = Start-Process -FilePath $Editor -WindowStyle Hidden -PassThru -WorkingDirectory $game -ArgumentList $launch
     $env:ARTIST_ON_PREVIEWS = $oldPreviews
     $guard = "Application.isBatchMode && !Application.isPlaying && System.Diagnostics.Process.GetCurrentProcess().Id == $($unity.Id)"
@@ -69,7 +72,7 @@ try {
     if ($errors.logs.Count) { throw "Unity errors detected. Inspect $run/errors.json" }
     $pass = (Select-String -LiteralPath $log -SimpleMatch 'LOCAL_TEST PASS checks=' | Select-Object -Last 1).Line
     $rows = @(Import-Csv -LiteralPath "$shots/states.csv")
-    $expected = if ($Studio -or $Rooms) { 30 } else { 174 }
+    $expected = if ($Facilities) { 42 } elseif ($Studio -or $Rooms) { 30 } else { 174 }
     if (!$pass -or $check.returnValue -ne $expected -or $rows.Count -ne $check.returnValue -or
         @($rows.image | Sort-Object -Unique).Count -ne $rows.Count) { throw "Incomplete checks or captures. Inspect $log" }
     foreach ($row in $rows) {
@@ -104,6 +107,7 @@ if ($Motion) {
     if ($Rooms) { $clips = 'Booth','Mix','Midi','Sofa','Vinyl','Takes','Arrange','Break','Rotation','Transfer' }
     elseif ($Studio) { $clips = 'Loft','Piano','Arrival','Ensemble','Unison','Finish','Interiors','Founders','Rise','Sessions' }
     if ($Studio -and (Test-Path -LiteralPath "$run/BandArrival.rgb")) { $clips += 'BandArrival' }
+    if ($Facilities) { $clips += 'Office','Workshop','Recording','Lounge' }
     foreach ($name in $clips) {
         $music = switch ($name) {
             'FocusBallad' { "$audio/mix/ballad/1.wav" }

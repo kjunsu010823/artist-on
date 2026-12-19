@@ -42,6 +42,7 @@ namespace MusicTycoon.ArtistOn
                                 "CityMorning", "CityDay", "CityRain", "CitySnow", "CityCycle" };
             if (Environment.GetCommandLineArgs().Contains("-artistStudio")) pages=StudioPages;
             if (Environment.GetCommandLineArgs().Contains("-artistRooms")) pages=RoomPages;
+            if (Environment.GetCommandLineArgs().Contains("-artistFacilities")) pages=RoomPages.Concat(FacilityPages).ToArray();
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             int count = 0;
             using var index = new StreamWriter(Path.Combine(output, "states.csv"));
@@ -79,7 +80,8 @@ namespace MusicTycoon.ArtistOn
                     throw new InvalidOperationException("Stale offer was granted");
                 Debug.Log("MOMENT PASS stale_offer=blocked");
             }
-            if(RoomPages.Contains(label))world.VerifyRoomActions(ShotRoom(label));
+            if(RoomPages.Contains(label)||FacilityShot(label))world.VerifyRoomActions(ShotRoom(label));
+            if(FacilityShot(label)) CheckFacilityRoles(ShotRoom(label));
             if(label is "Transfer" or "Arrange" or "Break")
             {
                 int room=ShotRoom(label);
@@ -202,7 +204,7 @@ namespace MusicTycoon.ArtistOn
                 int track = label switch { "FocusBallad" => 1, "FocusRnb" => 4, _ => 0 };
                 int solo = label switch { "FocusHaram" => 0, "FocusSage" => 1, "FocusPlum" => 2, "FocusNavy" => 3, _ => -1 };
                 variant |= label is "FocusBond" or "FocusDuet" || solo>=0 || track>0;
-                bool roomShot=RoomPages.Contains(label);
+                bool roomShot=RoomPages.Contains(label)||FacilityShot(label);
                 bool studioShot=StudioPages.Contains(label) || roomShot;
                 SeedReview(label=="FocusDuet" ? "FocusAlt" : variant ? "FocusBand" : label);
                 if (Story(label)) StorySeed(label);
@@ -231,7 +233,7 @@ namespace MusicTycoon.ArtistOn
                 player.Init(a, null);
                 world.Playback=player;
                 Go(Page.Home);
-                switch (variant ? "FocusBand" : label)
+                switch (roomShot ? "" : variant ? "FocusBand" : label)
                 {
                     case "Piece": Go(Page.Puzzle); break;
                     case "Manage": HomeMenu(false); break;
@@ -289,7 +291,7 @@ namespace MusicTycoon.ArtistOn
                     case "Lounge": OnRoomTapped(4); break;
                 }
                 if (Story(label)) StoryOpen(label);
-                if(roomShot){Go(Page.Idle);SetFocusRoom(ShotRoom(label),true);}
+                if(roomShot){Go(Page.Idle);SetFocusRoom(ShotRoom(label),true);if(FacilityShot(label))QuietFocus(true);}
                 else if(studioShot)OpenStudioShot(label);
                 if (clockLabel) clockLabel.text = "10:30";
                 a.clock = Now;
@@ -328,6 +330,8 @@ namespace MusicTycoon.ArtistOn
                             if(roomShot)RoomFrame(label,i);
                             else if(studioShot)StudioFrame(label,i);
                             if(scene.gameObject.activeSelf) world.RenderFrame(10f+i/(float)fps);
+                            if(FacilityShot(label) && i is 9 or 20 or 28 or 41 or 59)
+                                world.VerifyFacility(ShotRoom(label),1+i/20,i>=40?15:7,i is 9 or 28);
                             if(label=="Transfer" && i%10==0)world.VerifyRoomActions(3);
                             if(label=="Rise" && (i%15==5 || i%15==14))world.VerifyRise(i);
                             if(label=="Founders" && i%4==0){if(highlights!=null)PlaceLevels();world.VerifyFounding(i/4);}

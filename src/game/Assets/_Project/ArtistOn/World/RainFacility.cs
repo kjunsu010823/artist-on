@@ -1,0 +1,184 @@
+using System;
+using UnityEngine;
+using static UnityEngine.Mathf;
+
+namespace MusicTycoon.ArtistOn
+{
+    // 角色与画稿一一对应。换画面时直接复原当前成员，只有派工变化才播放进出动画。
+    internal sealed partial class RainFacility : IDisposable
+    {
+        const string Root = AgencyWorld.Art + "RainPractice/";
+        static readonly int View = Shader.PropertyToID("_View");
+        static readonly int Cast = Shader.PropertyToID("_Cast");
+        static readonly int Blink = Shader.PropertyToID("_Blink");
+        static readonly int Gesture = Shader.PropertyToID("_Gesture");
+        static readonly int Staff = Shader.PropertyToID("_Staff");
+        static readonly int Clock = Shader.PropertyToID("_Clock");
+        static readonly int[] Motion = {Shader.PropertyToID("_Walk0"),Shader.PropertyToID("_Walk1"),
+                                        Shader.PropertyToID("_Walk2"),Shader.PropertyToID("_Walk3")};
+
+        sealed class Layout
+        {
+            internal readonly string Name;
+            internal readonly Vector2[] Feet;
+            internal Layout(string name,params Vector2[] feet){Name=name; Feet=feet;}
+        }
+        static readonly Layout[] Rooms =
+        {
+            new("Office",new Vector2(488,741),new Vector2(229,780),new Vector2(1155,741),new Vector2(1428,787)),
+            null, null, null, null
+        };
+        internal static bool Supports(int id)=>id>=0 && id<Rooms.Length && Rooms[id]!=null;
+        Material material;
+        Texture2D vacant;
+        readonly float[] arrival=new float[4];
+        readonly bool[] wanted=new bool[4];
+        readonly Vector4[] walks=new Vector4[4];
+        int room=-1;
+        float last;
+        Vector4 cast,staff;
+        internal bool Walking { get; private set; }
+
+        bool Open(int id)
+        {
+            string path=Root+Rooms[id].Name+"/";
+            if(!material)
+            {
+                var shader=Resources.Load<Shader>(Root+"Facilities");
+                if(!shader || !shader.isSupported)return false;
+                material=new Material(shader){hideFlags=HideFlags.HideAndDontSave};
+                material.SetTexture("_Steps",Resources.Load<Texture2D>(Root+"Steps"));
+            }
+            vacant=Resources.Load<Texture2D>(path+"Vacant");
+            var band=Resources.Load<Texture2D>(path+"Band");
+            var beat=Resources.Load<Texture2D>(path+"Beat");
+            var decor=Resources.Load<Texture2D>(path+"Decor");
+            if(!vacant || !band || !beat || !decor)return false;
+            material.SetTexture("_Band",band);
+            material.SetTexture("_Beat",beat);
+            material.SetTexture("_Decor",decor);
+            room=id;
+            return true;
+        }
+
+        static Vector4 Stride(Vector2 foot,float travel,bool entering)
+        {
+            float side=foot.x<836 ? -1 : 1;
+            var door=new Vector2(side<0?-160:1832,Min(851,foot.y+92));
+            float t=Clamp01(travel/.9f);
+            float u=t<.8f ? t/.9f : 1-(1-t)*(1-t)/.36f;
+            var at=Vector2.Lerp(door,foot,u);
+            at.y+=Sin(PI*u)*18;
+            return Walker(at,Abs(at.x-foot.x),side*(entering?-1:1));
+        }
+
+        static Vector4 Walker(Vector2 at,float distance,float facing)
+        {
+            float scale=Lerp(.75f,1.04f,InverseLerp(485,840,at.y));
+            float step=Abs(Sin(PI*distance/(151*scale)));
+            return new Vector4(at.x,at.y-(1-step*step)*6,scale*facing,step>.67f?0:1);
+        }
+
+        static float Closed(float now,int id)
+        {
+            return Repeat(now+1.37f*id,3.23f+.23f*id)<.21f?1:0;
+        }
+
+        static float Action(int roomId,int id,float now,float beat,float strength,bool playing)
+        {
+            float t=Repeat(now*(.66f+id*.074f)+.206f*id,1);
+            return t<(id==0?.25f:.43f)?1:0;
+        }
+
+        internal bool Draw(RenderTexture target,Agency agency,int id,WorldPerformer[] people,
+                           float now,float beat,float strength,bool playing)
+        {
+            bool reset=room!=id || now<last || now-last>3;
+            if(room!=id && !Open(id))return false;
+            float dt=Max(0,now-last);
+            last=now;
+            Walking=false;
+            cast=Vector4.zero;
+            Vector4 hands=Vector4.zero,eyes=Vector4.zero;
+            for(int k=0;k<4;k++)
+            {
+                var member=agency.Find(k);
+                bool here=member!=null && member.Room==id;
+                // 变更方向时保留同一落脚点。长时间离屏不补播以前的派工。
+                if(reset) arrival[k]=here?1:0;
+                else if(wanted[k]==here)
+                {
+                    float span=Abs(Rooms[id].Feet[k].x-836);
+                    float duration=Lerp(1.74f,1.25f,span/700);
+                    arrival[k]=MoveTowards(arrival[k],here?1:0,dt/duration);
+                }
+                wanted[k]=here;
+                float progress=arrival[k];
+                walks[k]=Vector4.zero;
+                if(progress>0 && progress<1 || progress!=(here?1:0)) Walking=true;
+                if(progress>=1)
+                {
+                    cast[k]=1;
+                    hands[k]=Action(id,k,now,beat,strength,playing);
+                    eyes[k]=Closed(now,k);
+                }
+                else if(progress>0)walks[k]=Stride(Rooms[id].Feet[k],progress,here);
+            }
+            bool manager=agency.staff[0]>=0 || agency.Founding;
+            staff=new Vector4(manager?1:0,agency.staff[1]>=0?1:0,agency.staff[3]>=0?1:0,0);
+            material.SetVector(Staff,staff);
+            material.SetVector(View,new Vector4((float)target.width/target.height,now,agency.rooms[id],id));
+            material.SetVector(Clock,new Vector4(beat,strength,playing?1:0,0));
+            material.SetVector(Cast,cast);
+            material.SetVector(Blink,eyes);
+            material.SetVector(Gesture,hands);
+            for(int k=0;k<4;k++)material.SetVector(Motion[k],walks[k]);
+            var previous=RenderTexture.active;
+            try { Graphics.Blit(vacant,target,material,0); }
+            finally { RenderTexture.active=previous; }
+            return true;
+        }
+
+#if UNITY_EDITOR
+        internal void CheckStaff(Agency a)
+        {
+            if ((staff.x>0)!=(a.Founding || a.staff[0]>=0) || (staff.y>0)!=(a.staff[1]>=0) ||
+                (staff.z>0)!=(a.staff[3]>=0))
+                throw new InvalidOperationException("Staff assignment changed");
+        }
+
+        internal void Verify(int id,int level,int mask,bool moving)
+        {
+            int shown=0;
+            for(int i=0;i<4;i++)
+            {
+                if(cast[i]>0)shown|=1<<i;
+                if(walks[i].z!=0 && cast[i]>0)throw new InvalidOperationException("Duplicate painted member");
+            }
+            if (!material || room!=id || !vacant || vacant.width!=1672 || vacant.height!=941 ||
+                material.GetVector(View).z!=level || shown!=mask || moving!=Walking)
+                throw new InvalidOperationException($"Painting room={room} level={level} members={shown}/{mask} crossing={Walking}/{moving}");
+            Debug.Log($"FACILITY PASS room={room} level={level} members={shown} moving={Walking} staff={staff}");
+        }
+#endif
+        public void Dispose()
+        {
+            if(!material)return;
+            if(Application.isPlaying)UnityEngine.Object.Destroy(material);
+            else UnityEngine.Object.DestroyImmediate(material);
+        }
+    }
+
+#if UNITY_EDITOR
+    public sealed partial class AgencyWorld
+    {
+        internal void VerifyFacility(int id,int level,int mask,bool moving)
+        {
+            if(!RainFacility.Supports(id))return;
+            if(!RainVisible || facility==null)throw new InvalidOperationException("Room art did not render");
+            facility.Verify(id,level,mask,moving);
+            facility.CheckStaff(agency);
+        }
+    }
+#endif
+}

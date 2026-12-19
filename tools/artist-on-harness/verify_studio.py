@@ -9,7 +9,8 @@ def check(prev, here):
     def pairs(root):
         with (root/'screens/states.csv').open(encoding='utf-8-sig') as f:
             rows = list(csv.DictReader(f))
-        require(len(rows)==30 and len(set(r['image'] for r in rows))==30,'Missing states')
+        count=42 if any(r['image']=='Workshop1460.png' for r in rows) else 30
+        require(len(rows)==count and len(set(r['image'] for r in rows))==count,'Missing states')
         require('console errors: 0' in (root/'summary.txt').read_text(encoding='utf-8-sig'),'Console errors')
         return {r['image']:hashlib.sha256((root/'screens'/r['image']).read_bytes()).digest() for r in rows}
     before, after=pairs(prev),pairs(here)
@@ -18,6 +19,8 @@ def check(prev, here):
     if 'Booth1460.png' in before:
         require((prev/'screens/states.csv').read_bytes()==(here/'screens/states.csv').read_bytes(),'UI state changed')
         names='Booth Mix Midi Sofa Vinyl Takes Arrange Break Rotation Transfer'.split()
+        if 'Workshop1460.png' in before:
+            names.extend(['Office','Workshop','Recording','Lounge'])
     def compare(name):
         old,pcm=sample(prev/(name+'.mp4'),10)
         new,other=sample(here/(name+'.mp4'),10)

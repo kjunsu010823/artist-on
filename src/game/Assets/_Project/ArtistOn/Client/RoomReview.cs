@@ -6,7 +6,11 @@ namespace MusicTycoon.ArtistOn
     public sealed partial class ArtistOnApp
     {
         static readonly string[] RoomPages={"Booth","Mix","Midi","Sofa","Vinyl","Takes","Arrange","Break","Rotation","Transfer"};
+        static readonly string[] FacilityPages={"Office","Workshop","Recording","Lounge"};
+        static bool FacilityShot(string label)=>System.Array.IndexOf(FacilityPages,label)>=0 &&
+            System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-artistFacilities")>=0;
         static int ShotRoom(string label)=>label switch {
+            "Office"=>0, "Workshop"=>1,"Recording"=>3,
             "Booth" or "Mix" or "Takes" or "Transfer"=>3,
             "Midi" or "Arrange"=>1, _=>4
         };
@@ -19,7 +23,8 @@ namespace MusicTycoon.ArtistOn
                 "Booth"=>1, "Mix"=>3, "Midi"=>2, "Sofa"=>5, "Vinyl"=>11, "Rotation"=>8, _=>15
             };
             int room=ShotRoom(label);
-            a.rooms[room]=3;
+            a.rooms[room]=FacilityShot(label)?1:3;
+            if(FacilityShot(label))for(int i=0;i<4;i++)a.staff[i]=0;
             foreach(var p in a.artists)
             {
                 p.job=(mask & (1<<p.id))!=0?room:0;
@@ -29,8 +34,40 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
+        void CheckFacilityRoles(int room)
+        {
+            if(!RainFacility.Supports(room))return;
+            for(int test=0;test<5;test++)
+            {
+                foreach(var member in a.artists)
+                {
+                    member.job=member.id==test?room:(room==0?1:0);
+                    member.rest=member.job==4?30:0;
+                }
+                a.rooms[room]=1+test%3;
+                if(test==4) a.staff[1]=a.staff[3]=-1;
+                world.Refresh();
+                world.RenderFrame(30+5*test);
+                world.VerifyFacility(room,a.rooms[room],test==4?0:1<<test,false);
+            }
+        }
+
         void RoomFrame(string label,int frame)
         {
+            if(FacilityShot(label))
+            {
+                int room=ShotRoom(label);
+                if(frame==20 || frame==40)a.rooms[room]=1+frame/20;
+                else if(frame==4 || frame==21)
+                {
+                    var member=a.Find(3);
+                    member.job=frame==4?(room==0?1:0):room;
+                    member.rest=member.job==4?30:0;
+                }
+                else return;
+                world.Refresh();
+                return;
+            }
             if(label!="Transfer" || frame%10!=0)return;
             int n=frame/10;
             a.rooms[3]=1+n%3;

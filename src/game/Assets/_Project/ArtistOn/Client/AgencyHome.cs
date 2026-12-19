@@ -58,6 +58,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 Visit(Page.Home,1460,720);
                 var home=app.view;
+                app.CheckRoomPages();
                 Visit(Page.People,1460,720);
                 Visit(Page.Home,1460,720);
                 if(app.view!=home)throw new InvalidOperationException("Expected cached home");

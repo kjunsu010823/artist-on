@@ -23,6 +23,7 @@ namespace MusicTycoon.ArtistOn
         static readonly int RoofId = Shader.PropertyToID("_Roof");
         readonly Transform[] rooms = new Transform[5];
         readonly Transform[] lifts = new Transform[3], supports = new Transform[4];
+        readonly Mesh[] landings = new Mesh[3];
         readonly int[] assigned = new int[5];
         readonly WorldPerformer[] people = new WorldPerformer[4];
         MaterialPropertyBlock sky;
@@ -31,8 +32,8 @@ namespace MusicTycoon.ArtistOn
         RawImage image;
         WorldGestures gestures;
         MeshRenderer dusk;
-        Mesh parapet, wall, floorPlate;
-        Transform terrace, floorNumber;
+        Mesh parapet, wall;
+        Transform terrace;
         Transform stage;
         Camera lens;
         // Home and the member sheet alternate between two stable aspect ratios.
@@ -222,15 +223,12 @@ namespace MusicTycoon.ArtistOn
             for (int i = 0; i < lifts.Length; ++i)
             {
                 if (slots >= 2 && i < rows)
-                    Place(ref lifts[i], i == 0 ? "Elevator1F" : "Elevator2F", Vector3.up * (i * FloorHeight));
+                {
+                    if (!landings[i]) landings[i] = WorldTrim.LiftLanding(i + 1);
+                    Trim(ref lifts[i], landings[i], Vector3.up * (i * FloorHeight), "Lift " + (i + 1));
+                }
                 else if (lifts[i]) lifts[i].gameObject.SetActive(false);
             }
-            if (rows == 3)
-            {
-                if (!floorPlate) floorPlate = WorldTrim.ThirdFloorPlate();
-                Trim(ref floorNumber, floorPlate, Vector3.up * (2 * FloorHeight), "3F");
-            }
-            else if (floorNumber) floorNumber.gameObject.SetActive(false);
             // Older saves could open facilities out of sequence. A closed facade
             // supports upper rooms while keeping unbuilt facilities non-interactive.
             for (int i = 0; i < supports.Length; i++)
@@ -431,6 +429,19 @@ namespace MusicTycoon.ArtistOn
                 throw new System.InvalidOperationException("Original hub skyline is missing.");
             if (RoomAt(new Vector2(0,1)) != -1 || RoomAt((Vector2)Origin(5) + Vector2.up) != -1)
                 throw new System.InvalidOperationException("The lift and roof must not select a facility.");
+            for (int floor = 1; floor <= 3; floor++)
+            {
+                var landing = WorldTrim.LiftLanding(floor);
+                try
+                {
+                    var box = landing.bounds;
+                    if (!Mathf.Approximately(box.min.x, -Wing + 6.25f) ||
+                        !Mathf.Approximately(box.max.x, Wing - 6.25f) ||
+                        !Mathf.Approximately(box.size.y, FloorHeight) || landing.subMeshCount != 1)
+                        throw new System.InvalidOperationException("Invalid lift bay on floor " + floor);
+                }
+                finally { DestroyImmediate(landing); }
+            }
             foreach (float aspect in new[]{.5f, 1f, 2.2f, 3.4f})
             for (int slots = 1; slots <= Order.Length; slots++)
             {
@@ -584,7 +595,7 @@ namespace MusicTycoon.ArtistOn
             foreach (var p in people) p?.Dispose();
             if (parapet) Destroy(parapet);
             if (wall) Destroy(wall);
-            if (floorPlate) Destroy(floorPlate);
+            foreach (var landing in landings) if (landing) Destroy(landing);
             if (stage) Destroy(stage.gameObject);
             if (image) Destroy(image.gameObject);
         }

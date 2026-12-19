@@ -267,6 +267,44 @@ def office_staff(folder):
     return result
 
 
+def office_composition(folder):
+    # Empty room, seated manager, nod and pen use identical projection.
+    result = {"failures":[]}
+    for name,size in SIZES.items():
+        region,_,_,_=projection(size)
+        empty,manager,nod,writing=[read(folder/name/f"manager{i}.png",size) for i in range(4)]
+        full=read(folder/name/"staff0.png",size)
+        sheet=read(folder/name/"staff4.png",size)
+        fixtures={
+            "lampCorner":(empty,manager,(211,465,451,556)),
+            "wall":(empty,manager,(578,307,604,441)),
+            "floor":(empty,manager,(580,658,614,779)),
+            "skirting":(empty,manager,(795,756,848,801)),
+            "front":(empty,full,(295,596,1294,625)),
+            "bun":(manager,nod,(638,245,698,277)),
+            "book":(manager,writing,(653,535,757,548)),
+            "lampBase":(manager,writing,(792,529,870,571)),
+            "shade":(full,sheet,(783,418,864,451))
+        }
+        for key,(a,b,bounds) in fixtures.items():
+            loc=region(bounds)
+            d=delta(a[loc],b[loc])
+            result[name+"."+key]=stats(d)
+            if d.any():
+                result["failures"].append(name+"."+key)
+        if name=="native":
+            # Follow the long rear rim from the left lamp to the first chair.
+            # Every column must transition from dark floor to bright oak near y=502.
+            edge=[]
+            for x in (308,323,338,353,368,383,398,413,428,443):
+                channel=empty[495:527,x:x+4,0].astype(float).mean(axis=1)
+                edge.append(496+int(np.argmax(np.diff(channel))))
+            result["rearEdgeY"]=edge
+            if min(edge)<498 or max(edge)>505:
+                result["failures"].append("rearEdgeY")
+    return result
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("run", type=Path)
@@ -277,6 +315,7 @@ def main():
     report["performance"] = performance(folder,args.room)
     if args.room=="Office":
         report["staff"]=office_staff(folder)
+        report["composition"]=office_composition(folder)
     if args.room=="Recording":
         report["solo"]=solo_controls(folder)
     ok = not any(r["failures"] for r in report.values())

@@ -70,6 +70,17 @@ namespace MusicTycoon.ArtistOn
                                 output.ReadPixels(new Rect(0,0,width,height),0,0,false);
                                 File.WriteAllBytes(Path.Combine(dir,$"staff{i}.png"),output.EncodeToPNG());
                             }
+                            // Same clock, level and camera for the exterior edges and the lamp.
+                            test.SetVector(Cast,Vector4.zero);
+                            for(int j=0;j<4;j++)
+                            {
+                                test.SetVector(Staff,j==0?Vector4.zero:new Vector4(1,0,0,0));
+                                test.SetVector(View,new Vector4((float)width/height,samples[Math.Max(0,j-1)],1,room));
+                                Graphics.Blit(vacant,target,test,0);
+                                RenderTexture.active=target;
+                                output.ReadPixels(new Rect(0,0,width,height),0,0,false);
+                                File.WriteAllBytes(Path.Combine(dir,$"manager{j}.png"),output.EncodeToPNG());
+                            }
                         }
                         if(room==3)
                         {

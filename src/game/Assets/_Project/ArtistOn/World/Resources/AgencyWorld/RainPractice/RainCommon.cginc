@@ -3,7 +3,7 @@ float2 paperUV(float2 p) { return float2(p.x,941.-p.y)/canvas; }
 float hash(float v) { return frac(52.982 * frac(v * .06711056)); }
 
 // 走动使用两帧独立全身原画，以鞋底为支点切换，不拉伸四肢。
-half3 walk(half3 color,float2 p,float4 motion,float column,float occlusion)
+half3 walkLayer(half3 color,float2 p,float4 motion,float column,float occlusion,bool rehearsal,inout float rain)
 {
     if (motion.z==0. || occlusion>=1.) return color;
     float2 q=(p-motion.xy)/abs(motion.z);
@@ -13,7 +13,19 @@ half3 walk(half3 color,float2 p,float4 motion,float column,float occlusion)
     float2 at=float2(cx+q.x*sign(motion.z),lerp(474.,1002.,motion.w)+q.y);
     if (abs(at.x-column*384.-192.)>190. || abs(at.y-motion.w*512.-256.)>252.)return color;
     half4 cel=tex2Dlod(_Steps,float4(at.x/1536.,1.-at.y/1024.,0.,.45));
+    if (rehearsal)
+    {
+        // 半透明发梢也遮住高光，避免亮雨点在轮廓内部闪烁。
+        cel.a*=smoothstep(.045,.12,cel.a);
+        rain*=1.-smoothstep(.025,.14,cel.a*(1.-occlusion));
+    }
     return lerp(color,cel.rgb,cel.a*(1.-occlusion));
+}
+
+half3 walk(half3 color,float2 p,float4 motion,float column,float occlusion)
+{
+    float unused=1.;
+    return walkLayer(color,p,motion,column,occlusion,false,unused);
 }
 
 float oval(float2 p,float2 origin,float2 extent)

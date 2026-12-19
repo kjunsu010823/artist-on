@@ -86,7 +86,7 @@ namespace MusicTycoon.ArtistOn
             float stride = distance/(id==0?HaramAnimation.Stride:id==2?142:162);
             float step=Mathf.Sin(Mathf.PI*stride);
             foot.y-=(1-step*step)*5;
-            float facing=(id<2 ? 1 : -1)*(leaving && t<.93f ? -1 : 1);
+            float facing=(id<2 ? 1 : -1)*(leaving ? -1 : 1);
             float scale=Mathf.Lerp(.86f,1.075f,Mathf.InverseLerp(514,820,foot.y));
             float frame=id==0?HaramAnimation.Step(distance,leaving):Mathf.Abs(step)>.68f?0:1;
             if (id==0) scale*=1.036f;
@@ -120,12 +120,15 @@ namespace MusicTycoon.ArtistOn
                 else if(t<HandsOn)ready[id]=1;
                 else seats[id]=1;
             }
+            // 合奏全员离场后仍显示原来的乐器，下一次独唱入场再切换布景。
+            if (ensembleLoaded && solo && walkers[0].z==0 && seats.x+ready.x==0)
+                solo=vacant!=bandRoom;
             for(int i=0;i<4;i++)paint.SetVector(Routes[i],walkers[i]);
             paint.SetVector(ReadyId, ready);
             paint.SetVector(SeatsId, seats);
             bool atStand=solo && seats.x+ready.x>0;
             Perform(now,beat,strength,playing,cue,approach,atStand,playing && !leaving);
-            // 空房和仅有主唱的排练使用分层背景。其他乐手在场时继续使用旧合奏画。
+            // 独唱使用分层背景，合奏沿用四人原画。
             vacant=solo?studio:bandRoom;
             if (solo && level>=2 && !decor)
             {

@@ -104,7 +104,7 @@ half3 act(float2 p,half3 col)
         if (face.x>0. && p.x>652.)
         {
             at.x-=2.;
-            at.y+=2.;
+            at.y=max(298.,p.y+2.);
         }
     }
     else if (_Seats.y>0. && p.x>380. && p.x<505.)
@@ -112,7 +112,7 @@ half3 act(float2 p,half3 col)
         if (p.y<503.)
         {
             float side=min(455.,453.-.52*(p.y-472.));
-            mask=bandEdge(min(min(p.x-410.,side-p.x),min(p.y-max(459.,457.+.62*(432.-p.x)),493.-p.y)));
+            mask=bandEdge(min(min(p.x-410.,side-p.x),min(p.y-max(455.,457.+.62*(432.-p.x)),493.-p.y)));
             // 原画半闭眼的眉梢略低，用同一张绘片的额头肤色过渡。
             at=lerp(float2(441.,467.),p,smoothstep(462.,471.,p.y));
             pose=_Eyes.y;

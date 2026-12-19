@@ -48,6 +48,7 @@ Shader "ARTIST ON/Rain rehearsal"
             float4 _Vocal, _Keys, _Drums, _Strings;
             #include "RainCommon.cginc"
             #include "Haram.cginc"
+            #include "BandMotion.cginc"
             // 按轮廓之间的空隙分区，键盘前沿和麦克风各自保留完整。
             float player(float2 p,float4 seats)
             {
@@ -69,14 +70,15 @@ Shader "ARTIST ON/Rain rehearsal"
                 float edge=min(p.x-362.,633.-.055*max(0.,p.y-564.)-p.x);
                 float keyboard=smoothstep(-1.,1.,min(edge,min(p.y-top,bottom-p.y)));
                 float rack=max(abs(p.x+.35*(p.y-490.)-540.)-47.,469.+.51*(p.x-500.)-p.y);
-                keyboard=max(keyboard,1.-smoothstep(-1.,1.,rack));
+                // 谱架止于琴身，不能继续遮掉琴下的鞋尖。
+                keyboard=max(keyboard,1.-smoothstep(-1.,1.,max(rack,p.y-570.)));
                 float leg=abs(p.x-602.-.14*(p.y-670.));
                 float leftLeg=abs(p.x-392.+.14*(p.y-577.));
                 float middleLeg=abs(p.x-461.-.04*(p.y-625.));
                 keyboard=max(keyboard,step(665.,p.y)*(1.-smoothstep(10.,12.,leg)));
                 keyboard=max(keyboard,step(573.,p.y)*(1.-smoothstep(7.,9.,leftLeg)));
                 keyboard=max(keyboard,step(624.,p.y)*(1.-smoothstep(6.,8.,middleLeg)));
-                float bench=max(622.+.25*(334.-p.x),621.+.7*(p.x-336.));
+                float bench=max(621.+.125*(340.-p.x)+.63*max(260.-p.x,0.),621.+.85*(p.x-346.));
                 float stool=step(248.,p.x)*step(p.x,414.)*smoothstep(bench-1.,bench+2.,p.y);
                 keyboard=max(keyboard,stool);
                 float hair=oval(p,float2(375.,442.),float2(132.,112.))*saturate(_Seats.y+_Ready.y);
@@ -90,7 +92,30 @@ Shader "ARTIST ON/Rain rehearsal"
                 return max(max(mic,stand),max(hair,keyboard));
             }
 
-            half3 aisle(float2 p,half3 color)
+            // 军鼓和两个通鼓之间可以看到裤腿。按鼓皮及鼓腔的轮廓遮挡，不能用一条斜线切断双腿。
+            float drumShell(float2 p,float2 center,float2 radius,float depth)
+            {
+                float2 d=p-center;
+                d.y-=clamp(d.y,0.,depth);
+                float edge=(1.-length(d/radius))*radius.y;
+                return smoothstep(-1.,1.,edge);
+            }
+
+            float drumFront(float2 p)
+            {
+                float left=drumShell(p,float2(869.,446.),float2(46.,12.),72.);
+                float right=drumShell(p,float2(1042.,444.),float2(45.,11.),52.);
+                float snare=drumShell(p,float2(997.,475.),float2(38.,10.),44.);
+                float kick=oval(p,float2(934.,560.),float2(77.,81.));
+                float post=bandStroke(p,float2(1046.,491.),float2(1049.,617.),5.);
+                float tripod=bandStroke(p,float2(1107.,524.),float2(1070.,598.),3.5);
+                post=max(post,bandStroke(p,float2(1048.,556.),float2(1093.,611.),3.));
+                tripod=max(tripod,bandStroke(p,float2(1112.,522.),float2(1152.,609.),3.));
+                tripod=max(tripod,bandStroke(p,float2(1080.,564.),float2(1133.,564.),2.5));
+                return max(max(left,right),max(max(snare,kick),max(post,tripod)));
+            }
+
+            half3 aisle(float2 p,half3 color,inout float rain)
             {
                 bool walking=_Vocal.z!=0.;
                 if (walking || (_View.w>0. && (_Ready.x+_Seats.x)>0. && p.x>466. && p.x<768.))
@@ -99,26 +124,35 @@ Shader "ARTIST ON/Rain rehearsal"
                     if (walking) local.x*=sign(_Vocal.z);
                     half4 cel=_View.w>0. && !walking ? vocalCel(local) : haramCel(local);
                     float cover=_View.w>0.?1.:1.-foreground(p);
+                    if (_View.w==0.) cel.a*=smoothstep(.045,.12,cel.a);
                     float2 shadow=(local-float2(walking?0.:16.,-3.))/float2(102.,21.);
                     color*=1.-.42*saturate(1.-dot(shadow,shadow))*cover;
                     color=lerp(color,cel.rgb,cel.a*cover);
                 }
                 if (_Drums.z!=0.)
                 {
-                    float kit=step(p.x,1088.)*step(max(431.,454.-.18*abs(p.x-948.)),p.y);
+                    float kit=drumFront(p);
                     float plate=oval(p,float2(1107.,402.),float2(52.,12.));
+                    plate=max(plate,bandStroke(p,float2(1106.,407.),float2(1106.,417.),7.));
                     float head=oval(p,float2(1270.,408.),float2(100.,85.))*saturate(_Seats.w+_Ready.w);
                     float guitar=step(p.y,625.)*step(481.,p.y)*step(1148.,p.x)*step(p.x,1378.)*saturate(_Seats.w+_Ready.w);
                     float rack = oval(p,float2(1295.,577.),float2(53.,77.));
-                    float neck = step(abs(p.x-1347.+(p.y-383.)*.216),11.)*step(383.,p.y)*step(p.y,525.);
-                    float stand = step(abs(p.x-1106.),3.)*step(348.,p.y)*step(p.y,531.);
+                    rack=max(rack,bandStroke(p,float2(1341.,569.),float2(1362.,650.),4.5));
+                    float neck=bandStroke(p,float2(1346.,399.),float2(1317.,521.),13.);
+                    neck=max(neck,bandStroke(p,float2(1345.,397.),float2(1336.,425.),15.));
+                    neck=max(neck,bandStroke(p,float2(1337.,441.),float2(1330.,514.),4.));
+                    float stand = bandStroke(p,float2(1106.,350.),float2(1107.,575.),3.);
                     float inFront=max(stand,max(max(rack,neck),max(head,guitar)));
-                    color=walk(color,p,_Drums,2.,max(max(kit,plate),inFront));
+                    color=walkLayer(color,p,_Drums,2.,max(max(kit,plate),inFront),true,rain);
                 }
                 float trunk=step(p.x,372.)*step(731.+abs(p.x-151.)*.31,p.y);
+                // 翻开的谱本和杯把高于箱体，始终挡在鞋子前面。
+                float page=749.+.06*(p.x-200.)+.48*clamp(p.x-236.,0.,20.)+.19*max(p.x-266.,0.);
+                trunk=max(trunk,bandEdge(min(min(p.x-197.,314.-p.x),p.y-page+1.)));
                 trunk=max(trunk,step(abs(p.x-142.),26.)*step(705.,p.y));
-                color=walk(color,p,_Keys,0.,trunk);
-                return walk(color,p,_Strings,3.,0.);
+                trunk=max(trunk,bandStroke(p,float2(115.,729.),float2(118.,741.),9.));
+                color=walkLayer(color,p,_Keys,0.,trunk,true,rain);
+                return walkLayer(color,p,_Strings,3.,0.,true,rain);
             }
 
             // 麦克风底座固定在地板上，人物和道具分别合成。
@@ -185,7 +219,6 @@ Shader "ARTIST ON/Rain rehearsal"
                 return lerp(col,tex2Dlod(_Finish,float4(paperUV(p),0.,.38)).rgb,mask);
             }
 
-            #include "BandMotion.cginc"
 
             half4 frag(RoomVertex i) : SV_Target
             {
@@ -207,10 +240,15 @@ Shader "ARTIST ON/Rain rehearsal"
                 if (_View.w==0.) col=act(p,col);
                 if (_View.w>0.) col=upgrades(p,col);
                 else col=finish(p,col);
-                col=aisle(p,col);
+                float rain=1.;
+                col=aisle(p,col,rain);
                 if (_View.w>0.) col=microphone(p,col);
                 bool behindSpeaker=_View.w>0. && _View.z>=3. && p.y>335. && (abs(p.x-1295.)<38. || abs(p.x-1514.)<43. || p.y>375.);
-                if (!behindSpeaker) col=weather(p,col,_View.w>0. && _View.z<2.?float2(-200.,0.):float2(145.,711.));
+                if (!behindSpeaker)
+                {
+                    float2 mug=_View.w>0. && _View.z<2.?float2(-200.,0.):float2(145.,711.);
+                    col=lerp(col,weather(p,col,mug),rain);
+                }
                 return half4(col,1.);
             }
             ENDCG

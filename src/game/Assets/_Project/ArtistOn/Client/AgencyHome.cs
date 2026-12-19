@@ -241,7 +241,10 @@ namespace MusicTycoon.ArtistOn
                 if(a.debt==0)Confirm("하루 이자 2%  ·  "+Cash(a.LoanLimit)+"원을 빌릴까요?",()=>{a.Loan();Done("대출금을 받았어요.");});
                 else{long pay=a.Repay();Done(Cash(pay)+"원 상환했어요.");}
             },2);
-            Txt(view,"초기 지원금과 대출·상환은 누적 영업 수지에서 제외해요.",18,Theme.Muted,22,194+step*7,w-44,40,false,true);
+            string note=a.PayrollSupported
+                ? $"창립 급여 지원 중   ·   {(a.founderPayTicks+1)/2:N0}분 남음   ·   하루 9만 원 차감"
+                : "초기 지원금과 대출·상환은 누적 영업 수지에서 제외해요.";
+            Txt(view,note,18,Theme.Muted,22,194+step*7,w-44,40,false,true);
         }
         void Options()
         {
@@ -252,7 +255,7 @@ namespace MusicTycoon.ArtistOn
             void Option(int slot,string label,Action action)=>Btn(view,label,w-324,108+slot*gap,300,gap-12,action,2);
             Option(0,a.idleDelay==0?"사용 안 함":a.idleDelay+"초 후",()=>{a.idleDelay=a.idleDelay switch{90=>180,180=>0,0=>30,_=>90};Done();});
             Option(1,a.noSleep?"켜짐":"기기 자동 잠금 유지",()=>{a.noSleep=!a.noSleep;Done();});
-            Option(2,"시설 설명 다시 보기",()=>{guideOnly=true;guideIndex=0;Go(Page.Home);});
+            Option(2,a.founderAgency?"창립 이야기 다시 보기":"시설 설명 다시 보기",()=>{guideOnly=true;guideIndex=0;Go(Page.Home);});
             Option(3,"사옥 전체 보기",()=>{focus=-1;world.ResetView();Go(Page.Home);});
             Option(4,"지금 저장",()=>{Save();Notify("이 기기에 저장했어요.");});
             Txt(view,"운영은 앱을 닫아도 이어져요. 한 번에 최대 30일까지 정산해요.",20,Theme.Muted,22,h-71,w-44,55,false,true);

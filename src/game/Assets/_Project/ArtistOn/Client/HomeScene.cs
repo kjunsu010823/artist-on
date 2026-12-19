@@ -161,6 +161,7 @@ namespace MusicTycoon.ArtistOn
         void Home(bool resume)
         {
             homeSize=new Vector2(w,h);
+            if(a.Founding || (guideOnly && a.founderAgency)){FoundingTour();return;}
             if(resume)
             {
                 cachedHome=null;cachedHud=null;
@@ -286,7 +287,7 @@ namespace MusicTycoon.ArtistOn
         {
             if(page==Page.Home && overview && overview.gameObject.activeSelf!=world.IsZoomed)
                 overview.gameObject.SetActive(world.IsZoomed);
-            if(page==Page.Build && highlights!=null)PlaceLevels();
+            if(highlights!=null && (page==Page.Build || (page==Page.Home && a.Founding)))PlaceLevels();
         }
         void PlaceLevels()
         {
@@ -294,6 +295,7 @@ namespace MusicTycoon.ArtistOn
             for(int i=0;i<highlights.Length;i++)
             {
                 var mark=highlights[i];
+                if(mark==null)continue;
                 bool visible=world.TryRoomRect(i,out var region) && region.Overlaps(new Rect(0,0,1,1));
                 if(mark.gameObject.activeSelf!=visible)mark.gameObject.SetActive(visible);
                 if(!visible)continue;

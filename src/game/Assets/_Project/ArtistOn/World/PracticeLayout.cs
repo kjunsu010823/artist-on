@@ -16,7 +16,7 @@ namespace MusicTycoon.ArtistOn
         internal void Arrange(Transform stage,Transform room,Agency a,bool concert)
         {
             System.Array.Fill(owners,-1);
-            if(room==null || !room.gameObject.activeSelf || concert)
+            if(room==null || a.rooms[2]<=0 || !room.gameObject.activeSelf || concert)
             {
                 foreach(var tool in gear)tool?.Hide();
                 return;

@@ -10,7 +10,12 @@ namespace MusicTycoon.ArtistOn
 
         void SeedStudio(string label)
         {
-            if(label=="Founders"){SeedReview("Tour");return;}
+            if(label=="Founders")
+            {
+                a=new Agency{clock=Now};
+                a.BeginFounding(Now);
+                return;
+            }
             a.studioTicks=0;
             foreach(var p in a.artists)
             {
@@ -50,11 +55,7 @@ namespace MusicTycoon.ArtistOn
                 a.rank=i/15;
                 world.Refresh();
             }
-            if(label=="Founders" && i%10==0 && a.Touring)
-            {
-                a.AdvanceTour(Now);
-                Go(Page.Home);
-            }
+            if(label=="Founders" && i%4==0 && a.Founding)ProgressFounding(false);
         }
     }
 }

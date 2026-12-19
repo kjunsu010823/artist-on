@@ -105,7 +105,7 @@ namespace MusicTycoon.ArtistOn
                 foreach(int grade in staff) if(grade>=0)value+=Salary[grade];
                 value+=Rent[rank];
                 foreach(int lv in rooms) if(lv>0)value+=Maintenance[rank];
-                return value;
+                return PayrollSupported ? value - Salary[0]*3 : value;
             }
         }
         static readonly long[] Salary = {30000,450000,5000000,50000000};
@@ -113,6 +113,7 @@ namespace MusicTycoon.ArtistOn
         static readonly long[] Maintenance = {5000,50000,500000,5000000};
         static readonly long[] Tuition = {400,4000,40000,400000};
         static readonly int[] SessionPay = {15,18,21,25};
+        internal static readonly int[] PartPoints = {15,18,21,25};
         internal static readonly int[][] Parts = { new[] {0,1,2,3}, new[] {0,4,5,3} };
         public static long StaffCost(int from) => from switch {-1=>100000,0=>200000,1=>2000000,2=>20000000,_=>0};
         public long RoomCost(int i)
@@ -132,6 +133,12 @@ namespace MusicTycoon.ArtistOn
         }
         public string Hire(int i)
         {
+            if(Founding)
+            {
+                if((uint)i>=staff.Length || i!=FoundingHire || staff[i]>=0)return "창립 계약 순서를 확인해 주세요.";
+                staff[i]=0;
+                return "";
+            }
             if(artists.Count==0)return "첫 아티스트를 먼저 선택해 주세요.";
             if(staff[i]>=rank)return "기획사를 먼저 승급해 주세요.";
             if(staff[i]<0 && i!=0 && rank<1)return "기획사 B부터 채용할 수 있어요.";
@@ -229,6 +236,9 @@ namespace MusicTycoon.ArtistOn
             return ReleaseNet(artists.FindAll(x=>Array.IndexOf(ids,x.id)>=0),ids,out _);
         }
         public bool Release(int[] ids,out long profit,out string reason)
+            => SettleRelease(ids,false,out profit,out reason);
+
+        bool SettleRelease(int[] ids,bool sponsored,out long profit,out string reason)
         {
             profit=0;reason="";
             if(rooms[3]==0){reason="녹음실을 먼저 지어 주세요.";return false;}
@@ -236,10 +246,11 @@ namespace MusicTycoon.ArtistOn
             if(fee==0){reason="서로 다른 멤버를 1~4명 배정해 주세요.";return false;}
             var team=artists.FindAll(x=>Array.IndexOf(ids,x.id)>=0);
             if(team.Any(x=>x.energy<20||x.rest>0)){reason="참여 멤버는 휴식을 마치고 체력 20 이상이 필요해요.";return false;}
-            if(!Spend(fee)){reason="제작비가 부족해요.";return false;}
+            if(!sponsored && !Spend(fee)){reason="제작비가 부족해요.";return false;}
             profit=ReleaseNet(team,ids,out long extra);
             LastDuetBonus=extra;
-            Give(fee+profit);published++;
+            // The first production fee is paid directly by the grant. Never reimburse it as income.
+            Give(sponsored ? profit : fee+profit);published++;
             int participants=0;
             foreach(var member in team)participants|=1<<member.id;
             if(team.Count==2)
@@ -363,6 +374,8 @@ namespace MusicTycoon.ArtistOn
             if(Automated && rooms[1]>0 && rooms[2]>0 && rooms[3]>0 && rooms[4]>0)
             {
                 payrollRemainder+=DailyBill/2880d;
+                if(PayrollSupported && --founderPayTicks==0)
+                    payrollRemainder=Math.Round(payrollRemainder,9);
                 long bill=(long)payrollRemainder;
                 payrollRemainder-=bill;
                 long paid=Math.Min(money,bill);

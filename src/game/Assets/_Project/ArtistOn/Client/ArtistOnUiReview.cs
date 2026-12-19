@@ -279,6 +279,7 @@ namespace MusicTycoon.ArtistOn
                 player.ReviewPlayback(startSecond+moment,track);
                 world.ReviewSky = AgencySky.Scenario(label,moment);
                 if (scene.gameObject.activeSelf) world.RenderFrame(10+moment);
+                if(label=="Founders"){if(highlights!=null)PlaceLevels();world.VerifyFounding(0);}
                 Canvas.ForceUpdateCanvases();
                 cam.Render();
                 RenderTexture.active = target;
@@ -300,11 +301,12 @@ namespace MusicTycoon.ArtistOn
                     {
                         if(i>0)
                         {
-                            player.ReviewPlayback(startSecond+i/(double)fps,track);
+                            player.ReviewPlayback(startSecond+i/(double)fps,label=="Founders"?a.music.current:track);
                             world.ReviewSky = AgencySky.Scenario(label,i/(float)fps);
                             if(storyClip) StoryFrame(label,i);
                             if(studioShot)StudioFrame(label,i);
                             if(scene.gameObject.activeSelf) world.RenderFrame(10f+i/(float)fps);
+                            if(label=="Founders" && i%4==0){if(highlights!=null)PlaceLevels();world.VerifyFounding(i/4);}
                             if(label=="Arrival" && i is 10 or 30 or 44 or 58)world.VerifyVisit(i);
                             Canvas.ForceUpdateCanvases();
                             cam.Render();

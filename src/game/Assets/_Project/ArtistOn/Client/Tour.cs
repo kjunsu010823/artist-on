@@ -61,6 +61,12 @@ namespace MusicTycoon.ArtistOn
         void SkipTour()
         {
             if(guideOnly){guideOnly=false;focus=-1;Go(Page.Home);return;}
+            if(a.Founding)
+            {
+                if(a.founderStep==FounderScenes-1){ProgressFounding(false);return;}
+                Confirm("창립 안내를 마칠까요?\n남은 계약과 시설을 준비하고 〈첫눈에〉를 한 번 발매해요.",()=>ProgressFounding(true));
+                return;
+            }
             Confirm("시설 안내를 건너뛸까요?\n남은 시설과 첫 매니저가 무료로 열려요.",()=>{
                 a.AdvanceTour(Now,true);
                 focus=-1;

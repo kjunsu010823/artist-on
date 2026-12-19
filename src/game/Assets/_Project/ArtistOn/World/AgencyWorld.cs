@@ -27,7 +27,8 @@ namespace MusicTycoon.ArtistOn
         internal AgencySky? ReviewSky { get; set; }
 #endif
         readonly Transform[] rooms = new Transform[5];
-        readonly Transform[] lifts = new Transform[3], supports = new Transform[4];
+        readonly Transform[] lifts = new Transform[3];
+        readonly StudioStaff staff=new();
         readonly Mesh[] landings = new Mesh[3];
         readonly int[] assigned = new int[5];
         readonly WorldPerformer[] people = new WorldPerformer[4];
@@ -42,7 +43,7 @@ namespace MusicTycoon.ArtistOn
         RawImage image;
         WorldGestures gestures;
         MeshRenderer dusk;
-        Mesh parapet, wall;
+        Mesh parapet;
         Transform terrace;
         Transform stage;
         Camera lens;
@@ -88,7 +89,7 @@ namespace MusicTycoon.ArtistOn
         {
             bounds = default;
             if (!lens || height <= 0 || room < 0 || room >= rooms.Length ||
-                !Built(room) || !rooms[room] || !rooms[room].gameObject.activeInHierarchy) return false;
+                (!Built(room) && !agency.Founding) || !rooms[room] || !rooms[room].gameObject.activeInHierarchy) return false;
             var origin = rooms[room].position;
             Vector2 min = lens.WorldToViewportPoint(origin + new Vector3(-6.25f, -.43f, -3.38f));
             Vector2 max = lens.WorldToViewportPoint(origin + new Vector3(6.25f, FloorHeight - .43f, -3.38f));
@@ -214,18 +215,14 @@ namespace MusicTycoon.ArtistOn
             for (int i = 0; i < Order.Length; ++i)
             {
                 int room = Order[i];
-                if (Built(room))
+                if(rooms[room]==null || interiors[room]!=agency.rooms[room])
                 {
-                    if(rooms[room]==null || interiors[room]!=agency.rooms[room])
-                    {
-                        StudioInterior.Release(rooms[room]);
-                        rooms[room]=StudioInterior.Build(stage,room,agency.rooms[room]);
-                        interiors[room]=agency.rooms[room];
-                    }
-                    rooms[room].localPosition=Origin(i);
-                    rooms[room].gameObject.SetActive(true);
+                    StudioInterior.Release(rooms[room]);
+                    rooms[room]=StudioInterior.Build(stage,room,agency.rooms[room]);
+                    interiors[room]=agency.rooms[room];
                 }
-                else if (rooms[room]) rooms[room].gameObject.SetActive(false);
+                rooms[room].localPosition=Origin(i);
+                rooms[room].gameObject.SetActive(true);
             }
 
             int rows = Mathf.Max(1, (slots + 1) / 2);
@@ -237,17 +234,6 @@ namespace MusicTycoon.ArtistOn
                     Trim(ref lifts[i], landings[i], Vector3.up * (i * FloorHeight), "Lift " + (i + 1));
                 }
                 else if (lifts[i]) lifts[i].gameObject.SetActive(false);
-            }
-            // Older saves could open facilities out of sequence. A closed facade
-            // supports upper rooms while keeping unbuilt facilities non-interactive.
-            for (int i = 0; i < supports.Length; i++)
-            {
-                if (i < slots - 1 && !Built(Order[i]))
-                {
-                    if (!wall) wall = WorldTrim.Facade();
-                    Trim(ref supports[i], wall, Origin(i), "Closed facade");
-                }
-                else if (supports[i]) supports[i].gameObject.SetActive(false);
             }
             if (slots >= 3 && slots % 2 == 1)
             {
@@ -265,7 +251,6 @@ namespace MusicTycoon.ArtistOn
             for (int i=0; i<Order.Length; i++)
             {
                 assigned[i]=0;
-                if (!Built(Order[i])) continue;
                 mask |= 1<<i;
                 slots = i+1;
             }
@@ -273,6 +258,7 @@ namespace MusicTycoon.ArtistOn
             if (placedRooms != mask) PlaceStructure(mask,slots);
 
             practice.Arrange(stage,rooms[2],agency,show!=null);
+            staff.Arrange(stage,rooms,agency,show!=null);
             int visible = 0;
             if (agency.artists != null)
                 foreach (var artist in agency.artists)
@@ -688,6 +674,21 @@ namespace MusicTycoon.ArtistOn
                 throw new System.InvalidOperationException("Ensemble cue timing or partner mismatch");
         }
 
+        internal void VerifyFounding(int step)
+        {
+            int count=0;
+            for(int i=0;i<5;i++)
+            {
+                if(!rooms[i] || !rooms[i].gameObject.activeSelf || interiors[i]!=agency.rooms[i])
+                    throw new System.InvalidOperationException("Missing facility shell "+i);
+                if(interiors[i]>0)count++;
+            }
+            if(agency.founderStep!=step ||
+               step==0 && (count!=1 || staff.Visible()!=1 || agency.artists.Count!=0) ||
+               step==14 && (count!=5 || staff.Visible()!=4 || agency.artists.Count!=4 || agency.published!=1))
+                throw new System.InvalidOperationException("Founding state "+step);
+            Debug.Log($"FOUNDING PASS step={step} rooms={count} staff={staff.Visible()} band={agency.artists.Count} releases={agency.published}");
+        }
         internal void VerifyFurnishings()
         {
             for(int id=0;id<5;id++)
@@ -848,7 +849,6 @@ namespace MusicTycoon.ArtistOn
             if (atmosphere != null) atmosphere.Dispose();
             foreach (var p in people) p?.Dispose();
             if (parapet) Destroy(parapet);
-            if (wall) Destroy(wall);
             foreach (var landing in landings) if (landing) Destroy(landing);
             if (stage) Destroy(stage.gameObject);
             if (image) Destroy(image.gameObject);

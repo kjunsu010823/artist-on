@@ -11,7 +11,7 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp : MonoBehaviour
     {
-        enum Page { Title, Start, Home, Build, People, Office, Scout, Auction, PuzzleRoster, Puzzle, Mail, Alerts, Profile, Studio, Music, Money, Options, Idle, Room, Moment, Live, Receipt }
+        enum Page { Title, Home, Build, People, Office, Scout, Auction, PuzzleRoster, Puzzle, Mail, Alerts, Profile, Studio, Music, Money, Options, Idle, Room, Moment, Live, Receipt }
         Agency a;
         AgencyStore store;
         AgencyWorld world;
@@ -20,7 +20,7 @@ namespace MusicTycoon.ArtistOn
         Canvas canvas;
         Rect previous;
         float w,h,touched,check,toastUntil,nextScene;
-        int artist, focus=-1, selected, bidUnits, lot;
+        int artist, focus=-1, bidUnits, lot;
         bool loaded;
         Page page;
         Page puzzleOrigin = Page.PuzzleRoster;
@@ -85,15 +85,15 @@ namespace MusicTycoon.ArtistOn
             world.RoomTapped=OnRoomTapped;
             player=gameObject.AddComponent<AlbumPlayer>();
             world.Playback=player;
-            selected=0; draftName=a.title;
-            if(a.artists.Count>0)
+            draftName=a.title;
+            if(a.Founding || a.artists.Count>0)
             {
-                artist=a.artists[0].id;
+                artist=a.artists.Count>0?a.artists[0].id:0;
                 player.Init(a,Save);
             }
             loaded=true;
             Progress(true);
-            Go(a.artists.Count==0?Page.Title:Page.Home);
+            Go(a.artists.Count==0 && !a.Founding?Page.Title:Page.Home);
 #if ARTIST_ON_STAGE
             if (StageProbe.Active) StartCoroutine(RunStageProbe());
 #endif
@@ -126,14 +126,15 @@ namespace MusicTycoon.ArtistOn
                 if(!returning && settled && page!=Page.Idle)Notify(a.settlement);
             }
         }
-        void Save()
+        void Save() => TrySave();
+        bool TrySave()
         {
-            if(!loaded)return;
+            if(!loaded)return true;
 #if ARTIST_ON_STAGE
-            if (StageProbe.Active) return;
+            if (StageProbe.Active) return true;
 #endif
-            try{store.Write(a);}
-            catch(Exception e){Debug.LogException(e);Notify("저장에 실패했어요. 기기의 여유 공간을 확인해 주세요.",8);}
+            try{store.Write(a);return true;}
+            catch(Exception e){Debug.LogException(e);Notify("저장에 실패했어요. 기기의 여유 공간을 확인해 주세요.",8);return false;}
         }
         void OnApplicationPause(bool pause)
         {
@@ -171,7 +172,6 @@ namespace MusicTycoon.ArtistOn
                 if(page==Page.Puzzle){if(!Puzzles.TryBack(view))Go(puzzleOrigin);return;}
                 if(review){Destroy(review.gameObject);return;}
                 if(page==Page.Moment)Go(Page.Alerts);
-                else if(page==Page.Start)Go(Page.Title);
                 else if(page==Page.Idle)Go(Page.Home);
                 else if(page!=Page.Home&&page!=Page.Title)Go(Page.Home);
                 else {Save(); Application.Quit();}
@@ -248,7 +248,6 @@ namespace MusicTycoon.ArtistOn
             switch(p)
             {
                 case Page.Title: Title();break;
-                case Page.Start: First();break;
                 case Page.Home: Home(resumeHome);break;
                 case Page.Build: Facilities();break;
                 case Page.Money: Money();break;
@@ -322,39 +321,24 @@ namespace MusicTycoon.ArtistOn
                 Ui.Place(pic,(w-art.width*scale)/2,(h-art.height*scale)/2,art.width*scale,art.height*scale);
             }
             Plate(view,"Shade",0,0,w,h,new Color(.03f,.045f,.1f,.35f),0);
-            var glass=Plate(view,"Welcome",36,h-278,Math.Min(608,w-72),236,Theme.Hex(0x101827,.94f),24);
+            var glass=Plate(view,"Welcome",36,h-354,Math.Min(608,w-72),312,Theme.Hex(0x101827,.94f),24);
             Txt(glass,"ARTIST  ON",45,Theme.Ink,28,10,420,70,true);
             Txt(glass,"나의 작은 기획사   /   기기에 저장되는 싱글 플레이",21,Mint,30,74,glass.rect.width-60,42);
-            Btn(glass,"첫 멤버 만나기   ›",28,133,glass.rect.width-56,75,()=>Go(Page.Start),1);
-        }
-        void First()
-        {
-            Header("첫 멤버를 선택해 주세요",Page.Title);
-            float row=Wide?1:2, cw=(w-44-12*(4/row-1))/(4/row),ch=(h-306-12*(row-1))/row;
-            var box=Plate(view,"Agency name",22,90,w-44,66,Theme.Raised);
+            float width=glass.rect.width-56;
+            var box=Plate(glass,"Agency name",28,124,width,66,Theme.Raised);
             Txt(box,"기획사 이름",20,Mint,16,0,135,66,true);
-            var field=Plate(box,"Agency",155,5,w-220,56,Theme.Track);
-            var text=Txt(field,draftName,23,Theme.Ink,15,0,w-250,56);
+            var field=Plate(box,"Agency",146,5,width-152,56,Theme.Track);
+            var text=Txt(field,draftName,23,Theme.Ink,15,0,width-182,56);
             var face=field.GetComponent<Image>();face.raycastTarget=true;
             nameField=field.gameObject.AddComponent<InputField>();nameField.targetGraphic=face;
             nameField.textComponent=text;nameField.characterLimit=12;nameField.text=draftName;
-            for(int i=0;i<4;i++)
-            {
-                int id=i;
-                float x=22+(Wide?i:i%2)*(cw+12),y=174+(Wide?0:i/2)*(ch+12);
-                var b=Btn(view,"",x,y,cw,ch,()=>{selected=id;Go(Page.Start);},selected==i?2:0);
-                var boxArt=Ui.Place(Ui.Node(b.transform,"Portrait"),4,5,cw-8,ch-100);
-                Portraits.Draw(boxArt,Names[i]);
-                Txt(b.transform,Names[i],26,Theme.Ink,0,ch-89,cw,40,true,true);
-                Txt(b.transform,Sessions[new Artist{id=i}.Main]+"   ·   잠재 B   ·   특성 ?",19,Mint,0,ch-49,cw,36,false,true);
-            }
-            Btn(view,"무료 계약   ·   "+Names[selected],22,h-108,w-44,78,()=>{
+            Btn(glass,"첫 사옥으로   ›",28,211,width,75,()=>{
                 var title=nameField.text.Trim();
                 if(title.Length<2){Notify("기획사 이름은 두 글자 이상으로 지어 주세요.");return;}
-                if(!a.StartAgency(selected))return;
-                a.title=title;artist=selected;focus=0;a.clock=Now;
+                if(!SaveFounding(()=>{a.title=title;a.BeginFounding(Now);}) || !a.Founding)return;
+                artist=0;
                 player.Init(a,Save);
-                Done("",Page.Home);
+                Go(Page.Home);
             },1);
         }
     }

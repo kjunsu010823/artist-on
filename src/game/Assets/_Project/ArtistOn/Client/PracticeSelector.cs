@@ -32,7 +32,7 @@ namespace MusicTycoon.ArtistOn
             }
             Btn(p,"취소",24,523,147,69,Close);
             string apply=x.rest>0?"회복 후 연습":x.job==2?"설정 적용":"연습 시작";
-            var start=Btn(p,apply,183,523,width-207,69,()=>{
+            var start=Btn(p,apply,183,523,width-207,69,()=>WithRecordingWarning(x,2,()=>{
                 if(x.xp[part]>=x.Cap(part)){Notify("이 세션의 숙련도가 최대예요.");return;}
                 if(a.money<a.LessonCost(x)){Notify("연습비가 부족해요.");return;}
                 int old=x.session;
@@ -40,7 +40,7 @@ namespace MusicTycoon.ArtistOn
                 if(x.job!=2 && !a.Assign(x,2)){x.session=old;Notify("연습에 배정할 수 없어요.");return;}
                 x.follow=follow;
                 Close();Save();world.Refresh();refreshRoom();
-            },1);
+            }),1);
             start.name="Apply practice";
             Button toggle=null;
             toggle=Btn(p,"",24,448,width-48,55,()=>{follow=!follow;Refresh();});

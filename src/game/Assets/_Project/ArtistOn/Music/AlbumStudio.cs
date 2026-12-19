@@ -15,6 +15,7 @@ namespace MusicTycoon.ArtistOn
         bool confirming;
         long confirmPrice;
         int confirmTarget;
+        int confirmStudioTicks;
         static string Cash(long n) => n>=100000000 ? (n/100000000d).ToString("0.##")+"억" :
             n>=10000 ? (n/10000d).ToString("0.##")+"만" : n.ToString("N0");
 
@@ -84,7 +85,7 @@ namespace MusicTycoon.ArtistOn
         struct Assessment
         {
             public int[] ids;
-            public int score, index, parts, penalty, wait;
+            public int score, index, parts, penalty, wait, studioTicks;
             public long cost, at;
             public string block;
             public bool pass;
@@ -99,6 +100,7 @@ namespace MusicTycoon.ArtistOn
                 var a=Assigned(i); r.ids[i]=a?.id??-1;
                 if (a==null || Array.IndexOf(r.ids,a.id,0,i)>=0) continue;
                 available &= Ready(a);
+                if(a.job==3)r.studioTicks=agency.studioTicks;
                 r.score+=Points[Tier(a,Parts[Style][i])];
                 r.parts++;
             }
@@ -121,9 +123,9 @@ namespace MusicTycoon.ArtistOn
             Assessment r=Assess();
             if (r.block!=null) {confirming=false;feedback=r.block;Draw();return;}
             int id=Target;
-            if (!confirming || confirmPrice!=r.cost || confirmTarget!=id)
+            if (!confirming || confirmPrice!=r.cost || confirmTarget!=id || confirmStudioTicks!=r.studioTicks)
             {
-                confirmPrice=r.cost; confirmTarget=id; confirming=true;
+                confirmPrice=r.cost; confirmTarget=id; confirmStudioTicks=r.studioTicks; confirming=true;
                 Draw();
                 return;
             }
@@ -314,16 +316,32 @@ namespace MusicTycoon.ArtistOn
             KeyButton(box,"닫기","닫기",28+(ww-46)/2,hh-82,(ww-46)/2,62,()=>{pickSlot=-1;Draw();},true);
         }
 
+        internal bool CloseStudioDialog()
+        {
+            if(!recording || (pickSlot<0 && !confirming))return false;
+            pickSlot=-1;
+            confirming=false;
+            Draw();
+            return true;
+        }
+
         void Confirm(float w,float h)
         {
             var a=Assess();
-            float ww=Mathf.Min(646,w-40),hh=308;
+            confirmStudioTicks=a.studioTicks;
+            bool reset=a.studioTicks>0;
+            float ww=Mathf.Min(646,w-40),hh=reset?388:308;
             var box=Overlay(w,h,ww,hh,()=>{confirming=false;Draw();});
             Word(box,Titles[Target]+"   ·   "+a.parts+"인 발매",28,Theme.Ink,24,18,ww-48,48,true);
             Word(box,"제작비 "+a.cost.ToString("N0")+"원   ·   참여 멤버 한 명당 체력 20 사용",21,Theme.Muted,24,78,ww-48,39);
             Word(box,ReleaseHint(a),22,a.pass?Mint:Theme.Ink,24,126,ww-48,62,true);
+            if(reset)
+            {
+                var warning=Block(box,"Recording reset",20,198,ww-40,72,Theme.Hex(0x382731),12);
+                Word(warning,$"지금 발매하면 팀의 정기 녹음이 초기화돼요.\n진행률  {100*a.studioTicks/agency.Cycle}%  →  0%",20,Theme.Amber,16,4,ww-72,64,true);
+            }
             KeyButton(box,"취소","취소",20,hh-89,ww*.35f,68,()=>{confirming=false;Draw();});
-            KeyButton(box,"제작 및 발매","제작하고 발매",ww*.35f+32,hh-89,ww*.65f-52,68,Publish,true);
+            KeyButton(box,"제작 및 발매",reset?"녹음 초기화하고 발매":"제작하고 발매",ww*.35f+32,hh-89,ww*.65f-52,68,Publish,true);
         }
 
         void Reward(float w,float h)

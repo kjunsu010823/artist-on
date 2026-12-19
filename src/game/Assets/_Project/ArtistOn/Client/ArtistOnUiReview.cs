@@ -20,7 +20,8 @@ namespace MusicTycoon.ArtistOn
             Directory.CreateDirectory(output);
             ReviewTransitions(Path.Combine(output, "transitions.csv"));
             var pages = new[] { "Tour", "Home", "Office", "Work", "Practice", "Choose", "Rookie",
-                                "Recording", "Release", "Lounge", "Piece", "Focus", "FocusMusic" };
+                                "Recording", "Release", "Lounge", "Piece", "Focus", "FocusMusic",
+                                "Warning", "Confirm", "StartWork" };
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             int count = 0;
             using var index = new StreamWriter(Path.Combine(output, "states.csv"));
@@ -36,12 +37,27 @@ namespace MusicTycoon.ArtistOn
                 int buttons = root.GetComponentsInChildren<Button>().Count(b => b.isActiveAndEnabled && b.IsInteractable());
                 int labels = root.GetComponentsInChildren<Text>().Count(t => t.isActiveAndEnabled && !string.IsNullOrWhiteSpace(t.text));
                 index.WriteLine($"{name},{size.x},{size.y},{app.page},{buttons},{labels},{app.a.rewards.focus},{app.RewardsOpen}");
+                app.VerifyReviewAction(label);
                 // Each app owns a stage outside its canvas. Isolate the next frame, then exit the editor.
                 root.SetActive(false);
                 GameObject.Find("ARTIST ON • Diorama")?.SetActive(false);
                 count++;
             }
             return count;
+        }
+
+        void VerifyReviewAction(string label)
+        {
+            if(label=="Warning" && (!DismissRecordingWarning() || a.studioTicks!=6 || a.artists[0].job!=1))
+                throw new InvalidOperationException("Recording warning must preserve progress on cancel");
+            if(label=="Confirm" && (!player.CloseStudioDialog() || a.studioTicks!=6 || a.published!=0))
+                throw new InvalidOperationException("Closing the confirmation must not publish or reset");
+            if(label=="FocusMusic" && (page!=Page.Idle || RewardsOpen || !a.rewards.focus || !player.CloseFocusQueue()))
+                throw new InvalidOperationException("Focus queue interrupted playback");
+            if(label!="StartWork")return;
+            view.GetComponentsInChildren<Button>().First(b=>b.name=="윤하람 외주 시작").onClick.Invoke();
+            if(page!=Page.Room || roomId!=1 || a.artists[0].job!=1)
+                throw new InvalidOperationException("Paid assignment should return to the originating workroom");
         }
 
         // Observations, not assertions. A design change may legitimately change these outcomes.
@@ -114,6 +130,16 @@ namespace MusicTycoon.ArtistOn
                 switch (label)
                 {
                     case "Piece": Go(Page.Puzzle); break;
+                    case "StartWork":
+                        a.artists[0].job=0;
+                        OnRoomTapped(1);
+                        OpenPuzzle(a.artists[0]);
+                        break;
+                    case "Warning": OnRoomTapped(3); ChangeAssignment(a.artists[0]); break;
+                    case "Confirm":
+                        Go(Page.Studio);
+                        view.GetComponentsInChildren<Button>().First(b=>b.name=="발매 진행").onClick.Invoke();
+                        break;
                     case "Release": Go(Page.Studio); break;
                     case "Focus":
                     case "FocusMusic":

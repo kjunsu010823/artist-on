@@ -143,9 +143,11 @@ namespace MusicTycoon.ArtistOn
                     var x=d.member;
                     if(job>0 && a.rooms[job]==0){Construction(job);return;}
                     if(job==1 && a.Work(x)<=0){artist=x.id;Go(Page.Puzzle);Notify("퍼즐에 외주 조각을 먼저 배치하세요.");return;}
-                    if(!a.Assign(x,job)){Notify(job==4?"이미 회복했거나 쉬고 있어요.":"연습 가능한 세션을 확인하세요.");return;}
-                    focus=x.Room;
-                    Done(x.name+"   ·   "+Jobs[job]+" 배정 완료",Page.Home);
+                    WithRecordingWarning(x,job,()=>{
+                        if(!a.Assign(x,job)){Notify(job==4?"이미 회복했거나 쉬고 있어요.":"연습 가능한 세션을 확인하세요.");return;}
+                        focus=x.Room;
+                        Done(x.name+"   ·   "+Jobs[job]+" 배정 완료",Page.Home);
+                    });
                 });
             }
         }

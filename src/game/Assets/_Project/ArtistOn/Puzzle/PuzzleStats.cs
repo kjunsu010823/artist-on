@@ -60,7 +60,7 @@ namespace MusicTycoon.ArtistOn
                 float width=Mathf.Min(500,w-24);
                 const float step=41;
                 float height=step*diff.Count+12;
-                changes=Box(board,"Confirmed changes",(w-width)/2,h-height-47,width,height,Theme.Hex(0x081929,.96f),16);
+                changes=Box(board,"Confirmed changes",(w-width)/2,h-height-(work!=null?116:47),width,height,Theme.Hex(0x081929,.96f),16);
                 Edge(changes,Line,16);
                 for(int i=0;i<diff.Count;i++)
                 {

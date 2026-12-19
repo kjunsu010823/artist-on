@@ -13,6 +13,7 @@ namespace MusicTycoon.ArtistOn
         int roomId;
         Action refreshRoom;
         Text roomTimer;
+        RectTransform recordingWarning;
 
         void OpenRoom(int id)
         {
@@ -46,6 +47,13 @@ namespace MusicTycoon.ArtistOn
             var detail=Txt(header,"",18,Theme.Ink,17,45,inner-34,34);
             roomTimer=Txt(header,"",20,Mint,inner-166,6,148,41,true);
             roomTimer.alignment=TextAnchor.MiddleRight;
+            RectTransform studioFill=null;
+            if(roomId==3)
+            {
+                var bar=Ui.Place(Ui.Bar(header,0,Mint,6),17,76,inner-34,6);
+                studioFill=(RectTransform)bar.GetChild(0);
+                Ui.Place(detail.rectTransform,17,40,inner-34,32);
+            }
             refreshRoom=()=>{
                 var active=a.artists.Where(x=>x.Room==roomId).ToArray();
                 int n=active.Length;
@@ -60,9 +68,10 @@ namespace MusicTycoon.ArtistOn
                     0=>"공용 보관함  "+a.puzzle.blocks.Count(b=>b.owner<0)+" / "+Puzzles.StorageCapacity(a,a.rooms[0])+"개",
                     1=>"분당 보수  "+Cash(active.Sum(a.Work))+"원    ·    퍼즐을 맞춰 수익을 높이세요.",
                     2=>n==0?"세션을 눌러 연습할 파트를 정하세요.": "30초마다  +"+active.Sum(a.LessonXp).ToString("0.##")+" EXP    ·    연습비  "+Cash(active.Sum(a.LessonCost))+"원",
-                    3=>n==0?"한 명부터 녹음할 수 있어요.":"진행률  "+(100*a.studioTicks/a.Cycle)+"%    ·    누적 녹음 "+a.contracts+"건",
+                    3=>n==0?"한 명부터 녹음할 수 있어요.":"팀 진행률  "+(100*a.studioTicks/a.Cycle)+"%    ·    누적 녹음 "+a.contracts+"건",
                     _=>"완전 회복까지 최대 "+(a.rooms[4]==1?30:a.rooms[4]==2?20:15)+"분    ·    "+(a.Automated?"회복 후 업무 자동 복귀":"회복 후 대기")
                 };
+                if(studioFill!=null)studioFill.anchorMax=new Vector2(n==0?0:a.studioTicks/(float)a.Cycle,1);
                 UpdateRoomTimer();
             };
 
@@ -175,7 +184,7 @@ namespace MusicTycoon.ArtistOn
                     case 3:
                         title.text=here?"녹음 진행 중":queued?"회복 후 녹음":x.rest>0?"복귀 예약 가능":"배정 가능";
                         line.text="체력 "+x.energy+" / 120";
-                        ratio=here?a.studioTicks/(float)a.Cycle:x.energy/120f;
+                        ratio=x.energy/120f;
                         break;
                     default:
                         title.text=here?"회복 중  "+(x.rest*.5).ToString("0.#")+"분":x.energy==120?"최대 체력":"휴식 가능";
@@ -211,8 +220,52 @@ namespace MusicTycoon.ArtistOn
                 OpenPuzzle(x);Notify("퍼즐에 외주 블록을 먼저 배치하세요.");return;
             }
             int next=roomId!=4 && x.job==roomId?0:roomId;
-            if(!a.Assign(x,next)){Notify("현재 배정할 수 없어요.");return;}
-            Save();world.Refresh();refreshRoom();
+            WithRecordingWarning(x,next,()=>{
+                if(!a.Assign(x,next)){Notify("현재 배정할 수 없어요.");return;}
+                Save();world.Refresh();refreshRoom();
+            });
+        }
+
+        // Keep this layer separate from the underlying practice selector so cancel
+        // returns to that exact selection, without committing the proposed job.
+        bool DismissRecordingWarning()
+        {
+            if(recordingWarning==null)return false;
+            var mask=recordingWarning.gameObject;
+            recordingWarning=null;
+            mask.SetActive(false);
+            if(Application.isPlaying)Destroy(mask);else DestroyImmediate(mask);
+            return true;
+        }
+
+        void WithRecordingWarning(Artist x,int next,Action perform)
+        {
+            if(recordingWarning!=null || RewardsOpen)return;
+            if(a.studioTicks<=0 || (x.job!=3 && next!=3) || (next==4 && (x.rest>0 || x.energy>=120)))
+            {
+                perform();
+                return;
+            }
+            // People uses a retained sheet which can be a later sibling of the page.
+            view.SetAsLastSibling();
+            recordingWarning=Plate(view,"Recording warning",0,0,w,h,Theme.Hex(0x050812,.81f),0);
+            recordingWarning.GetComponent<Image>().raycastTarget=true;
+            float width=Mathf.Min(w-44,640);
+            const float height=302;
+            var card=Plate(recordingWarning,"Recording change",(w-width)/2,(h-height)/2,width,height,Theme.Surface,22);
+            int ticks=a.studioTicks;
+            Txt(card,"팀의 정기 녹음이 초기화돼요",28,Theme.Ink,24,17,width-48,46,true);
+            Txt(card,$"진행률  {100*ticks/a.Cycle}%  →  0%     ·     {ticks/2}분 {ticks%2*30}초 진행",22,Theme.Amber,24,75,width-48,43,true);
+            string action=next==0?"업무 중지":Jobs[next]+(x.rest>0?" 예약":" 시작");
+            Txt(card,x.name+"  ·  "+action+"을 지금 적용할까요?",20,Theme.Ink,24,125,width-48,50);
+            float side=(width-60)/2;
+            Btn(card,"취소",24,205,side,70,()=>DismissRecordingWarning(),2);
+            Btn(card,"초기화하고 변경",36+side,205,side,70,()=>{
+                if(!DismissRecordingWarning())return;
+                // If the simulation advanced, show the new amount at risk.
+                if(a.studioTicks!=ticks){WithRecordingWarning(x,next,perform);return;}
+                perform();
+            });
         }
 
 #if UNITY_EDITOR
@@ -255,6 +308,15 @@ namespace MusicTycoon.ArtistOn
             Check(a.artists[1].session==5 && a.artists[1].ticks==1 && a.artists[0].session==1,"change without resetting progress");
             Click("Assign 2");Click("Close room");OnRoomTapped(3);Click("Assign 2");
             Check(a.artists[2].job==3 && a.artists.Count(x=>x.job==3)==1,"solo recording");
+            a.studioTicks=6;
+            refreshRoom();
+            Click("Assign 1");Click("취소");
+            Check(a.artists[1].job==2 && a.studioTicks==6,"cancel joining recording");
+            Click("Assign 2");
+            Check(DismissRecordingWarning() && a.artists[2].job==3 && a.studioTicks==6,"cancel stopping recording");
+            Click("Assign 1");Click("초기화하고 변경");
+            Check(a.artists[1].job==3 && a.studioTicks==0,"confirmed recording change");
+            Click("Assign 1");
             Click("Close room");OnRoomTapped(4);Click("Assign 0");
             Check(a.artists[0].rest>0,"rest");
             Click("Close room");OnRoomTapped(2);Click("Choose 0");Click("Practice session 3");Click("Apply practice");

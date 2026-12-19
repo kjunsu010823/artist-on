@@ -23,6 +23,7 @@ namespace MusicTycoon.ArtistOn
         int artist, focus=-1, selected, bidUnits, lot, next;
         bool loaded;
         Page page;
+        Page puzzleOrigin = Page.PuzzleRoster;
         Text wallet,clockLabel;
         InputField nameField;
         string draftName;
@@ -133,6 +134,7 @@ namespace MusicTycoon.ArtistOn
             if(previous!=Screen.safeArea && Screen.safeArea.width>0)
             {
                 Layout();
+                DismissRecordingWarning();
                 if(page!=Page.Puzzle && page!=Page.Music && page!=Page.Studio)Go(page);
                 else DrawRewards();
             }
@@ -141,8 +143,11 @@ namespace MusicTycoon.ArtistOn
             if(Input.GetKeyDown(KeyCode.Escape))
             {
                 if(DismissRewards())return;
+                if(DismissRecordingWarning())return;
+                if(page==Page.Idle && player.CloseFocusQueue())return;
+                if((page==Page.Studio||page==Page.Music) && player.CloseStudioDialog())return;
                 if(Guiding){if(review)Destroy(review.gameObject);else SkipTour();return;}
-                if(page==Page.Puzzle){if(!Puzzles.TryBack(view))Go(Page.PuzzleRoster);return;}
+                if(page==Page.Puzzle){if(!Puzzles.TryBack(view))Go(puzzleOrigin);return;}
                 if(review){Destroy(review.gameObject);return;}
                 if(page==Page.Start)Go(Page.Title);
                 else if(page==Page.Idle)Go(Page.Home);
@@ -169,10 +174,29 @@ namespace MusicTycoon.ArtistOn
                 else if(page==Page.Home && CanExplore && a.idleDelay>0 && t-touched>=a.idleDelay)Go(Page.Idle);
             }
         }
+        void BeginContractFromPuzzle()
+        {
+            var x = a.Find(artist);
+            if (x == null || a.Work(x) <= 0 || x.rest > 0 || x.energy <= 0) {
+                Notify("블록을 배치하고 휴식을 마친 뒤 시작해 주세요.");
+                return;
+            }
+            if(x.job==1){Go(puzzleOrigin);return;}
+            WithRecordingWarning(x,1,()=>{
+                if (page != Page.Puzzle || x.rest > 0 || x.energy <= 0 || a.Work(x) <= 0 || !a.Assign(x,1)) return;
+                Save();
+                world.Refresh();
+                Go(puzzleOrigin);
+                Notify(x.name+" 외주 시작   ·   분당 보수 "+Cash(a.Work(x))+"원");
+            });
+        }
+
         void Go(Page p)
         {
             if(Guiding && p!=Page.Home)return;
             if(p==Page.Idle && RewardsOpen)return;
+            if(p==Page.Puzzle && page!=Page.Puzzle)
+                puzzleOrigin=page==Page.Room || page==Page.People ? page : Page.PuzzleRoster;
             refreshRoom=null;
             roomTimer=null;
             // Music keeps playing while the focus controls belong to a single page.
@@ -213,7 +237,7 @@ namespace MusicTycoon.ArtistOn
                 case Page.Room: RoomControls();break;
                 case Page.PuzzleRoster: PuzzleRoster();break;
                 case Page.Puzzle:
-                    Puzzles.Show(view,a,artist,Save,()=>Go(Page.PuzzleRoster),openMix);
+                    Puzzles.Show(view,a,artist,Save,()=>Go(puzzleOrigin),openMix,BeginContractFromPuzzle);
                     openMix=false;
                     break;
                 case Page.Mail: Inbox(false);break;

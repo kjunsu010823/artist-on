@@ -21,7 +21,8 @@ namespace MusicTycoon.ArtistOn
             clockLabel=Txt(clock,DateTime.Now.ToString("HH:mm"),41,Theme.Ink,0,2,208,61,true,true);
             Txt(clock,"집중 모드    /    LOFI",17,Mint,6,57,196,30,true,true);
             Btn(view,"사옥으로  ›",w-189,29,165,64,()=>Go(Page.Home));
-            player.ShowFocusBar(Ui.Place(Ui.Node(view,"Focus dock"),0,h-100,w,100),()=>Go(Page.Music));
+            player.ShowFocusBar(Ui.Place(Ui.Node(view,"Focus dock"),0,h-100,w,100),
+                ()=>player.ShowFocusQueue(view,w,h));
         }
 #if UNITY_EDITOR
         internal static void CheckPlaybackPages()
@@ -65,11 +66,33 @@ namespace MusicTycoon.ArtistOn
                 Visit(Page.Music,1460,720);
                 Visit(Page.Home,720,1460);
                 Visit(Page.Idle,720,1460);
-                app.view.Find("Focus dock/Now playing/Music bar/셔플").GetComponent<Button>().onClick.Invoke();
+                void Tap(string path) => app.view.Find(path).GetComponent<Button>().onClick.Invoke();
+                const string bar = "Focus dock/Now playing/Music bar/";
+                const string queue = "Focus queue/Tracks/";
+                var ledger = app.a.rewards;
+                Tap(bar+"셔플");
+                Tap(bar+"음악 보관함");
+                if (app.view.Find(queue+"Track 1") || !app.view.Find(queue+"Track 0"))
+                    throw new InvalidOperationException("Focus queue must only show available tracks");
+                Tap(queue+"Close");
+                if (app.page!=Page.Idle || app.RewardsOpen || !app.a.music.paused || app.view.Find("Focus queue"))
+                    throw new InvalidOperationException("Closing focus queue must preserve the session");
+                app.a.music.unlocked[0]=Now;
+                host.GetComponent<AudioSource>().mute=true;
+                Visit(Page.Idle,720,900);
+                Tap(bar+"목록");
+                Tap(queue+"Track 1");
+                if (app.page!=Page.Idle || app.RewardsOpen || app.a.music.current!=1 || app.view.Find("Focus queue"))
+                    throw new InvalidOperationException("Focus track selection must preserve the session");
                 Visit(Page.Idle,1460,720);
-                Visit(Page.Home,1460,720);
+                Tap(bar+"목록");
+                if (!app.player.CloseFocusQueue() || app.player.CloseFocusQueue() || app.RewardsOpen ||
+                    app.a.rewards!=ledger || !ledger.focus)
+                    throw new InvalidOperationException("Focus back should dismiss the queue once");
+                Tap("사옥으로  ›");
                 app.Go(Page.Idle);
-                if(app.page!=Page.Home || !app.RewardsOpen || !app.a.music.shuffle)
+                if(app.page!=Page.Home || !app.RewardsOpen || !app.a.music.shuffle ||
+                    !app.a.AcknowledgeRewards() || app.a.AcknowledgeRewards())
                     throw new InvalidOperationException("Focus exit and music state");
             }
             finally

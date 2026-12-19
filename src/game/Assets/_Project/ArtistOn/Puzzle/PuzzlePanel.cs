@@ -19,11 +19,11 @@ namespace MusicTycoon.ArtistOn
         public static bool TryBack(RectTransform parent) =>
             parent && parent.GetComponentInChildren<PuzzlePanel>()?.consumeBack?.Invoke()==true;
 
-        public static void Show(RectTransform parent,Agency a,int artistId,Action save,Action back,bool mix=false)
+        public static void Show(RectTransform parent,Agency a,int artistId,Action save,Action back,bool mix=false,Action work=null)
         {
             Init(a);
             var root=Ui.Fill(Ui.Node(parent,"Outsourcing puzzle"));
-            var view=new Panel { root=root,agency=a,artist=Member(a,artistId),save=save,back=back };
+            var view=new Panel { root=root,agency=a,artist=Member(a,artistId),save=save,back=back,work=work };
             var panel=root.gameObject.AddComponent<PuzzlePanel>();
             panel.refresh=view.Update;
             panel.cancel=view.CancelDrag;
@@ -37,7 +37,9 @@ namespace MusicTycoon.ArtistOn
             public RectTransform root;
             public Agency agency;
             public Artist artist;
-            public Action save,back;
+            public Action save,back,work;
+            int lastJob;
+            bool lastAvailable;
             PuzzleState State => agency.puzzle;
             static readonly Color Sky=Theme.Hex(0x89DCFF), Gold=Theme.Hex(0xFFD46F), Mint=Theme.Hex(0x75E5C6),
                 Deep=Theme.Hex(0x101D31), Card=Theme.Hex(0x192B42), Line=Theme.Hex(0x31516B);
@@ -83,7 +85,8 @@ namespace MusicTycoon.ArtistOn
             {
                 bool resized=root.rect.size!=bounds;
                 if (resized || (!dragging && (version!=State.revision ||
-                    (artist!=null && (oldRank!=artist.Rank || oldQualifications!=Qualifications())))))
+                    (artist!=null && (oldRank!=artist.Rank || oldQualifications!=Qualifications() ||
+                        lastJob!=artist.job || lastAvailable!=(artist.rest==0 && artist.energy>0))))))
                 {
                     dragging=false;
                     Draw();
@@ -187,7 +190,7 @@ namespace MusicTycoon.ArtistOn
                 page.GetComponent<Image>().raycastTarget=true;
                 var gradient=page.gameObject.AddComponent<VerticalGradient>();
                 gradient.Top=Theme.Hex(0x14223F); gradient.Bottom=Theme.Hex(0x0D3543);
-                Btn(page,"‹  목록",14,10,99,52,()=>back?.Invoke());
+                Btn(page,"‹  이전",14,10,99,52,()=>back?.Invoke());
                 Label(page,"외주 퍼즐",129,7,130,58,27,Theme.Ink,true);
                 if (artist==null && agency.artists.Count>0) artist=agency.artists[0];
                 if (artist==null) {
@@ -195,6 +198,8 @@ namespace MusicTycoon.ArtistOn
                     return;
                 }
                 oldRank=artist.Rank;
+                lastJob=artist.job;
+                lastAvailable=artist.rest==0 && artist.energy>0;
                 oldQualifications=Qualifications();
                 if (selected!=null && (!State.blocks.Contains(selected) || (selected.owner>=0 &&
                     (selected.owner!=artist.id || selected.board!=rank)))) Pick(null);
@@ -276,6 +281,17 @@ namespace MusicTycoon.ArtistOn
                         placedGhost=Ghost(playfield,target,preview!=null);
                     } else if(selected.owner>=0) MarkSelected();
                     ActionTray(p,w,h);
+                }
+                if(selected==null && work!=null)
+                {
+                    long rate=agency.Work(artist);
+                    bool active=artist.job==1 && lastAvailable && rate>0;
+                    bool ready=rate>0 && lastAvailable && !active;
+                    var bar=Box(p,"Work rate",10,h-109,w-20,64,Card,14);
+                    string caption=active?"근무 중  ":!lastAvailable?"회복 후  ":"근무 시  ";
+                    Label(bar,caption+rate.ToString("N0")+"원 / 분",14,5,w-210,54,21,Mint,true);
+                    string verb=active?"근무 중 · 돌아가기":rate<=0?"조각을 배치하세요":!lastAvailable?"휴식 중":artist.name+" 외주 시작";
+                    Btn(bar,verb,w-194,5,168,54,active?back:work,false,active||ready,ready);
                 }
                 string status=hint ?? (selected==null && grid.Complete?"완성 보상에서 강화할 구역을 고르세요":
                     selected==null?"블록을 0.25초간 누른 뒤 원하는 칸으로 끌어 주세요":

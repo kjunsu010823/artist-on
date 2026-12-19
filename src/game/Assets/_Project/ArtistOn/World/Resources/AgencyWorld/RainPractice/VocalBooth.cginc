@@ -120,14 +120,15 @@ half4 boothFragment(BoothVertex i):SV_Target
     float height=max(paper.y,paper.x/_View.x);
     float2 size=float2(_View.x*height,height);
     float2 p=(float2(i.uv.x,1.-i.uv.y)-.5)*size+paper*.5;
+    // 在进入任何像素分支前固定导数，避免分支边缘的 mip 色差。
+    float2 uv=boothUV(p);
+    float2 dx=ddx(uv), dy=ddy(uv);
     if(any(p<0.) || any(p>paper))
     {
         half3 edge=tex2Dlod(_MainTex,float4(boothUV(p),0.,6.)).rgb;
         return half4(edge*.4+half3(.009,.003,.008),1.);
     }
-    float2 uv=boothUV(p);
-    float2 dx=ddx(uv), dy=ddy(uv);
     if(p.x>632. && p.x<920. && p.y>118. && p.y<522.)
         return half4(singing(p,dx,dy),1.);
-    return half4(tex2D(_MainTex,uv).rgb,1.);
+    return half4(tex2Dgrad(_MainTex,uv,dx,dy).rgb,1.);
 }

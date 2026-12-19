@@ -19,7 +19,7 @@ namespace MusicTycoon.ArtistOn
         public static bool TryBack(RectTransform parent) =>
             parent && parent.GetComponentInChildren<PuzzlePanel>()?.consumeBack?.Invoke()==true;
 
-        public static void Show(RectTransform parent,Agency a,int artistId,Action save,Action back)
+        public static void Show(RectTransform parent,Agency a,int artistId,Action save,Action back,bool mix=false)
         {
             Init(a);
             var root=Ui.Fill(Ui.Node(parent,"Outsourcing puzzle"));
@@ -29,6 +29,7 @@ namespace MusicTycoon.ArtistOn
             panel.cancel=view.CancelDrag;
             panel.consumeBack=view.TryBack;
             view.Draw();
+            if (mix && view.artist!=null) view.OpenMix();
         }
 
         sealed partial class Panel
@@ -55,7 +56,8 @@ namespace MusicTycoon.ArtistOn
             int Reward => State.encore[Encore];
             bool Editable => selected!=null && !selected.locked;
             bool SameSlot => selected!=null && selected.owner>=0 && selected.anchor==target && turn==selected.turn;
-            bool Modified => removing || (target!=0 && !SameSlot);
+            const int NoSlot=int.MinValue;
+            bool Modified => selected!=null && (removing || (target!=NoSlot && !SameSlot));
             int Qualifications()
             {
                 int code=0;
@@ -67,6 +69,7 @@ namespace MusicTycoon.ArtistOn
             {
                 if (dragging) {CancelDrag();return true;}
                 if (dialog!=Dialog.None) {
+                    if (dialog==Dialog.Manager && CancelMixSelection()) return true;
                     dialog=dialog is Dialog.Sell or Dialog.Mix or Dialog.Manager ? Dialog.Bag : Dialog.None;
                     Message();
                     return true;
@@ -93,7 +96,7 @@ namespace MusicTycoon.ArtistOn
             {
                 int stock=Stock(State), cap=Capacity(agency);
                 int left=Math.Max(0,Interval(agency)-State.timer);
-                if (stock>cap) return "새 외주 대기   ·   보관함 가득 참";
+                if (stock>=cap) return $"공용 {cap} / {cap}   ·   "+(stock>cap?"대기 1개":"보관함 가득 참");
                 return "공용 "+stock+" / "+cap+"     "+(Manager(agency)<0?"매니저 필요":
                     "다음 외주  "+left/60+":"+(left%60).ToString("00"));
             }
@@ -146,7 +149,8 @@ namespace MusicTycoon.ArtistOn
             }
             void Pick(PuzzleBlock p)
             {
-                selected=p; turn=p?.turn??0; target=p!=null && p.owner>=0?p.anchor:0;
+                selected=p; turn=p?.turn??0; target=p!=null && p.owner>=0?p.anchor:NoSlot;
+                ClearChanges();
                 hint=null; removing=false;
             }
             void Select(PuzzleBlock p)
@@ -180,7 +184,6 @@ namespace MusicTycoon.ArtistOn
                 }
                 oldRank=artist.Rank;
                 oldQualifications=Qualifications();
-                rank=Math.Min(rank,oldRank);
                 if (selected!=null && (!State.blocks.Contains(selected) || (selected.owner>=0 &&
                     (selected.owner!=artist.id || selected.board!=rank)))) Pick(null);
                 Label(page,artist.name,260,9,Math.Min(180,w-585),53,23,Mint,true);
@@ -188,8 +191,9 @@ namespace MusicTycoon.ArtistOn
                 for (int i=0;i<4;i++) {
                     int r=i;
                     Btn(page,Grades[r]+(r>oldRank?" 잠김":" 판"),w-8-(4-i)*tab,10,tab-6,52,
-                        ()=>{rank=r; start=0; equipped=false; Select(null);},r==rank,r<=oldRank);
+                        ()=>{rank=r; start=0; equipped=false; Select(null);},r==rank);
                 }
+                if(rank>oldRank) { LockedBoard(w,h);return; }
 
                 var before=grid;
                 grid=Stats(agency,artist).boards[rank];
@@ -219,9 +223,8 @@ namespace MusicTycoon.ArtistOn
                 Label(p,map.name,17,4,w*.52f,46,25,Theme.Ink,true);
                 Label(p,grid.occupied+" / "+map.cells.Length+"칸   ·   "+(100*grid.occupied/map.cells.Length)+"%",
                     w*.5f,4,w*.5f-17,46,20,Mint,true,TextAnchor.MiddleRight);
-                unit=Mathf.Min((w-44)/map.w,(h-184)/map.h);
+                FrameBoard(p,w,h,map);
                 float bw=map.w*unit, bh=map.h*unit;
-                playfield=Ui.Place(Ui.Node(p,"Canvas"),(w-bw)/2,66+(h-184-bh)/2,bw,bh);
                 if (grid.Complete) {
                     var c=Radiance[grid.minimum];
                     Ui.Fill(Ui.Shape(playfield,"Glow",Shapes.Shadow(16),Theme.Alpha(c,.86f)).rectTransform,-30,-30,-30,-30);
@@ -235,8 +238,6 @@ namespace MusicTycoon.ArtistOn
                     var zone=Ink[map.zone[i]];
                     float u=(i-Origin)%Step*unit, v=(i-Origin)/Step*unit;
                     var color=block==null ? Color.Lerp(Card,zone,.24f) : Ink[block.trait];
-                    bool picked=block!=null && block==selected;
-                    if (picked && Modified) color=Color.Lerp(color,Deep,.62f);
                     if (block!=null && grid.filled[i-1]==block)
                         Box(playfield,"Join",u-6,v+1,12,unit-2,color,2);
                     if (block!=null && grid.filled[i-Step]==block)
@@ -244,7 +245,6 @@ namespace MusicTycoon.ArtistOn
                     if (block!=null && grid.filled[i-Step-1]==block && grid.filled[i-Step]==block && grid.filled[i-1]==block)
                         Box(playfield,"Center",u-5,v-5,10,10,color,2);
                     var tile=Box(playfield,"Cell "+i,u+1,v+1,unit-2,unit-2,color,5);
-                    if (picked) Edge(tile,removing?Theme.Coral:Color.white,5,2);
                     bool first=block!=null && block.anchor==i;
                     bool condensed=unit<64;
                     float markOffset=first && condensed?unit*.24f:0;
@@ -252,55 +252,63 @@ namespace MusicTycoon.ArtistOn
                         Label(tile,"×2",0,markOffset,unit-2,unit-2-markOffset,Mathf.Min(20,(int)(unit*.45f)),block==null?zone:Deep,
                             true,TextAnchor.MiddleCenter);
                     if (block!=null) {
-                        if (picked) Box(tile,"Zone",3,unit-7,unit-8,3,zone,1);
                         if (first) Label(tile,condensed?"★"+(block.grade+1):Stars(block.grade),2,1,
                             unit-6,condensed?Mathf.Max(13,unit*.36f):23,condensed?12:16,Deep,true,TextAnchor.MiddleCenter);
                     }
                     Attach(tile,block,slot);
                 }
-                placedGhost=Modified && !removing?Ghost(playfield,target,preview!=null):null;
+                if(Editable)
+                {
+                    if (Modified && !removing) {
+                        HideOrigin();
+                        placedGhost=Ghost(playfield,target,preview!=null);
+                    } else if(selected.owner>=0) MarkSelected();
+                    ActionTray(p,w,h);
+                }
                 string status=hint ?? (selected==null && grid.Complete?"완성 보상에서 강화할 구역을 고르세요":
                     selected==null?"블록을 끌어 원하는 칸에 놓아 주세요":
                     selected.locked?"잠금을 해제하면 옮길 수 있어요":
-                    removing?"회수 미리보기   ·   확정하면 보상이 바뀌어요":
-                    Modified && preview==null?"판 밖이거나 다른 블록과 겹쳐요":
-                    Modified?"미리보기   ·   확정하면 보상이 반영돼요":"원하는 칸을 누르거나 끌어 놓으세요");
-                Label(p,status,12,h-99,w-24,34,18,Modified && preview==null?Theme.Coral:Sky,false,TextAnchor.MiddleCenter);
-                float q=(w-38)/5;
-                Btn(p,"회전",10,h-62,q,50,()=>ChangeTurn(false),false,Editable&&!removing);
-                Btn(p,"반전",16+q,h-62,q,50,()=>ChangeTurn(true),false,Editable&&!removing);
-                Btn(p,"취소",22+q*2,h-62,q,50,()=>Select(null),false,selected!=null);
-                Btn(p,removing?"회수 확정":"배치 확정",28+q*3,h-62,q*2,50,Commit,false,Editable&&preview!=null,true);
+                    removing?"회수를 확정하거나 취소하세요":
+                    Modified && preview==null?"놓을 수 없어요. 빨간 블록을 옮기거나 회전하세요.":
+                    Modified?"확정을 누르면 배치가 저장돼요":"원하는 칸을 누르거나 끌어 놓으세요");
+                statusLabel=Label(p,status,12,h-42,w-24,36,18,Modified && preview==null?Theme.Coral:Sky,false,TextAnchor.MiddleCenter);
+                DrawChanges(p,w,h);
             }
 
-            void ChangeTurn(bool mirror)
+            void ChangeTurn()
             {
-                turn=mirror?Mirror(turn):Rotate(turn);
-                Sfx.Play("button",mirror?.86f:1.15f);
+                if(!Editable || removing)return;
+                turn=Rotate(turn);
+                Sfx.Play("button",1.15f);
                 Message();
             }
             void Tap(int i)
             {
                 var b=grid.filled[i];
-                if (b!=null && b!=selected) { Select(b);return; }
+                if (b!=null && (b!=selected || !Modified)) { Select(b);return; }
                 if (!Editable) { Message(selected==null?"블록을 먼저 선택해 주세요":"잠금을 먼저 풀어 주세요");return; }
                 removing=false; target=i;
                 Message();
             }
             void Commit()
             {
-                if (selected==null || preview==null || dragging) return;
-                if (removing) {
+                if (!Editable || preview==null || dragging || rank>artist.Rank) return;
+                var before=grid;
+                long oldPay=agency.Work(artist);
+                bool recalled=removing;
+                if (recalled) {
                     if (!Recall(agency,selected)) { Message("공용 보관함에 자리가 필요해요"); return; }
                     Sfx.Play("button",.74f);
-                    equipped=false; Pick(null);
-                    Message("보관함에 돌려놓았어요",true); return;
+                    equipped=false;
                 }
-                if (!Manual(State,artist,rank,selected,turn,target)) {Message("위치를 다시 확인해 주세요");return;}
-                bool complete=Stats(agency,artist).boards[rank].Complete;
-                Sfx.Play(complete?"unlock":"gauge",complete?1f:1f+.06f*selected.grade);
+                else {
+                    if (!Manual(State,artist,rank,selected,turn,target)) {Message("위치를 다시 확인해 주세요");return;}
+                    Sfx.Play(Stats(agency,artist).boards[rank].Complete?"unlock":"gauge",1f+.06f*selected.grade);
+                }
+                var after=Stats(agency,artist).boards[rank];
                 Pick(null);
-                Message(complete?"판 완성! 앙코르로 강화할 항목을 선택하세요":"배치를 확정했어요",true);
+                RecordChanges(before,after,oldPay,agency.Work(artist));
+                Message(recalled?"보관함에 돌려놓았어요":after.Complete?"퍼즐 완성   ·   보상을 선택하세요":"배치를 확정했어요",true);
             }
         }
     }

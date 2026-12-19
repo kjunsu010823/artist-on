@@ -52,7 +52,9 @@ namespace MusicTycoon.ArtistOn
                 Label(p,(start/per+1)+"  /  "+Math.Max(1,(visible.Count+per-1)/per),66,y,w-132,42,18,Theme.Muted,
                     true,TextAnchor.MiddleCenter);
                 timer=Label(p,Timer(),10,y+43,w-20,34,17,Theme.Muted,false,TextAnchor.MiddleCenter);
-                Btn(p,"보관함 · 조합",10,y+79,w-20,45,()=>OpenBag(null));
+                if (IsFull(agency))
+                    Btn(p,"보관함 가득 참  ·  조합하기  ›",10,y+79,w-20,45,OpenMix,false,true,true);
+                else Btn(p,"보관함 · 조합",10,y+79,w-20,45,()=>OpenBag(null));
                 Completion(p,w,y+132);
                 y+=217;
                 if (selected==null) {
@@ -67,7 +69,7 @@ namespace MusicTycoon.ArtistOn
                     });
                     Btn(p,onBoard?"회수":"조합",16+half,y+38,half,45,()=>{
                         if (!onBoard) {OpenBag(selected);return;}
-                        removing=true;target=0;Message();
+                        removing=true;target=NoSlot;Message();
                     },removing,Editable);
                 }
             }
@@ -83,7 +85,7 @@ namespace MusicTycoon.ArtistOn
                 if (b.locked) Ui.Place(Ui.Icon(tile,"lock",16,Theme.Ink).rectTransform,w-19,4,16,16);
                 return tile;
             }
-            static void Mini(Transform p,PuzzleBlock b,int t,float cx,float cy,float w,float h)
+            static void Mini(Transform p,PuzzleBlock b,int t,float cx,float cy,float w,float h,Color? tint=null)
             {
                 int lo=0,hi=0,bottom=0;
                 var shape=Shape(b,t);
@@ -93,7 +95,7 @@ namespace MusicTycoon.ArtistOn
                 float side=Mathf.Min(25,Mathf.Min(w/(hi-lo+1),h/(bottom+1)));
                 foreach (int d in shape)
                     Box(p,"Square",cx+(Col(d)-(hi+lo+1)*.5f)*side,cy+(Row(d)-(bottom+1)*.5f)*side,
-                        side-1,side-1,Ink[b.trait],3);
+                        side-1,side-1,tint??Ink[b.trait],3);
             }
 
             void OpenBag(PuzzleBlock first)
@@ -106,17 +108,17 @@ namespace MusicTycoon.ArtistOn
             {
                 var shade=Box(page,"Modal",0,0,w,h,Theme.Alpha(Theme.Track,.82f));
                 shade.GetComponent<Image>().raycastTarget=true;
+                if (dialog==Dialog.Manager) { MixView(shade,w,h);return; }
                 const float mw=648,mh=618;
                 var p=Box(shade,"Dialog",(w-mw)/2,(h-mh)/2,mw,mh,Deep,20);
                 Edge(p,Line,20);
                 Btn(p,"닫기",mw-115,15,94,49,()=>{dialog=Dialog.None;Message();});
                 string title=dialog switch {
                     Dialog.Bag=>"공용 보관함 · 조합",Dialog.Mix=>"블록 조합",Dialog.Sell=>"블록 판매",
-                    Dialog.Manager=>"매니저 설정",Dialog.Encore=>"완성 보상 선택",_=>"해금한 판 전체 효과"
+                    Dialog.Encore=>"완성 보상 선택",_=>"해금한 판 전체 효과"
                 };
                 Label(p,title,24,12,392,56,27,Theme.Ink,true);
                 if (dialog==Dialog.Encore || dialog==Dialog.Effects) { EffectsView(p);return; }
-                if (dialog==Dialog.Manager) { ManagerView(p);return; }
                 bool InBag(PuzzleBlock b) => b!=null && b.owner<0 && State.blocks.Contains(b);
                 if (!InBag(inspected)) inspected=null;
                 if (picked.RemoveAll(b=>!InBag(b)||b.locked)>0 || (dialog==Dialog.Sell && inspected==null)) {
@@ -132,8 +134,8 @@ namespace MusicTycoon.ArtistOn
                 blocks.Reverse();
                 const int per=12;
                 offset=Mathf.Clamp(offset,0,Math.Max(0,(blocks.Count-1)/per)*per);
-                Label(p,Timer(),24,71,352,40,19,Theme.Muted);
-                Btn(p,"매니저",380,68,103,46,()=>{dialog=Dialog.Manager;Message();});
+                Label(p,Timer(),24,71,268,40,19,Theme.Muted);
+                Btn(p,"일괄 · 자동 조합",302,68,181,46,OpenMix,true);
                 Btn(p,"‹",493,68,61,46,()=>{offset-=per;Draw();},false,offset>0);
                 Btn(p,"›",563,68,61,46,()=>{offset+=per;Draw();},false,offset+per<blocks.Count);
                 for (int i=offset;i<Math.Min(blocks.Count,offset+per);i++) {
@@ -194,23 +196,6 @@ namespace MusicTycoon.ArtistOn
                         Sfx.Play("unlock");Message(Stars(b.grade)+"  "+Sessions[b.session]+" 블록을 얻었어요",true);
                     }
                 },false,true,true);
-            }
-
-            void ManagerView(RectTransform p)
-            {
-                int m=Manager(agency);
-                Label(p,m<0?"매니저를 먼저 영입해 주세요":Grades[m]+" 매니저    ·    "+Interval(agency)+"초마다 외주 1개",
-                    24,96,600,50,24,Mint,true);
-                Label(p,"블록 자동 조합",24,184,600,49,23,Theme.Ink,true);
-                for (int i=-1;i<=2;i++) {
-                    int g=i;
-                    Btn(p,i<0?"끔":i==0?"1성":"1~"+(1+i)+"성",24+(i+1)*152,248,144,60,()=>{
-                        State.autoMix=g; Message(null,true);
-                    },State.autoMix==i,m>=i);
-                }
-                Label(p,"외주가 도착하면 설정한 범위에서 같은 별 개수의 미장착 블록 3개를 조합해요.\n\n승급 확률    1성 75%   ·   2성 50%   ·   3성 20%\n잠긴 블록과 4성 블록은 자동 조합에서 제외돼요.",
-                    24,322,600,166,20,Sky);
-                Btn(p,"보관함으로",24,524,600,62,()=>{dialog=Dialog.Bag;Draw();});
             }
 
             void EffectsView(RectTransform p)

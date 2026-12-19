@@ -26,6 +26,9 @@ namespace MusicTycoon.ArtistOn.Editor
         {
             checks = 0;
             checks += RewardChecks.Run();
+            Puzzles.ShapeChecks();
+            Puzzles.MixChecks();
+            checks+=2;
             AgencyWorld.Smoke();
             checks++;
             Puzzles.Smoke();

@@ -1,0 +1,130 @@
+#if UNITY_EDITOR
+using System;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace MusicTycoon.ArtistOn
+{
+    public static partial class Puzzles
+    {
+        public static void MixChecks()
+        {
+            void Check(bool passed,string test)
+            {
+                if(!passed)throw new InvalidOperationException("Puzzle mix: "+test);
+            }
+
+            // A 21/3/3 selection uses 27 inputs, never 27 rolls.
+            var a=new Agency();
+            a.staff[0]=3;
+            Init(a);
+            var s=a.puzzle;
+            var excluded=Issue(s,0,0,20,0);
+            var locked=Issue(s,0,0,3,0);locked.locked=true;
+            var equipped=Issue(s,0,0,3,0);equipped.owner=0;
+            var first=Issue(s,0,0,3,0);
+            for(int i=0;i<21;i++)Issue(s,0,0,3,0);
+            var newest=s.blocks.Last();
+            for(int g=1;g<=3;g++)for(int i=0;i<3;i++)Issue(s,g,0,1,0);
+            s.blocks.Reverse();
+            int before=s.blocks.Count;
+            var plan=new MixPlan(a,7,1<<20);
+            Check(plan.count.SequenceEqual(new[]{21,3,3,0}),"input counts by grade");
+            var results=new int[4];
+            Check(plan.Apply(a,results) && results.Sum()==9 && s.blocks.Count==before-18,"snapshot output");
+            Check(s.blocks.Contains(newest) && !s.blocks.Contains(first),"FIFO regardless of UI order");
+            Check(s.blocks.Contains(excluded) && s.blocks.Contains(locked) && s.blocks.Contains(equipped),"safety filters");
+            Check(!plan.Apply(a),"no replay");
+
+            // Confirming a stale or partial plan must not remove its other ingredients.
+            s.blocks.Clear();
+            for(int i=0;i<6;i++)Issue(s,0,0,1,0);
+            var stale=new MixPlan(a,1,0);
+            s.blocks[5].locked=true;
+            int seed=a.seed;
+            Check(!stale.Apply(a) && s.blocks.Count==6 && seed==a.seed,"stale all-or-nothing");
+            stale.count[0]=2;
+            Check(!stale.Apply(a),"triple quantity");
+            stale.count[0]=3;
+            Check(stale.Apply(a) && s.blocks.Count==4 && s.blocks[2].locked,"reduced quantity");
+
+            // Two low-star triples and two preexisting higher pieces never cascade.
+            s.blocks.Clear();
+            s.autoMix=2;s.autoExcluded=1<<27;
+            for(int i=0;i<6;i++)Issue(s,0,0,0,1);
+            for(int i=0;i<2;i++)Issue(s,1,0,0,1);
+            for(int i=0;i<3;i++)Issue(s,2,0,27,1);
+            for(int i=0;i<3;i++)Issue(s,3,0,3,1);
+            int boundary=s.nextId;
+            AutoCombine(a);
+            Check(s.blocks.Count==10 && s.blocks.Count(b=>b.uid>=boundary)==2,"no cascade");
+            Check(s.blocks.Count(b=>b.grade==3)==3 && s.blocks.Count(b=>b.shape==27)>=3,"manual four-star, protected shape");
+            Check(JsonUtility.FromJson<PuzzleState>(JsonUtility.ToJson(s)).autoExcluded==1<<27,"exclusion persistence");
+            s.blocks.Clear();
+            // Insert a higher grade first. Its result must be issued second,
+            // independently of whether either roll happened to upgrade.
+            for(int i=0;i<3;i++)Issue(s,2,0,0,1);
+            for(int i=0;i<4;i++)Issue(s,0,0,0,1);
+            newest=s.blocks.Last();
+            s.blocks.Reverse();
+            AutoCombine(a);
+            Check(s.blocks.Count==3 && s.blocks[0]==newest && s.blocks[1].grade<=1 && s.blocks[2].grade>=2,
+                "automatic lowest star first, oldest first");
+            var continuous=new Agency();
+            continuous.staff[0]=1;
+            Init(continuous);
+            continuous.puzzle.autoMix=1;
+            var offline=JsonUtility.FromJson<Agency>(JsonUtility.ToJson(continuous));
+            for(int i=0;i<1001;i++)Advance(continuous,30);
+            Advance(offline,30030);
+            Check(continuous.seed==offline.seed && JsonUtility.ToJson(continuous.puzzle)==JsonUtility.ToJson(offline.puzzle),
+                "supply clock and combinations match offline");
+            s.blocks.Clear();
+            a.staff[0]=0;
+            s.autoMix=-1;
+            Advance(a,(Capacity(a)-1)*60);
+            Check(!IsFull(a),"below cap");
+            Advance(a,60);
+            Check(IsFull(a) && Stock(s)==Capacity(a),"full threshold");
+            Advance(a,3600);
+            Check(Stock(s)==Capacity(a)+1,"one waiting offer");
+            s.autoMix=0; s.autoExcluded=0;
+            Advance(a,60);
+            Check(!IsFull(a) && Stock(s)==7,"recover at pending cap");
+
+            foreach(var size in new[]{new Vector2(1460,720),new Vector2(720,1460)})
+            {
+                var game=new Agency();
+                game.StartAgency(0);game.AdvanceTour(1000,true);
+                int saves=0;
+                var host=new GameObject("Mix UI test",typeof(RectTransform));
+                var frame=(RectTransform)host.transform;
+                frame.sizeDelta=size;
+                try
+                {
+                    void Click(string name)
+                    {
+                        var button=host.GetComponentsInChildren<Button>().First(b=>b.name==name);
+                        Check(button.interactable,"button disabled "+name);
+                        button.onClick.Invoke();
+                    }
+                    Show(frame,game,0,()=>saves++,null,true);
+                    Check(host.GetComponentsInChildren<Button>().Count(b=>b.name.StartsWith("Filter "))==ShapesOf.Length,"shape picker");
+                    Click("일괄 선택    3개");
+                    Check(TryBack(frame) && saves==0 && Stock(game.puzzle)==3,"back cancels selection");
+                    Click("일괄 선택    3개");
+                    Click("조합하기   1회");
+                    Check(saves==1 && Stock(game.puzzle)==1,"batch confirm once");
+                    Click("일괄 · 자동 조합");
+                    Click("자동 조합");Click("1성");Click("Filter 27");
+                    Check(game.puzzle.autoMix==-1,"automatic draft only");
+                    Click("자동 조합 설정 저장");
+                    Check(saves==2 && game.puzzle.autoMix==0 && game.puzzle.autoExcluded==(1<<27),"save settings");
+                }
+                finally {UnityEngine.Object.DestroyImmediate(host);}
+            }
+        }
+    }
+}
+#endif

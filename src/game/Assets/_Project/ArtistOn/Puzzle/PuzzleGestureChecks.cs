@@ -26,7 +26,7 @@ namespace MusicTycoon.ArtistOn
             }
             // AABBB / ACDDB / CCDDE / FFGGE / FFGGE
             Piece(0,0,1,0,1);
-            Piece(2,0,3,4,0);
+            Piece(2,0,20,0,0);
             Piece(1,1,1,2,4);
             Piece(2,1,4,0,2);
             Piece(4,2,2,1,1);
@@ -77,14 +77,34 @@ namespace MusicTycoon.ArtistOn
                 }
                 string OriginCell="Cell "+Origin;
                 string inventoryBlock="Block "+block.uid;
+                string Readout()=>string.Join("|",Find<RectTransform>("Stats").GetComponentsInChildren<Text>().Select(t=>t.text));
+                string baseline=Readout();
+                Click("S 잠김");
+                Check(Find<RectTransform>("Locked board") && root.GetComponentInChildren<PuzzleGesture>()==null,"locked board is read-only");
+                Click("C 판");
+                Drag(inventoryBlock,"Cell "+(Origin+4+4*Step));
+                Click("회전");
+                Check(!Find<Button>("배치 확정").interactable &&
+                    root.GetComponentsInChildren<Image>().Count(t=>t.name=="Ghost")==2,"rotated outside cell remains visible");
+                Drag("Block "+state.blocks[1].uid,OriginCell);
+                Check(Find<Button>("배치 확정").interactable && block.owner<0 && saves==0,"switch from invalid drop");
                 Drag(inventoryBlock,"Cell "+state.blocks[0].anchor);
                 Check(!Find<Button>("배치 확정").interactable && saves==0,"collision preview");
                 Check(TryBack(frame),"cancel collision");
                 Drag(inventoryBlock,OriginCell);
                 Check(block.owner==-1 && Progress(a,x)==(2,25) && saves==0,"position is provisional");
                 Click("회전");
+                Check(Readout()==baseline && !root.GetComponentsInChildren<RectTransform>().Any(t=>t.name=="Confirmed changes"),"no early stat changes");
                 Click("배치 확정");
                 Check(block.owner==x.id && block.turn==1 && block.anchor==Origin && saves==1,"confirmed rotation");
+                Check(Find<RectTransform>("Confirmed changes")!=null,"confirmation feedback");
+                Drag("Cell "+(Origin+Step),"Cell "+(Origin+3*Step));
+                Click("회전");
+                Click("취소");
+                Check(block.anchor==Origin && block.turn==1 && saves==1,"cancel restores position and rotation");
+                Drag("Cell "+Origin,"Cell "+(Origin+Step*2));
+                Drag("Block "+state.blocks[1].uid,"Cell "+(Origin+Step*2));
+                Check(Find<Button>("배치 확정").interactable && block.anchor==Origin && block.turn==1 && saves==1,"switch away from an equipped piece");
                 Drag("Cell "+(Origin+Step),"Cell "+(Origin+3*Step));
                 Check(block.anchor==Origin && saves==1,"moving block does not change saved slot");
                 Click("배치 확정");
@@ -93,6 +113,7 @@ namespace MusicTycoon.ArtistOn
                 Check(block.owner==x.id && saves==2,"removal is provisional");
                 Click("회수 확정");
                 Check(block.owner<0 && saves==3 && Progress(a,x)==(2,25),"confirmed recall");
+                Check(Readout()==baseline && Find<RectTransform>("Confirmed changes").GetComponentsInChildren<Text>().Any(t=>t.text.StartsWith("▼")),"negative feedback after recall");
                 Click("보관함 · 조합");
                 Check(TryBack(frame) && !TryBack(frame),"modal back");
                 PreviewFull(a,x);

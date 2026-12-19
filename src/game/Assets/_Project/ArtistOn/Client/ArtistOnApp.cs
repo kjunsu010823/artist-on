@@ -90,9 +90,7 @@ namespace MusicTycoon.ArtistOn
             Rect r=Screen.safeArea;
             if(r.width<1||r.height<1)r=new Rect(0,0,Screen.width,Screen.height);
             previous=r;
-            float k=Mathf.Min(r.width,r.height)/720f;
-            canvas.scaleFactor=k;w=r.width/k;h=r.height/k;
-            Ui.Place(safe,r.x/k,(Screen.height-r.yMax)/k,w,h);
+            LayoutGameArea(r);
         }
         void Progress(bool returning)
         {
@@ -103,7 +101,11 @@ namespace MusicTycoon.ArtistOn
                 Save();world.Refresh();
                 if(wallet)wallet.text=Cash(a.money)+" 원";
                 RefreshHud();
-                if(view && !review && !RewardsOpen && (page==Page.People||page==Page.Money||page==Page.Auction||page==Page.Profile))Go(page);
+                if(view && !review && !RewardsOpen)
+                {
+                    if(page==Page.People)People();
+                    else if(page==Page.Money || page==Page.Auction || page==Page.Profile)Go(page);
+                }
                 if(!returning && settled && page!=Page.Idle)Notify(a.settlement);
             }
         }
@@ -126,6 +128,7 @@ namespace MusicTycoon.ArtistOn
             float t=Time.unscaledTime;
             hud?.Tick();
             world.Interactive=CanExplore;
+            if (page==Page.Home && CanExplore) WarmArtistDetails();
             if(previous!=Screen.safeArea && Screen.safeArea.width>0)
             {
                 Layout();
@@ -168,14 +171,16 @@ namespace MusicTycoon.ArtistOn
         {
             if(Guiding && p!=Page.Home)return;
             RewardTransition(p);
-            hud=null;highlights=null;
+            highlights=null;
             if(nameField)draftName=nameField.text;
+            if(p!=Page.People)DetachArtistDetails();
+            bool resumeHome=SwitchHome(p);
             if(view){view.gameObject.SetActive(false);Destroy(view.gameObject);}
             if(toast)Destroy(toast.gameObject);
             page=p;
             touched=Time.unscaledTime;
             wallet=null;clockLabel=null;nameField=null;review=null;
-            view=Ui.Fill(Ui.Node(safe,p.ToString()));
+            view=resumeHome?cachedHome:Ui.Fill(Ui.Node(safe,p.ToString()));
             scene.gameObject.SetActive(p==Page.Home||p==Page.Build||p==Page.People||p==Page.Idle);
             world.ArtistTapped=p==Page.Home?OnArtistTapped:null;
             world.Interactive=CanExplore;
@@ -185,7 +190,7 @@ namespace MusicTycoon.ArtistOn
             {
                 case Page.Title: Title();break;
                 case Page.Start: First();break;
-                case Page.Home: Home();break;
+                case Page.Home: Home(resumeHome);break;
                 case Page.Build: Facilities();break;
                 case Page.Money: Money();break;
                 case Page.Options: Options();break;
@@ -194,7 +199,10 @@ namespace MusicTycoon.ArtistOn
                 case Page.Auction: Auction();break;
                 case Page.People: People();break;
                 case Page.PuzzleRoster: PuzzleRoster();break;
-                case Page.Puzzle: Puzzles.Show(view,a,artist,Save,()=>Go(Page.PuzzleRoster));break;
+                case Page.Puzzle:
+                    Puzzles.Show(view,a,artist,Save,()=>Go(Page.PuzzleRoster),openMix);
+                    openMix=false;
+                    break;
                 case Page.Mail: Inbox(false);break;
                 case Page.Alerts: Inbox(true);break;
                 case Page.Profile: Profile();break;

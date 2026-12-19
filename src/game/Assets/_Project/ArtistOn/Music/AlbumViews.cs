@@ -10,7 +10,7 @@ namespace MusicTycoon.ArtistOn
     {
         RectTransform dock, dockContent;
         Action openLibrary;
-        bool idleBar;
+
         Slider dockProgress, libraryProgress;
         Text dockClock, libraryClock;
         static readonly Color Mint = Theme.Hex(0x6CE1B0);
@@ -75,11 +75,10 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        public void Bar(RectTransform parent,bool idle, Action open)
+        public void FocusBar(RectTransform parent,Action open)
         {
             Remove(dock);
             dock=Ui.Fill(Ui.Node(parent,"Music dock"));
-            idleBar=idle;
             openLibrary=open;
             RefreshBar();
         }
@@ -89,7 +88,7 @@ namespace MusicTycoon.ArtistOn
             if (dock == null) return;
             Remove(dockContent);
             dockContent = Ui.Fill(Ui.Node(dock,"Now playing"));
-            PlayerRow(dockContent,idleBar,openLibrary,out dockProgress,out dockClock);
+            PlayerRow(dockContent,openLibrary,out dockProgress,out dockClock);
             UpdateProgress();
         }
 
@@ -109,12 +108,12 @@ namespace MusicTycoon.ArtistOn
             return slider;
         }
 
-        void PlayerRow(RectTransform host,bool idle,Action open,out Slider progress,out Text clock)
+        void PlayerRow(RectTransform host,Action open,out Slider progress,out Text clock)
         {
             float w=host.rect.width, h=host.rect.height;
             if (w<=0) w=720;
             if (h<=0) h=100;
-            var strip=Block(host,"Music bar",0,0,w,h,idle?Theme.Hex(0x112620):Night,18);
+            var strip=Block(host,"Music bar",0,0,w,h,Theme.Hex(0x112620),18);
             float y=(h-64)*.5f;
             float key=w>=990?80:60;
             float end=w-12, controls=key*5+(open!=null?key:0), left=end-controls;
@@ -126,7 +125,19 @@ namespace MusicTycoon.ArtistOn
             clock=Word(strip,"",16,Mint,left-(roomy?132:64),y+33,roomy?119:54,25,false,TextAnchor.MiddleRight);
             clock.gameObject.name=roomy?"Long clock":"Short clock";
             if(open!=null) Hit(Ui.Place(Ui.Node(strip,"음악 보관함"),0,0,left,h), open);
-            float x=left;
+            Transport(strip,left,y,key,open);
+            progress=Meter(strip,"재생 위치",14,h-23,w-28,0,Seek);
+        }
+
+        void Seek(float v)
+        {
+            if (source.clip==null) return;
+            source.timeSamples=Mathf.Clamp((int)(source.clip.samples*v),0,Mathf.Max(0,source.clip.samples-1));
+            UpdateProgress();
+        }
+
+        void Transport(RectTransform strip,float x,float y,float key,Action open)
+        {
             void ButtonAt(string tag, string icon, string label, Action onClick, bool on=false, bool mirror=false, bool large=false)
             {
                 var node=Ui.Place(Ui.Node(strip,tag),x,y,key,64);
@@ -153,12 +164,6 @@ namespace MusicTycoon.ArtistOn
             ButtonAt("다음 곡","skip",null,()=>Advance(1));
             ButtonAt("반복",null,m.repeat==0?"전체":m.repeat==1?"한 곡":"반복 끔",Repeat,m.repeat!=2);
             if(open!=null) ButtonAt("목록",null,"목록",open);
-            progress=Meter(strip,"재생 위치",14,h-23,w-28,0,v=>
-            {
-                if (source.clip==null) return;
-                source.timeSamples=Mathf.Clamp((int)(source.clip.samples*v),0,Mathf.Max(0,source.clip.samples-1));
-                UpdateProgress();
-            });
         }
 
         static string Timecode(float s) => ((int)s/60).ToString("00")+":"+((int)s%60).ToString("00");
@@ -236,7 +241,7 @@ namespace MusicTycoon.ArtistOn
         {
             bool wide=w>=1030;
             float artWidth=wide?Mathf.Clamp(w*.36f,320,560):w-40;
-            float artHeight=wide?h-210:Mathf.Clamp(h-830,0,380);
+            float artHeight=wide?h-108:Mathf.Clamp(h-830,0,380);
             if (!wide && artHeight<168) artHeight=0;
             if (artHeight>0)
             {
@@ -276,7 +281,16 @@ namespace MusicTycoon.ArtistOn
             }
             float start=wide?artWidth+40:20;
             float top=88+(wide || artHeight==0?0:artHeight+14);
-            float ww=w-start-20,rowH=Mathf.Min(108,(h-118-top)/7);
+            float ww=w-start-20;
+            // Library playback controls sit with the track list. The full dock belongs to focus mode.
+            var controls=Ui.Place(Ui.Node(body,"Album controls"),start,top,ww,96);
+            float key=Mathf.Min(76,ww/5);
+            Transport(controls,(ww-key*5)/2,0,key,null);
+            libraryClock=Word(controls,"",16,Mint,0,63,123,28,false,TextAnchor.MiddleCenter);
+            libraryClock.gameObject.name="Long clock";
+            libraryProgress=Meter(controls,"재생 위치",134,62,ww-142,0,Seek);
+            top+=102;
+            float rowH=Mathf.Min(108,(h-16-top)/7);
             for (int i=0;i<=6;i++)
             {
                 int id=i;
@@ -304,8 +318,6 @@ namespace MusicTycoon.ArtistOn
                     Hit(item,()=>{m.genre=(id-1)/3;Mode(true);});
                 }
             }
-            var mini=Ui.Place(Ui.Node(body,"Listen"),20,h-110,w-40,96);
-            PlayerRow(mini,false,null,out libraryProgress,out libraryClock);
             UpdateProgress();
         }
     }

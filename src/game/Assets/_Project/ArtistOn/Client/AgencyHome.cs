@@ -21,7 +21,7 @@ namespace MusicTycoon.ArtistOn
             clockLabel=Txt(clock,DateTime.Now.ToString("HH:mm"),41,Theme.Ink,0,2,208,61,true,true);
             Txt(clock,"F O C U S    /    L O F I",15,Mint,6,57,196,30,true,true);
             Btn(view,"사옥으로  ›",w-189,29,165,64,()=>Go(Page.Home));
-            player.Bar(Ui.Place(Ui.Node(view,"Focus dock"),0,h-100,w,100),true,()=>Go(Page.Music));
+            player.FocusBar(Ui.Place(Ui.Node(view,"Focus dock"),0,h-100,w,100),()=>Go(Page.Music));
         }
         void Office()
         {

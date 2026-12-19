@@ -2,6 +2,7 @@
 param(
     [string]$Editor = $env:UNITY_EDITOR,
     [switch]$Microphone,
+    [switch]$Band,
     [string]$OutputRoot
 )
 $ErrorActionPreference = 'Stop'
@@ -51,7 +52,8 @@ try {
     $compile = Invoke-ArtistOnBridge @('compile','unity','--timeout','120000')
     @{ success=$true; data=$compile } | ConvertTo-Json -Depth 5 | Set-Content "$run/compile.json" -Encoding utf8
     $micFlag = if ($Microphone) { 'true' } else { 'false' }
-    $code = "if (!($guard)) return -1; MusicTycoon.ArtistOn.Editor.ArtistOnChecks.Run(); return MusicTycoon.ArtistOn.SoloReview.Capture($micFlag);"
+    $extra = if ($Band) { 'MusicTycoon.ArtistOn.BandReview.Capture();' } else { '' }
+    $code = "if (!($guard)) return -1; MusicTycoon.ArtistOn.Editor.ArtistOnChecks.Run(); $extra return MusicTycoon.ArtistOn.SoloReview.Capture($micFlag);"
     $check = Invoke-ArtistOnBridge @('code','execute','--code',$code,'--timeout','360000')
     if ($check.returnValue -eq -1) { throw 'Wrong Unity instance, review skipped.' }
     $errors = Invoke-ArtistOnBridge @('get_logs','--logType','Error','--count','50','--timeout','10000')
@@ -98,6 +100,15 @@ $motion = (Select-String -LiteralPath $log -SimpleMatch 'HARAM PASS steps=' | Se
 if (!$motion -or (Get-ChildItem -LiteralPath "$run/alpha" -Filter '*.png').Count -ne 120) { throw 'Incomplete alpha test' }
 $face = (Select-String -LiteralPath $log -SimpleMatch 'HARAM FACE PASS combinations=9 leaks=0' | Select-Object -Last 1).Line
 if (!$face) { throw 'Incomplete face test' }
+if ($Band) {
+    $dir = "$run/Band"
+    if (!(Select-String -LiteralPath $log -SimpleMatch 'BAND PASS frames=220' -Quiet) -or
+        (Get-Item "$dir/band.rgb").Length -ne (1460*720*3*220)) { throw 'Incomplete band film' }
+    New-Item -ItemType Directory -Path "$dir/frames" | Out-Null
+    & $ffmpeg -nostdin -v error -n -f rawvideo -pix_fmt rgb24 -video_size 1460x720 -framerate 20 -i "$dir/band.rgb" -ss 60 -t 8 -i $music -vf vflip -start_number 0 -compression_level 1 "$dir/frames/%03d.png" -map 0:v -map 1:a -vf vflip -af 'afade=t=out:st=7.96:d=0.04,apad=whole_dur=11' -c:a aac -b:a 192k -c:v libx264 -preset veryfast -crf 13 -pix_fmt yuv420p -movflags +faststart "$dir/band.mp4"
+    if ($LASTEXITCODE -ne 0 -or (Get-ChildItem "$dir/frames/*.png").Count -ne 220) { throw 'Band encoding failed' }
+    Remove-Item -LiteralPath "$dir/band.rgb"
+}
 if ($Microphone) {
     foreach ($level in 1..3) {
         $dir = "$run/LV$level"

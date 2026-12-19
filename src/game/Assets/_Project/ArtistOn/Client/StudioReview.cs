@@ -53,6 +53,7 @@ namespace MusicTycoon.ArtistOn
             if(label=="Rise" && i is 1 or 15 or 30 or 45)
             {
                 a.rank=i/15;
+                Go(Page.Home);
                 world.Refresh();
             }
             if(label=="Founders" && i%4==0 && a.Founding)ProgressFounding(false);

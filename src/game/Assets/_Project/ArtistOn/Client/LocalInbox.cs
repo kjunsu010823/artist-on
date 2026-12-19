@@ -95,7 +95,7 @@ namespace MusicTycoon.ArtistOn
             Txt(view,a.rank==3?"모든 기획사 등급을 해금했어요.":a.rank==0?"매니저와 다섯 시설, B랭크 멤버가 필요해요.":"다섯 시설과 매니저, 멤버 4명 중 한 명이 목표 랭크에 도달해야 해요.",20,Theme.Muted,left,395,width,52);
             Btn(view,a.rank>=3?"S 기획사":"기획사 승급   ·   "+Cash(a.Permit)+"원",left,465,width,74,a.rank>=3?null:()=>{
                 string reason=a.Promote();if(reason!=""){Notify(reason);return;}
-                Done("기획사 "+Grades[a.rank]+" 달성");
+                Done("기획사 "+Grades[a.rank]+" 달성   ·   빈방 2개 증축",Page.Home);
             },1);
             Btn(view,"재무 장부",left,555,width/2-7,68,()=>Go(Page.Money),2);
             Btn(view,"건설 모드",w/2+7,555,width/2-7,68,()=>Construction());

@@ -27,9 +27,12 @@ namespace MusicTycoon.ArtistOn
         internal AgencySky? ReviewSky { get; set; }
 #endif
         readonly Transform[] rooms = new Transform[5];
-        readonly Transform[] lifts = new Transform[3];
+        readonly Transform[] lifts = new Transform[6], vacant=new Transform[6];
+        int builtSlots,priorSlots;
+        float raisingAt;
+        bool raising;
         readonly StudioStaff staff=new();
-        readonly Mesh[] landings = new Mesh[3];
+        readonly Mesh[] landings = new Mesh[6];
         readonly int[] assigned = new int[5];
         readonly WorldPerformer[] people = new WorldPerformer[4];
         readonly MemberCue[] cues = new MemberCue[5];
@@ -225,6 +228,25 @@ namespace MusicTycoon.ArtistOn
                 rooms[room].gameObject.SetActive(true);
             }
 
+            if(slots!=builtSlots)
+            {
+                priorSlots=builtSlots;
+                builtSlots=slots;
+                raisingAt=frameTime;
+                raising=priorSlots>0 && builtSlots>priorSlots;
+            }
+            for(int k=0;k<vacant.Length;k++)
+            {
+                int slot=Order.Length+k;
+                if(slot<slots)
+                {
+                    if(!vacant[k])vacant[k]=StudioInterior.Build(stage,0,0);
+                    vacant[k].localPosition=Origin(slot);
+                    vacant[k].localScale=Vector3.one;
+                    vacant[k].gameObject.SetActive(true);
+                }
+                else if(vacant[k])vacant[k].gameObject.SetActive(false);
+            }
             int rows = Mathf.Max(1, (slots + 1) / 2);
             for (int i = 0; i < lifts.Length; ++i)
             {
@@ -232,6 +254,7 @@ namespace MusicTycoon.ArtistOn
                 {
                     if (!landings[i]) landings[i] = WorldTrim.LiftLanding(i + 1);
                     Trim(ref lifts[i], landings[i], Vector3.up * (i * FloorHeight), "Lift " + (i + 1));
+                    lifts[i].localScale=Vector3.one;
                 }
                 else if (lifts[i]) lifts[i].gameObject.SetActive(false);
             }
@@ -243,18 +266,36 @@ namespace MusicTycoon.ArtistOn
             else if (terrace) terrace.gameObject.SetActive(false);
         }
 
+        // The existing terrace rises first. Fill its old footprint and the new
+        // landing without moving any of the five playable facility origins.
+        void RaiseRoof(float now)
+        {
+            float t=Mathf.Clamp01((now-raisingAt)/1.15f);
+            float rise=Mathf.SmoothStep(0,1,Mathf.Clamp01(t*1.16f));
+            terrace.localPosition=Vector3.Lerp(Origin(priorSlots),Origin(builtSlots),rise);
+            for(int slot=priorSlots;slot<builtSlots;slot++)
+            {
+                float k=(slot-priorSlots)/(float)(builtSlots-priorSlots);
+                float h=Mathf.SmoothStep(.002f,1,Mathf.InverseLerp(.03f+k*.38f,.78f+k*.27f,t));
+                var scale=new Vector3(1,h,1);
+                vacant[slot-Order.Length].localScale=scale;
+                if(slot%2==0)lifts[slot/2].localScale=scale;
+            }
+            raising=t<1;
+            if(raising)nextFrame=now;
+        }
+
         void Arrange(float aspect)
         {
             dirty = false;
             lens.aspect = aspect;
-            int mask = 0, slots = 0;
-            for (int i=0; i<Order.Length; i++)
+            int slots=Order.Length+2*Mathf.Clamp(agency.rank,0,3);
+            int mask=slots;
+            for(int i=0;i<Order.Length;i++)
             {
                 assigned[i]=0;
-                mask |= 1<<i;
-                slots = i+1;
+                mask|=agency.rooms[i]<<(8+2*i);
             }
-            for(int r=0;r<5;r++)mask|=agency.rooms[r]<<(8+2*r);
             if (placedRooms != mask) PlaceStructure(mask,slots);
 
             practice.Arrange(stage,rooms[2],agency,show!=null);
@@ -436,7 +477,7 @@ namespace MusicTycoon.ArtistOn
                 throw new System.InvalidOperationException("Original hub skyline is missing.");
             if (RoomAt(new Vector2(0,1)) != -1 || RoomAt((Vector2)Origin(5) + Vector2.up) != -1)
                 throw new System.InvalidOperationException("The lift and roof must not select a facility.");
-            for (int floor = 1; floor <= 3; floor++)
+            for (int floor = 1; floor <= 6; floor++)
             {
                 var landing = WorldTrim.LiftLanding(floor);
                 try
@@ -612,6 +653,7 @@ namespace MusicTycoon.ArtistOn
                 aim=new Vector2(origin.x+.08f*sway,origin.y+1.53f);
             }
             nextFrame = now + (StageView && playing ? 0 : idle ? .125f : moving ? 0f : .04f);
+            if(raising)RaiseRoof(now);
             ApplyCamera(aim,extent);
             sky.SetVector(FrameId, new Vector4(aim.x, aim.y, lens.aspect * extent, extent));
             var season = AgencySky.At(System.DateTime.Now);
@@ -674,6 +716,20 @@ namespace MusicTycoon.ArtistOn
                 throw new System.InvalidOperationException("Ensemble cue timing or partner mismatch");
         }
 
+        internal void VerifyRise(int frame)
+        {
+            int rank=frame/15;
+            int count=5+2*rank;
+            bool moving=rank>0 && frame%15==5;
+            if(agency.rooms.Length!=5 || builtSlots!=count || raising!=moving ||
+               !moving && terrace.localPosition!=Origin(count))throw new System.InvalidOperationException("Roof "+frame);
+            for(int i=0;i<6;i++)
+                if((vacant[i] && vacant[i].gameObject.activeSelf)!=(i<2*rank) ||
+                   (lifts[i] && lifts[i].gameObject.activeSelf)!=(i<3+rank) ||
+                   RoomAt((Vector2)Origin(5+i)+Vector2.up)!=-1)
+                    throw new System.InvalidOperationException("Vacant room or lift "+i);
+            Debug.Log($"EXPAND PASS frame={frame} slots={count} moving={moving}");
+        }
         internal void VerifyFounding(int step)
         {
             int count=0;
@@ -846,6 +902,7 @@ namespace MusicTycoon.ArtistOn
             FreeTarget(ref surface);
             practice.Dispose();
             foreach(var room in rooms)StudioInterior.Release(room);
+            foreach(var room in vacant)StudioInterior.Release(room);
             if (atmosphere != null) atmosphere.Dispose();
             foreach (var p in people) p?.Dispose();
             if (parapet) Destroy(parapet);

@@ -306,6 +306,7 @@ namespace MusicTycoon.ArtistOn
                             if(storyClip) StoryFrame(label,i);
                             if(studioShot)StudioFrame(label,i);
                             if(scene.gameObject.activeSelf) world.RenderFrame(10f+i/(float)fps);
+                            if(label=="Rise" && (i%15==5 || i%15==14))world.VerifyRise(i);
                             if(label=="Founders" && i%4==0){if(highlights!=null)PlaceLevels();world.VerifyFounding(i/4);}
                             if(label=="Arrival" && i is 10 or 30 or 44 or 58)world.VerifyVisit(i);
                             Canvas.ForceUpdateCanvases();

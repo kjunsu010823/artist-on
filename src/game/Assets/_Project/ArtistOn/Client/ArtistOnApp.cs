@@ -67,6 +67,9 @@ namespace MusicTycoon.ArtistOn
 #if ARTIST_ON_STAGE
             if (StageProbe.ReadLaunch())
             {
+#if UNITY_ANDROID
+                if (StudioSolo.TryLaunch(transform)) return;
+#endif
                 SeedReview("FocusBand");
                 a.music.paused = true;
             }

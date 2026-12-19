@@ -700,7 +700,7 @@ namespace MusicTycoon.ArtistOn
             {
                 rain ??= new RainPractice();
                 using (RenderWorld.Auto()) RainVisible=rain.Draw(surface,people,agency.rooms[2],now,
-                    songBeat,strength,playing,cues[2]);
+                    songBeat,strength,playing,cues[2],fullRoster:agency.artists.Count>=people.Length);
             }
             else if(roomView && detail && show==null && RainFacility.Supports(focus))
             {
@@ -798,6 +798,7 @@ namespace MusicTycoon.ArtistOn
             Debug.Log("INTERIOR PASS 4 rooms x 3 levels");
         }
         internal void CheckArrival(int id,int state) => rain.CheckVisit(id,state);
+        internal void CheckBandRoom() => rain.CheckBandRoom();
         internal void CheckRainMusic() => rain.CheckMusic();
 
         internal void VerifyVisit(int frame)

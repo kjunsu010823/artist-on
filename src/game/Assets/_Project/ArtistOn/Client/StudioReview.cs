@@ -76,6 +76,7 @@ namespace MusicTycoon.ArtistOn
                 player.ReviewPlayback(60+time,0);
                 Canvas.ForceUpdateCanvases();
                 world.RenderFrame(20+time);
+                world.CheckBandRoom();
                 for(int id=0;id<4;id++)
                     switch(f-start[id])
                     {

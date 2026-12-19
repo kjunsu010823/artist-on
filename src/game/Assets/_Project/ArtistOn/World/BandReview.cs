@@ -38,11 +38,11 @@ namespace MusicTycoon.ArtistOn
                 }
                 for (int level=1;level<=3;level++)
                 {
-                    if (!Draw(target,people,level,24,0,1,true,default))
+                    if (!Draw(target,people,level,24,0,1,true,default,fullRoster:true))
                         throw new InvalidOperationException("Missing rehearsal");
                     Save("level"+level);
                 }
-                Draw(target,people,1,24,0,1,true,default);
+                Draw(target,people,1,24,0,1,true,default,fullRoster:true);
                 if (seats!=Vector4.one) throw new InvalidOperationException("Four players required");
                 string[] channels={"mouth","keys","snare","pick","tom","fret","vocalEye","keysEye","drumEye","guitarEye"};
                 for(int ch=-1;ch<channels.Length;ch++)
@@ -149,8 +149,9 @@ namespace MusicTycoon.ArtistOn
                         }
                     }
                     if (f>=180) foreach(var actor in people) actor.Pose(now,Quaternion.identity,false,0,default,1);
-                    if (!Draw(target,people,1,now,AlbumPlayer.SoloBeat(f,rate),SongDynamics.Sample(0,60+t),f<160,default))
+                    if (!Draw(target,people,1,now,AlbumPlayer.SoloBeat(f,rate),SongDynamics.Sample(0,60+t),f<160,default,fullRoster:true))
                         throw new InvalidOperationException("Missing band material");
+                    CheckBandRoom();
                     if (f==17||f==37||f==70||f==190||f==219)
                         for (int i=0;i<4;i++) CheckVisit(i,f==37?2:f==70?4:f==219?0:1);
                     var h=paint.GetVector(HandsId);

@@ -94,10 +94,12 @@ namespace MusicTycoon.ArtistOn
         }
 
         internal bool Draw(RenderTexture target, WorldPerformer[] people, int level, float now,
-                           float beat, float strength, bool playing, MemberCue cue)
+                           float beat, float strength, bool playing, MemberCue cue, bool fullRoster=false)
         {
             if (!paint) return false;
-            bool solo=true, leaving=false;
+            // 四名成员已签约时，乐器在第一位成员进门前已就位，分批派工不会切换地板。
+            if (fullRoster && !LoadEnsemble()) return false;
+            bool solo=!fullRoster, leaving=false;
             float approach=0;
             seats = ready = Vector4.zero;
             Array.Clear(walkers,0,walkers.Length);
@@ -105,7 +107,7 @@ namespace MusicTycoon.ArtistOn
             {
                 if (!actor.OnStage || actor.Room != 2) continue;
                 int id=actor.ArtistId;
-                if (id!=0)
+                if (id!=0 && solo)
                 {
                     if (!LoadEnsemble()) return false;
                     solo=false;
@@ -144,6 +146,12 @@ namespace MusicTycoon.ArtistOn
         }
 
 #if UNITY_EDITOR
+        internal void CheckBandRoom()
+        {
+            if (!ensembleLoaded || vacant!=bandRoom || paint.GetVector(ViewId).w!=0)
+                throw new InvalidOperationException("Ensemble room changed during staggered arrival");
+        }
+
         internal void CheckVisit(int id, int state)
         {
             int shown=(walkers[id].z!=0?1:0)+(ready[id]>0?2:0)+(seats[id]>0?4:0);

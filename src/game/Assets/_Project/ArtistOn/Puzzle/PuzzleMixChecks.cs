@@ -83,15 +83,53 @@ namespace MusicTycoon.ArtistOn
             s.blocks.Clear();
             a.staff[0]=0;
             s.autoMix=-1;
+            Check(Capacity(a)==50 && StorageCapacity(a,2)==60,"starting capacity and office upgrade");
+            a.rank=3;
+            Check(Capacity(a)==110 && StorageCapacity(a,3)==130,"agency upgrades and capacity ceiling");
+            a.rank=0;
             Advance(a,(Capacity(a)-1)*60);
             Check(!IsFull(a),"below cap");
             Advance(a,60);
             Check(IsFull(a) && Stock(s)==Capacity(a),"full threshold");
-            Advance(a,3600);
-            Check(Stock(s)==Capacity(a)+1,"one waiting offer");
+            seed=a.seed;
+            Advance(a,3617);
+            Check(Stock(s)==Capacity(a) && s.timer==0 && a.seed==seed,"no pending offer or catch-up while full");
+            Check(Sell(a,s.blocks[0]),"free one slot");
+            Advance(a,59);
+            Check(Stock(s)==49,"resume without backlog");
+            Advance(a,1);
+            Check(Stock(s)==50,"refill exactly one free slot");
             s.autoMix=0; s.autoExcluded=0;
             Advance(a,60);
-            Check(!IsFull(a) && Stock(s)==7,"recover at pending cap");
+            Check(!IsFull(a) && Stock(s)==18,"mix sixteen triples at capacity without drawing");
+
+            // Recall the oldest pieces into a full bag, then reload and run an
+            // automatic pass. Only the original 50 loose blocks may be consumed.
+            var layout=new Agency();
+            layout.staff[0]=0;
+            var artist=new Artist{id=0};
+            layout.artists.Add(artist);
+            Init(layout);
+            var bag=layout.puzzle;
+            var pieces=Enumerable.Range(0,3).Select(_=>Issue(bag,0,0,9,0)).ToArray();
+            for(int row=0;row<pieces.Length;row++)
+                Check(Manual(bag,artist,0,pieces[row],0,Origin+row*Step),"prepare rearrangement");
+            Advance(layout,50*60);
+            foreach(var piece in pieces)Check(Recall(layout,piece),"over-capacity recall");
+            Advance(layout,3600);
+            var saved=JsonUtility.FromJson<Agency>(JsonUtility.ToJson(layout));
+            Init(saved);
+            Check(Stock(saved.puzzle)==53 && saved.puzzle.blocks.Take(3).All(b=>b.heldForLayout),
+                "preserve overflow and automatic protection on load");
+            Check(new MixPlan(saved,1,0).Available(0)==53 && new MixPlan(saved,1,0,true).Available(0)==50,
+                "manual and automatic candidate counts");
+            saved.puzzle.autoMix=0;
+            Advance(saved,60);
+            Check(Stock(saved.puzzle)==21 && saved.puzzle.blocks.Take(3).Select(b=>b.uid).SequenceEqual(pieces.Select(p=>p.uid)),
+                "auto mix skips recalled pieces");
+            Check(Manual(bag,artist,0,pieces[0],0,Origin) && !pieces[0].heldForLayout,
+                "placing while over capacity clears layout hold");
+            Check(Sell(layout,pieces[1]) && Combine(layout,0,pieces[2])!=null,"explicit sale and mix still allowed");
 
             foreach(var size in new[]{new Vector2(1460,720),new Vector2(720,1460)})
             {

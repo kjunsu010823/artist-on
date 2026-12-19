@@ -7,7 +7,7 @@ namespace MusicTycoon.ArtistOn
     public sealed class PuzzleBlock
     {
         public int uid, grade, session, shape, trait, owner = -1, board, turn, anchor;
-        public bool locked;
+        public bool locked, heldForLayout;
     }
 
     [Serializable]
@@ -54,7 +54,9 @@ namespace MusicTycoon.ArtistOn
         }
         static int Manager(Agency a) => a.staff == null || a.staff.Length == 0 ? -1 : a.staff[0];
         static int Office(Agency a) => a.rooms == null || a.rooms.Length == 0 ? 1 : Math.Max(1, a.rooms[0]);
-        static int Capacity(Agency a) => Math.Min(100, 20 + 20 * a.rank + 10 * (Office(a) - 1));
+        internal static int StorageCapacity(Agency a,int officeLevel) =>
+            Math.Min(130, 50 + 20 * a.rank + 10 * (officeLevel - 1));
+        static int Capacity(Agency a) => StorageCapacity(a,Office(a));
         static int Stock(PuzzleState s)
         {
             int k = 0;
@@ -128,25 +130,27 @@ namespace MusicTycoon.ArtistOn
             s.starter = true;
         }
 
-        // A full inventory admits one pending offer, then freezes the offer clock.
-        // No offline deletion, and no backlog of unseen offers on reconnection.
+        // Capacity gates new offers only. Returning pieces can put the bag over
+        // its limit; never discard them or queue missed draws while it is full.
         public static void Advance(Agency a, int seconds)
         {
             if (seconds <= 0 || Manager(a) < 0) return;
             Init(a);
             var s = a.puzzle;
-            int period = Interval(a);
+            int period = Interval(a), cap = Capacity(a), stock = Stock(s);
+            if (stock >= cap && s.autoMix < 0) return;
             long available = (long)s.timer + seconds;
-            if (available < period) { s.timer = (int) available; return; }
-            int cap = Capacity(a);
             while (available >= period)
             {
                 available -= period;
-                // One waiting offer stays in the bag even if a save is reopened
-                // at capacity. New automatic settings can still clear that queue.
-                if (Stock(s)<=cap) Draw(a,DrawGrade(Manager(a),a.Roll(100)));
+                if (stock < cap) Draw(a,DrawGrade(Manager(a),a.Roll(100)));
                 if (s.autoMix>=0) AutoCombine(a);
-                if (Stock(s)>cap) { s.timer=(int)(available%period); return; }
+                int next = Stock(s);
+                if (next >= cap && s.autoMix < 0) { s.timer = 0; return; }
+                // Auto mixing still runs on its regular tick. If no batch freed
+                // space, the same inventory cannot change on later offline ticks.
+                if (next >= cap && next == stock) { available %= period; break; }
+                stock = next;
             }
             s.timer = (int)available;
         }
@@ -193,8 +197,9 @@ namespace MusicTycoon.ArtistOn
         }
         static bool Recall(Agency a, PuzzleBlock p)
         {
-            if (p == null || p.locked || p.owner < 0 || Stock(a.puzzle) >= Capacity(a)) return false;
+            if (p == null || p.locked || p.owner < 0 || !a.puzzle.blocks.Contains(p)) return false;
             p.owner = -1;
+            p.heldForLayout = true;
             a.puzzle.revision++;
             return true;
         }

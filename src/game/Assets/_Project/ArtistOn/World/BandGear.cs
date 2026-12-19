@@ -18,6 +18,7 @@ namespace MusicTycoon.ArtistOn
             f.Rod(new(MicFoot.x,.16f,MicFoot.z-.035f),MicFoot+V3.back*.035f,.011f,Steel);
             f.Rod(MicFoot-V3.up*.51f,MicFoot-V3.up*.40f,.054f,Gold);
             f.Disc(MicFoot.x,MicFoot.y,MicFoot.z,.08f,.08f,.063f,Slate);
+            if(Level>=2)Monitor(f);
             Bake(f,root,"Microphone stand");
             f=new Furnishing();
             f.Rod(V3.zero,V3.up,.047f,Black);
@@ -29,6 +30,7 @@ namespace MusicTycoon.ArtistOn
             f.Disc(0,.009f,-.018f,.101f,.114f,.103f,Steel);
             f.Disc(-.037f,.055f,-.09f,.031f,.023f,.014f,Ivory);
             f.Rod(V3.down*.032f,V3.down*.012f,.12f,Slate);
+            if(Level>=2)Grille(f);
             capsule=Bake(f,root,"Vocal grille");
         }
 
@@ -59,10 +61,11 @@ namespace MusicTycoon.ArtistOn
         {
             var f=new Furnishing();
             Bench(f,Slate);
+            int shell=Level==3?0x319D97:Level==2?0x54659C:Red;
             V3 drum=new(0,.416f,-.467f);
             f.Rod(drum+V3.forward*.159f,drum+V3.back*.11f,.423f,Black);
             f.Rod(drum+V3.back*.108f,drum+V3.back*.125f,.403f,Steel);
-            f.Rod(drum+V3.back*.125f,drum+V3.back*.146f,.37f,Red);
+            f.Rod(drum+V3.back*.125f,drum+V3.back*.146f,.37f,shell);
             f.Rod(drum+V3.back*.146f,drum+V3.back*.153f,.336f,Ink);
             for(int j=-2;j<=2;j++)
                 f.Box(j*.064f,.416f,-.626f,.038f,.206f-.064f*Abs(j),.023f,Gold);
@@ -77,7 +80,7 @@ namespace MusicTycoon.ArtistOn
                 V3 basePoint=new(s*.533f,.029f,p.z+.12f);
                 f.Rod(basePoint,p-V3.up*.096f,.028f,Steel);
                 f.Rod(basePoint-V3.right*.101f,basePoint+V3.right*.101f,.029f,Black);
-                f.Rod(p-V3.up*.25f,p-V3.up*.031f,.284f,Red);
+                f.Rod(p-V3.up*.25f,p-V3.up*.031f,.284f,shell);
                 f.Rod(p-V3.up*.254f,p-V3.up*.209f,.293f,Ink);
                 f.Rod(p-V3.up*.053f,p-V3.up*.007f,.299f,Steel);
                 f.Rod(p-V3.up*.019f,p,.285f,Ivory);
@@ -104,6 +107,7 @@ namespace MusicTycoon.ArtistOn
                 rod.Disc(0,StickLength,0,.026f,.026f,.026f,Ivory);
                 sticks[index]=Bake(rod,root,"Stick "+index);
             }
+            if(Level>=2)FloorToms(f);
             Bake(f,root,"Tom pair and bass drum");
         }
 
@@ -163,11 +167,17 @@ namespace MusicTycoon.ArtistOn
             }
             f.Rod(new(0,.31f,.14f),new(0,.864f,.14f),.029f,Slate);
             f.Box(0,.85f,.093f,.315f,.063f,.109f,Ink);
+            if(Level>=2)Monitor(f);
             Bake(f,root,"Instrument rack");
 
             f=new Furnishing();
             float length=bass?1.15f:.87f;
-            int finish=bass?0x299E92:0xCD6529;
+            int finish=Level switch
+            {
+                3=>bass?0x704BB0:0xBA302F,
+                2=>bass?0x136994:0x984A2C,
+                _=>bass?0x299E92:0xCD6529
+            };
             float scale=bass?1.18f:.93f;
             f.Disc(-.19f,0,0,.295f*scale,.316f*scale,.114f,Ink);
             f.Disc(.075f,0,0,.254f*scale,.215f*scale,.105f,Ink);
@@ -202,6 +212,7 @@ namespace MusicTycoon.ArtistOn
                     f.Disc(p.x-.054f,p.y-.014f,p.z,.019f,.023f,.01f,Ink);
                 }
             }
+            if(Level>=2)Inlay(f,length,bass);
             instrument=Bake(f,root,bass?"Electric bass":"Violin");
             if(!bass)
             {

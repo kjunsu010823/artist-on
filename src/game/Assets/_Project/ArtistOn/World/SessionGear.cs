@@ -111,7 +111,7 @@ namespace MusicTycoon.ArtistOn
         Transform deck;
         void BuildKeys(bool synth)
         {
-            int trim=synth ? Violet : Mint;
+            int trim=Level==3?Gold:(synth ? Violet : Mint);
             var f=new Furnishing();
             Bench(f,synth ? 0x473755 : 0x633E35);
             for(int s=-1;s<=1;s+=2)
@@ -135,6 +135,7 @@ namespace MusicTycoon.ArtistOn
                 for(int i=-1;i<=1;i++)f.Box(.082f*i,.058f,-.31f,.06f,.045f,.18f,Gold);
             }
             else f.Disc(0,.47f,-.407f,.08f,.08f,.03f,Violet);
+            if(Level>=2)KeyboardCase(f,synth);
             Bake(f,root,synth?"X stand and seat":"Piano frame and seat");
 
             deck=Node(root,"Keyboard",new Vector3(0,.993f,-.36f));

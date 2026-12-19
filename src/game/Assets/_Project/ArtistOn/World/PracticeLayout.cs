@@ -45,6 +45,28 @@ namespace MusicTycoon.ArtistOn
 
         internal void Dispose(){foreach(var tool in gear)tool?.Dispose();}
 #if UNITY_EDITOR
+        internal static void CheckUpgrades(Transform stage)
+        {
+            var item=new SessionGear(stage);
+            try
+            {
+                for(int part=0;part<6;part++)
+                {
+                    int last=0;
+                    for(int level=1;level<=3;level++)
+                    {
+                        item.Place(part,Vector3.zero,level);
+                        item.Park();
+                        int count=item.VertexCount;
+                        if(count<=last || item.Level!=level)
+                            throw new System.InvalidOperationException("Gear level "+part+" / "+level);
+                        Debug.Log($"FINISH PASS part={part} level={level} vertices={count}");
+                        last=count;
+                    }
+                }
+            }
+            finally{item.Dispose();}
+        }
         internal void Check(Agency a)
         {
             int seen=0;

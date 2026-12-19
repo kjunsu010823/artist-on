@@ -742,6 +742,11 @@ namespace MusicTycoon.ArtistOn
             if(floor.bounds.size.z<6 || floor.bounds.size.x<12 || room.Find("Combo amp")==null ||
                 room.Find("Seoul at dusk")==null || interiors[2]!=agency.rooms[2])
                 throw new System.InvalidOperationException("Missing 3D practice shell");
+            int lv=agency.rooms[2];
+            if((room.Find("Rehearsal mirror")!=null)!=(lv>=2) ||
+               (room.Find("Walnut slats and rug")!=null)!=(lv==3))
+                throw new System.InvalidOperationException("Room detail level");
+            if(lv==3)PracticeLayout.CheckUpgrades(stage);
             Debug.Log("STUDIO PASS geometry="+floor.vertexCount+" depth="+floor.bounds.size.z+" level="+interiors[2]);
         }
 #endif

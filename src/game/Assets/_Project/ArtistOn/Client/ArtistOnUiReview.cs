@@ -23,7 +23,8 @@ namespace MusicTycoon.ArtistOn
                                 "Recording", "Release", "Lounge", "Piece", "Focus", "FocusMusic",
                                 "Warning", "Confirm", "StartWork", "Manage", "Return", "Requirements", "Booked",
                                 "PracticeBeat", "AltBand", "Quiet", "FocusRooms", "FocusBand",
-                                "FocusAlt", "FocusOffice", "FocusRecording", "FocusLounge" };
+                                "FocusAlt", "FocusOffice", "FocusRecording", "FocusLounge",
+                                "CityMorning", "CityDay", "CityRain", "CitySnow", "CityCycle" };
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             int count = 0;
             using var index = new StreamWriter(Path.Combine(output, "states.csv"));
@@ -220,11 +221,13 @@ namespace MusicTycoon.ArtistOn
                 tex.Apply();
                 File.WriteAllBytes(file, tex.EncodeToPNG());
                 if(width==1460 && (label is "Practice" or "AltBand" or "Focus" or "FocusOffice"
-                    or "FocusBand" or "FocusAlt" or "FocusRecording" or "FocusLounge") &&
+                    or "FocusBand" or "FocusAlt" or "FocusRecording" or "FocusLounge"
+                    or "CityRain" or "CitySnow" or "CityCycle") &&
                     Environment.GetCommandLineArgs().Contains("-artistMotion"))
                 {
                     // Sample the live 3D scene at its own render cadence. The review never records device audio.
-                    int fps=label.StartsWith("Focus",StringComparison.Ordinal)?8:20;
+                    int fps=label.StartsWith("Focus",StringComparison.Ordinal)?8:
+                        label.StartsWith("City",StringComparison.Ordinal)?10:20;
                     string raw=Path.Combine(Path.GetDirectoryName(file),"..",label+".rgb");
                     using var buffer=File.Create(raw);
                     for(int i=0;i<6*fps;i++)

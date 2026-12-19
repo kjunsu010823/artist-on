@@ -4,6 +4,7 @@ import csv
 import json
 from pathlib import Path
 import subprocess
+import hashlib
 from fractions import Fraction
 from PIL import Image, ImageChops
 
@@ -16,8 +17,12 @@ def require(ok, reason):
 def sample(path):
     cmd = ["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(path)]
     streams = json.loads(subprocess.check_output(cmd))["streams"]
-    fps = 8 if path.stem.startswith("Focus") else 20
-    require(len(streams) == 1 and streams[0]["codec_name"] == "h264", path)
+    fps = 8 if path.stem.startswith("Focus") else 10 if path.stem.startswith("City") else 20
+    require(len(streams) == 2 and streams[0]["codec_name"] == "h264" and
+            streams[1]["codec_name"] == "aac" and abs(float(streams[1]["duration"])-6) < .03, path)
+    pcm = subprocess.check_output(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i",
+        str(path), "-map", "0:a:0", "-ac", "1", "-ar", "44100", "-f", "s16le", "-"])
+    require(len(pcm) >= 44100*6*2 and max(pcm[1::2]) > 0, f"Missing audio in {path}")
     video = streams[0]
     require((video["width"], video["height"]) == (1460, 720), path)
     require(Fraction(video["avg_frame_rate"]) == fps, path)
@@ -29,7 +34,8 @@ def sample(path):
     data = subprocess.check_output(cmd)
     size = 730 * 256
     require(len(data) == size * 6 * fps, f"Incomplete video {path}")
-    return [Image.frombytes("L", (730, 256), data[k:k+size]) for k in range(0, len(data), size)]
+    frames = [Image.frombytes("L", (730, 256), data[k:k+size]) for k in range(0, len(data), size)]
+    return frames, hashlib.sha256(pcm).hexdigest()
 
 
 def moved(a, b):
@@ -41,15 +47,19 @@ def verify(before, after):
         require((before/"screens"/key).read_bytes() == (after/"screens"/key).read_bytes(), key)
     results = []
     for name in ("Practice", "AltBand", "FocusBand", "FocusAlt", "FocusRecording", "Focus",
-                 "FocusOffice", "FocusLounge"):
-        prev, curr = [sample(root / (name + ".mp4")) for root in (before, after)]
+                 "FocusOffice", "FocusLounge", "CityCycle", "CityRain", "CitySnow"):
+        (prev, old_audio), (curr, audio) = [sample(root / (name + ".mp4")) for root in (before, after)]
+        require(old_audio == audio, f"Comparison audio differs in {name}")
         changes = sum(moved(a, b) for a, b in zip(prev, curr))
         frames = sum(moved(a, b) for a, b in zip(curr, curr[1:]))
-        require(frames >= len(curr) * .75, f"Check for frozen frames in {name}")
+        if not name.startswith("City"):
+            require(frames >= len(curr) * .75, f"Check for frozen frames in {name}")
         for suffix, start in (("1460", (760,0)), ("720", (0,605)), ("Mini720", (0,260))):
             key = name + suffix + ".png"
             with Image.open(before/"screens"/key) as a, Image.open(after/"screens"/key) as b:
                 delta = ImageChops.difference(a.convert("RGB"), b.convert("RGB"))
+                if name.startswith("City"):
+                    continue
                 x, y = (0, a.height - 100) if name.startswith("Focus") else start
                 require(not delta.crop((x, y, a.width, a.height)).getbbox(), f"Controls changed in {key}")
         results.append((name, len(curr), frames, changes))

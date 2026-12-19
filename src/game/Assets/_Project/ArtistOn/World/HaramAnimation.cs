@@ -39,19 +39,5 @@ namespace MusicTycoon.ArtistOn
             if (bar>2.06f && bar<2.88f) blink=2;
             return new Vector4(3,blink,lip,0);
         }
-
-        internal static Vector4 Sample(float beat,float strength,bool playing,float approach,
-                                       bool atMic,float eyes,float lip,float step)
-        {
-            if (step>0) return new Vector4(0,0,2,step);
-            if (!playing || approach<=0) return new Vector4(0,0,2,0);
-            // 八拍内把手从胸前抬到耳机，尾音时放下。进入乐位时先收步再抬手。
-            float phrase=Repeat(beat,8);
-            float rise=InverseLerp(3.72f,4.54f,phrase);
-            float release=InverseLerp(7.75f,6.73f,phrase);
-            float accent=Min(rise,release)*InverseLerp(.25f,.58f,strength);
-            float arm=Min(3+2*accent,5*InverseLerp(.18f,1,approach));
-            return new Vector4(RoundToInt(arm),atMic?eyes:0,atMic?lip:2,0);
-        }
     }
 }

@@ -59,7 +59,9 @@ namespace MusicTycoon.ArtistOn
             if (atStand)
                 pose=HaramAnimation.Sing(beat,strength,approach,singing,eyes.x,out voice);
             else
-                pose=HaramAnimation.Sample(beat,strength,playing,approach,seats.x>0,eyes.x,hands.x,walkers[0].w);
+                // 合奏站定后使用完整原画，不再叠加独唱的手臂。
+                pose=walkers[0].w>0 ? new Vector4(0,0,2,walkers[0].w) :
+                     seats.x>0 ? new Vector4(3,eyes.x,hands.x,0) : new Vector4(0,0,2,0);
             paint.SetVector(VoiceId,voice);
             paint.SetVector(PoseId,pose);
             paint.SetVector(HandsId,hands);

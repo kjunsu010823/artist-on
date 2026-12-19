@@ -52,8 +52,8 @@ Shader "ARTIST ON/Rain rehearsal"
             float player(float2 p,float4 seats)
             {
                 float left = 501. + 30.*smoothstep(310.,392.,p.y) + 21.*smoothstep(462.,535.,p.y);
-                float a = seats.y*(1.-smoothstep(left-3.,left+3.,p.x));
-                float right = 1112. + 20.*smoothstep(450.,510.,p.y)-55.*smoothstep(590.,657.,p.y);
+                float a = lerp(seats.y,seats.x,smoothstep(left-3.,left+3.,p.x));
+                float right = 1112. + 20.*smoothstep(450.,510.,p.y)-28.*smoothstep(530.,585.,p.y)-27.*smoothstep(620.,690.,p.y);
                 float b = lerp(seats.z,seats.w,smoothstep(right-3.,right+3.,p.x));
                 float region = lerp(a,b,smoothstep(751.,764.,p.x));
                 return region * smoothstep(141.,193.,p.y) * (1.-smoothstep(805.,841.,p.y))
@@ -93,7 +93,7 @@ Shader "ARTIST ON/Rain rehearsal"
             half3 aisle(float2 p,half3 color)
             {
                 bool walking=_Vocal.z!=0.;
-                if (walking || ((_Ready.x+_Seats.x)>0. && p.x>466. && p.x<768.))
+                if (walking || (_View.w>0. && (_Ready.x+_Seats.x)>0. && p.x>466. && p.x<768.))
                 {
                     float2 local=walking?(p-_Vocal.xy)/abs(_Vocal.z):p-float2(641.,689.);
                     if (walking) local.x*=sign(_Vocal.z);
@@ -185,51 +185,7 @@ Shader "ARTIST ON/Rain rehearsal"
                 return lerp(col,tex2Dlod(_Finish,float4(paperUV(p),0.,.38)).rgb,mask);
             }
 
-            // 局部绘片单独曝光，空座不触发。鼓手两只手的节拍及吉他的换把时间相互独立。
-            half3 act(float2 p,half3 col)
-            {
-                float mask=0., pose=0., offset=0.;
-                if(_Seats.y>0. && p.x<505.)
-                {
-                    if(p.y<503.) { mask=box(p,float4(400.,431.,464.,495.)); pose=_Eyes.y; }
-                    else { mask=box(p,float4(381.,522.,506.,618.)); pose=_Hands.y; }
-                }
-                else if(_Seats.z>0. && p.x>=856. && p.x<1092.)
-                {
-                    if(p.x>907. && p.x<1003. && p.y<347.)
-                    {
-                        mask=box(p,float4(908.,293.,1000.,346.));
-                        mask*=1.-smoothstep(334.,340.,p.y)*(1.-smoothstep(947.,955.,p.x));
-                        pose=_Eyes.z;
-                    }
-                    else if(p.x<999.)
-                    {
-                        pose=_Groove.x;
-                        mask=box(p,float4(871.,370.,1000.,458.));
-                        float stick=abs((p.x-875.)-.72*(p.y-337.));
-                        if(pose>1.)mask=max(mask,box(p,float4(866.,327.,929.,398.))*(1.-smoothstep(6.,11.,stick)));
-                    }
-                    else
-                    {
-                        pose=_Hands.z;
-                        float hit=pose>1.?1.:0.;
-                        offset=hit*9.;
-                        float limit=hit>.5 ? 1060. : 1089.;
-                        mask=box(p,float4(997.,312.,1089.,433.+hit*16.));
-                        if (p.y>377. && p.y<416.)mask*=1.-smoothstep(limit-5.,limit,p.x);
-                    }
-                }
-                else if(_Seats.w>0. && p.x>1137.)
-                {
-                    if(p.y<475.) {mask=box(p,float4(1213.,404.,1276.,463.));pose=_Eyes.w;}
-                    else if(p.x<1270.) {mask=box(p,float4(1140.,476.,1240.,624.));pose=_Hands.w;}
-                    else {mask=box(p,float4(1293.,542.,1361.,616.));pose=_Groove.y;}
-                }
-                if(pose<.5 || mask<=0.)return col;
-                float4 coord=float4(paperUV(p+float2(0.,offset)),0.,.45);
-                half3 cel = pose>1.5 ? tex2Dlod(_Strike,coord).rgb : tex2Dlod(_Lift,coord).rgb;
-                return lerp(col,cel,mask);
-            }
+            #include "BandMotion.cginc"
 
             half4 frag(RoomVertex i) : SV_Target
             {
@@ -246,9 +202,9 @@ Shader "ARTIST ON/Rain rehearsal"
                 }
                 half3 base = tex2D(_MainTex,uv).rgb;
                 half3 col=base;
-                if (any(_Seats.yzw)) col=lerp(col,tex2D(_Band,uv).rgb,player(p,_Seats));
-                if (any(_Ready.yzw)) col=lerp(col,tex2D(_Settle,uv).rgb,player(p,_Ready));
-                col=act(p,col);
+                if (_View.w==0. && any(_Seats)) col=lerp(col,tex2D(_Band,uv).rgb,player(p,_Seats));
+                if (_View.w==0. && any(_Ready)) col=lerp(col,tex2D(_Settle,uv).rgb,player(p,_Ready));
+                if (_View.w==0.) col=act(p,col);
                 if (_View.w>0.) col=upgrades(p,col);
                 else col=finish(p,col);
                 col=aisle(p,col);

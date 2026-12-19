@@ -53,6 +53,8 @@ namespace MusicTycoon.ArtistOn
         void VerifyReviewAction(string label)
         {
             if (label=="FocusBand") world.VerifyPracticeSet();
+            if (label=="FocusBand" || label=="FocusAlt" || label=="Focus")
+                world.VerifyCues(label!="Focus");
             if(label=="Tour")
             {
                 GetComponent<AudioSource>().mute=true;

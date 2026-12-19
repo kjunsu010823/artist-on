@@ -46,7 +46,7 @@ namespace MusicTycoon.ArtistOn
             Object.Destroy(blend);
         }
 
-        internal void Sample(Transform room, int id, float time, bool occupied, float songBeat)
+        internal void Sample(Transform room, int id, float time, bool occupied, float songBeat, MemberCue cue)
         {
             layer.enabled = room != null;
             if (room == null) return;
@@ -62,6 +62,7 @@ namespace MusicTycoon.ArtistOn
                 case 3: Booth(time, occupied); break;
                 case 4: Lounge(time); break;
             }
+            if (cue.Lead != null && (id==2 || id==3)) Exchange(cue,room.localPosition);
             mesh.Clear();
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
@@ -239,6 +240,33 @@ namespace MusicTycoon.ArtistOn
                     V p = new(4.5f+.054f*j,1.42f-i*.237f);
                     Line(p,p+V.right*.039f,.044f,j>=4?Amber:Ice,.96f,-.43f);
                 }
+            }
+        }
+
+        void Exchange(MemberCue cue, Vector3 origin)
+        {
+            V lead = (V)(cue.Lead.SeatPosition-origin);
+            V other = (V)(cue.Partner.SeatPosition-origin);
+            float travel = cue.Travel;
+            float side = Sign(other.x-lead.x);
+            float power = Max(cue.Prompt,cue.Reply);
+            if (power<.02f) return;
+            float span = Abs(other.x-lead.x);
+            float gap = Min(.63f,span*.24f);
+            V position = V.Lerp(lead+V.right*(side*gap),other-V.right*(side*gap),travel);
+            position.y += 2.72f + .24f*Sin(PI*travel);
+            int color = travel<.97f ? Ice : 0xFFDA78;
+            Halo(position,.29f,.29f,color,power*.32f);
+            Halo(position,.092f,.067f,0x1A1634,power,Front,true);
+            Halo(position,.074f,.053f,color,power,Front,true);
+            V stem = position+new V(.056f,.203f);
+            Line(position+V.right*.056f,stem,.044f,0x221932,power);
+            Line(position+V.right*.056f,stem,.029f,color,power);
+            Line(stem,stem+new V(.104f,-.06f),.037f,color,power);
+            for(int i=-1;i<=1;i+=2)
+            {
+                V axis = new(i*.76f,.64f);
+                Line(position+V.up*.08f+axis*.174f,position+V.up*.08f+axis*.25f,.028f,Pearl,cue.Reply);
             }
         }
 

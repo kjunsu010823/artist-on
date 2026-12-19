@@ -57,6 +57,18 @@ namespace MusicTycoon.ArtistOn
         static float MixBeat(int track, int sample, int rate) =>
             (float)(((double)sample/rate - MixOriginMs[track]*.001) * (MixTempo[track]/60));
 
+        internal bool Performing
+        {
+            get
+            {
+#if UNITY_EDITOR
+                if (reviewCursor >= 0) return true;
+#endif
+                return !appPaused && !AudioListener.pause && (Previewing ||
+                    (source != null && Listening && source.isPlaying));
+            }
+        }
+
         internal float? PerformanceBeat
         {
             get

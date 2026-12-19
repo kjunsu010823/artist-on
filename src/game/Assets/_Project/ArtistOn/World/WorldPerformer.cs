@@ -95,6 +95,8 @@ namespace MusicTycoon.ArtistOn
         float offset;
         internal int ArtistId { get; private set; }
         internal int Room => room;
+        internal int Part => part;
+        internal bool OnStage => root.gameObject.activeSelf;
         internal Vector3 SeatPosition => root.localPosition;
 
         // Compare taps with the performer as projected into the rendered texture.
@@ -238,7 +240,7 @@ namespace MusicTycoon.ArtistOn
             return new Vector3(x + dx*cos - dy*sin, h + dx*sin + dy*(cos-1), 0) * Unit;
         }
 
-        public void Pose(float time, Quaternion facing, bool idle, float songBeat)
+        public void Pose(float time, Quaternion facing, bool idle, float songBeat, MemberCue cue)
         {
             if (!root.gameObject.activeSelf) return;
             root.localRotation = facing;
@@ -274,6 +276,7 @@ namespace MusicTycoon.ArtistOn
             float cycle = Mathf.Repeat(time + identity*1.16f + .16f,3.35f + identity*.18f);
             float blink = 1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.074f,.21f,Mathf.Abs(cycle-.12f)));
             float smile = part==7 ? pause : performing ? phrase.Reach*.48f : pause*.54f;
+            cue.React(this, ref sway, ref lift, ref roll, ref smile);
             float sing = part==0 ? .5f+.5f*Mathf.Cos(songBeat*2*Mathf.PI+.23f) : 0;
             if (part==7) blink = Mathf.Max(blink,pause);
             portrait.SetVector(Expression,new Vector4(blink,part==0 ? 1-sing : 0,smile,1));

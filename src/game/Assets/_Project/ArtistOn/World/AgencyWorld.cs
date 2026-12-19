@@ -27,6 +27,7 @@ namespace MusicTycoon.ArtistOn
         readonly Mesh[] landings = new Mesh[3];
         readonly int[] assigned = new int[5];
         readonly WorldPerformer[] people = new WorldPerformer[4];
+        readonly MemberCue[] cues = new MemberCue[5];
         readonly PracticeBackline backline = new();
         RoomAtmosphere atmosphere;
         MaterialPropertyBlock sky;
@@ -506,11 +507,16 @@ namespace MusicTycoon.ArtistOn
             sky.SetVector(FrameId, new Vector4(centre.x, centre.y, lens.aspect * height, height));
             dusk.SetPropertyBlock(sky);
             float songBeat = Playback != null ? Playback.PerformanceBeat ?? 0f : 0f;
-            for (int i = 0; i < people.Length; i++) people[i].Pose(now, Quaternion.identity, idle, songBeat);
+            bool playing = Playback != null && Playback.Performing;
+            for (int r=0; r<cues.Length; r++)
+                cues[r] = assigned[r]>1 ? MemberCue.At(people,r,songBeat,now,playing) : default;
+            foreach (var person in people)
+                if (person.OnStage) person.Pose(now,Quaternion.identity,idle,songBeat,cues[person.Room]);
             bool detail = Built(focus);
             if (detail && atmosphere == null) atmosphere = new RoomAtmosphere(stage);
             if (atmosphere != null)
-                atmosphere.Sample(detail ? rooms[focus] : null, focus, now, detail && assigned[focus] > 0, songBeat);
+                atmosphere.Sample(detail ? rooms[focus] : null, focus, now, detail && assigned[focus] > 0,
+                    songBeat, detail ? cues[focus] : default);
             if(idle && focus>=0)
             {
                 float intensity=.95f+.05f*Mathf.Sin(now*.7f);
@@ -531,6 +537,23 @@ namespace MusicTycoon.ArtistOn
         }
 
 #if UNITY_EDITOR
+        internal void VerifyCues(bool ensemble)
+        {
+            var cue = MemberCue.At(people,2,95,10,true);
+            if (!ensemble)
+            {
+                if (cue.Lead != null) throw new System.InvalidOperationException("A solo member received a cue");
+                return;
+            }
+            var reply = MemberCue.At(people,2,97,10,true);
+            var next = MemberCue.At(people,2,111,10,true);
+            if (cue.Lead==null || cue.Partner==null || cue.Partner==cue.Lead || cue.Lead.Part!=0 ||
+                cue.Prompt<=cue.Reply || reply.Prompt>=reply.Reply || reply.Partner!=cue.Partner ||
+                next.Partner==cue.Partner || MemberCue.At(people,2,103,10,true).Lead!=null ||
+                MemberCue.At(people,2,95,10,false).Lead!=null)
+                throw new System.InvalidOperationException("Ensemble cue timing or partner mismatch");
+        }
+
         internal void VerifyPracticeSet()
         {
             if (!backline.Active) throw new System.InvalidOperationException("Practice set did not clear");

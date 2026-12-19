@@ -17,6 +17,9 @@ namespace MusicTycoon.ArtistOn
         static readonly int ViewId = Shader.PropertyToID("_View");
         readonly Material paint;
         readonly Texture2D vacant;
+        static readonly int HaramId = Shader.PropertyToID("_Haram");
+        static readonly int PoseId = Shader.PropertyToID("_HaramPose");
+        bool ensembleLoaded;
         Vector4 seats, ready;
         readonly Vector4[] walkers = new Vector4[4];
 
@@ -24,20 +27,30 @@ namespace MusicTycoon.ArtistOn
         {
             var shader = Resources.Load<Shader>(Root + "RainRoom");
             vacant = Resources.Load<Texture2D>(Root + "Vacant");
+            var singer = Resources.Load<Texture2D>(Root + "Haram");
+            var steps = Resources.Load<Texture2D>(Root + "Steps");
+            var finish = Resources.Load<Texture2D>(Root + "Finish");
+            if (!shader || !shader.isSupported || !vacant || !singer || !steps || !finish) return;
+            paint = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            paint.SetTexture(HaramId, singer);
+            paint.SetTexture(StepsId, steps);
+            paint.SetTexture("_Finish", finish);
+        }
+
+        // 独唱不依赖整幅合奏画。其它乐手首次进场时才加载旧资源。
+        bool LoadEnsemble()
+        {
+            if (ensembleLoaded) return true;
             var band = Resources.Load<Texture2D>(Root + "Ensemble");
             var settle = Resources.Load<Texture2D>(Root + "Settle");
-            var steps = Resources.Load<Texture2D>(Root + "Steps");
             var lift = Resources.Load<Texture2D>(Root + "Lift");
             var strike = Resources.Load<Texture2D>(Root + "Strike");
-            var finish = Resources.Load<Texture2D>(Root + "Finish");
-            if (!shader || !shader.isSupported || !vacant || !band || !settle || !steps || !lift || !strike || !finish) return;
-            paint = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            if (!band || !settle || !lift || !strike) return false;
             paint.SetTexture(BandId, band);
             paint.SetTexture(SettleId, settle);
-            paint.SetTexture(StepsId, steps);
             paint.SetTexture("_Lift", lift);
             paint.SetTexture("_Strike", strike);
-            paint.SetTexture("_Finish", finish);
+            return ensembleLoaded = true;
         }
 
         // 其它配器由可自由组合的三维舞台处理，不能用错误的乐手代替。
@@ -79,6 +92,7 @@ namespace MusicTycoon.ArtistOn
             {
                 if (!actor.OnStage || actor.Room != 2) continue;
                 int id=actor.ArtistId;
+                if (id!=0 && !LoadEnsemble()) return false;
                 float t=actor.VisitProgress(now);
                 if(t<AtSeat)walkers[id]=Walk(id,t,actor.Departing);
                 else if(t<HandsOn)ready[id]=1;
@@ -106,7 +120,8 @@ namespace MusicTycoon.ArtistOn
         internal void Verify(Agency agency)
         {
             if (!paint || !vacant || vacant.width!=1672 || vacant.height!=941 ||
-                paint.GetTexture(BandId).width!=vacant.width || paint.GetTexture(BandId).height!=vacant.height)
+                !paint.GetTexture(HaramId) || (ensembleLoaded &&
+                (paint.GetTexture(BandId).width!=vacant.width || paint.GetTexture(BandId).height!=vacant.height)))
                 throw new InvalidOperationException("Rain practice art registration");
             for (int i=0; i<4; i++)
             {

@@ -55,6 +55,8 @@ namespace MusicTycoon.ArtistOn
                     eyes[cue.Partner.ArtistId]=shared;
                 }
             }
+            bool singing=seats.x>0 && playing;
+            paint.SetVector(PoseId,new Vector4(singing?3:0,singing?eyes.x:0,singing?hands.x:2,0));
             paint.SetVector(HandsId,hands);
             paint.SetVector(EyesId,eyes);
             paint.SetVector(GrooveId,groove);

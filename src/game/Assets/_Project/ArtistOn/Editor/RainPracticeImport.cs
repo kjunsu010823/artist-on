@@ -23,7 +23,13 @@ namespace MusicTycoon.ArtistOn.Editor
             settings.wrapMode = TextureWrapMode.Clamp;
             settings.maxTextureSize = 2048;
             settings.isReadable = false;
-            settings.alphaIsTransparency = assetPath.EndsWith("/Steps.png");
+            bool singer=assetPath.EndsWith("/Haram.png");
+            settings.alphaIsTransparency = singer || assetPath.EndsWith("/Steps.png");
+            if (singer)
+            {
+                settings.mipmapEnabled = false;
+                settings.filterMode = FilterMode.Bilinear;
+            }
             settings.alphaSource = settings.alphaIsTransparency ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
             settings.textureCompression = TextureImporterCompression.CompressedHQ;
             var android = settings.GetPlatformTextureSettings("Android");

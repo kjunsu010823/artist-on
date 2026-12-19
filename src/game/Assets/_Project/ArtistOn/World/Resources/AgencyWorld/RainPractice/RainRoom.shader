@@ -3,6 +3,7 @@ Shader "ARTIST ON/Rain rehearsal"
     Properties
     {
         _MainTex ("Empty seats", 2D) = "black" {}
+        _Haram ("Haram RGBA", 2D) = "black" {}
         _Band ("Ensemble", 2D) = "black" {}
         _Settle ("Take a seat", 2D) = "black" {}
         _Steps ("Walk cycle", 2D) = "black" {}
@@ -26,11 +27,12 @@ Shader "ARTIST ON/Rain rehearsal"
             float4 _View, _Seats, _Ready;
             float4 _Vocal, _Keys, _Drums, _Strings;
             #include "RainCommon.cginc"
+            #include "Haram.cginc"
             // 按轮廓之间的空隙分区，键盘前沿和麦克风各自保留完整。
             float player(float2 p,float4 seats)
             {
                 float left = 501. + 30.*smoothstep(310.,392.,p.y) + 21.*smoothstep(462.,535.,p.y);
-                float a = lerp(seats.y,seats.x,smoothstep(left-3.,left+3.,p.x));
+                float a = seats.y*(1.-smoothstep(left-3.,left+3.,p.x));
                 float right = 1112. + 20.*smoothstep(450.,510.,p.y)-55.*smoothstep(590.,657.,p.y);
                 float b = lerp(seats.z,seats.w,smoothstep(right-3.,right+3.,p.x));
                 float region = lerp(a,b,smoothstep(751.,764.,p.x));
@@ -38,13 +40,36 @@ Shader "ARTIST ON/Rain rehearsal"
                        * smoothstep(165.,225.,p.x)*(1.-smoothstep(1428.,1460.,p.x));
             }
 
+            // 麦克风、琴身和谱架始终属于房间，遮挡顺序在行走和演唱时一致。
+            float foreground(float2 p)
+            {
+                float top=max(493.,524.-.45*(p.x-363.));
+                top=max(top,493.+.555*(p.x-505.));
+                float keyboard=step(362.,p.x)*step(p.x,633.-.055*max(0.,p.y-564.))*smoothstep(top-1.,top+1.,p.y);
+                float rack=max(abs(p.x+.35*(p.y-490.)-537.)-47.,469.+.51*(p.x-500.)-p.y);
+                keyboard=max(keyboard,1.-smoothstep(-1.,1.,rack));
+                float hair=oval(p,float2(375.,442.),float2(132.,112.))*saturate(_Seats.y+_Ready.y);
+                float mic=oval(p,float2(674.,359.),float2(16.5,16.5));
+                float2 v=p-float2(677.,360.);
+                float2 axis=float2(42.,53.);
+                float t=saturate(dot(v,axis)/dot(axis,axis));
+                float handle=length(v-axis*t)-lerp(11.,5.,t);
+                mic=max(mic,1.-smoothstep(-.5,1.,handle));
+                float stand=step(391.,p.y)*(1.-smoothstep(5.,6.5,abs(p.x-698.)));
+                return max(max(mic,stand),max(hair,keyboard));
+            }
+
             half3 aisle(float2 p,half3 color)
             {
-                if (_Vocal.z!=0.)
+                if (_Vocal.z!=0.) color=walk(color,p,_Vocal,1.,foreground(p));
+                else if ((_Ready.x+_Seats.x)>0. && p.x>466. && p.x<768.)
                 {
-                    float piano=step(362.,p.x)*step(p.x,632.)*step(max(468.+.58*(p.x-500.),468.+.52*(500.-p.x)),p.y);
-                    float hair=oval(p,float2(375.,442.),float2(132.,112.))*saturate(_Seats.y+_Ready.y);
-                    color=walk(color,p,_Vocal,1.,max(hair,piano));
+                    float2 local=p-float2(641.,689.);
+                    half4 cel=haramCel(local);
+                    float cover=1.-foreground(p);
+                    float2 shadow=(local-float2(16.,-3.))/float2(102.,21.);
+                    color*=1.-.42*saturate(1.-dot(shadow,shadow))*cover;
+                    color=lerp(color,cel.rgb,cel.a*cover);
                 }
                 if (_Drums.z!=0.)
                 {
@@ -88,17 +113,6 @@ Shader "ARTIST ON/Rain rehearsal"
                 {
                     if(p.y<503.) { mask=box(p,float4(400.,431.,464.,495.)); pose=_Eyes.y; }
                     else { mask=box(p,float4(381.,522.,506.,618.)); pose=_Hands.y; }
-                }
-                else if(_Seats.x>0. && p.x<733.)
-                {
-                    float mouth=box(p,float4(640.,326.,674.,351.));
-                    if (mouth>.01) { mask=mouth; pose=_Hands.x; }
-                    else
-                    {
-                        mask=box(p,float4(597.,272.,682.,343.));
-                        mask*=1.-smoothstep(332.,338.,p.y)*smoothstep(634.,645.,p.x);
-                        pose=_Eyes.x;
-                    }
                 }
                 else if(_Seats.z>0. && p.x>=856. && p.x<1092.)
                 {
@@ -151,9 +165,9 @@ Shader "ARTIST ON/Rain rehearsal"
                     return half4(wash*.38 + half3(.005,.003,.013),1.);
                 }
                 half3 base = tex2D(_MainTex,uv).rgb;
-                half3 players = tex2D(_Band,uv).rgb;
-                half3 col = lerp(base,players,player(p,_Seats));
-                if (any(_Ready)) col=lerp(col,tex2D(_Settle,uv).rgb,player(p,_Ready));
+                half3 col=base;
+                if (any(_Seats.yzw)) col=lerp(col,tex2D(_Band,uv).rgb,player(p,_Seats));
+                if (any(_Ready.yzw)) col=lerp(col,tex2D(_Settle,uv).rgb,player(p,_Ready));
                 col = weather(p,aisle(p,finish(p,act(p,col))),float2(145.,711.));
                 return half4(col,1.);
             }

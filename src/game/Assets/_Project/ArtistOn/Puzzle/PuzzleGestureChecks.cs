@@ -65,16 +65,30 @@ namespace MusicTycoon.ArtistOn
                     Check(b.interactable,"blocked "+key);
                     b.onClick.Invoke();
                 }
-                void Drag(string source,string destination)
+                Vector2 Center(RectTransform r) => r.TransformPoint(r.rect.center);
+                PointerEventData Press(PuzzleGesture item)
+                {
+                    var point=Center((RectTransform)item.transform);
+                    var pointer=new PointerEventData(null) {
+                        position=point,pressPosition=point,eligibleForClick=true,
+                        pointerCurrentRaycast=new RaycastResult{gameObject=item.gameObject}
+                    };
+                    item.OnPointerDown(pointer);
+                    return pointer;
+                }
+                void Drag(string source,string destination,bool cancel=false)
                 {
                     var item=Find<PuzzleGesture>(source);
-                    Vector2 Center(RectTransform r) => r.TransformPoint(r.rect.center);
-                    var point=Center((RectTransform)item.transform);
-                    var pointer=new PointerEventData(null) {position=point,pressPosition=point};
-                    item.OnInitializePotentialDrag(pointer);
+                    var pointer=Press(item);
+                    item.CheckHold(.4f);
+                    Check(!pointer.eligibleForClick,"hold selects without waiting for movement");
                     item.OnBeginDrag(pointer);
+                    pointer.dragging=true;
                     pointer.position=Center(Find<RectTransform>(destination));
                     item.OnDrag(pointer);
+                    if(destination=="Inventory")Check(Find<RectTransform>("Recall drop"),"visible recall target");
+                    if(cancel)pointer.pointerCurrentRaycast=default;
+                    item.OnPointerUp(pointer);
                     item.OnEndDrag(pointer);
                 }
                 string OriginCell="Cell "+Origin;
@@ -93,13 +107,26 @@ namespace MusicTycoon.ArtistOn
                 var swipe=Find<PuzzleGesture>(inventoryBlock);
                 var list=Find<ScrollRect>("Inventory blocks");
                 var startPoint=(Vector2)list.viewport.TransformPoint(list.viewport.rect.center);
-                var pointer=new PointerEventData(null){position=startPoint,pressPosition=startPoint-Vector2.up*8};
-                swipe.OnInitializePotentialDrag(pointer);
+                var pointer=Press(swipe);
+                pointer.position=pointer.pressPosition=startPoint;
                 swipe.OnBeginDrag(pointer);
                 pointer.position+=Vector2.up*34;
-                swipe.OnDrag(pointer);swipe.OnEndDrag(pointer);
+                swipe.OnDrag(pointer);
+                pointer.position+=Vector2.up*32;
+                swipe.OnDrag(pointer);
                 Check(list && list.content.anchoredPosition.y>0 && !root.GetComponentsInChildren<RectTransform>().Any(t=>t.name=="Block actions"),
                     "swiping the inventory must not start placement");
+                swipe.CheckHold(.5f);
+                pointer.position=Center(Find<RectTransform>(OriginCell));
+                swipe.OnDrag(pointer);swipe.OnPointerUp(pointer);swipe.OnEndDrag(pointer);
+                Check(!TryBack(frame),"swipe cannot turn into placement after entering the board");
+                pointer=Press(swipe);
+                swipe.CheckHold(.3f);
+                Check(pointer.eligibleForClick,"short press is still a tap");
+                swipe.CheckHold(.4f);
+                Check(!pointer.eligibleForClick && Find<RectTransform>("Block attributes"),"stationary hold shows block attributes");
+                swipe.OnPointerUp(pointer);
+                Check(Find<Button>("회전") && TryBack(frame),"release without movement keeps selection");
                 Drag("Block "+bar.uid,"Cell "+(Origin+4*Step));
                 Rect Bounds(string key)
                 {
@@ -148,10 +175,17 @@ namespace MusicTycoon.ArtistOn
                 Check(block.anchor==Origin && saves==1,"moving block does not change saved slot");
                 Click("배치 확정");
                 Check(block.anchor==Origin+2*Step && saves==2,"grab offset preserved");
+                var attached=Find<PuzzleGesture>("Cell "+block.anchor);
+                var held=Press(attached);
+                attached.CheckHold(.4f);
+                attached.OnPointerUp(new PointerEventData(null){pointerId=1});
+                Check(Find<RectTransform>("Recall drop") && saves==2,"second finger cannot release an active hold");
+                attached.OnPointerUp(held);
+                Check(block.owner==x.id && saves==2 && TryBack(frame),"stationary hold selects without recall");
+                Drag("Cell "+block.anchor,"Inventory",true);
+                Check(block.owner==x.id && saves==2 && !TryBack(frame),"interrupted drop does not recall");
                 Drag("Cell "+block.anchor,"Inventory");
-                Check(block.owner==x.id && saves==2,"removal is provisional");
-                Click("회수 확정");
-                Check(block.owner<0 && saves==3 && Progress(a,x)==(2,25),"confirmed recall");
+                Check(block.owner<0 && saves==3 && Progress(a,x)==(2,25),"drop recalls immediately and saves once");
                 Check(Readout()==baseline && Find<RectTransform>("Confirmed changes").GetComponentsInChildren<Text>().Any(t=>t.text.StartsWith("▼")),"negative feedback after recall");
                 Click("보관함 · 조합");
                 Check(TryBack(frame) && !TryBack(frame),"modal back");

@@ -14,7 +14,7 @@ namespace MusicTycoon.ArtistOn
             enum Dialog { None, Bag, Mix, Sell, Effects, Encore, Manager }
             Dialog dialog;
             ScrollRect inventoryScroll, bagScroll;
-            RectTransform modal;
+            RectTransform modal, blockCard;
             int bagGrades=15;
             readonly List<PuzzleBlock> picked=new List<PuzzleBlock>(3);
             PuzzleBlock inspected;
@@ -39,23 +39,46 @@ namespace MusicTycoon.ArtistOn
                 if (IsFull(agency))
                     Btn(p,"보관함 가득 참  ·  조합하기  ›",10,y+36,w-20,45,OpenMix,false,true,true);
                 else Btn(p,"보관함 · 조합",10,y+36,w-20,45,()=>OpenBag(null));
-                Completion(p,w,y+89);
-                y+=174;
+                blockCard=null;
+                UpdateBlockCard();
+            }
+
+            // Refresh only the footer while the captured pointer still belongs to the list.
+            void UpdateBlockCard()
+            {
+                Dispose(blockCard);
+                float w=inventory.rect.width,half=(w-26)*.5f;
+                var p=blockCard=Ui.Place(Ui.Node(inventory,"Block details"),0,inventory.rect.height-179,w,179);
                 if (selected==null) {
-                    Label(p,"블록을 눌러 능력치 확인",10,y,w-20,82,18,Theme.Muted,false,TextAnchor.MiddleCenter);
-                } else {
-                    Label(p,Details(selected),11,y,w-22,36,18,Color.white,true,TextAnchor.MiddleCenter);
-                    bool onBoard=selected.owner>=0;
-                    Btn(p,selected.locked?"잠금 해제":"잠금",10,y+38,half,45,()=>{
-                        selected.locked=!selected.locked;State.revision++;
-                        Pick(selected.locked && !onBoard?null:selected);
-                        Message(null,true);
-                    });
-                    Btn(p,onBoard?"회수":"조합",16+half,y+38,half,45,()=>{
-                        if (!onBoard) {OpenBag(selected);return;}
-                        removing=true;target=NoSlot;Message();
-                    },removing,Editable);
+                    Completion(p,w,0);
+                    Label(p,"블록을 누르면 능력치가 보여요",10,88,w-20,34,18,Theme.Ink,true,TextAnchor.MiddleCenter);
+                    Label(p,"0.4초간 꾹 누른 뒤 끌어 보세요",10,122,w-20,34,17,Sky,false,TextAnchor.MiddleCenter);
+                    return;
                 }
+                var b=selected;
+                bool onBoard=b.owner>=0;
+                Btn(p,b.locked?"잠금 해제":"잠금",10,0,half,45,()=>{
+                    b.locked=!b.locked;State.revision++;
+                    Pick(b.locked && !onBoard?null:b);
+                    Message(null,true);
+                });
+                Btn(p,onBoard?"회수":"조합",16+half,0,half,45,()=>{
+                    if (!onBoard) {OpenBag(b);return;}
+                    removing=true;target=NoSlot;Message();
+                },removing,Editable);
+
+                var panel=Box(p,"Block attributes",10,53,w-20,116,Theme.Hex(0x112F40),12);
+                Edge(panel,Line,12);
+                Tile(panel,b,6,6,90,104,false);
+                float inner=w-138;
+                Label(panel,"퍼즐 능력치",106,5,inner*.60f,30,18,Theme.Ink,true);
+                Label(panel,Sessions[b.session],106+inner*.60f,5,inner*.40f,30,16,Sky,true,TextAnchor.MiddleRight);
+                Box(panel,"Rule",106,37,inner,1,Line,1);
+                Label(panel,"분당 보수",106,40,inner*.47f,32,17,Theme.Ink);
+                Label(panel,"+"+grid.BasePay(b).ToString("#,0.##")+"원",106+inner*.47f,40,inner*.53f,32,18,Mint,true,TextAnchor.MiddleRight);
+                Box(panel,"Union marker",106,84,10,12,Ink[b.trait],3);
+                Label(panel,b.trait==4?"운 · ×2 칸":Effects[b.trait]+" 구역",122,74,inner-67,32,17,Theme.Ink);
+                Label(panel,b.trait==4?"+1%":"×2",106+inner-53,74,53,32,19,Ink[b.trait],true,TextAnchor.MiddleRight);
             }
 
             // Sort a view-local list. The shared inventory keeps its original acquisition order.
@@ -122,6 +145,7 @@ namespace MusicTycoon.ArtistOn
                 Mini(tile,b,b==selected?turn:b.turn,w*.5f,(h-24)*.5f,side,side);
                 Label(tile,Stars(b.grade),3,h-26,w-6,23,17,Gold,true,TextAnchor.MiddleCenter);
                 if (b.locked) Ui.Place(Ui.Icon(tile,"lock",16,Theme.Ink).rectTransform,w-19,4,16,16);
+                else if(b.heldForLayout) Label(tile,"회수",w-38,1,36,20,13,Sky,true,TextAnchor.MiddleCenter);
                 return tile;
             }
             static void Mini(Transform p,PuzzleBlock b,int t,float cx,float cy,float w,float h,Color? tint=null)

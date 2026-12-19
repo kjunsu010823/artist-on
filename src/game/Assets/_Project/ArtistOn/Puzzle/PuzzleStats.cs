@@ -10,7 +10,6 @@ namespace MusicTycoon.ArtistOn
         sealed partial class Panel
         {
             readonly Text[] values=new Text[7];
-            Text reward;
             RectTransform changes;
             float changesUntil;
             const float ChangeDuration=3.4f;
@@ -30,8 +29,6 @@ namespace MusicTycoon.ArtistOn
                 values[0].text=grid.pay.ToString("#,0.##")+"원";
                 for(int i=0;i<5;i++)values[i+1].text=Union(grid,i).ToString("0.##")+"%";
                 values[6].text=(100*grid.completion).ToString("0.##")+"%p";
-                reward.text=grid.Complete?Stars(grid.minimum)+"  ·  "+Effects[Reward]+" ×"+(1+grid.multiplier).ToString("0.00"):
-                    "미완성    ·    "+(grid.map.cells.Length-grid.occupied)+"칸 남음";
             }
 
             void ClearChanges()
@@ -109,6 +106,7 @@ namespace MusicTycoon.ArtistOn
                 Label(p,"완성 보너스",15,end,w-30,35,18,Gold,true);
                 Stat(p,6,Effects[Reward]+" 추가",end+32,w,29,Gold);
                 Btn(p,"전체 효과  ›",12,h-56,w-24,46,()=>{dialog=Dialog.Effects;Draw();});
+                UpdateValues();
             }
 
             void Completion(RectTransform p,float w,float y)
@@ -116,8 +114,9 @@ namespace MusicTycoon.ArtistOn
                 var card=Box(p,"Minimum star",10,y,w-20,78,Theme.Alpha(Gold,.095f),11);
                 Label(card,"완성 보상 · 유니온 강화",12,4,w-152,31,18,Gold,true);
                 Btn(card,"강화 선택",w-135,8,108,59,()=>{dialog=Dialog.Encore;Draw();},false,grid.Complete);
-                reward=Label(card,"",12,35,w-152,38,17,Gold,true);
-                UpdateValues();
+                string reward=grid.Complete?Stars(grid.minimum)+"  ·  "+Effects[Reward]+" ×"+(1+grid.multiplier).ToString("0.00"):
+                    "미완성    ·    "+(grid.map.cells.Length-grid.occupied)+"칸 남음";
+                Label(card,reward,12,35,w-152,38,17,Gold,true);
             }
         }
     }

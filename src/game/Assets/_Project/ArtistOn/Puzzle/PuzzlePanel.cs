@@ -278,11 +278,11 @@ namespace MusicTycoon.ArtistOn
                     ActionTray(p,w,h);
                 }
                 string status=hint ?? (selected==null && grid.Complete?"완성 보상에서 강화할 구역을 고르세요":
-                    selected==null?"블록을 끌어 원하는 칸에 놓아 주세요":
+                    selected==null?"블록을 0.4초간 누른 뒤 원하는 칸으로 끌어 주세요":
                     selected.locked?"잠금을 해제하면 옮길 수 있어요":
                     removing?"회수를 확정하거나 취소하세요":
                     Modified && preview==null?"놓을 수 없어요. 빨간 블록을 옮기거나 회전하세요.":
-                    Modified?"확정을 누르면 배치가 저장돼요":"원하는 칸을 누르거나 끌어 놓으세요");
+                    Modified?"확정을 누르면 배치가 저장돼요":selected.owner>=0?"꾹 눌러 목록으로 옮기면 장착이 해제돼요":"원하는 칸을 누르거나 꾹 눌러 끌어 놓으세요");
                 statusLabel=Label(p,status,12,h-42,w-24,36,18,Modified && preview==null?Theme.Coral:Sky,false,TextAnchor.MiddleCenter);
                 DrawChanges(p,w,h);
             }

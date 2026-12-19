@@ -135,29 +135,30 @@ namespace MusicTycoon.ArtistOn
                 },false,blocked>0);
                 Label(pane,"모양을 눌러 제외하세요. 숫자는 선택한 성급의 보유 수량이에요.",18,58,w-36,35,17,Theme.Muted);
 
-                // The smaller groups share a row. All four sections use the same cell pitch.
+                // Each size starts a new section, even if the previous row has free slots.
                 const float tileH=114, step=122, header=46;
                 float inner=w-42;
                 int cols=Mathf.Clamp((int)(inner/106),4,6);
-                int Rows(int i)=>(ShapeGroups[i].Length+cols-1)/cols;
-                float fullH=header*3+step*(1+Rows(2)+Rows(3))+8;
+                float pitch=inner/cols;
+                float SectionHeight(int count)=>header+step*((count+cols-1)/cols);
+                float fullH=8;
+                foreach(var group in ShapeGroups)fullH+=SectionHeight(group.Length);
                 var list=ScrollList(pane,"Shape list",14,96,w-28,h-108,fullH,ref shapeScroll);
                 float top=0;
                 for(int i=0;i<ShapeGroups.Length;i++)
                 {
                     int[] group=ShapeGroups[i];
-                    float pitch=inner/(i<2?3:cols);
-                    float left=i==1?pitch:0;
-                    Label(list,(i+2)+"칸",left+5,top,50,header,20,Mint,true);
-                    Label(list,group.Length+"종",left+60,top,62,header,17,Theme.Muted);
+                    Label(list,(i+2)+"칸",5,top,50,header,20,Mint,true);
+                    Box(list,"Size divider",54,top+header/2,inner-118,2,Line,1);
+                    Label(list,group.Length+"종",inner-60,top,55,header,17,Theme.Muted,false,TextAnchor.MiddleRight);
                     for(int j=0;j<group.Length;j++)
                     {
                         int id=group[j];
-                        float u=left+(j%cols)*pitch+3;
+                        float u=(j%cols)*pitch+3;
                         float v=top+header+(j/cols)*step;
                         ShapeFilterTile(list,id,u,v,pitch-7,tileH,counts[id],(excluded&(1<<id))!=0);
                     }
-                    if(i!=0)top+=header+Rows(i)*step;
+                    top+=SectionHeight(group.Length);
                 }
             }
 

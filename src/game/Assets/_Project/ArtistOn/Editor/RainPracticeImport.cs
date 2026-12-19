@@ -23,9 +23,9 @@ namespace MusicTycoon.ArtistOn.Editor
             settings.wrapMode = TextureWrapMode.Clamp;
             settings.maxTextureSize = 2048;
             settings.isReadable = false;
-            bool singer=assetPath.EndsWith("/Haram.png");
+            bool singer=assetPath.EndsWith("/Haram.png") || assetPath.EndsWith("/Microphones.png");
             settings.alphaIsTransparency = singer || assetPath.EndsWith("/Steps.png");
-            if (singer)
+            if (singer || assetPath.EndsWith("/VocalRoom.png"))
             {
                 settings.mipmapEnabled = false;
                 settings.filterMode = FilterMode.Bilinear;

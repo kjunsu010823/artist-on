@@ -16,7 +16,8 @@ namespace MusicTycoon.ArtistOn
                                         Shader.PropertyToID("_Drums"), Shader.PropertyToID("_Strings")};
         static readonly int ViewId = Shader.PropertyToID("_View");
         readonly Material paint;
-        readonly Texture2D vacant;
+        readonly Texture2D studio;
+        Texture2D vacant,bandRoom;
         static readonly int HaramId = Shader.PropertyToID("_Haram");
         static readonly int PoseId = Shader.PropertyToID("_HaramPose");
         bool ensembleLoaded;
@@ -26,13 +27,14 @@ namespace MusicTycoon.ArtistOn
         internal RainPractice()
         {
             var shader = Resources.Load<Shader>(Root + "RainRoom");
-            vacant = Resources.Load<Texture2D>(Root + "Vacant");
+            studio = Resources.Load<Texture2D>(Root + "VocalRoom");
+            var mic = Resources.Load<Texture2D>(Root + "Microphones");
+            vacant = studio;
             var singer = Resources.Load<Texture2D>(Root + "Haram");
-            var finish = Resources.Load<Texture2D>(Root + "Finish");
-            if (!shader || !shader.isSupported || !vacant || !singer || !finish) return;
+            if (!shader || !shader.isSupported || !studio || !singer || !mic) return;
             paint = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
             paint.SetTexture(HaramId, singer);
-            paint.SetTexture("_Finish", finish);
+            paint.SetTexture("_Microphones",mic);
         }
 
         // 独唱不依赖整幅合奏画。其它乐手首次进场时才加载旧资源。
@@ -44,7 +46,10 @@ namespace MusicTycoon.ArtistOn
             var settle = Resources.Load<Texture2D>(Root + "Settle");
             var lift = Resources.Load<Texture2D>(Root + "Lift");
             var strike = Resources.Load<Texture2D>(Root + "Strike");
-            if (!steps || !band || !settle || !lift || !strike) return false;
+            bandRoom = Resources.Load<Texture2D>(Root+"Vacant");
+            var finish = Resources.Load<Texture2D>(Root+"Finish");
+            if (!steps || !band || !settle || !lift || !strike || !bandRoom || !finish) return false;
+            paint.SetTexture("_Finish",finish);
             paint.SetTexture(StepsId, steps);
             paint.SetTexture(BandId, band);
             paint.SetTexture(SettleId, settle);
@@ -90,6 +95,7 @@ namespace MusicTycoon.ArtistOn
                            float beat, float strength, bool playing, MemberCue cue)
         {
             if (!paint) return false;
+            bool solo=true;
             float approach=0;
             seats = ready = Vector4.zero;
             Array.Clear(walkers,0,walkers.Length);
@@ -97,7 +103,11 @@ namespace MusicTycoon.ArtistOn
             {
                 if (!actor.OnStage || actor.Room != 2) continue;
                 int id=actor.ArtistId;
-                if (id!=0 && !LoadEnsemble()) return false;
+                if (id!=0)
+                {
+                    if (!LoadEnsemble()) return false;
+                    solo=false;
+                }
                 float t=actor.VisitProgress(now);
                 if (id==0) approach=Mathf.InverseLerp(AtSeat,1,t);
                 if(t<AtSeat)walkers[id]=Walk(id,t,actor.Departing);
@@ -108,7 +118,9 @@ namespace MusicTycoon.ArtistOn
             paint.SetVector(ReadyId, ready);
             paint.SetVector(SeatsId, seats);
             Perform(now,beat,strength,playing,cue,approach);
-            paint.SetVector(ViewId, new Vector4((float)target.width / target.height, now, level, 0));
+            // 空房和仅有主唱的排练使用分层背景。其他乐手在场时继续使用旧合奏画。
+            vacant=solo?studio:bandRoom;
+            paint.SetVector(ViewId, new Vector4((float)target.width / target.height, now, level, solo?1:0));
             var previous = RenderTexture.active;
             try { Graphics.Blit(vacant, target, paint, 0); }
             finally { RenderTexture.active = previous; }
@@ -125,9 +137,9 @@ namespace MusicTycoon.ArtistOn
 
         internal void Verify(Agency agency)
         {
-            if (!paint || !vacant || vacant.width!=1672 || vacant.height!=941 ||
+            if (!paint || !vacant || vacant.width!=1672 || vacant.height!=(vacant==studio?944:941) ||
                 !paint.GetTexture(HaramId) || (ensembleLoaded &&
-                (paint.GetTexture(BandId).width!=vacant.width || paint.GetTexture(BandId).height!=vacant.height)))
+                (paint.GetTexture(BandId).width!=bandRoom.width || paint.GetTexture(BandId).height!=bandRoom.height)))
                 throw new InvalidOperationException("Rain practice art registration");
             for (int i=0; i<4; i++)
             {

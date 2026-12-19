@@ -4,6 +4,7 @@ Shader "ARTIST ON/Rain rehearsal"
     {
         _MainTex ("Empty seats", 2D) = "black" {}
         _Haram ("Haram RGBA", 2D) = "black" {}
+        _Microphones ("Vocal microphones", 2D) = "black" {}
         _Band ("Ensemble", 2D) = "black" {}
         _Settle ("Take a seat", 2D) = "black" {}
         _Steps ("Walk cycle", 2D) = "black" {}
@@ -22,7 +23,7 @@ Shader "ARTIST ON/Rain rehearsal"
             #pragma target 3.0
             #include "UnityCG.cginc"
             sampler2D _MainTex, _Band, _Steps, _Settle;
-            sampler2D _Lift, _Strike, _Finish;
+            sampler2D _Lift, _Strike, _Finish, _Microphones;
             float4 _Hands, _Eyes, _Groove;
             float4 _View, _Seats, _Ready;
             float4 _Vocal, _Keys, _Drums, _Strings;
@@ -78,7 +79,7 @@ Shader "ARTIST ON/Rain rehearsal"
                     float2 local=walking?(p-_Vocal.xy)/abs(_Vocal.z):p-float2(641.,689.);
                     if (walking) local.x*=sign(_Vocal.z);
                     half4 cel=haramCel(local);
-                    float cover=1.-foreground(p);
+                    float cover=_View.w>0.?1.:1.-foreground(p);
                     float2 shadow=(local-float2(walking?0.:16.,-3.))/float2(102.,21.);
                     color*=1.-.42*saturate(1.-dot(shadow,shadow))*cover;
                     color=lerp(color,cel.rgb,cel.a*cover);
@@ -101,9 +102,20 @@ Shader "ARTIST ON/Rain rehearsal"
                 return walk(color,p,_Strings,3.,0.);
             }
 
+            // 麦克风底座固定在地板上，人物和道具分别合成。
+            half3 microphone(float2 p,half3 color)
+            {
+                float2 at=(p-float2(698.,329.))/.84+float2(96.,0.);
+                if (at.x<1. || at.x>=191. || at.y<1. || at.y>=511.) return color;
+                float2 d=(p-float2(701.,739.))/float2(78.,19.);
+                color*=1.-.65*saturate(1.-dot(d,d));
+                half4 mic=tex2Dlod(_Microphones,float4(at.x/576.,1.-at.y/512.,0.,0.));
+                return lerp(color,mic.rgb,mic.a);
+            }
+
             half3 finish(float2 p, half3 col)
             {
-                if (_View.z<2.) return col;
+                if (_View.w>0. || _View.z<2.) return col;
                 float panel=box(p,float4(512.,563.,632.,676.))*smoothstep(569.,576.,p.x+max(p.y-594.,0.)*1.34);
                 float emblem=oval(p,float2(933.,569.),float2(62.,60.));
                 float mask=max(panel,emblem);
@@ -180,7 +192,9 @@ Shader "ARTIST ON/Rain rehearsal"
                 half3 col=base;
                 if (any(_Seats.yzw)) col=lerp(col,tex2D(_Band,uv).rgb,player(p,_Seats));
                 if (any(_Ready.yzw)) col=lerp(col,tex2D(_Settle,uv).rgb,player(p,_Ready));
-                col = weather(p,aisle(p,finish(p,act(p,col))),float2(145.,711.));
+                col=aisle(p,finish(p,act(p,col)));
+                if (_View.w>0.) col=microphone(p,col);
+                col=weather(p,col,_View.w>0.?float2(-200.,0.):float2(145.,711.));
                 return half4(col,1.);
             }
             ENDCG

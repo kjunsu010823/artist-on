@@ -78,6 +78,11 @@ namespace MusicTycoon.ArtistOn
             switch(item.Action)
             {
                 case RoomAction.Vocal: SingIntoMic(item,elapsed);break;
+                case RoomAction.Mix:
+                    item.Mix(phrase,elapsed,out var fade,out var gain);
+                    TouchObject(item,-1,fade,1);
+                    TouchObject(item,1,gain,1);
+                    break;
             }
         }
 

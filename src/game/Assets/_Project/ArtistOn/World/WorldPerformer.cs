@@ -381,6 +381,13 @@ namespace MusicTycoon.ArtistOn
                 lift=.65f*lift+7*Mathf.Sin(elapsed*3.1f);
                 roll=-.028f-.042f*phrase.Reach+.029f*breath;
             }
+            else if(Station?.Action==RoomAction.Mix)
+            {
+                float sweep=Mathf.Sin(elapsed*2.64f+1.31f);
+                roll=.07f*sweep+.026f*breath;
+                sway=-25*sweep+phrase.Nod*19;
+                lift+=6*breath-13*phrase.Nod;
+            }
             float sing = part==0 ? .5f+.5f*Mathf.Cos(songBeat*2*Mathf.PI+.23f) : 0;
             if (part==0) sing*=Mathf.Min(1f,phrase.Gain);
             if (part==7)
@@ -423,6 +430,7 @@ namespace MusicTycoon.ArtistOn
             item.BeginCheck();
             for(int i=0;i<48;i++)
                 Pose(stationTime+i*.125f,Quaternion.identity,true,i*.25f,default,.76f);
+            item.VerifyTravel();
             if(item.Contacts==0 || !float.IsFinite(item.Error) || item.Error>.0002f)
                 throw new System.InvalidOperationException($"Contact {item.Action} errors={item.Error} contacts={item.Contacts}");
             Debug.Log($"FIXTURE PASS {item.Action} actor={ArtistId} level={item.Level} contacts={item.Contacts} error={item.Error:F7}");

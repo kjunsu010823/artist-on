@@ -3,7 +3,7 @@ using static UnityEngine.Mathf;
 
 namespace MusicTycoon.ArtistOn
 {
-    internal enum RoomAction { Vocal }
+    internal enum RoomAction { Vocal, Mix }
 
     // A fixture belongs to the room, independently of who currently operates it.
     // Its origin is the actor's floor mark, including the height of any riser.
@@ -14,8 +14,8 @@ namespace MusicTycoon.ArtistOn
         internal int Level {get;}
         internal int Owner {get;private set;}=-1;
         internal Vector3 Seat=>root.localPosition;
-        internal int Part=>0;
-        internal float Sit=>0;
+        internal int Part=>Action==RoomAction.Vocal?0:6;
+        internal float Sit=>Action==RoomAction.Mix?98:0;
 
         internal RoomStation(Transform room,RoomAction action,Vector3 foot,int level)
         {
@@ -27,6 +27,7 @@ namespace MusicTycoon.ArtistOn
             switch(action)
             {
                 case RoomAction.Vocal: BuildBooth(); break;
+                case RoomAction.Mix: BuildConsole(); break;
             }
         }
 
@@ -46,6 +47,7 @@ namespace MusicTycoon.ArtistOn
             switch(Action)
             {
                 case RoomAction.Vocal: ResetMic(); break;
+                case RoomAction.Mix: ResetConsole(); break;
             }
         }
 
@@ -59,8 +61,20 @@ namespace MusicTycoon.ArtistOn
         }
 #if UNITY_EDITOR
         internal int Contacts;
+        internal float MinFader,MaxFader,MinGain,MaxGain;
         internal float Error;
-        internal void BeginCheck(){Contacts=0;Error=0;}
+        internal void BeginCheck()
+        {
+            Contacts=0;Error=0;
+            MinFader=MinGain=float.PositiveInfinity;
+            MaxFader=MaxGain=float.NegativeInfinity;
+        }
+
+        internal void VerifyTravel()
+        {
+            if(Action==RoomAction.Mix && (MaxFader-MinFader<.19f || MaxGain-MinGain<.15f))
+                throw new System.InvalidOperationException("Console control travel");
+        }
 #endif
     }
 
@@ -76,6 +90,7 @@ namespace MusicTycoon.ArtistOn
             if(room==3)
             {
                 stations[3,0]=new RoomStation(home,RoomAction.Vocal,WorldPerformer.Seat(3,0),lv);
+                stations[3,1]=new RoomStation(home,RoomAction.Mix,WorldPerformer.Seat(3,1),lv);
             }
         }
 

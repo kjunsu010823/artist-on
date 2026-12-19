@@ -352,7 +352,7 @@ namespace MusicTycoon.ArtistOn
                 if (Interactive && aspect < .95f && follow < 0)
                     width = Mathf.Max(width, 10.2f);
                 if(show!=null)width=7.3f;
-                if (occupied) width = Mathf.Max(width, right - left + 2.4f);
+                if (occupied) width = Mathf.Max(width, right - left + (focus==3 && follow<0 ? 2.92f : 2.4f));
                 float offset = occupied ? (left + right) * .5f : 0;
                 float limit = Mathf.Max(0, 6.24f - width * .5f);
                 planned = new Vector2(roomCentre.x + Mathf.Clamp(offset, -limit, limit), roomCentre.y + 2.02f);
@@ -566,7 +566,7 @@ namespace MusicTycoon.ArtistOn
                         left = Mathf.Min(left,actor.SeatPosition.x);
                         right = Mathf.Max(right,actor.SeatPosition.x);
                     }
-            float margin = focus == 2 ? 1.23f : .97f;
+            float margin = focus==3 && assigned[3]>1 ? 1.36f : focus == 2 ? 1.23f : .97f;
             target = Mathf.Min(plannedHeight,Mathf.Max(target,(right-left+margin*2)/lens.aspect));
             float x = Mathf.Lerp(a.x,b.x,drift);
             float half = lens.aspect*target*.5f;

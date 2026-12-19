@@ -165,12 +165,7 @@ namespace MusicTycoon.ArtistOn
             Monitor(room,"Recording.Takes",.94f,1.69f,true);
             if(level < 2) return;
             Speakers(room,"Recording.Speakers",1.60f,1.99f,Brass);
-            if(level==2)
-            {
-                Mixer(room,"Recording.MiniMixer",2.46f,1.15f,5,false);
-                return;
-            }
-            Mixer(room,"Recording.Console",1.60f,3.16f,12,false);
+            if(level==2)return;
             var acoustic = new Furnishing();
             for(int i=0; i<3; ++i)
             {

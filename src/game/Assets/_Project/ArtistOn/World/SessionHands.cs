@@ -85,6 +85,16 @@ namespace MusicTycoon.ArtistOn
             {
                 float folded=InverseLerp(330,60,palm.y-shoulder.y);
                 elbow=V.Lerp(shoulder,palm,.49f)+new V(side*Lerp(84,26,folded),Lerp(39,175,folded));
+                if(fingers)
+                {
+                    // Reach across the desk from the outside. Shortening the
+                    // forearm any further would turn rolled cuffs inside out.
+                    float forward=Clamp((palm.y-shoulder.y)*.5f+folded*94,72,225);
+                    float reach=Clamp(side*(palm.x-shoulder.x)+136,126,240);
+                    elbow=shoulder+new V(side*reach,forward);
+                    if((elbow-palm).sqrMagnitude<118*118)
+                        elbow=palm+new V(side*118,0);
+                }
             }
             Arm(side>0,elbow,palm);
             V axis=palm-shoulder;

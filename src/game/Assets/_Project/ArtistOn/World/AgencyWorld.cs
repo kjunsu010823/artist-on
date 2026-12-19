@@ -480,6 +480,83 @@ namespace MusicTycoon.ArtistOn
         }
 #endif
 
+        // 镜头只影响专注模式的渲染，不改动管理界面或手动触摸的取景参数。
+        internal static bool Enhanced => true;
+        bool StageView => Enhanced && idle && !manual && (focus==2 || focus==3) && assigned[focus]>0;
+
+        void Compose(float beat, ref Vector2 aim, ref float extent)
+        {
+            // 以回应者的四小节为周期。两端都是全景，换搭档时不会横跳。
+            float cycle = Mathf.Repeat(beat+6,16);
+            float weight = Mathf.SmoothStep(0,1,cycle/4.5f) *
+                           Mathf.SmoothStep(0,1,(14-cycle)/5f);
+            if (weight <= 0) return;
+            float signal = beat-cycle+5;
+            var pair = MemberCue.At(people,focus,signal,0,true);
+            var lead = pair.Lead;
+            if (lead == null)
+                foreach (var actor in people)
+                    if (actor.OnStage && actor.Room==focus) { lead=actor; break; }
+            if (lead == null) return;
+            Vector3 a = lead.SeatPosition;
+            Vector3 b = pair.Partner == null ? a : pair.Partner.SeatPosition;
+            float drift = Mathf.SmoothStep(.39f,.61f,Mathf.InverseLerp(3,9,cycle));
+            float span = Mathf.Abs(a.x-b.x);
+            float close = Mathf.Max(4.16f,(span*1.23f+2.3f)/lens.aspect);
+            float target = Mathf.Min(plannedHeight,close);
+            // 宽屏保留整队，竖屏保留正在交流的两人。边缘留出乐器和头发。
+            float left = Mathf.Min(a.x,b.x), right = Mathf.Max(a.x,b.x);
+            if (lens.aspect>1.58f)
+                foreach (var actor in people)
+                    if (actor.OnStage && actor.Room==focus)
+                    {
+                        left = Mathf.Min(left,actor.SeatPosition.x);
+                        right = Mathf.Max(right,actor.SeatPosition.x);
+                    }
+            const float margin = .97f;
+            target = Mathf.Min(plannedHeight,Mathf.Max(target,(right-left+margin*2)/lens.aspect));
+            float x = Mathf.Lerp(a.x,b.x,drift);
+            float half = lens.aspect*target*.5f;
+            float room = rooms[focus].localPosition.x;
+            float bound = Mathf.Max(0,6.12f-half);
+            x = Mathf.Clamp(x,room-bound,room+bound);
+            x = Mathf.Clamp(x,right+margin-half,left-margin+half);
+            float y = Mathf.Lerp(a.y,b.y,drift)+1.42f;
+            aim = Vector2.Lerp(aim,new Vector2(x,y),weight);
+            extent = Mathf.Lerp(extent,target,weight);
+        }
+
+#if UNITY_EDITOR
+        internal void VerifyDirector()
+        {
+            if (!StageView) throw new System.InvalidOperationException("Stage framing unavailable");
+            Vector2 prev = default;
+            float min = plannedHeight, last=0;
+            for (int i=0;i<=48*12;i++)
+            {
+                float beat=90+i/12f;
+                Vector2 aim=planned;
+                float extent=plannedHeight;
+                Compose(beat,ref aim,ref extent);
+                if (i>0 && (Vector2.Distance(prev,aim)>.19f || Mathf.Abs(last-extent)>.56f))
+                    throw new System.InvalidOperationException("Abrupt lens move at " + beat);
+                if (i%192==0 && (aim!=planned || extent!=plannedHeight))
+                    throw new System.InvalidOperationException("Missing wide shot");
+                var pair=MemberCue.At(people,focus,beat,0,true);
+                if (pair.Partner!=null)
+                    foreach (var actor in people)
+                        if ((actor==pair.Lead || actor==pair.Partner || lens.aspect>1.58f && actor.OnStage && actor.Room==focus) &&
+                            Mathf.Abs(actor.SeatPosition.x-aim.x)+.69f>extent*lens.aspect*.5f)
+                            throw new System.InvalidOperationException($"Crop in duo {actor.ArtistId}, beat {beat:F2}, extent {extent:F2}, aspect {lens.aspect:F3}");
+                prev=aim;
+                min=Mathf.Min(min,extent);
+                last=extent;
+            }
+            if (min>=plannedHeight) throw new System.InvalidOperationException("Missing close shot");
+            Debug.Log($"DIRECTOR PASS samples=577 aspect={lens.aspect:F3} height={min:F2}..{plannedHeight:F2}");
+        }
+#endif
+
         void LateUpdate() => RenderFrame(Time.unscaledTime);
 
         // The editor review renders the same pose independently of startup time.
@@ -507,9 +584,21 @@ namespace MusicTycoon.ArtistOn
             height = Mathf.Lerp(height, plannedHeight, t);
             // 40 ms throttling on a 30 Hz game would skip every other zoom frame.
             bool moving = (planned-centre).sqrMagnitude > .0001f || Mathf.Abs(height-plannedHeight)>.01f;
-            nextFrame = now + (idle ? .125f : moving ? 0f : .04f);
-            ApplyCamera();
-            sky.SetVector(FrameId, new Vector4(centre.x, centre.y, lens.aspect * height, height));
+            float songBeat = Playback != null ? Playback.PerformanceBeat ?? 0f : 0f;
+            bool playing = Playback != null && Playback.Performing;
+            Vector2 aim = centre;
+            float extent = height;
+            if (StageView)
+            {
+                Compose(songBeat,ref aim,ref extent);
+                // 进出房间时沿用原有过渡，不把近景直接跳到目标房间。
+                float blend = Mathf.SmoothStep(0,1,1-Vector2.Distance(centre,planned)/1.8f);
+                aim=Vector2.Lerp(centre,aim,blend);
+                extent=Mathf.Lerp(height,extent,blend);
+            }
+            nextFrame = now + (StageView && playing ? 0 : idle ? .125f : moving ? 0f : .04f);
+            ApplyCamera(aim,extent);
+            sky.SetVector(FrameId, new Vector4(aim.x, aim.y, lens.aspect * extent, extent));
             var season = AgencySky.At(System.DateTime.Now);
 #if UNITY_EDITOR
             if (ReviewSky.HasValue) season = ReviewSky.Value;
@@ -517,8 +606,6 @@ namespace MusicTycoon.ArtistOn
             sky.SetVector(ClimateId,season.Light);
             sky.SetVector(SkyTimeId,new Vector4(season.Hour,now,0,0));
             dusk.SetPropertyBlock(sky);
-            float songBeat = Playback != null ? Playback.PerformanceBeat ?? 0f : 0f;
-            bool playing = Playback != null && Playback.Performing;
             for (int r=0; r<cues.Length; r++)
                 cues[r] = assigned[r]>1 ? MemberCue.At(people,r,songBeat,now,playing) : default;
             foreach (var person in people)
@@ -538,7 +625,7 @@ namespace MusicTycoon.ArtistOn
                     4=>new Vector4(.187f,.067f,.055f,intensity),
                     _=>new Vector4(.175f,.091f,.018f,intensity)
                 };
-                light=new Vector4(light.x*intensity,light.y*intensity,light.z*intensity,height);
+                light=new Vector4(light.x*intensity,light.y*intensity,light.z*intensity,extent);
                 Shader.SetGlobalVector(FocusLightId,light);
                 try { using (RenderWorld.Auto()) lens.Render(); }
                 finally { Shader.SetGlobalVector(FocusLightId,Vector4.zero); }
@@ -575,10 +662,11 @@ namespace MusicTycoon.ArtistOn
         }
 #endif
 
-        void ApplyCamera()
+        void ApplyCamera() => ApplyCamera(centre,height);
+        void ApplyCamera(Vector2 aim,float extent)
         {
-            lens.orthographicSize = height * .5f;
-            lens.transform.localPosition = Front * new Vector3(centre.x, centre.y, -45f);
+            lens.orthographicSize = extent * .5f;
+            lens.transform.localPosition = Front * new Vector3(aim.x, aim.y, -45f);
         }
 
         static Vector2Int SurfaceSize(float aspect)

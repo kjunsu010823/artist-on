@@ -47,7 +47,8 @@ def verify(before, after):
         require((before/"screens"/key).read_bytes() == (after/"screens"/key).read_bytes(), key)
     results = []
     for name in ("Practice", "AltBand", "FocusBand", "FocusAlt", "FocusRecording", "Focus",
-                 "FocusOffice", "FocusLounge", "CityCycle", "CityRain", "CitySnow"):
+                 "FocusOffice", "FocusLounge", "CityCycle", "CityRain", "CitySnow",
+                 "FocusIntro", "FocusLift", "FocusEnd", "FocusTired"):
         (prev, old_audio), (curr, audio) = [sample(root / (name + ".mp4")) for root in (before, after)]
         require(old_audio == audio, f"Comparison audio differs in {name}")
         changes = sum(moved(a, b) for a, b in zip(prev, curr))

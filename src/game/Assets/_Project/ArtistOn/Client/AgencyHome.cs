@@ -22,6 +22,7 @@ namespace MusicTycoon.ArtistOn
             focusPinned=pin;
             nextScene=Time.unscaledTime+45;
             world.Focus(room,true);
+            Application.targetFrameRate = AgencyWorld.Enhanced && (room==2 || room==3) ? 30 : 12;
             if(focusRoomTitle)
                 focusRoomTitle.text=(room<0?"사옥":Rooms[room])+"   ·   "+(pin?"고정":"자동")+"   ›";
         }

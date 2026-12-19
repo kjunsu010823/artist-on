@@ -10,7 +10,8 @@ namespace MusicTycoon.ArtistOn
         internal static int Preferred(int part)=>part switch {1 or 4=>0,0=>1,3=>2,_=>3};
         internal static Vector3 Foot(int i)=>new(-3.99f+2.66f*i,.028f,(i&1)==0?.32f:-1.32f);
         internal int Bay(int id)=>System.Array.IndexOf(owners,id);
-        internal SessionGear Instrument(int slot)=>slot<0 || gear[slot]==null || gear[slot].Part<0 ? null: gear[slot];
+        internal SessionGear Instrument(int slot, int part) =>
+            slot<0 || gear[slot]==null || gear[slot].Part!=part ? null: gear[slot];
 
         internal void Arrange(Transform stage,Transform room,Agency a,bool concert)
         {

@@ -70,6 +70,17 @@ namespace MusicTycoon.ArtistOn
             clock = t;
             beat = part < 6 ? timing.Beat * PI : t * 4.19f + id * 1.71f;
             Jacket();
+            if(grip<=0)
+            {
+                for(int side=-1;side<=1;side+=2)
+                {
+                    V hand=Resting(side);
+                    Arm(side>0,Elbow(side,hand),hand);
+                    Fist(hand,side);
+                }
+                Submit();
+                return;
+            }
             if (gear!=null && gear.Part==part && SessionGear.Supports(part))
             {
                 PlayGear(gear, Clamp01(grip));

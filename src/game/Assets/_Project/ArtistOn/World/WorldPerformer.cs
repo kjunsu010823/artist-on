@@ -97,7 +97,41 @@ namespace MusicTycoon.ArtistOn
         internal int Room => room;
         internal int Part => part;
         internal bool OnStage => root.gameObject.activeSelf;
-        internal Vector3 SeatPosition => root.localPosition;
+        internal Vector3 SeatPosition => seat;
+        Vector3 seat, destination;
+        int bay=-1, pending=-1;
+        float started;
+        internal bool Moving {get;private set;}
+
+        // Use the front aisle, then approach the playing side of the instrument.
+        // Keep the framing anchored on the seat while the actor is travelling.
+        float Approach(float now,out float step)
+        {
+            step=0;
+            if(!Moving)return 1;
+            bool leaving=pending>=0;
+            float t=Mathf.Clamp01((now-started)/(leaving?1.72f:2.14f));
+            if(t>=1)
+            {
+                Moving=false;
+                if(leaving)Assign(member,pending,destination);
+                else root.localPosition=seat;
+                return 1;
+            }
+            float u=leaving?1-t:t;
+            Vector3 origin=seat-PracticeLayout.Foot(bay);
+            Vector3 lane=origin+new Vector3(0,.028f,-2.79f);
+            Vector3 side=seat+Vector3.right*((bay&1)==0?1.30f:-1.30f);
+            Vector3 bend=new(side.x,lane.y,lane.z);
+            Vector3 door=lane+Vector3.right*(bay<2?5.62f:-5.62f);
+            float progress=Mathf.Clamp01(u/.84f);
+            Vector3 floor=progress<.54f?Vector3.Lerp(door,bend,progress/.54f):
+                progress<.85f?Vector3.Lerp(bend,side,(progress-.54f)/.31f):
+                    Vector3.Lerp(side,seat,(progress-.85f)/.15f);
+            step=Mathf.Sin(progress*12*Mathf.PI);
+            root.localPosition=floor+Vector3.up*(.105f*Mathf.Abs(step));
+            return leaving?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(.84f,1,u));
+        }
 
         // Compare taps with the performer as projected into the rendered texture.
         // Small distant figures get a minimum target; neighbours resolve by distance.
@@ -201,8 +235,32 @@ namespace MusicTycoon.ArtistOn
 
         SessionGear gear;
         Artist member;
-        public void Assign(Artist artistData, int place, Vector3 floor, int performancePart=-1, SessionGear instrument=null)
+        public void Assign(Artist artistData, int place, Vector3 floor, int performancePart=-1, SessionGear instrument=null, int slot=-1, float time=-1)
         {
+            bool same=OnStage && member==artistData && time>=0 && performancePart<0;
+            if(same && room==2 && place!=2 && bay>=0)
+            {
+                if(pending<0)
+                {
+                    // Reverse a visit cancelled on the way in without jumping to the bench.
+                    float t=Moving?Mathf.Clamp01((time-started)/2.14f):1;
+                    started=time-(1-t)*1.72f;
+                    Moving=true;
+                }
+                pending=place;
+                destination=floor;
+                return;
+            }
+            if(same && slot>=0 && (room!=2 || pending>=0))
+            {
+                float t=pending>=0 && slot==bay?1-Mathf.Clamp01((time-started)/1.72f):0;
+                started=time-t*2.14f;
+                Moving=true;
+            }
+            else if(!same || slot<0 || bay!=slot)Moving=false;
+            seat=floor;
+            pending=-1;
+            bay=slot;
             gear=instrument;
             member=artistData;
             string name=member.name;
@@ -249,6 +307,7 @@ namespace MusicTycoon.ArtistOn
         public void Pose(float time, Quaternion facing, bool idle, float songBeat, MemberCue cue, float strength)
         {
             if (!root.gameObject.activeSelf) return;
+            float grip=Approach(time,out float step);
             root.localRotation = facing;
             bool performing = part < 6;
             float rhythm = time * (room == 4 ? 1.1f : 2.03f) + offset;
@@ -278,7 +337,7 @@ namespace MusicTycoon.ArtistOn
                 lift += pause * (part == 7 ? -22 : 14);
                 roll = .019f * breath + pause * (part == 7 ? .046f : part == 6 ? .115f : -.088f);
             }
-            float sit = room == 4 ? 145 : gear!=null && (part is 1 or 3 or 4) ? 118 : 0;
+            float sit = room == 4 ? 145 : gear!=null && (part is 1 or 3 or 4) ? 118*grip : 0;
             float cycle = Mathf.Repeat(time + identity*1.16f + .16f,3.35f + identity*.18f);
             float blink = 1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.074f,.21f,Mathf.Abs(cycle-.12f)));
             float smile = part==7 ? pause : performing ? phrase.Reach*.48f : pause*.54f;
@@ -296,6 +355,12 @@ namespace MusicTycoon.ArtistOn
                 sway *= phrase.Gain;
                 lift *= phrase.Gain;
                 roll = Mathf.Clamp(roll*phrase.Gain,-.29f,.29f);
+            }
+            if(Moving)
+            {
+                sway=Mathf.Lerp(step*30,sway,grip);
+                roll=Mathf.Lerp(step*.053f,roll,grip);
+                lift*=grip;
             }
             float sing = part==0 ? .5f+.5f*Mathf.Cos(songBeat*2*Mathf.PI+.23f) : 0;
             if (part==0) sing*=Mathf.Min(1f,phrase.Gain);
@@ -318,7 +383,7 @@ namespace MusicTycoon.ArtistOn
             {
                 float y = Band[i];
                 float upper = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1350, 820, y));
-                float x = upper * sway;
+                float x = upper * sway+(1-upper)*step*36;
                 float h = foot - y + upper*lift - sit*Mathf.InverseLerp(1350, 950, y);
                 float pivot = Singing ? 931 : 510;
                 float turn = roll * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(pivot + 175, pivot - 105, y));
@@ -327,7 +392,7 @@ namespace MusicTycoon.ArtistOn
                 points[i*2+1] = Joint(i*2+1, y, x, h, pivot, sin, cos);
             }
             body.SetVertices(points, 0, points.Length, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
-            rig.Sample(identity, part, time, new Vector2(sway, sit-lift), foot, Singing, phrase, pause,gear,1);
+            rig.Sample(identity, part, time, new Vector2(sway, sit-lift), foot, Singing, phrase, pause,gear,grip);
             if (tag.gameObject.activeSelf == idle) tag.gameObject.SetActive(!idle);
             if (!idle) tag.localPosition = new Vector3(.44f, 2.81f + .045f * breath, -.065f);
         }

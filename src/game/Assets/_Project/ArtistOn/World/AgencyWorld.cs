@@ -55,7 +55,7 @@ namespace MusicTycoon.ArtistOn
         static readonly ProfilerMarker PlaceRooms = new("ArtistOn.World.PlaceRooms");
         static readonly ProfilerMarker RenderWorld = new("ArtistOn.World.Render");
         Vector2 centre, planned, buildingCentre, buildingSize;
-        float height, plannedHeight, fit, nextFrame, lastFrame;
+        float height, plannedHeight, fit, nextFrame, lastFrame, frameTime;
         int focus = -1, follow = -1;
         bool idle, dirty, suspended, manual, interactive;
 
@@ -310,7 +310,7 @@ namespace MusicTycoon.ArtistOn
                         room==2?.028f:.065f,-1.50f);
                     int slot=room==2 && show==null ? practice.Bay(artist.id) : -1;
                     if(slot>=0)seat=rooms[room].localPosition+PracticeLayout.Foot(slot);
-                    people[visible++].Assign(artist,room,seat,part,practice.Instrument(slot));
+                    people[visible++].Assign(artist,room,seat,part,practice.Instrument(slot,artist.session),slot,frameTime);
                 }
             for (int i = visible; i < people.Length; ++i) people[i].Hide();
 
@@ -614,6 +614,7 @@ namespace MusicTycoon.ArtistOn
             if (rect.width < 2 || rect.height < 2) return;
             if (!stage.gameObject.activeSelf) { stage.gameObject.SetActive(true); dirty = true; nextFrame = 0; }
             if (!dirty && now < nextFrame) return;
+            frameTime=now;
             float aspect = rect.width / rect.height;
             EnsureSurface(aspect);
             if (dirty || Mathf.Abs(lens.aspect - aspect) > .001f) Arrange(aspect);
@@ -660,7 +661,11 @@ namespace MusicTycoon.ArtistOn
             for (int r=0; r<cues.Length; r++)
                 cues[r] = assigned[r]>1 ? MemberCue.At(people,r,songBeat,now,playing,agency) : default;
             foreach (var person in people)
-                if (person.OnStage) person.Pose(now,Quaternion.identity,idle,songBeat,cues[person.Room],strength);
+                if (person.OnStage)
+                {
+                    person.Pose(now,Quaternion.identity,idle,songBeat,cues[person.Room],strength);
+                    if(person.Moving)nextFrame=now;
+                }
             bool detail = Built(focus);
             if (detail && atmosphere == null) atmosphere = new RoomAtmosphere(stage);
             if (atmosphere != null)
@@ -706,6 +711,21 @@ namespace MusicTycoon.ArtistOn
                 throw new System.InvalidOperationException("Ensemble cue timing or partner mismatch");
         }
 
+        internal void VerifyVisit(int frame)
+        {
+            practice.Check(agency);
+            foreach(var p in people)
+            {
+                if (!p.OnStage || p.ArtistId!=1)continue;
+                bool present=frame<39;
+                if(p.Moving!=(frame==10 || frame==44) || p.Room!=(frame==58?0:2) ||
+                   (practice.Bay(1)>=0)!=present || (frame==30 && p.CheckHands()==0))
+                    throw new System.InvalidOperationException("Visit/reservation "+frame);
+                Debug.Log($"VISIT PASS frame={frame} moving={p.Moving} bay={practice.Bay(1)}");
+                return;
+            }
+            throw new System.InvalidOperationException("Lost member");
+        }
         internal void VerifyHands()
         {
             practice.Check(agency);

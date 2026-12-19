@@ -199,8 +199,12 @@ namespace MusicTycoon.ArtistOn
             r.SetPropertyBlock(block);
         }
 
-        public void Assign(int id, string name, int place, Vector3 floor, int session)
+        Artist member;
+        public void Assign(Artist artistData, int place, Vector3 floor)
         {
+            member=artistData;
+            string name=member.name;
+            int id=member.id, session=member.session;
             ArtistId = id;
             int key = name switch
             {
@@ -277,6 +281,13 @@ namespace MusicTycoon.ArtistOn
             float blink = 1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.074f,.21f,Mathf.Abs(cycle-.12f)));
             float smile = part==7 ? pause : performing ? phrase.Reach*.48f : pause*.54f;
             cue.React(this, ref sway, ref lift, ref roll, ref smile);
+            if (AgencyWorld.Enhanced)
+            {
+                float reaction = cue.Lead==this ? cue.Reply : cue.Partner==this ? cue.Prompt : 0;
+                CharacterActing.Sample(identity,member.energy,room==4,performing,
+                    performing ? songBeat : time*1.16f+offset,reaction,
+                    ref sway,ref lift,ref roll,ref smile,ref blink);
+            }
             float sing = part==0 ? .5f+.5f*Mathf.Cos(songBeat*2*Mathf.PI+.23f) : 0;
             if (part==7) blink = Mathf.Max(blink,pause);
             portrait.SetVector(Expression,new Vector4(blink,part==0 ? 1-sing : 0,smile,1));

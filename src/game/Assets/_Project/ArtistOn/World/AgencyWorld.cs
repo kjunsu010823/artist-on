@@ -282,7 +282,7 @@ namespace MusicTycoon.ArtistOn
                     int room = artist.Room;
                     if (!Built(room)) continue;
                     Vector3 seat = rooms[room].localPosition + WorldPerformer.Seat(room, assigned[room]++);
-                    people[visible++].Assign(artist.id, artist.name, room, seat, artist.session);
+                    people[visible++].Assign(artist,room,seat);
                 }
             for (int i = visible; i < people.Length; ++i) people[i].Hide();
             backline.SetOccupied(rooms[2],assigned[2]>0);

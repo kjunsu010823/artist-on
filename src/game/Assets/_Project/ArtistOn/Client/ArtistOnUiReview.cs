@@ -20,6 +20,7 @@ namespace MusicTycoon.ArtistOn
             Directory.CreateDirectory(output);
             AlbumPlayer.CheckMusicGrid();
             AgencySky.Verify();
+            CharacterActing.Verify();
             ReviewTransitions(Path.Combine(output, "transitions.csv"));
             var pages = new[] { "Tour", "Home", "Office", "Work", "Practice", "Choose", "Rookie",
                                 "Recording", "Release", "Lounge", "Piece", "Focus", "FocusMusic",

@@ -31,8 +31,10 @@ half4 haramCel(float2 local,float arm)
         float pivot=stepIndex==1.?667.:stepIndex==2.?934.:stepIndex==3.?1177.:1443.;
         float start=stepIndex==1.?520.:stepIndex==2.?808.:stepIndex==3.?1032.:1320.;
         float2 at=local+float2(pivot,495.);
-        if (at.x<=start || at.x>=start+(passing?210.:276.) || at.y<=4. || at.y>=507.) return 0.;
-        return haramTex(at);
+        half4 walkCel=0.;
+        if (at.x>start && at.x<start+(passing?210.:276.) && at.y>4. && at.y<507.)
+            walkCel=haramTex(at);
+        return walkCel;
     }
     float2 q=local+float2(161.,491.);
     if (any(q<0.) || q.x>=221. || q.y>=503.) return 0.;

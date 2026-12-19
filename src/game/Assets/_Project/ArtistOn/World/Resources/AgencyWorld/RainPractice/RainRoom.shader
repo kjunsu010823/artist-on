@@ -21,10 +21,27 @@ Shader "ARTIST ON/Rain rehearsal"
         {
             Cull Off ZWrite Off ZTest Always
             CGPROGRAM
-            #pragma vertex vert_img
+            #pragma vertex roomVertex
             #pragma fragment frag
             #pragma target 3.0
             #include "UnityCG.cginc"
+            // vert_img 的 half2 在移动 GPU 上会使同一像素落在眼睑和雨滴遮罩的另一侧。
+            struct RoomVertex
+            {
+                float4 pos : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+            RoomVertex roomVertex(appdata_img v)
+            {
+                RoomVertex o;
+                UNITY_INITIALIZE_OUTPUT(RoomVertex,o);
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                o.pos=UnityObjectToClipPos(v.vertex);
+                o.uv=v.texcoord;
+                return o;
+            }
             sampler2D _MainTex, _Band, _Steps, _Settle;
             sampler2D _Lift, _Strike, _Finish, _Microphones, _VocalDecor;
             float4 _Hands, _Eyes, _Groove;
@@ -123,8 +140,8 @@ Shader "ARTIST ON/Rain rehearsal"
             half3 upgrades(float2 p,half3 col)
             {
                 if (_View.z<2.) return col;
-                float2 at;
-                float weight;
+                float2 at=0.;
+                float weight=0.;
                 float leftEdge=530.+clamp((340.-p.x)*1.45,0.,130.);
                 if (p.x<300. && p.y>180. && p.y<min(620.,leftEdge))
                 {
@@ -157,7 +174,6 @@ Shader "ARTIST ON/Rain rehearsal"
 
             half3 finish(float2 p, half3 col)
             {
-                if (_View.w>0.) return upgrades(p,col);
                 if (_View.z<2.) return col;
                 float panel=box(p,float4(512.,563.,632.,676.))*smoothstep(569.,576.,p.x+max(p.y-594.,0.)*1.34);
                 float emblem=oval(p,float2(933.,569.),float2(62.,60.));
@@ -218,7 +234,7 @@ Shader "ARTIST ON/Rain rehearsal"
                 return lerp(col,cel,mask);
             }
 
-            half4 frag(v2f_img i) : SV_Target
+            half4 frag(RoomVertex i) : SV_Target
             {
                 float aspect = _View.x;
                 float height = max(804.,canvas.x/aspect);
@@ -235,7 +251,10 @@ Shader "ARTIST ON/Rain rehearsal"
                 half3 col=base;
                 if (any(_Seats.yzw)) col=lerp(col,tex2D(_Band,uv).rgb,player(p,_Seats));
                 if (any(_Ready.yzw)) col=lerp(col,tex2D(_Settle,uv).rgb,player(p,_Ready));
-                col=aisle(p,finish(p,act(p,col)));
+                col=act(p,col);
+                if (_View.w>0.) col=upgrades(p,col);
+                else col=finish(p,col);
+                col=aisle(p,col);
                 if (_View.w>0.)
                 {
                     col=microphone(p,col);

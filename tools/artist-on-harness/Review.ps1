@@ -103,6 +103,7 @@ if ($Motion) {
     $clips = @('Practice','AltBand','Focus','FocusOffice','FocusBand','FocusAlt','FocusRecording','FocusLounge','CityRain','CitySnow','CityCycle','FocusIntro','FocusLift','FocusEnd','FocusTired','FocusBond','FocusDuet','FocusHaram','FocusSage','FocusPlum','FocusNavy','FocusBallad','FocusRnb','TakeDuet','TakeLetter','TakeLive')
     if ($Rooms) { $clips = 'Booth','Mix','Midi','Sofa','Vinyl','Takes','Arrange','Break','Rotation','Transfer' }
     elseif ($Studio) { $clips = 'Loft','Piano','Arrival','Ensemble','Unison','Finish','Interiors','Founders','Rise','Sessions' }
+    if ($Studio -and (Test-Path -LiteralPath "$run/BandArrival.rgb")) { $clips += 'BandArrival' }
     foreach ($name in $clips) {
         $music = switch ($name) {
             'FocusBallad' { "$audio/mix/ballad/1.wav" }
@@ -110,7 +111,7 @@ if ($Motion) {
             default { "$audio/bgm_default_theme.ogg" }
         }
         $startSecond = switch($name){ 'FocusIntro' {0} 'FocusLift' {57} 'FocusEnd' {105} 'FocusBallad' {170} 'FocusRnb' {170} default {60} }
-        $fps = if ($Studio -or $Rooms) { 10 } elseif ($name -like 'Focus*') { 8 } elseif ($name -like 'City*' -or $name -like 'Take*') { 10 } else { 20 }
+        $fps = if ($name -eq 'BandArrival') { 20 } elseif ($Studio -or $Rooms) { 10 } elseif ($name -like 'Focus*') { 8 } elseif ($name -like 'City*' -or $name -like 'Take*') { 10 } else { 20 }
         if ($name -eq 'TakeLive') {
             & $Python "$PSScriptRoot/encore_mix.py" build $run $audio
             if ($LASTEXITCODE -ne 0) { throw "Cannot render concert audio" }

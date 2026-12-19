@@ -340,6 +340,7 @@ namespace MusicTycoon.ArtistOn
                         var rgb=tex.GetRawTextureData();
                         buffer.Write(rgb,0,rgb.Length);
                     }
+                    if(label=="Arrival") CaptureEntrances(Path.GetDirectoryName(raw),cam,target,tex);
                 }
             }
             finally

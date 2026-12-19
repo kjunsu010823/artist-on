@@ -787,9 +787,12 @@ namespace MusicTycoon.ArtistOn
             }
             Debug.Log("INTERIOR PASS 4 rooms x 3 levels");
         }
+        internal void CheckArrival(int id,int state) => rain.CheckVisit(id,state);
+
         internal void VerifyVisit(int frame)
         {
             practice.Check(agency);
+            rain.CheckVisit(1,frame==58?0:frame==30?4:1);
             foreach(var p in people)
             {
                 if (!p.OnStage || p.ArtistId!=1)continue;

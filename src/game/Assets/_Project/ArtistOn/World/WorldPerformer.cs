@@ -102,6 +102,14 @@ namespace MusicTycoon.ArtistOn
         int bay=-1, pending=-1;
         float started;
         internal bool Moving {get;private set;}
+        const float ArriveSeconds=2.14f, DepartSeconds=1.72f;
+        internal bool Departing => pending>=0;
+        internal float VisitProgress(float time)
+        {
+            if (!Moving) return 1;
+            return Departing ? 1-Mathf.Clamp01((time-started)/DepartSeconds)
+                              : Mathf.Clamp01((time-started)/ArriveSeconds);
+        }
 
         // Use the front aisle, then approach the playing side of the instrument.
         // Keep the framing anchored on the seat while the actor is travelling.
@@ -109,9 +117,9 @@ namespace MusicTycoon.ArtistOn
         {
             step=0;
             if(!Moving)return 1;
-            bool leaving=pending>=0;
-            float t=Mathf.Clamp01((now-started)/(leaving?1.72f:2.14f));
-            if(t>=1)
+            bool leaving=Departing;
+            float u=VisitProgress(now);
+            if(leaving ? u<=0 : u>=1)
             {
                 Moving=false;
                 if(leaving)
@@ -122,7 +130,6 @@ namespace MusicTycoon.ArtistOn
                 else root.localPosition=seat;
                 return 1;
             }
-            float u=leaving?1-t:t;
             Vector3 origin=seat-PracticeLayout.Foot(bay);
             Vector3 lane=origin+new Vector3(0,.028f,-2.79f);
             Vector3 side=seat+Vector3.right*((bay&1)==0?1.30f:-1.30f);
@@ -250,8 +257,7 @@ namespace MusicTycoon.ArtistOn
                 if(pending<0)
                 {
                     // Reverse a visit cancelled on the way in without jumping to the bench.
-                    float t=Moving?Mathf.Clamp01((time-started)/2.14f):1;
-                    started=time-(1-t)*1.72f;
+                    started=time-(1-VisitProgress(time))*DepartSeconds;
                     Moving=true;
                 }
                 pending=place;
@@ -261,8 +267,8 @@ namespace MusicTycoon.ArtistOn
             }
             if(same && slot>=0 && (room!=2 || pending>=0))
             {
-                float t=pending>=0 && slot==bay?1-Mathf.Clamp01((time-started)/1.72f):0;
-                started=time-t*2.14f;
+                float t=pending>=0 && slot==bay?VisitProgress(time):0;
+                started=time-t*ArriveSeconds;
                 Moving=true;
             }
             else if(!same || slot<0 || bay!=slot)Moving=false;

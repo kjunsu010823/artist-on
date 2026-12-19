@@ -7,7 +7,7 @@ p.add_argument('variant',choices=['before','after'])
 p.add_argument('--orient',default='wide',choices=['wide','tall'])
 p.add_argument('--at',type=int,default=60,choices=range(0,105))
 opts=p.parse_args()
-app='com.musictycoon.game.artistonstage'
+app='com.musictycoon.game.artistonmoments'
 dest=opts.dest
 dest.mkdir(parents=True,exist_ok=False)
 def call(*args,check=True,timeout=32):
@@ -27,7 +27,7 @@ state()
 component=sh('cmd','package','resolve-activity','--brief','--user','current',app).splitlines()[-1]
 assert component.startswith(app+'/') and re.fullmatch('[A-Za-z0-9./_$]+',component),component
 print('Launching',component,opts.variant,opts.orient,flush=True)
-launch=sh('am','start','-S','-W','--user','current','-n',component,'--es','stage',opts.variant,'--ei','at',str(opts.at),'--ei','wait','6','--es','orient',opts.orient,'--ez','mix','true')
+launch=sh('am','start','-S','-W','--user','current','-n',component,'--es','stage',opts.variant,'--ei','at',str(opts.at),'--ei','wait','6','--es','orient',opts.orient,'--ez','mix','true','--ez','budget','true')
 print(launch[-345:],flush=True)
 pid=sh('pidof','-s',app)
 assert pid.isdigit()

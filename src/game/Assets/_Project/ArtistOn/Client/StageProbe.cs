@@ -11,6 +11,13 @@ namespace MusicTycoon.ArtistOn
     {
         IEnumerator RunStageProbe()
         {
+            if (StageProbe.Soak)
+            {
+                Go(Page.Idle);
+                SetFocusRoom(2, true);
+                gameObject.AddComponent<StageSoak>().Arm(this, player.StageSource, StageProbe.SoakId);
+                yield break;
+            }
             Go(Page.Idle);
             SetFocusRoom(2, true);
             if (page != Page.Idle || a.artists.Count != 4 || !a.artists.TrueForAll(p => p.Room == 2))
@@ -60,6 +67,9 @@ namespace MusicTycoon.ArtistOn
         internal static int At { get; private set; }
         internal static int Wait { get; private set; }
         internal static bool Mix { get; private set; }
+        internal static bool BudgetTest { get; private set; }
+        internal static bool Soak { get; private set; }
+        internal static long SoakId { get; private set; }
         internal static double StartDsp { get; private set; }
 
         internal static bool ReadLaunch()
@@ -70,7 +80,16 @@ namespace MusicTycoon.ArtistOn
             Variant = intent.Call<string>("getStringExtra", "stage");
             Active = Variant == "before" || Variant == "after";
             if (!Active) return false;
-            Mix = intent.Call<bool>("getBooleanExtra", "mix", false);
+            Soak = Variant == "after" && intent.Call<bool>("getBooleanExtra", "soak", false);
+            if (Soak)
+            {
+                AudioListener.volume = 0;
+                string key = intent.Call<string>("getStringExtra", "soakId");
+                SoakId = long.TryParse(key, out long value) && value > 0 ? value :
+                    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            }
+            BudgetTest = !Soak && intent.Call<bool>("getBooleanExtra","budget",false);
+            Mix = !Soak && intent.Call<bool>("getBooleanExtra", "mix", false);
             At = Mathf.Clamp(intent.Call<int>("getIntExtra", "at", 60), 0, 105);
             Wait = Mathf.Clamp(intent.Call<int>("getIntExtra", "wait", 6), 1, 20);
             string orientation = intent.Call<string>("getStringExtra", "orient");
@@ -99,6 +118,7 @@ namespace MusicTycoon.ArtistOn
 
         internal static void Rendered(float beat, float strength, float lensHeight, int room, bool idle)
         {
+            if (Soak) { StageSoak.Rendered(room, idle); return; }
             if (source == null || source.clip != track || track == null || !idle || room != 2) return;
             double now = Time.realtimeSinceStartupAsDouble;
             int sample = source.timeSamples;

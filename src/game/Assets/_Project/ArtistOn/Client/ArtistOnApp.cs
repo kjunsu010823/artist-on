@@ -107,6 +107,9 @@ namespace MusicTycoon.ArtistOn
         }
         void Progress(bool returning)
         {
+#if ARTIST_ON_STAGE
+            if (StageProbe.Soak) return;
+#endif
             long now=Now;
             int count=RewardProgress(now,returning,out bool settled);
             if(count>0||settled)
@@ -155,6 +158,7 @@ namespace MusicTycoon.ArtistOn
             }
             if(toast&&t>=toastUntil)Destroy(toast.gameObject);
             if(Input.touchCount>0||Input.GetMouseButton(0)||Input.anyKeyDown)touched=t;
+            if(page==Page.Idle)RefreshFocusBudget(t);
             if(Input.GetKeyDown(KeyCode.Escape))
             {
                 if(DismissRewards())return;
@@ -235,6 +239,7 @@ namespace MusicTycoon.ArtistOn
             scene.gameObject.SetActive(p==Page.Home||p==Page.Build||p==Page.People||p==Page.Idle||p==Page.Room);
             world.ArtistTapped=p==Page.Home?OnArtistTapped:null;
             world.Interactive=CanExplore;
+            world.ReduceStage=false;
             Application.targetFrameRate=p==Page.Idle?12:30;
             Screen.sleepTimeout=p==Page.Idle && a.noSleep ? SleepTimeout.NeverSleep:SleepTimeout.SystemSetting;
             switch(p)

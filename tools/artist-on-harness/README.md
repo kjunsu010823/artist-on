@@ -65,4 +65,6 @@ python ./tools/artist-on-harness/verify_motion.py $before $after
 
 연주 강도 분석 방법은 [7곡 분석 절차](music/README.md), 별도 테스트 APK와 내부 믹스 검증 방법은 [Android 실기기 절차](android/README.md)에 기록했다. `CHARACTER PASS`는 4명의 동작 범위와 피로 반응을, `SECTION PASS`는 곡별 구간 강도와 기본 곡의 도입·강세·엔딩을 검사한다.
 
+`LIFE PASS`는 4명의 512개 행동 구간과 5개 휴게실 소품을 검사한다. `GENRE PASS`는 완성곡 7개의 장르 매핑을, `BUDGET PASS`는 1시간의 목표 프레임 수와 자동 절전 진입 및 입력 직후의 복귀 기준을 확인한다. [Android에서 30분 비교](android/soak/README.md)는 실제 시간으로 진행한다.
+
 `ArtistOnBuild.Run`의 추가 인수 `-artistReview`는 기존 앱과 구분되는 식별자 `com.musictycoon.game.artistonreview`로 미리보기 APK를 만든다. 빌드 시 사운드를 활성화하고 기존 앱의 로컬 저장소와 분리한다. QA 또는 Dev 옵션과 함께 사용하지 않는다.

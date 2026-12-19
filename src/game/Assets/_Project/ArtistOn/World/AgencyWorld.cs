@@ -482,7 +482,7 @@ namespace MusicTycoon.ArtistOn
 
         // 镜头只影响专注模式的渲染，不改动管理界面或手动触摸的取景参数。
 #if ARTIST_ON_STAGE
-        internal static bool Enhanced => !StageProbe.Legacy;
+        internal static bool Enhanced => StageProbe.BudgetTest || !StageProbe.Legacy;
 #else
         internal static bool Enhanced => true;
 #endif
@@ -719,9 +719,11 @@ namespace MusicTycoon.ArtistOn
             spare = AllocateTarget(size);
         }
 
+        internal bool ReduceStage { get; set; }
+
         void EnsureSurface(float aspect)
         {
-            var size = SurfaceSize(aspect);
+            var size = FocusBudget.Size(SurfaceSize(aspect),ReduceStage && idle);
             if (Matches(surface,size))
             {
                 if (!surface.IsCreated()) surface.Create();

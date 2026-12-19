@@ -1,19 +1,19 @@
 # ARTIST ON · Android 기기 합주 검토
 
-`ARTIST_ON_STAGE`는 전용 테스트 빌드에만 들어간다. 이 빌드는 `com.musictycoon.game.artistonstage` 패키지를 쓴다. 일반 앱, 이전 미리보기, 기존 무음 QA와 저장소가 분리된다. 일반 실행으로 열면 테스트를 시작하지 않는다.
+`ARTIST_ON_STAGE`는 전용 테스트 빌드에만 들어간다. 이 빌드는 `com.musictycoon.game.artistonmoments` 패키지를 쓴다. 일반 앱, 이전 미리보기, 기존 무음 QA와 저장소가 분리된다. 일반 실행으로 열면 테스트를 시작하지 않는다.
 
 ## 빌드와 실행
 
-1. Unity Android 대상의 기존 `MusicTycoon.ArtistOn.Editor.ArtistOnBuild.Run` 실행에 `-artistStage` 하나만 추가한다. `-artistQA`, `-artistDev`, `-artistReview`와 함께 지정하지 않는다. 출력은 `src/game/Builds/ArtistOn-Stage.apk`이다.
+1. Unity Android 대상의 기존 `MusicTycoon.ArtistOn.Editor.ArtistOnBuild.Run` 실행에 `-artistStage` 하나만 추가한다. `-artistQA`, `-artistDev`, `-artistReview`와 함께 지정하지 않는다. 출력은 `src/game/Builds/ArtistOn-Moments.apk`이다.
 2. 테스트용 기기에 이 패키지를 설치하고 잠금이 해제된 상태에서 앱만 전면에 보이는지 확인한다. 앱의 음량, Android 음량이나 기기 자동 회전 설정을 변경하지 않는다. 개인 알림이나 다른 앱이 노출된 녹화는 공유하지 않는다.
 3. 아래 PowerShell에서 `$adb`는 Android SDK platform-tools의 adb.exe, `$device`는 지정한 테스트 기기, `$folder`는 실행마다 새로 마련한 로컬 결과 폴더다. 테스트 빌드를 제외한 다른 앱 프로세스와 저장소를 조작하지 않는다.
 
 ```powershell
-$package = 'com.musictycoon.game.artistonstage'
+$package = 'com.musictycoon.game.artistonmoments'
 $variant = 'before'
 $component = (& $adb -s $device shell cmd package resolve-activity --brief $package | Select-Object -Last 1).Trim()
 if (-not $component.StartsWith($package + '/')) { throw 'Unexpected QA component' }
-& $adb -s $device shell am start -S -W -n $component --es stage $variant --ei at 60 --ei wait 6 --es orient wide --ez mix true
+& $adb -s $device shell am start -S -W -n $component --es stage $variant --ei at 60 --ei wait 6 --es orient wide --ez mix true --ez budget true
 $appPid = (& $adb -s $device shell pidof -s $package).Trim()
 if ($appPid -notmatch '^\d+$') { throw 'Missing test PID' }
 $deadline = (Get-Date).AddSeconds(25)
@@ -34,7 +34,7 @@ $wav = $mix.Matches[0].Groups[1].Value
 ```
 
 4. `$variant = 'after'`로 바꾸고 두 번째 결과 폴더로 위 작업을 반복한다. `--es orient tall`로 세로 화면을 확인할 수도 있다. `--ei at`은 0~105초, `--ei wait`는 1~20초다. 촬영 시간은 대기 시간에 10초 이상을 더해 설정한다. `--ez mix true`를 제외하면 WAV 기록은 하지 않는다.
-5. `stage` 인자가 지정된 전후 비교는 에디터의 `SeedReview("FocusBand")`로 동일한 4인 밴드를 구성하고 저장하지 않는다. 대기 중에는 검은 화면을 보여 준다. 첫 사옥 프레임에 맞춰 기본 곡의 지정 샘플부터 재생한다. `before`는 새 카메라·동작·강도 적용을 끄고 `after`는 켠다. 같은 테스트 APK의 전환 조건이다.
+5. `stage` 인자가 지정된 전후 비교는 에디터의 `SeedReview("FocusBand")`로 동일한 4인 밴드를 구성하고 저장하지 않는다. 대기 중에는 검은 화면을 보여 준다. 첫 사옥 프레임에 맞춰 기본 곡의 지정 샘플부터 재생한다. `--ez budget true`는 동일한 카메라와 곡 연출에서 `before`는 30fps 고정, `after`는 입력 없이 185초가 지난 상태를 재현한다. 이 인자를 생략하면 앞 버전처럼 카메라·동작·강도를 한꺼번에 비교한다. 실제 30분 구동은 [장시간 방치 실험](soak/README.md)을 따른다.
 
 ## 자동 촬영
 

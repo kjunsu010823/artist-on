@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using MusicTycoon.Core.UI.Kit;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -6,52 +7,83 @@ using UnityEngine.UI;
 
 namespace MusicTycoon.ArtistOn
 {
-    public sealed class PuzzleGesture : MonoBehaviour, IPointerClickHandler, IInitializePotentialDragHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
+    public sealed class PuzzleGesture : MonoBehaviour, IPointerDownHandler, IPointerUpHandler,
+        IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
-        internal Action tap;
-        internal Action<PointerEventData> begin,move,end;
+        internal const float HoldSeconds=.4f;
+        internal Action tap,cancel;
+        internal Func<PointerEventData,bool> begin;
+        internal Action<PointerEventData> move;
+        internal Action<PointerEventData,bool> end;
         internal ScrollRect list;
-        internal RectTransform board;
-        bool scrolling;
-        float pressed;
-        public void OnPointerClick(PointerEventData e) { if (!e.dragging) tap(); }
-        public void OnInitializePotentialDrag(PointerEventData e)
+        PointerEventData press;
+        bool scrolling,held,moved;
+        float pressedAt,slop;
+
+        public void OnPointerDown(PointerEventData e)
         {
-            pressed=Time.unscaledTime;
+            if(press!=null || e.button!=PointerEventData.InputButton.Left){e.eligibleForClick=false;return;}
+            press=e;
+            pressedAt=Time.unscaledTime;
+            slop=Mathf.Clamp(Screen.dpi*.04f,8,24); // Ignore about 1 mm of finger jitter.
+            held=moved=scrolling=false;
             if(list)list.OnInitializePotentialDrag(e);
+            if(Application.isPlaying && begin!=null)StartCoroutine(WaitForHold());
         }
+
+        // Only the pressed tile needs a timer. The finger can stay completely
+        // still and receive a selection before Unity sends any drag events.
+        IEnumerator WaitForHold()
+        {
+            yield return new WaitForSecondsRealtime(HoldSeconds);
+            CheckHold(HoldSeconds);
+        }
+
+        internal void CheckHold(float elapsed)
+        {
+            if(press==null || held || scrolling || elapsed<HoldSeconds)return;
+            held=begin?.Invoke(press)==true;
+            if(held)press.eligibleForClick=false;
+        }
+        public void OnPointerClick(PointerEventData e) { if(e.eligibleForClick && !moved && !held)tap(); }
         public void OnBeginDrag(PointerEventData e)
         {
-            e.eligibleForClick=false;
-            // A quick vertical swipe inside the inventory scrolls it. Holding
-            // briefly or dragging toward the board directly moves the piece.
-            var delta=e.position-e.pressPosition;
-            scrolling=list && list.content.rect.height>list.viewport.rect.height &&
-                Time.unscaledTime-pressed<.2f && Mathf.Abs(delta.y)>Mathf.Abs(delta.x) &&
-                RectTransformUtility.RectangleContainsScreenPoint(list.viewport,e.position,e.pressEventCamera);
-            if(scrolling)list.OnBeginDrag(e);
-            else begin(e);
+            if(press==e)CheckHold(Time.unscaledTime-pressedAt);
         }
         public void OnDrag(PointerEventData e)
         {
-            if(scrolling)
+            if(press!=e)return;
+            if(!moved)
             {
-                if(!RectTransformUtility.RectangleContainsScreenPoint(board,e.position,e.pressEventCamera))
-                {
-                    list.OnDrag(e);
-                    return;
-                }
-                // Portrait: the board is directly above the list. A swipe can
-                // continue onto it without lifting and grabbing the tile again.
-                list.OnEndDrag(e);list.StopMovement();scrolling=false;
-                begin(e);
+                if((e.position-e.pressPosition).sqrMagnitude<slop*slop)return;
+                CheckHold(Time.unscaledTime-pressedAt);
+                moved=true;e.eligibleForClick=false;
+                // A swipe stays a swipe, even when it reaches the board.
+                scrolling=!held;
+                if(scrolling && list)list.OnBeginDrag(e);
             }
-            move(e);
+            if(held)move(e);
+            else if(list)list.OnDrag(e);
         }
-        public void OnEndDrag(PointerEventData e)
+        public void OnEndDrag(PointerEventData e) => OnPointerUp(e);
+        public void OnPointerUp(PointerEventData e)
         {
-            if(scrolling){list.OnEndDrag(e);scrolling=false;}
-            else end(e);
+            if(press!=e)return;
+            press=null; // PointerUp and EndDrag may both fire for one release.
+            StopAllCoroutines();
+            if(scrolling && list)list.OnEndDrag(e);
+            if(!held)return;
+            // uGUI clears the current hit for TouchPhase.Canceled.
+            if(!e.pointerCurrentRaycast.gameObject)cancel();
+            else end(e,moved);
+        }
+        void OnApplicationPause(bool paused)
+        {
+            if(!paused || press==null)return;
+            press.eligibleForClick=false;
+            if(scrolling && list)list.OnEndDrag(press);
+            press=null;StopAllCoroutines();
+            if(held)cancel();
         }
     }
 
@@ -62,6 +94,7 @@ namespace MusicTycoon.ArtistOn
             bool dragging;
             int finger,grip;
             RectTransform ghost,placedGhost;
+            Text recallPrompt;
 
             static void Local(RectTransform rt,PointerEventData e,out Vector2 result)
             {
@@ -74,14 +107,16 @@ namespace MusicTycoon.ArtistOn
             {
                 tile.GetComponent<Image>().raycastTarget=true;
                 var touch=tile.gameObject.AddComponent<PuzzleGesture>();
-                if(!projected && index==0){touch.list=inventoryScroll;touch.board=playfield;}
+                if(!projected && index==0)touch.list=inventoryScroll;
                 touch.tap=()=>{
                     if(dragging || projected)return;
                     if(index!=0)Tap(index);
                     else Select(block==selected?null:block);
                 };
+                if(block==null || block.locked)return;
+                touch.cancel=CancelDrag;
                 touch.begin=e=>{
-                    if(dragging || block==null || block.locked || rank>artist.Rank || !State.blocks.Contains(block))return;
+                    if(dragging || block.locked || rank>artist.Rank || !State.blocks.Contains(block))return false;
                     // The pointer owner must stay enabled until EndDrag. Only hide
                     // its graphics while replacing the previous, uncommitted move.
                     if(placedGhost)
@@ -92,25 +127,52 @@ namespace MusicTycoon.ArtistOn
                     if(tray)tray.gameObject.SetActive(false);
                     if(originMask)originMask.gameObject.SetActive(false);
                     if(block!=selected || (!projected && index!=0))Pick(block);
+                    UpdateBlockCard();
                     ClearChanges();
-                    if(statusLabel)statusLabel.text="놓을 자리를 선택하세요";
+                    if(statusLabel){statusLabel.color=Mint;statusLabel.text="선택했어요. 손을 떼지 않고 끌어 주세요";}
                     dragging=true;finger=e.pointerId;
                     grip=projected?index-target:index!=0?index-block.anchor:0;
-                    HideOrigin();
                     vacant=new Grid(State,artist,rank,selected);
-                    target=NoSlot;removing=false;
-                    ghost=Ghost(page,NoSlot,true);
-                    Drag(e);
+                    ghost=null;recallPrompt=null;
+                    if(index==0)Edge(tile,Mint,10,3);
+                    else
+                    {
+                        HideOrigin();
+                        if(block.owner>=0)ShowRecallTarget();
+                        ghost=Ghost(page,NoSlot,true);
+                        int origin=(projected?target:block.anchor)-Origin;
+                        var position=(Vector2)page.InverseTransformPoint(playfield.TransformPoint(
+                            new Vector3(Col(origin)*unit,-Row(origin)*unit)));
+                        ghost.anchoredPosition=position;
+                    }
+                    return true;
                 };
                 touch.move=Drag;
-                touch.end=e=>{
+                touch.end=(e,moved)=>{
                     if(!dragging || finger!=e.pointerId)return;
-                    Drag(e);
+                    if(moved)Drag(e);
                     dragging=false;vacant=null;
-                    if(target==NoSlot && !removing)Pick(null);
+                    if(!moved){Draw();return;}
+                    if(removing)
+                    {
+                        preview=Preview(State,artist,rank,selected,turn,NoSlot,true);
+                        if(preview!=null){Commit();return;}
+                    }
+                    if(target==NoSlot)Pick(null);
                     else hint=null;
                     Draw();
                 };
+            }
+
+            void ShowRecallTarget()
+            {
+                // Only cover the list. Keep the selected block's stats legible.
+                float w=inventory.rect.width;
+                Edge(inventory,Gold,14,3);
+                var zone=Box(inventory,"Recall drop",12,66,w-24,106,Theme.Hex(0x101D31,.95f),12);
+                Edge(zone,Gold,12,2);
+                Label(zone,"장착 해제",8,10,w-40,40,21,Gold,true,TextAnchor.MiddleCenter);
+                recallPrompt=Label(zone,"여기로 끌어 놓으면 보관함으로 돌아가요",8,51,w-40,40,17,Theme.Ink,true,TextAnchor.MiddleCenter);
             }
 
             public void CancelDrag()
@@ -150,13 +212,22 @@ namespace MusicTycoon.ArtistOn
                 int x=Mathf.FloorToInt(point.x/unit),y=Mathf.FloorToInt(point.y/unit);
                 bool inside=x>=0 && y>=0 && x<grid.map.w && y<grid.map.h;
                 bool bag=!inside && RectTransformUtility.RectangleContainsScreenPoint(inventory,e.position,e.pressEventCamera);
-                bool release=bag && selected.owner>=0;
+                // An equipped list tile must first leave the inventory. A tiny
+                // movement on the tile itself should never recall a block.
+                if(!ghost)
+                {
+                    HideOrigin();
+                    ghost=Ghost(page,NoSlot,true);
+                }
+                if(!bag && selected.owner>=0 && !recallPrompt)ShowRecallTarget();
+                bool release=bag && recallPrompt;
                 // Keep dropped off-board previews within one cell of the edge.
                 int destination=bag?NoSlot:Origin+Mathf.Clamp(y,-1,grid.map.h)*Step+Mathf.Clamp(x,-1,grid.map.w)-grip;
                 float px=inside?cursor.x-point.x+x*unit:cursor.x-unit*.5f;
                 float py=inside?cursor.y-point.y+y*unit:cursor.y-unit*.5f;
                 ghost.anchoredPosition=new Vector2(px-Col(grip)*unit,-py+Row(grip)*unit);
-                if(target==destination && removing==release && !bag)return;
+                if(recallPrompt && removing!=release)
+                    recallPrompt.text=release?"손을 떼면 장착이 해제돼요":"여기로 끌어 놓으면 보관함으로 돌아가요";
                 target=destination;removing=release;
                 bool ok=inside && vacant.Fits(selected,turn,target);
                 Color c=ok?Ink[selected.trait]:release?Gold:Theme.Hex(0xED6972);

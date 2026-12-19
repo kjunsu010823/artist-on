@@ -87,6 +87,8 @@ namespace MusicTycoon.ArtistOn
                 // A five-cell bar dropped at the corner needs space on both
                 // sides of its pivot. Neither the grid nor the button can move.
                 var bar=Issue(state,0,x.Main,9,0);
+                // Overflow the viewport even without size headings in the board list.
+                for(int i=0;i<8;i++)Issue(state,0,x.Main,0,0);
                 root.GetComponentInChildren<PuzzlePanel>().refresh();
                 var swipe=Find<PuzzleGesture>(inventoryBlock);
                 var list=Find<ScrollRect>("Inventory blocks");
@@ -116,7 +118,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 Check(Bounds("Placement preview")==initialPiece && bar.owner<0 && saves==0,"full turn restores position without saving");
                 Check(TryBack(frame),"cancel matrix preview");
-                state.blocks.Remove(bar);
+                state.blocks.RemoveAll(b=>b.uid>=bar.uid);
                 state.revision++;
                 root.GetComponentInChildren<PuzzlePanel>().refresh();
                 Drag(inventoryBlock,"Cell "+(Origin+4+4*Step));
@@ -153,47 +155,46 @@ namespace MusicTycoon.ArtistOn
                 Check(Readout()==baseline && Find<RectTransform>("Confirmed changes").GetComponentsInChildren<Text>().Any(t=>t.text.StartsWith("▼")),"negative feedback after recall");
                 Click("보관함 · 조합");
                 Check(TryBack(frame) && !TryBack(frame),"modal back");
+
+                // Grade order differs from both size order and acquisition order.
+                state.blocks.Clear();
+                x.xp[x.Main]=51562;
+                var locked=Issue(state,0,x.Main,1,0);
+                locked.locked=true;
+                Issue(state,3,(x.Main+1)%6,4,0);
+                var other=Issue(state,0,x.Main,0,0);
+                Check(Manual(state,x,1,other,0,Origin+Step),"separate board fixture");
+                var lines=new[]{0,6,2,9}.Select((shape,g)=>Issue(state,g,x.Main,shape,0)).ToArray();
+                string[] InventoryIds()=>Find<ScrollRect>("Inventory blocks").content
+                    .GetComponentsInChildren<PuzzleGesture>().Select(item=>item.name).ToArray();
+                var byStars=lines.Reverse().Select(b=>"Block "+b.uid).ToArray();
+                root.GetComponentInChildren<PuzzlePanel>().refresh();
+                Check(InventoryIds().SequenceEqual(byStars),"only usable pieces, highest stars first");
+                for(int g=0;g<4;g++)
+                    Check(Manual(state,x,0,lines[g],0,Origin+g*Step),"equip line "+g);
+                root.GetComponentInChildren<PuzzlePanel>().refresh();
+                Click("장착 4");
+                Check(InventoryIds().SequenceEqual(byStars),"only this board, highest stars first");
+                Click("사용 가능 0");
+                var noSpace=Issue(state,2,x.Main,9,0);
                 PreviewFull(a,x);
                 root.GetComponentInChildren<PuzzlePanel>().refresh();
+                Check(InventoryIds().Length==7,"completion switches to equipped pieces");
+                Click("사용 가능 0");
+                Check(!root.GetComponentsInChildren<PuzzleGesture>().Any(t=>t.name.StartsWith("Block ")),
+                    "no placement candidates on a full board");
+                Click("보관함 · 조합");
+                var ingredients=Find<ScrollRect>("Bag blocks").content.GetComponentsInChildren<Button>()
+                    .Select(b=>b.name).OrderBy(name=>name);
+                Check(ingredients.SequenceEqual(state.blocks.Where(b=>b.owner<0).Select(b=>"Block "+b.uid).OrderBy(name=>name)) &&
+                    Eligible(x,noSpace) && saves==3,"manual bag includes locked, unqualified and non-fitting pieces");
+                Check(TryBack(frame),"close full-board bag");
                 Check(Find<RectTransform>("Glow") && Stats(a,x).boards[0].minimum==3,"glowing four-star board");
                 var board=Stats(a,x).boards[0];
                 double raw=board.bonus[0]-board.completion;
                 Check(Math.Abs(raw*1.45-Bonus(a,x,0))<1e-7,"only selected union stat gets a multiplier");
                 Click("강화 선택");
                 Check(TryBack(frame),"encore dialog");
-
-                // Even a completed board opens on all unassigned agency stock.
-                var locked=Issue(state,0,x.Main,1,0);
-                locked.locked=true;
-                var advanced=Issue(state,3,(x.Main+1)%6,9,0);
-                var onOtherBoard=Issue(state,0,x.Main,0,0);
-                Check(Manual(state,x,1,onOtherBoard,0,Origin+Step),"separate board fixture");
-                root.GetComponentInChildren<PuzzlePanel>().refresh();
-                bool ShowsOnly(Func<PuzzleBlock,bool> include) =>
-                    Find<ScrollRect>("Inventory blocks").content.GetComponentsInChildren<PuzzleGesture>()
-                        .Select(item=>item.name).OrderBy(name=>name)
-                        .SequenceEqual(state.blocks.Where(include).Select(b=>"Block "+b.uid).OrderBy(name=>name));
-                Check(ShowsOnly(b=>b.owner<0),"full board keeps all stock visible");
-                void Inspect(PuzzleBlock item,string reason)
-                {
-                    Find<PuzzleGesture>("Block "+item.uid).tap();
-                    Check(Find<RectTransform>("Board").GetComponentsInChildren<Text>().Any(t=>t.text.Contains(reason)),
-                        "explain unavailable block "+reason);
-                    Check(!root.GetComponentsInChildren<Button>().Any(b=>b.name=="배치 확정" && b.interactable) &&
-                        item.owner<0 && saves==3,"inspection cannot equip a blocked piece");
-                }
-                Inspect(locked,"잠금");
-                Inspect(advanced,"Lv.");
-                Inspect(block,"공간");
-                Click("장착 7");
-                Check(ShowsOnly(b=>b.owner==x.id && b.board==0),"equipped tab contains only this board");
-                Click("보관함 "+Stock(state));
-                Check(ShowsOnly(b=>b.owner<0),"stock tab restores every unassigned piece");
-                Drag("Block "+advanced.uid,OriginCell);
-                Check(Find<Button>("조합").interactable && saves==3 && advanced.owner<0,"blocked drag allows inspection and mixing only");
-                Find<PuzzleGesture>("Block "+locked.uid).tap();
-                Click("잠금 해제");
-                Check(ShowsOnly(b=>b.owner<0) && !locked.locked && saves==4,"unlock keeps the same list");
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }

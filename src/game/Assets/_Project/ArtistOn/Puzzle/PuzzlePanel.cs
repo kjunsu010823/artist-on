@@ -54,7 +54,7 @@ namespace MusicTycoon.ArtistOn
             Text timer;
             int Encore => artist.id*4+rank;
             int Reward => State.encore[Encore];
-            bool Editable => selected!=null && PlacementLimit(selected)==Restriction.None;
+            bool Editable => selected!=null && !selected.locked;
             bool SameSlot => selected!=null && selected.owner>=0 && selected.anchor==target && turn==selected.turn;
             const int NoSlot=int.MinValue;
             bool Modified => selected!=null && (removing || (target!=NoSlot && !SameSlot));
@@ -209,7 +209,9 @@ namespace MusicTycoon.ArtistOn
 
                 var before=grid;
                 grid=Stats(agency,artist).boards[rank];
-                if (before!=grid)Array.Clear(fits,0,fits.Length);
+                if (grid.Complete && (before==null || !before.Complete || before.rank!=rank)) {
+                    equipped=true; inventoryScroll=null;
+                }
                 preview=Modified ? Preview(State,artist,rank,selected,turn,target,removing) : null;
                 float space=h-86;
                 float sideH=tall?Mathf.Clamp(space*.45f,520,686):space;
@@ -277,7 +279,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 string status=hint ?? (selected==null && grid.Complete?"완성 보상에서 강화할 구역을 고르세요":
                     selected==null?"블록을 끌어 원하는 칸에 놓아 주세요":
-                    !Editable?PlacementHelp(selected):
+                    selected.locked?"잠금을 해제하면 옮길 수 있어요":
                     removing?"회수를 확정하거나 취소하세요":
                     Modified && preview==null?"놓을 수 없어요. 빨간 블록을 옮기거나 회전하세요.":
                     Modified?"확정을 누르면 배치가 저장돼요":"원하는 칸을 누르거나 끌어 놓으세요");
@@ -299,7 +301,7 @@ namespace MusicTycoon.ArtistOn
             {
                 var b=grid.filled[i];
                 if (b!=null && (b!=selected || !Modified)) { Select(b);return; }
-                if (!Editable) { Message(selected==null?"블록을 먼저 선택해 주세요":PlacementHelp(selected));return; }
+                if (!Editable) { Message(selected==null?"블록을 먼저 선택해 주세요":"잠금을 먼저 풀어 주세요");return; }
                 removing=false; target=i;
                 Message();
             }

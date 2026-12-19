@@ -163,6 +163,30 @@ namespace MusicTycoon.ArtistOn
                     int beforeManual=Stock(game.puzzle);
                     Click("조합"); Click("조합 확정");
                     Check(saves==3 && Stock(game.puzzle)==beforeManual-2,"three manual inputs return one block");
+
+                    // The equipped starter also has shape 0. Only the three held
+                    // copies count, even when none can enter the current batch.
+                    game.staff[0]=0;
+                    game.puzzle.blocks.RemoveAll(b=>b.owner<0);
+                    Issue(game.puzzle,0,0,0,0);
+                    Issue(game.puzzle,0,0,0,0).locked=true;
+                    Issue(game.puzzle,3,0,0,0);
+                    Click("일괄 · 자동 조합");
+                    void CheckStock(string target)
+                    {
+                        var tile=Find("Filter 0").GetComponentsInChildren<Text>().Select(t=>t.text).ToArray();
+                        Check(tile.Contains("보유 3개") && tile.Contains(target),"shape stock and "+target);
+                        var totals=Modal().GetComponentsInChildren<RectTransform>()
+                            .First(t=>t.name=="Grade stock" || t.name=="Mix estimates")
+                            .GetComponentsInChildren<Text>().Select(t=>t.text).ToArray();
+                        Check(totals.Contains("보유") && totals.Contains("2개") && totals.Contains("1개"),
+                            "grade stock includes locked and above-cap pieces");
+                    }
+                    CheckStock("대상 1개");
+                    Check(!Find("일괄 선택    0개").interactable,"protected pieces cannot complete a triple");
+                    Click("전체");CheckStock("대상 0개");
+                    Click("전체");Click("Filter 0");CheckStock("제외");
+                    Click("자동 조합");CheckStock("대상 1개");
                 }
                 finally {UnityEngine.Object.DestroyImmediate(host);}
             }

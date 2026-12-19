@@ -20,15 +20,23 @@ namespace MusicTycoon.ArtistOn
                 foreach (var p in s.blocks) {
                     if (p.owner != member.id || p.board != r || p == except || member.Skill(p.session) < p.grade) continue;
                     if (!Fits(p,p.turn,p.anchor)) continue;
-                    Stamp(p,p.turn,p.anchor);
-                    minimum = Math.Min(minimum,p.grade);
-                    occupied += Count(p);
-                    pay += (500 << rank) * (double)Count(p) / map.cells.Length *
-                        (1 + .02 * (Count(p)-2)) / (1 << Math.Max(0,rank-p.grade));
+                    Add(p,p.turn,p.anchor);
                 }
             }
+            internal double BasePay(PuzzleBlock p) => (500 << rank) * (double)Count(p) / map.cells.Length *
+                (1 + .02 * (Count(p)-2)) / (1 << Math.Max(0,rank-p.grade));
+
+            internal void Add(PuzzleBlock p,int turn,int anchor)
+            {
+                foreach (int d in Shape(p,turn)) filled[anchor+d]=p;
+                minimum=Math.Min(minimum,p.grade);
+                occupied+=Count(p);
+                pay+=BasePay(p);
+            }
+            internal double completion;
             internal void Score(int encore)
             {
+                Array.Clear(bonus,0,bonus.Length);
                 foreach(int i in map.cells) {
                     var p = filled[i];
                     if (p == null) continue;
@@ -39,7 +47,9 @@ namespace MusicTycoon.ArtistOn
                 multiplier = Complete ? .15 + .10*minimum : 0;
                 for(int j=0;j<4;j++)
                     bonus[j] *= (rank == 0 ? 2 : 1) * (j<2 ? .04 : .02) /
-                        map.max[j] * (encore == j ? 1+multiplier : 1);
+                        map.max[j];
+                completion=bonus[encore]*multiplier;
+                bonus[encore]+=completion;
             }
 
             internal bool Fits(PuzzleBlock p,int turn,int anchor)
@@ -50,32 +60,34 @@ namespace MusicTycoon.ArtistOn
                 }
                 return true;
             }
-            void Stamp(PuzzleBlock p,int turn,int anchor) {
-                foreach(int d in Shape(p,turn)) filled[anchor+d]=p;
-            }
-            bool Empty(int i) => map.weight[i]!=0 && filled[i]==null;
-            bool Single(int i) => Empty(i) && !Empty(i-1) && !Empty(i+1) && !Empty(i-Step) && !Empty(i+Step);
-
-            // Consider only the perimeter of the candidate. Completing a board wins;
-            // otherwise never create a single isolated cell during automatic placement.
-            internal int Value(PuzzleBlock p,int t,int anchor)
+            // Filter the inventory only. This never selects a location for a piece.
+            internal bool HasSpace(PuzzleBlock p)
             {
-                if (!Fits(p,t,anchor)) return -1;
-                if (Count(p) + occupied == map.cells.Length) return 100000 + p.grade;
-                Stamp(p,t,anchor);
-                int points = 100 * Count(p) + 12*p.grade;
-                foreach(int d in Shape(p,t)) {
-                    int i = anchor+d;
-                    if (map.zone[i]==p.trait) points += 5*map.weight[i];
-                    if (p.trait==4 && map.weight[i]==2) points += 10;
-                    foreach(int offset in Neighbors) {
-                        if (Single(i+offset)) points -= 1000;
-                        if (!Empty(i+offset)) points++;
-                    }
-                }
-                foreach(int d in Shape(p,t)) filled[anchor+d]=null;
-                return points;
+                if (Count(p) > map.cells.Length-occupied) return false;
+                for (int t=0; t<8; t++)
+                    foreach (int i in map.cells)
+                        if (Fits(p,t,i)) return true;
+                return false;
             }
+        }
+
+        static bool Eligible(Artist x,PuzzleBlock p) => p.owner<0 && !p.locked && p.grade<=x.Skill(p.session);
+
+        // Both moving and removing are evaluated on a throwaway board. The real block
+        // remains in its original slot (including after closing or rotating the app).
+        static Grid Preview(PuzzleState s,Artist x,int rank,PuzzleBlock p,int turn,int anchor,bool remove)
+        {
+            if (p == null || p.locked || !s.blocks.Contains(p) || rank<0 || rank>x.Rank ||
+                (p.owner>=0 && (p.owner!=x.id || p.board!=rank))) return null;
+            var g=new Grid(s,x,rank,p);
+            if (remove) {
+                if (p.owner<0) return null;
+            } else {
+                if (p.grade>x.Skill(p.session) || !g.Fits(p,turn,anchor)) return null;
+                g.Add(p,turn,anchor);
+            }
+            g.Score(s.encore[x.id*4+rank]);
+            return g;
         }
 
         static void Put(PuzzleState s,Artist x,int r,PuzzleBlock p,int t,int anchor)
@@ -91,56 +103,14 @@ namespace MusicTycoon.ArtistOn
             Put(s,x,r,p,t,anchor);
             return true;
         }
-        static bool Best(PuzzleState s,Artist x,int r,PuzzleBlock p)
-        {
-            if (p.owner>=0 || p.locked || x.Skill(p.session)<p.grade) return false;
-            var grid = new Grid(s,x,r);
-            if (Count(p)>grid.map.cells.Length-grid.occupied) return false;
-            int best = -1, turn=0, anchor=0;
-            for (int t=0;t<8;t++)
-            foreach (int i in grid.map.cells)
-            {
-                int value = grid.Value(p,t,i);
-                if (value<=best) continue;
-                best=value; turn=t; anchor=i;
-            }
-            if (best<0) return false;
-            Put(s,x,r,p,turn,anchor);
-            return true;
-        }
-        static void Distribute(Agency a, Artist preferred, PuzzleBlock p)
-        {
-            if (AutoOne(a.puzzle,preferred,p)) return;
-            foreach (var other in a.artists)
-                if (other!=preferred && AutoOne(a.puzzle,other,p)) return;
-        }
-        static bool AutoOne(PuzzleState s, Artist x, PuzzleBlock p)
-        {
-            if (p.locked || x.Skill(p.session)<p.grade) return false;
-            int rank=x.Rank;
-            for (int r=0;r<=rank;r++) if (Best(s,x,r,p)) return true;
-            return false;
-        }
-
-        static int AutoBoard(PuzzleState s, Artist x, int r)
-        {
-            // Evaluate each eligible offer once. A full shared inventory should not
-            // trigger a fresh search over all one hundred pieces after every move.
-            var bag = s.blocks.FindAll(p=>p.owner<0 && !p.locked && x.Skill(p.session)>=p.grade);
-            bag.Sort((a,b)=>{
-                int grade=b.grade.CompareTo(a.grade);
-                if (grade!=0) return grade;
-                int size=Count(b).CompareTo(Count(a));
-                return size!=0 ? size : a.uid.CompareTo(b.uid);
-            });
-            int n=0;
-            foreach(var p in bag) if (Best(s,x,r,p)) n++;
-            return n;
-        }
 
         /// <summary>Failure is reported to editor and CI callers through exceptions.</summary>
         public static void Smoke()
         {
+#if UNITY_EDITOR
+            GestureChecks(1460,720);
+            GestureChecks(720,1460);
+#endif
             void Check(bool ok,string error) { if (!ok) throw new InvalidOperationException("Puzzle: "+error); }
             for(int i=0; i<Maps.Length; i++) {
                 int rank = i/4;
@@ -163,7 +133,11 @@ namespace MusicTycoon.ArtistOn
             Starter(a); Starter(a);
             var s=a.puzzle;
             Check(s.blocks.Count==4 && Stock(s)==3 && Base(a,x)>500,"starter");
+            Check(Progress(a,x)==(2,25) && Progress(a,null)==(0,0),"progress");
             var first=s.blocks[0];
+            var preview=Preview(s,x,0,s.blocks[2],0,Origin,false);
+            Check(preview!=null && preview.occupied==4 && s.blocks[2].owner<0 && Progress(a,x)==(2,25),"preview only");
+            Check(Preview(s,x,0,first,0,0,true).occupied==0 && first.owner==0,"preview removal");
             Check(!Manual(s,x,0,s.blocks[2],0,first.anchor),"collision");
             first.locked=true;
             Check(!Recall(a,first) && !Sell(a,first),"lock");
@@ -176,6 +150,9 @@ namespace MusicTycoon.ArtistOn
             s.blocks[1].locked=false;
             Check(Combine(a,0,null)!=null && Stock(s)==1,"combine");
             Advance(a,86400);
+            Check(Progress(a,x)==(2,25),"no manager auto-fitting");
+            Check(Combine(a,0,s.blocks[2],new []{s.blocks[2],s.blocks[2],s.blocks[3]})==null,
+                "duplicate ingredients");
             Check(Stock(s)==Capacity(a)+1,"offline");
             var old=a.money;
             Check(Sell(a,s.blocks[1]) && a.money>old,"sell");
@@ -186,10 +163,14 @@ namespace MusicTycoon.ArtistOn
                 Check(Manual(s,x,0,p,0,Origin+y*Step),"complete");
             }
             Check(Math.Abs(Bonus(a,x,0)-.092)<1e-8,"encore");
+            var reduced=Preview(s,x,0,s.blocks[4],0,0,true);
+            Check(reduced.multiplier==0 && reduced.completion==0 && !reduced.Complete,"preview drops encore");
+            Check(!Stats(a,x).boards[0].HasSpace(first) && Progress(a,x)==(25,25),"full board");
             Check(Recall(a,s.blocks[4]) && Bonus(a,x,0)<.09,"encore removal");
             var premium=Issue(s,3,1,9,0);
             Check(!Manual(s,x,0,premium,0,Origin+4*Step),"session requirement");
             x.xp[1]=51562;
+            Check(Eligible(x,premium) && Progress(a,x)==(20,129),"weighted progress");
             Check(Manual(s,x,0,premium,0,Origin+4*Step),"professional");
             Check(Math.Abs(Bonus(a,x,0)-.092)<1e-8,"minimum grade");
             foreach(var p in s.blocks) if (p.owner>=0) {p.session=1;p.grade=3;}

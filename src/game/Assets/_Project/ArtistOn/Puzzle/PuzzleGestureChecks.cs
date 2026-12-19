@@ -1,0 +1,111 @@
+#if UNITY_EDITOR
+using System;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace MusicTycoon.ArtistOn
+{
+    public static partial class Puzzles
+    {
+        // Synthetic artist only. Build a fully equipped 5×5 practice-room board with
+        // seven manually specified pieces. This fixture never runs in a player build.
+        public static void PreviewFull(Agency a,Artist artist)
+        {
+            if (artist==null || artist.id!=0) throw new ArgumentException("Use 윤하람 for the 5×5 board.");
+            Init(a);
+            artist.xp[artist.Main]=51562;
+            var state=a.puzzle;
+            state.blocks.RemoveAll(p=>p.owner==artist.id && p.board==0);
+            void Piece(int col,int row,int shape,int turn,int type)
+            {
+                var block=Issue(state,3,artist.Main,shape,type);
+                if (!Manual(state,artist,0,block,turn,Origin+row*Step+col))
+                    throw new InvalidOperationException("Invalid completed board fixture.");
+            }
+            // AABBB / ACDDB / CCDDE / FFGGE / FFGGE
+            Piece(0,0,1,0,1);
+            Piece(2,0,3,4,0);
+            Piece(1,1,1,2,4);
+            Piece(2,1,4,0,2);
+            Piece(4,2,2,1,1);
+            Piece(0,3,4,0,2);
+            Piece(2,3,4,0,3);
+        }
+
+        // Exercise the same drag events and controls as the player, in an isolated UI tree.
+        // No device, real account, canvas camera or active input module is required.
+        static void GestureChecks(int width,int height)
+        {
+            void Check(bool pass,string label)
+            {
+                if (!pass) throw new InvalidOperationException($"Puzzle {width}x{height}: {label}");
+            }
+            var a=new Agency();
+            foreach (string sound in new[]{"gauge","unlock","button","coin_gain"})
+                Check(Resources.Load<AudioClip>("Audio/sfx_"+sound)!=null,"missing sound "+sound);
+            a.StartAgency(0);
+            var x=a.artists[0];
+            var state=a.puzzle;
+            var block=state.blocks[2];
+            int saves=0;
+            var root=new GameObject("Puzzle gesture check",typeof(RectTransform));
+            var frame=(RectTransform)root.transform;
+            frame.sizeDelta=new Vector2(width,height);
+            try
+            {
+                Show(frame,a,0,()=>saves++,null);
+
+                T Find<T>(string key) where T:Component =>
+                    root.GetComponentsInChildren<T>().First(t=>t.name==key);
+                void Click(string key)
+                {
+                    var b=Find<Button>(key);
+                    Check(b.interactable,"blocked "+key);
+                    b.onClick.Invoke();
+                }
+                void Drag(string source,string destination)
+                {
+                    var item=Find<PuzzleGesture>(source);
+                    Vector2 Center(RectTransform r) => r.TransformPoint(r.rect.center);
+                    var pointer=new PointerEventData(null) {position=Center((RectTransform)item.transform)};
+                    item.OnBeginDrag(pointer);
+                    pointer.position=Center(Find<RectTransform>(destination));
+                    item.OnDrag(pointer);
+                    item.OnEndDrag(pointer);
+                }
+                string OriginCell="Cell "+Origin;
+                string inventoryBlock="Block "+block.uid;
+                Drag(inventoryBlock,"Cell "+state.blocks[0].anchor);
+                Check(!Find<Button>("배치 확정").interactable && saves==0,"collision preview");
+                Check(TryBack(frame),"cancel collision");
+                Drag(inventoryBlock,OriginCell);
+                Check(block.owner==-1 && Progress(a,x)==(2,25) && saves==0,"position is provisional");
+                Click("회전");
+                Click("배치 확정");
+                Check(block.owner==x.id && block.turn==1 && block.anchor==Origin && saves==1,"confirmed rotation");
+                Drag("Cell "+(Origin+Step),"Cell "+(Origin+3*Step));
+                Check(block.anchor==Origin && saves==1,"moving block does not change saved slot");
+                Click("배치 확정");
+                Check(block.anchor==Origin+2*Step && saves==2,"grab offset preserved");
+                Drag("Cell "+block.anchor,"Inventory");
+                Check(block.owner==x.id && saves==2,"removal is provisional");
+                Click("회수 확정");
+                Check(block.owner<0 && saves==3 && Progress(a,x)==(2,25),"confirmed recall");
+                Click("보관함 · 조합");
+                Check(TryBack(frame) && !TryBack(frame),"modal back");
+                PreviewFull(a,x);
+                root.GetComponentInChildren<PuzzlePanel>().refresh();
+                Check(Find<RectTransform>("Glow") && Stats(a,x).boards[0].minimum==3,"glowing four-star board");
+                var board=Stats(a,x).boards[0];
+                double raw=board.bonus[0]-board.completion;
+                Check(Math.Abs(raw*1.45-Bonus(a,x,0))<1e-7,"only selected union stat gets a multiplier");
+                Click("강화 선택");
+                Check(TryBack(frame),"encore dialog");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+    }
+}
+#endif

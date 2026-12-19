@@ -1,6 +1,6 @@
 using System;
-using System.Collections.Generic;
 using MusicTycoon.Core.UI.Kit;
+using MusicTycoon.Features.Playback;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -8,18 +8,26 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed class PuzzlePanel : MonoBehaviour
     {
-        internal Action refresh;
+        internal Action refresh, cancel;
+        internal Func<bool> consumeBack;
         void Update() => refresh?.Invoke();
+        void OnApplicationPause(bool paused) { if (paused) cancel?.Invoke(); }
     }
 
     public static partial class Puzzles
     {
-        public static void Show(RectTransform parent, Agency a, int artistId, Action save, Action back)
+        public static bool TryBack(RectTransform parent) =>
+            parent && parent.GetComponentInChildren<PuzzlePanel>()?.consumeBack?.Invoke()==true;
+
+        public static void Show(RectTransform parent,Agency a,int artistId,Action save,Action back)
         {
             Init(a);
-            var root = Ui.Fill(Ui.Node(parent, "Outsourcing puzzle"));
-            var view = new Panel { root=root, agency=a, artist=Member(a,artistId), save=save, back=back };
-            root.gameObject.AddComponent<PuzzlePanel>().refresh = view.Update;
+            var root=Ui.Fill(Ui.Node(parent,"Outsourcing puzzle"));
+            var view=new Panel { root=root,agency=a,artist=Member(a,artistId),save=save,back=back };
+            var panel=root.gameObject.AddComponent<PuzzlePanel>();
+            panel.refresh=view.Update;
+            panel.cancel=view.CancelDrag;
+            panel.consumeBack=view.TryBack;
             view.Draw();
         }
 
@@ -28,216 +36,272 @@ namespace MusicTycoon.ArtistOn
             public RectTransform root;
             public Agency agency;
             public Artist artist;
-            public Action save, back;
+            public Action save,back;
             PuzzleState State => agency.puzzle;
-            static readonly Color[] Ink = {Theme.Amber,Theme.Teal,Theme.Rnb,Theme.Ballad,Theme.Coral};
-            RectTransform page;
+            static readonly Color Sky=Theme.Hex(0x89DCFF), Gold=Theme.Hex(0xFFD46F), Mint=Theme.Hex(0x75E5C6),
+                Deep=Theme.Hex(0x101D31), Card=Theme.Hex(0x192B42), Line=Theme.Hex(0x31516B);
+            static readonly Color[] Ink={Gold,Mint,Theme.Rnb,Theme.Ballad,Theme.Coral};
+            static readonly Color[] Radiance={Sky,Mint,Theme.Hex(0xC8A3FF),Gold};
+            static string Stars(int grade) => new string('★',grade+1);
+            RectTransform page, playfield, inventory;
             Vector2 bounds;
-            int version, rank, tab, start, turn, target, oldRank;
-            int confirm, checkVersion;
+            int version, rank, start, turn, target, oldRank, lastTimer=-1, oldQualifications;
             PuzzleBlock selected;
-            Grid grid;
+            bool removing, equipped;
+            Grid grid, preview;
             string hint;
             Text timer;
-            int PerPage = 4;
-            int Encore => artist.id*4 + rank;
+            int Encore => artist.id*4+rank;
+            int Reward => State.encore[Encore];
+            bool Editable => selected!=null && !selected.locked;
+            bool SameSlot => selected!=null && selected.owner>=0 && selected.anchor==target && turn==selected.turn;
+            bool Modified => removing || (target!=0 && !SameSlot);
+            int Qualifications()
+            {
+                int code=0;
+                for (int i=0;i<6;i++) code=4*code+artist.Skill(i);
+                return code;
+            }
+
+            public bool TryBack()
+            {
+                if (dragging) {CancelDrag();return true;}
+                if (dialog!=Dialog.None) {
+                    dialog=dialog is Dialog.Sell or Dialog.Mix or Dialog.Manager ? Dialog.Bag : Dialog.None;
+                    Message();
+                    return true;
+                }
+                if (selected==null) return false;
+                Select(null);
+                return true;
+            }
 
             public void Update()
             {
-                if (root.rect.size!=bounds || version!=State.revision || (artist!=null && artist.Rank!=oldRank))
+                bool resized=root.rect.size!=bounds;
+                if (resized || (!dragging && (version!=State.revision ||
+                    (artist!=null && (oldRank!=artist.Rank || oldQualifications!=Qualifications())))))
+                {
+                    dragging=false;
                     Draw();
-                if (timer != null && lastTimer != State.timer) { lastTimer = State.timer; timer.text = Timer(); }
+                }
+                if (timer && lastTimer!=State.timer) { lastTimer=State.timer; timer.text=Timer(); }
+                AnimateStats();
             }
 
             string Timer()
             {
-                int k = Stock(State), cap=Capacity(agency);
-                if (k>cap) return "새 제안 1건 대기  ·  한 자리를 비워 주세요";
-                if (Manager(agency)<0) return "매니저 영입 후 새 외주가 도착해요";
-                int left = Math.Max(0,Interval(agency)-State.timer);
-                return "공용 보관함  "+k+" / "+cap+"     다음 외주  "+(left/60)+":"+(left%60).ToString("00");
+                int stock=Stock(State), cap=Capacity(agency);
+                int left=Math.Max(0,Interval(agency)-State.timer);
+                if (stock>cap) return "새 외주 대기   ·   보관함 가득 참";
+                return "공용 "+stock+" / "+cap+"     "+(Manager(agency)<0?"매니저 필요":
+                    "다음 외주  "+left/60+":"+(left%60).ToString("00"));
             }
-            static RectTransform Box(Transform p,string name,float x,float y,float w,float h, Color color,int r=14)
+            static RectTransform Box(Transform p,string name,float x,float y,float w,float h,Color color,int r=14)
+                => Ui.Place(Ui.Shape(p,name,Shapes.Fill(r),color).rectTransform,x,y,w,h);
+            static Image Edge(RectTransform p,Color color,int radius=12,float thickness=2,float margin=0)
             {
-                var image=Ui.Shape(p,name,Shapes.Fill(r),color);
-                return Ui.Place(image.rectTransform,x,y,w,h);
+                var ring=Ui.Shape(p,"Border",Shapes.Ring(radius,thickness),color);
+                Ui.Fill(ring.rectTransform,margin,margin,margin,margin);
+                return ring;
             }
-            static Text TextAt(Transform p,string text,float x,float y,float w,float h,int size,Color c,
+            static Text Label(Transform p,string text,float x,float y,float w,float h,int size,Color c,
                 bool bold=false,TextAnchor align=TextAnchor.MiddleLeft)
             {
                 var label=Ui.Label(p,text,size,c,bold,align);
                 Ui.Place(label.rectTransform,x,y,w,h);
                 label.resizeTextForBestFit=true;
-                label.resizeTextMinSize=Math.Min(13,size);
+                label.resizeTextMinSize=Math.Min(12,size);
                 label.resizeTextMaxSize=size;
                 label.verticalOverflow=VerticalWrapMode.Truncate;
                 return label;
             }
-            static void Hit(RectTransform parent, Action action)
+            void Btn(Transform parent,string label,float x,float y,float w,float h,Action action,
+                bool active=false,bool enabled=true,bool primary=false)
             {
-                var img=parent.GetComponent<Image>(); img.raycastTarget=true;
-                var btn=parent.gameObject.AddComponent<Button>();
-                btn.targetGraphic=img;
-                btn.onClick.AddListener(()=>action());
+                var fill=!enabled ? Deep : primary ? Mint : active ? Line : Card;
+                var node=Box(parent,label,x,y,w,h,fill,11);
+                var img=node.GetComponent<Image>();
+                img.raycastTarget=true;
+                var button=node.gameObject.AddComponent<Button>();
+                button.targetGraphic=img; button.interactable=enabled;
+                button.onClick.AddListener(()=>{ if (!dragging && node && node.gameObject.activeInHierarchy) action(); });
+                if (active && enabled) Edge(node,Mint,11);
+                Label(node,label,4,1,w-8,h-2,20,!enabled ? Theme.Disabled : primary ? Deep : active ? Mint :
+                    Theme.Ink,true,TextAnchor.MiddleCenter);
             }
-            static void Btn(Transform parent,string label,float x,float y,float w,float h,Action action,
-                bool active=false,bool enabled=true, bool primary=false)
+            static void Dispose(RectTransform node)
             {
-                var kind=!enabled ? ButtonKind.Blocked : primary ? ButtonKind.Primary :
-                    active ? ButtonKind.Sound : ButtonKind.Secondary;
-                var b=Ui.Button(parent,label,kind,label,click:()=>action(),width:w,height:h);
-                Ui.Place((RectTransform)b.transform,x,y,w,h);
-                b.GetComponent<Image>().raycastPadding=Vector4.zero;
-                var text=b.GetComponentInChildren<Text>();
-                text.fontSize=Mathf.Clamp(Mathf.FloorToInt((w-19)/Math.Max(1,label.Length)),13,21);
+                if (!node) return;
+                node.gameObject.SetActive(false);
+                if (Application.isPlaying) UnityEngine.Object.Destroy(node.gameObject);
+                else UnityEngine.Object.DestroyImmediate(node.gameObject);
             }
 
-            void Message(string text,bool write=false) {
+            void Message(string text=null,bool write=false)
+            {
                 hint=text;
-                confirm=0;
                 if (write) save?.Invoke();
                 Draw();
             }
-            void Select(PuzzleBlock p) {
-                selected=p; target=0; turn=p?.turn ?? 0; tab=0; confirm=0;
-                if (p==null) { Message(null); return; }
-                if (p.owner>=0) target=p.anchor;
-                hint = p.locked ? "잠금을 풀면 이 블록을 편집할 수 있어요" :
-                    p.grade>artist.Skill(p.session) ? Sessions[p.session]+" "+Skills[p.grade]+" 이상부터 배치할 수 있어요" :
-                    "빈칸을 누른 뒤 배치를 확정하세요";
+            void Pick(PuzzleBlock p)
+            {
+                selected=p; turn=p?.turn??0; target=p!=null && p.owner>=0?p.anchor:0;
+                hint=null; removing=false;
+            }
+            void Select(PuzzleBlock p)
+            {
+                Pick(p);
                 Draw();
             }
 
             public void Draw()
             {
-                if (page!=null) {
-                    page.gameObject.SetActive(false);
-                    if (Application.isPlaying) UnityEngine.Object.Destroy(page.gameObject);
-                    else UnityEngine.Object.DestroyImmediate(page.gameObject);
-                }
+                Dispose(page);
                 bounds=root.rect.size;
                 version=State.revision;
                 timer=null;
-                page=Ui.Fill(Ui.Shape(root,"Puzzle page",Shapes.Fill(6),Theme.Bg).rectTransform);
-                page.GetComponent<Image>().raycastTarget=true;
                 if (bounds.x<100 || bounds.y<100) return;
+                // Keep the grid generous on phones; scale the whole composition for foldables.
+                bool tall=bounds.y>bounds.x*1.19f;
+                float scale=Mathf.Min(1,tall?bounds.y/1110f:bounds.x/1080f);
+                float w=bounds.x/scale, h=bounds.y/scale;
+                page=Box(root,"Puzzle page",0,0,w,h,Color.white,2);
+                page.localScale=Vector3.one*scale;
+                page.GetComponent<Image>().raycastTarget=true;
+                var gradient=page.gameObject.AddComponent<VerticalGradient>();
+                gradient.Top=Theme.Hex(0x14223F); gradient.Bottom=Theme.Hex(0x0D3543);
+                Btn(page,"‹  목록",14,10,99,52,()=>back?.Invoke());
+                Label(page,"외주 퍼즐",129,7,130,58,27,Theme.Ink,true);
                 if (artist==null && agency.artists.Count>0) artist=agency.artists[0];
-                float w=bounds.x, h=bounds.y;
-                Btn(page,"돌아가기",16,9,118,56,()=>back?.Invoke());
-                TextAt(page,"외주 퍼즐",152,6,175,59,31,Theme.Ink,true);
                 if (artist==null) {
-                    TextAt(page,"아티스트를 영입하면 첫 판이 열려요",24,120,w-48,72,26,Theme.Muted);
+                    Label(page,"아티스트를 영입하면 첫 판이 열려요",24,120,w-48,72,26,Theme.Muted);
                     return;
                 }
                 oldRank=artist.Rank;
+                oldQualifications=Qualifications();
                 rank=Math.Min(rank,oldRank);
                 if (selected!=null && (!State.blocks.Contains(selected) || (selected.owner>=0 &&
-                    (selected.owner!=artist.id || selected.board!=rank)))) { selected=null; target=0; confirm=0; }
-                if (confirm!=0 && checkVersion!=version) {
-                    confirm=0; hint="보관함이 바뀌었어요. 재료를 다시 확인해 주세요";
+                    (selected.owner!=artist.id || selected.board!=rank)))) Pick(null);
+                Label(page,artist.name,260,9,Math.Min(180,w-585),53,23,Mint,true);
+                float tab=Math.Min(112,(w-405)/4);
+                for (int i=0;i<4;i++) {
+                    int r=i;
+                    Btn(page,Grades[r]+(r>oldRank?" 잠김":" 판"),w-8-(4-i)*tab,10,tab-6,52,
+                        ()=>{rank=r; start=0; equipped=false; Select(null);},r==rank,r<=oldRank);
                 }
-                Btn(page,"‹",w-327,9,60,56,()=>Switch(-1),false,agency.artists.Count>1);
-                TextAt(page,artist.name+"  "+Grades[oldRank],w-264,9,180,56,23,Theme.Ink,true,TextAnchor.MiddleCenter);
-                Btn(page,"›",w-78,9,60,56,()=>Switch(1),false,agency.artists.Count>1);
-                float top=79, gap=16, space=h-top-gap;
-                bool wide=w>=h;
-                float lw=wide ? (w-3*gap)*.52f : w-2*gap;
-                float lh=wide ? space : (space-gap)*.54f;
-                float rw=wide ? w-lw-3*gap : lw;
-                float rh=wide ? space : space-lh-gap;
-                var left=Box(page,"Board",gap,top,lw,lh,Theme.Surface,18);
-                var right=Box(page,"Inventory",wide ? lw+2*gap : gap,wide ? top : top+lh+gap,rw,rh,Theme.Surface,18);
+
+                var before=grid;
                 grid=Stats(agency,artist).boards[rank];
-                Board(left,lw,lh);
-                Inspector(right,rw,rh);
-            }
-            void Switch(int d) {
-                int count=agency.artists.Count;
-                artist=agency.artists[(agency.artists.IndexOf(artist)+count+d)%count];
-                rank=Math.Min(rank,artist.Rank);
-                Select(null);
+                if (grid.Complete && (before==null || !before.Complete || before.rank!=rank)) {
+                    equipped=true; start=0;
+                }
+                preview=Modified ? Preview(State,artist,rank,selected,turn,target,removing) : null;
+                float space=h-86;
+                float sideH=tall?Mathf.Clamp(space*.45f,520,686):space;
+                float leftW=tall?w*.41f:Mathf.Clamp(w*.21f,232,315);
+                float rightW=tall?w-leftW-36:Mathf.Clamp(w*.267f,296,402);
+                float boardW=tall?w-24:w-leftW-rightW-48, boardH=tall?space-sideH-12:space;
+                float y=tall?h-sideH-12:74;
+                var board=Box(page,"Board",tall?12:24+leftW,74,boardW,boardH,Theme.Alpha(Deep,.68f),20);
+                var stats=Box(page,"Stats",12,y,leftW,sideH,Theme.Alpha(Deep,.94f),18);
+                inventory=Box(page,"Inventory",w-12-rightW,y,rightW,sideH,Theme.Alpha(Deep,.94f),18);
+                Board(board,boardW,boardH);
+                Readout(stats,leftW,sideH);
+                Inventory(inventory,rightW,sideH);
+                if (dialog!=Dialog.None) Overlay(w,h);
             }
 
+            float unit;
             void Board(RectTransform p,float w,float h)
             {
-                float q=(w-34)/4;
-                for(int i=0;i<4;i++){
-                    int r=i;
-                    Btn(p,Grades[i]+"  "+(i<=artist.Rank?"퍼즐":"잠김"),8+i*(q+6),9,q,48,
-                        ()=>{rank=r;Select(null);},rank==r,r<=artist.Rank);
-                }
                 var map=grid.map;
-                TextAt(p,map.name+"    "+grid.occupied+" / "+map.cells.Length,17,60,w*.60f,41,24,Theme.Ink,true);
-                TextAt(p,grid.Complete ? Grades[grid.minimum]+" 완성  +"+(grid.multiplier*100).ToString("0")+"%" :
-                    "빈칸 "+(map.cells.Length-grid.occupied)+"개",w*.57f,60,w*.43f-16,41,21,Theme.Amber,true,TextAnchor.MiddleRight);
-                float size=Mathf.Min((w-32)/map.w,(h-186)/map.h);
-                float x0=(w-size*map.w)*.5f, y0=103+(h-186-size*map.h)*.5f;
-                bool edit=selected!=null && !selected.locked && artist.Skill(selected.session)>=selected.grade;
-                var preview = edit && selected.owner>=0 ? new Grid(State,artist,rank,selected) : grid;
-                bool valid=edit && target!=0 && preview.Fits(selected,turn,target);
-                foreach(int i in map.cells){
-                    int u=(i-Origin)%Step,v=(i-Origin)/Step, index=i;
-                    var b=grid.filled[i];
+                Label(p,map.name,17,4,w*.52f,46,25,Theme.Ink,true);
+                Label(p,grid.occupied+" / "+map.cells.Length+"칸   ·   "+(100*grid.occupied/map.cells.Length)+"%",
+                    w*.5f,4,w*.5f-17,46,20,Mint,true,TextAnchor.MiddleRight);
+                unit=Mathf.Min((w-44)/map.w,(h-184)/map.h);
+                float bw=map.w*unit, bh=map.h*unit;
+                playfield=Ui.Place(Ui.Node(p,"Canvas"),(w-bw)/2,66+(h-184-bh)/2,bw,bh);
+                if (grid.Complete) {
+                    var c=Radiance[grid.minimum];
+                    Ui.Fill(Ui.Shape(playfield,"Glow",Shapes.Shadow(16),Theme.Alpha(c,.86f)).rectTransform,-30,-30,-30,-30);
+                    Box(playfield,"Resonance",-6,-6,bw+12,bh+12,Deep,11);
+                    Edge(playfield,Theme.Alpha(c,.35f),14,3,-12);
+                    Edge(playfield,c,11,3,-7);
+                } else Edge(playfield,Line,11,2,-6);
+                foreach (int i in map.cells) {
+                    int slot=i;
+                    var block=grid.filled[i];
                     var zone=Ink[map.zone[i]];
-                    bool ghost=edit && target>0 && Array.IndexOf(Shape(selected,turn),i-target)>=0;
-                    Color bg=b==null ? Color.Lerp(Theme.Track,zone,.20f) : Ink[b.trait];
-                    if (ghost) bg=valid ? Color.Lerp(Ink[selected.trait],Theme.Ink,.35f) : Theme.Coral;
-                    else if (b!=null && b==selected) bg=Color.Lerp(bg,Theme.Track,.35f);
-                    var cell=Box(p,"Cell "+u+" "+v,x0+u*size+1,y0+v*size+1,size-2,size-2,bg,5);
-                    Hit(cell,()=>Tap(index));
-                    bool star=map.weight[i]==2;
-                    string glyph=b==null ? (edit&&preview.Fits(selected,turn,i) ? "+" : "") :
-                        b.anchor==i ? Grades[b.grade] : "";
-                    if (ghost) glyph=valid ? (i==target?Grades[selected.grade]:"") : "×";
-                    if (star) glyph+="★";
-                    if(glyph.Length>0) TextAt(cell,glyph,0,0,size-2,size-2,Mathf.Min(23,(int)(size*.54f)),
-                        b==null&&!ghost?zone:Theme.AmberInk,true,TextAnchor.MiddleCenter);
-                    if (b!=null || ghost)
-                    {
-                        Box(cell,"Zone",3,size-7,size-8,3,zone,1);
-                        if (b==selected || ghost)
-                            Ui.Fill(Ui.Shape(cell,"Selection",Shapes.Ring(5,2),Theme.Ink).rectTransform);
+                    float u=(i-Origin)%Step*unit, v=(i-Origin)/Step*unit;
+                    var color=block==null ? Color.Lerp(Card,zone,.24f) : Ink[block.trait];
+                    bool picked=block!=null && block==selected;
+                    if (picked && Modified) color=Color.Lerp(color,Deep,.62f);
+                    if (block!=null && grid.filled[i-1]==block)
+                        Box(playfield,"Join",u-6,v+1,12,unit-2,color,2);
+                    if (block!=null && grid.filled[i-Step]==block)
+                        Box(playfield,"Join",u+1,v-6,unit-2,12,color,2);
+                    if (block!=null && grid.filled[i-Step-1]==block && grid.filled[i-Step]==block && grid.filled[i-1]==block)
+                        Box(playfield,"Center",u-5,v-5,10,10,color,2);
+                    var tile=Box(playfield,"Cell "+i,u+1,v+1,unit-2,unit-2,color,5);
+                    if (picked) Edge(tile,removing?Theme.Coral:Color.white,5,2);
+                    bool first=block!=null && block.anchor==i;
+                    bool condensed=unit<64;
+                    float markOffset=first && condensed?unit*.24f:0;
+                    if (map.weight[i]==2)
+                        Label(tile,"×2",0,markOffset,unit-2,unit-2-markOffset,Mathf.Min(20,(int)(unit*.45f)),block==null?zone:Deep,
+                            true,TextAnchor.MiddleCenter);
+                    if (block!=null) {
+                        if (picked) Box(tile,"Zone",3,unit-7,unit-8,3,zone,1);
+                        if (first) Label(tile,condensed?"★"+(block.grade+1):Stars(block.grade),2,1,
+                            unit-6,condensed?Mathf.Max(13,unit*.36f):23,condensed?12:16,Deep,true,TextAnchor.MiddleCenter);
                     }
+                    Attach(tile,block,slot);
                 }
-
-                for(int j=0;j<4;j++) {
-                    int z=j;
-                    bool chosen=State.encore[Encore]==j;
-                    var bg=Color.Lerp(Theme.Track,Ink[j],chosen&&grid.Complete?.28f:.12f);
-                    var chip=Box(p,Effects[j],8+j*(q+6),h-72,q,62,bg,9);
-                    TextAt(chip,(chosen&&grid.Complete?"★ ":"")+Effects[j],1,2,q-2,26,18,Ink[j],true,TextAnchor.MiddleCenter);
-                    TextAt(chip,(j==2?"−":"+")+(grid.bonus[j]*100).ToString("0.##")+"%",0,27,q,31,21,Theme.Ink,true,TextAnchor.MiddleCenter);
-                    Hit(chip,()=>{
-                        if(!grid.Complete){Message("판을 완성하면 한 구역을 앙코르로 강화할 수 있어요");return;}
-                        State.encore[Encore]=z;State.revision++;
-                        Message(Effects[z]+" 앙코르 적용",true);
-                    });
-                }
+                placedGhost=Modified && !removing?Ghost(playfield,target,preview!=null):null;
+                string status=hint ?? (selected==null && grid.Complete?"완성 보상에서 강화할 구역을 고르세요":
+                    selected==null?"블록을 끌어 원하는 칸에 놓아 주세요":
+                    selected.locked?"잠금을 해제하면 옮길 수 있어요":
+                    removing?"회수 미리보기   ·   확정하면 보상이 바뀌어요":
+                    Modified && preview==null?"판 밖이거나 다른 블록과 겹쳐요":
+                    Modified?"미리보기   ·   확정하면 보상이 반영돼요":"원하는 칸을 누르거나 끌어 놓으세요");
+                Label(p,status,12,h-99,w-24,34,18,Modified && preview==null?Theme.Coral:Sky,false,TextAnchor.MiddleCenter);
+                float q=(w-38)/5;
+                Btn(p,"회전",10,h-62,q,50,()=>ChangeTurn(false),false,Editable&&!removing);
+                Btn(p,"반전",16+q,h-62,q,50,()=>ChangeTurn(true),false,Editable&&!removing);
+                Btn(p,"취소",22+q*2,h-62,q,50,()=>Select(null),false,selected!=null);
+                Btn(p,removing?"회수 확정":"배치 확정",28+q*3,h-62,q*2,50,Commit,false,Editable&&preview!=null,true);
             }
 
-            void Tap(int i) {
-                if(grid.filled[i]!=null && (selected==null || selected!=grid.filled[i])) {
-                    Select(grid.filled[i]);return;
-                }
-                if(selected==null){Message("보관함에서 배치할 블록을 먼저 선택하세요");return;}
-                if(selected.locked){Message("잠금을 먼저 풀어 주세요");return;}
-                if(target==i){Commit();return;}
-                target=i;confirm=0;
-                Message("같은 칸을 한 번 더 누르면 배치돼요");
+            void ChangeTurn(bool mirror)
+            {
+                turn=mirror?Mirror(turn):Rotate(turn);
+                Sfx.Play("button",mirror?.86f:1.15f);
+                Message();
             }
-
-            void Commit() {
-                if (selected==null || target==0) { Message("도형의 첫 칸을 놓을 위치를 선택하세요");return; }
-                if (artist.Skill(selected.session)<selected.grade){
-                    Message(Sessions[selected.session]+" "+Skills[selected.grade]+" 이상이 필요해요"); return; }
-                if (!Manual(State,artist,rank,selected,turn,target)){
-                    Message("판 밖으로 나가거나 다른 블록과 겹쳐요");return;
-                }
-                selected=null; target=0;
-                Message(Stats(agency,artist).boards[rank].Complete?"완성! 아래 구역을 눌러 앙코르를 선택하세요":"배치했어요",true);
+            void Tap(int i)
+            {
+                var b=grid.filled[i];
+                if (b!=null && b!=selected) { Select(b);return; }
+                if (!Editable) { Message(selected==null?"블록을 먼저 선택해 주세요":"잠금을 먼저 풀어 주세요");return; }
+                removing=false; target=i;
+                Message();
             }
-
-            // Remaining page contents are in the inventory view.
+            void Commit()
+            {
+                if (selected==null || preview==null || dragging) return;
+                if (removing) {
+                    if (!Recall(agency,selected)) { Message("공용 보관함에 자리가 필요해요"); return; }
+                    Sfx.Play("button",.74f);
+                    equipped=false; Pick(null);
+                    Message("보관함에 돌려놓았어요",true); return;
+                }
+                if (!Manual(State,artist,rank,selected,turn,target)) {Message("위치를 다시 확인해 주세요");return;}
+                bool complete=Stats(agency,artist).boards[rank].Complete;
+                Sfx.Play(complete?"unlock":"gauge",complete?1f:1f+.06f*selected.grade);
+                Pick(null);
+                Message(complete?"판 완성! 앙코르로 강화할 항목을 선택하세요":"배치를 확정했어요",true);
+            }
         }
     }
 }

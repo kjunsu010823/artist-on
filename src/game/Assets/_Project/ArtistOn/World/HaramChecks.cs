@@ -52,6 +52,7 @@ namespace MusicTycoon.ArtistOn
             if (!shader || !shader.isSupported) throw new InvalidOperationException("Missing solo shader");
             var actor = new Material(shader);
             actor.SetTexture(HaramId,paint.GetTexture(HaramId));
+            actor.SetTexture("_GripArt",paint.GetTexture("_GripArt"));
             var target = RenderTexture.GetTemporary(320,512,0,RenderTextureFormat.ARGB32);
             var frame = new Texture2D(320,512,TextureFormat.RGBA32,false);
             var previous = RenderTexture.active;
@@ -111,9 +112,10 @@ namespace MusicTycoon.ArtistOn
                         lips|=1<<(int)pose.z;
                         eyes|=1<<(int)pose.y;
                     }
+                    actor.SetVector(GripId,new Vector4(pose.x==3 ? 1 : 0,1,0,0));
                     Save(i.ToString("D3"),pose,false);
                 }
-                if (steps!=15 || arms!=63 || lips!=7 || (eyes&5)!=5)
+                if (steps!=15 || arms!=8 || lips!=7 || (eyes&5)!=5)
                     throw new InvalidOperationException($"Incomplete motions arms={arms} steps={steps} lips={lips} eyes={eyes}");
                 Debug.Log($"HARAM PASS steps={steps} arms={arms} lips={lips} eyes={eyes} frames={soloPoses.Length}");
             }

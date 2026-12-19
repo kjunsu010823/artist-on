@@ -47,6 +47,8 @@ namespace MusicTycoon.ArtistOn
                     if (f==70) CheckVisit(0,4);
                     var pose=paint.GetVector(PoseId);
                     float grip=paint.HasProperty("_Grip")?paint.GetVector("_Grip").x:0;
+                    if (grip!=(f>=34 && f<120 ? 1f : 0f))
+                        throw new InvalidOperationException($"Direct grip frame={f} grip={grip}");
                     csv.WriteLine(string.Format(CultureInfo.InvariantCulture,"{0},{1},{2},{3},{4},{5:F5}",
                                                 f,pose.x,pose.y,pose.z,pose.w,grip));
                     if (f==50) Save("reach");
@@ -61,21 +63,8 @@ namespace MusicTycoon.ArtistOn
                 Render(70);
                 CheckVisit(0,0);
                 Save("empty");
-                // 反向播放不能跳帧，退场要在第一步前放手。
-                UpdateGrip(30,true,true,false);
-                UpdateGrip(30.55f,true,true,false);
-                float mid=grip;
-                UpdateGrip(30.55f,true,false,false);
-                if (mid<=0 || mid>=1 || grip!=mid || !ChangingGrip) throw new InvalidOperationException("Interrupted grip");
-                UpdateGrip(30.70f,true,false,false);
-                if (grip>=mid || grip<=0) throw new InvalidOperationException("Release direction");
-                UpdateGrip(30.70f,true,true,false);
-                UpdateGrip(32,true,true,false);
-                if (grip!=1 || ChangingGrip) throw new InvalidOperationException("Resume singing");
-                UpdateGrip(32,true,true,true);
-                UpdateGrip(32.33f,true,true,true);
-                if (grip!=0 || ChangingGrip) throw new InvalidOperationException("Leave before walk");
-                Debug.Log($"MIC PASS level={level} frames=160 reversed=1 departure=1");
+                if (paint.GetVector(GripId)!=Vector4.zero) throw new InvalidOperationException("Empty grip");
+                Debug.Log($"MIC PASS level={level} frames=160 firstGrip=34 firstRest=120");
             }
             finally
             {

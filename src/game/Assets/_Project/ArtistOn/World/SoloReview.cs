@@ -16,12 +16,20 @@ namespace MusicTycoon.ArtistOn
 
     public static class SoloReview
     {
-        public static int Capture()
+        public static int Capture(bool microphone=false)
         {
             string folder = Environment.GetEnvironmentVariable("ARTIST_ON_SOLO");
             if (!Application.isBatchMode || Application.isPlaying || !Directory.Exists(folder) ||
                 EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
                 throw new InvalidOperationException("Solo capture requires the Android batch editor.");
+            if (microphone)
+            {
+                for (int level=1;level<=3;level++)
+                {
+                    using var take=new RainPractice();
+                    take.CaptureMicrophone(Path.Combine(folder,"LV"+level),level);
+                }
+            }
             using var room = new RainPractice();
             return room.CaptureSolo(folder);
         }

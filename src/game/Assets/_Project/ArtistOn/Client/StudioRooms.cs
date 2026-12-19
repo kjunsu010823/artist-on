@@ -52,7 +52,7 @@ namespace MusicTycoon.ArtistOn
             void Capture(string label,int room,int mask,string seats="",bool home=false)
             {
                 bool pinned=page==Page.Idle && focusPinned && focusRoom==room;
-                if(!StageProbe.Active || (home?page!=Page.Home:!pinned) || !song.isPlaying || !song.mute)
+                if(!StageProbe.Active || RewardsOpen || (home?page!=Page.Home:!pinned) || !song.isPlaying || !song.mute)
                     throw new InvalidOperationException(label+" state");
                 int actual=0;
                 foreach(var member in a.artists)if(member.Room==room)actual|=1<<member.id;
@@ -106,6 +106,11 @@ namespace MusicTycoon.ArtistOn
                 AssignRoom(4,mask);
                 focus=-1;
                 Go(Page.Home);
+                // Leaving focus always opens a settlement, even before the first tick.
+                // Use the same action as the confirmation button on the temporary save.
+                if(page!=Page.Home || !RewardsOpen || !DismissRewards() || RewardsOpen)
+                    throw new InvalidOperationException("focus settlement");
+                guard.Note("SETTLED "+label);
                 FitBuilding();
                 yield return new WaitForSecondsRealtime(1.05f);
                 yield return new WaitForEndOfFrame();

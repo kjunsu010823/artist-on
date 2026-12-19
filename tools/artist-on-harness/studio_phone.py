@@ -45,6 +45,8 @@ def summarize_rooms(raw, run):
     require(lines[-1] == 'PASS', 'Incomplete room run')
     display = [dict(re.findall(r'(\w+)=(\d+)', line)) for line in lines if line.startswith('DISPLAY ')]
     require(len(display) == 1 and int(display[0]['width']) > int(display[0]['height']), 'Expected landscape capture')
+    settled = [line for line in lines if line.startswith('SETTLED ')]
+    require(settled == ['SETTLED navy','SETTLED duo'], 'Missing focus settlement before home view')
     expected = {}
     for name, room in [('recording', 3), ('workshop', 1), ('lounge', 4), ('office', 0)]:
         for level in range(1, 4):

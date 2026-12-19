@@ -103,24 +103,60 @@ namespace MusicTycoon.ArtistOn
                 frame.sizeDelta=size;
                 try
                 {
+                    RectTransform Modal()=>host.GetComponentsInChildren<RectTransform>().First(t=>t.name=="Modal");
+                    Button Find(string name)=>Modal().GetComponentsInChildren<Button>().First(b=>b.name==name);
                     void Click(string name)
                     {
-                        var button=host.GetComponentsInChildren<Button>().First(b=>b.name==name);
+                        var button=Find(name);
                         Check(button.interactable,"button disabled "+name);
                         button.onClick.Invoke();
                     }
                     Show(frame,game,0,()=>saves++,null,true);
-                    Check(host.GetComponentsInChildren<Button>().Count(b=>b.name.StartsWith("Filter "))==ShapesOf.Length,"shape picker");
+                    var shapes=Modal().GetComponentsInChildren<Button>().Where(b=>b.name.StartsWith("Filter ")).ToArray();
+                    Check(shapes.Select(t=>t.name).SequenceEqual(ShapeGroups.SelectMany(ids=>ids).Select(id=>"Filter "+id)),"groups in size order");
+                    var cells=shapes.SelectMany(t=>t.GetComponentsInChildren<Image>()).Where(t=>t.name=="Square");
+                    Check(cells.Select(t=>t.rectTransform.sizeDelta).Distinct().Count()==1,"fixed shape scale");
+                    var scroll=Modal().GetComponentInChildren<ScrollRect>();
+                    Check(scroll && scroll.vertical && scroll.content.rect.height>((RectTransform)scroll.transform).rect.height,"shape list scrolls");
+                    scroll.content.anchoredPosition=new Vector2(0,85);
+                    Click("Filter 3");
+                    Check(Mathf.Abs(Modal().GetComponentInChildren<ScrollRect>().content.anchoredPosition.y-85)<.01f,
+                        "toggling a shape preserves scroll position");
+                    Click("제외 해제");
+                    Check(!Find("2★").interactable && !Find("4★").interactable,"manager cap");
+                    Click("전체");
+                    Check(!Find("일괄 선택    0개").interactable,"clear all grades");
+                    Click("전체");
                     Click("일괄 선택    3개");
                     Check(TryBack(frame) && saves==0 && Stock(game.puzzle)==3,"back cancels selection");
                     Click("일괄 선택    3개");
                     Click("조합하기   1회");
                     Check(saves==1 && Stock(game.puzzle)==1,"batch confirm once");
+                    game.staff[0]=3;
+                    for(int g=0;g<4;g++)
+                        for(int j=0;j<3;j++)Issue(game.puzzle,g,0,1,0);
                     Click("일괄 · 자동 조합");
-                    Click("자동 조합");Click("1성");Click("Filter 27");
+                    Check(Find("일괄 선택    9개").interactable,"protect four stars by default");
+                    Click("2★");
+                    Check(Find("일괄 선택    6개").interactable,"independent checklist");
+                    Click("전체");
+                    Check(Find("일괄 선택    12개").interactable,"select all allowed grades");
+                    Click("자동 조합");
+                    Check(!Find("4★").interactable,"automatic four-star protection");
+                    Click("2★");Click("Filter 27");
                     Check(game.puzzle.autoMix==-1,"automatic draft only");
                     Click("자동 조합 설정 저장");
-                    Check(saves==2 && game.puzzle.autoMix==0 && game.puzzle.autoExcluded==(1<<27),"save settings");
+                    Check(saves==2 && game.puzzle.autoMix==1 && game.puzzle.autoExcluded==(1<<27),"save settings");
+                    Click("전체");
+                    Check(!Modal().GetComponentsInChildren<Button>().Any(b=>b.name.StartsWith("Block ")),"clear manual filter");
+                    Click("1★");
+                    var singles=Modal().GetComponentsInChildren<Button>().Where(b=>b.name.StartsWith("Block ")).ToArray();
+                    Check(singles.Length>=3 && singles.All(b=>game.puzzle.blocks.Any(t=>t.grade==0 && b.name=="Block "+t.uid)),"manual star match");
+                    var names=singles.Select(b=>b.name).Take(3).ToArray();
+                    foreach(var id in names)Click(id);
+                    int beforeManual=Stock(game.puzzle);
+                    Click("조합"); Click("조합 확정");
+                    Check(saves==3 && Stock(game.puzzle)==beforeManual-2,"three manual inputs return one block");
                 }
                 finally {UnityEngine.Object.DestroyImmediate(host);}
             }

@@ -69,7 +69,9 @@ namespace MusicTycoon.ArtistOn
                 {
                     var item=Find<PuzzleGesture>(source);
                     Vector2 Center(RectTransform r) => r.TransformPoint(r.rect.center);
-                    var pointer=new PointerEventData(null) {position=Center((RectTransform)item.transform)};
+                    var point=Center((RectTransform)item.transform);
+                    var pointer=new PointerEventData(null) {position=point,pressPosition=point};
+                    item.OnInitializePotentialDrag(pointer);
                     item.OnBeginDrag(pointer);
                     pointer.position=Center(Find<RectTransform>(destination));
                     item.OnDrag(pointer);
@@ -86,6 +88,16 @@ namespace MusicTycoon.ArtistOn
                 // sides of its pivot. Neither the grid nor the button can move.
                 var bar=Issue(state,0,x.Main,9,0);
                 root.GetComponentInChildren<PuzzlePanel>().refresh();
+                var swipe=Find<PuzzleGesture>(inventoryBlock);
+                var list=Find<ScrollRect>("Inventory blocks");
+                var startPoint=(Vector2)list.viewport.TransformPoint(list.viewport.rect.center);
+                var pointer=new PointerEventData(null){position=startPoint,pressPosition=startPoint-Vector2.up*8};
+                swipe.OnInitializePotentialDrag(pointer);
+                swipe.OnBeginDrag(pointer);
+                pointer.position+=Vector2.up*34;
+                swipe.OnDrag(pointer);swipe.OnEndDrag(pointer);
+                Check(list && list.content.anchoredPosition.y>0 && !root.GetComponentsInChildren<RectTransform>().Any(t=>t.name=="Block actions"),
+                    "swiping the inventory must not start placement");
                 Drag("Block "+bar.uid,"Cell "+(Origin+4*Step));
                 Rect Bounds(string key)
                 {

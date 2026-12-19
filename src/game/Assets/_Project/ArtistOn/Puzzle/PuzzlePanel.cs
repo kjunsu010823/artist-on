@@ -46,7 +46,7 @@ namespace MusicTycoon.ArtistOn
             static string Stars(int grade) => new string('★',grade+1);
             RectTransform page, playfield, inventory;
             Vector2 bounds;
-            int version, rank, start, turn, target, oldRank, lastTimer=-1, oldQualifications;
+            int version, rank, turn, target, oldRank, lastTimer=-1, oldQualifications;
             PuzzleBlock selected;
             bool removing, equipped;
             Grid grid, preview;
@@ -161,6 +161,18 @@ namespace MusicTycoon.ArtistOn
 
             public void Draw()
             {
+                RememberScrolls();
+                // A filter tap must not also recreate the board and its entire
+                // scrollable inventory. Supply ticks and a resize still rebind both.
+                if(dialog!=Dialog.None && modal && modal.gameObject.activeSelf && page &&
+                    bounds==root.rect.size && State.revision==version && artist!=null &&
+                    oldRank==artist.Rank && oldQualifications==Qualifications())
+                {
+                    Dispose(modal);
+                    Overlay(page.rect.width,page.rect.height);
+                    return;
+                }
+                modal=null;
                 Dispose(page);
                 bounds=root.rect.size;
                 version=State.revision;
@@ -191,14 +203,14 @@ namespace MusicTycoon.ArtistOn
                 for (int i=0;i<4;i++) {
                     int r=i;
                     Btn(page,Grades[r]+(r>oldRank?" 잠김":" 판"),w-8-(4-i)*tab,10,tab-6,52,
-                        ()=>{rank=r; start=0; equipped=false; Select(null);},r==rank);
+                        ()=>{rank=r; inventoryScroll=null; equipped=false; Select(null);},r==rank);
                 }
                 if(rank>oldRank) { LockedBoard(w,h);return; }
 
                 var before=grid;
                 grid=Stats(agency,artist).boards[rank];
                 if (grid.Complete && (before==null || !before.Complete || before.rank!=rank)) {
-                    equipped=true; start=0;
+                    equipped=true; inventoryScroll=null;
                 }
                 preview=Modified ? Preview(State,artist,rank,selected,turn,target,removing) : null;
                 float space=h-86;

@@ -4,6 +4,7 @@ Shader "ARTIST ON/Rain rehearsal"
     {
         _MainTex ("Empty seats", 2D) = "black" {}
         _Haram ("Haram RGBA", 2D) = "black" {}
+        _VocalDecor ("Upgrade details", 2D) = "black" {}
         _Microphones ("Vocal microphones", 2D) = "black" {}
         _Band ("Ensemble", 2D) = "black" {}
         _Settle ("Take a seat", 2D) = "black" {}
@@ -23,7 +24,7 @@ Shader "ARTIST ON/Rain rehearsal"
             #pragma target 3.0
             #include "UnityCG.cginc"
             sampler2D _MainTex, _Band, _Steps, _Settle;
-            sampler2D _Lift, _Strike, _Finish, _Microphones;
+            sampler2D _Lift, _Strike, _Finish, _Microphones, _VocalDecor;
             float4 _Hands, _Eyes, _Groove;
             float4 _View, _Seats, _Ready;
             float4 _Vocal, _Keys, _Drums, _Strings;
@@ -109,13 +110,51 @@ Shader "ARTIST ON/Rain rehearsal"
                 if (at.x<1. || at.x>=191. || at.y<1. || at.y>=511.) return color;
                 float2 d=(p-float2(701.,739.))/float2(78.,19.);
                 color*=1.-.65*saturate(1.-dot(d,d));
+                at.x+=192.*clamp(_View.z-1.,0.,2.);
                 half4 mic=tex2Dlod(_Microphones,float4(at.x/576.,1.-at.y/512.,0.,0.));
                 return lerp(color,mic.rgb,mic.a);
             }
 
+            // 仅合成升级区域，窗框、墙面与地板的其它部分始终使用同一底图。
+            half3 upgrades(float2 p,half3 col)
+            {
+                if (_View.z<2.) return col;
+                float2 at;
+                float weight;
+                float leftEdge=530.+clamp((340.-p.x)*1.45,0.,130.);
+                if (p.x<300. && p.y>180. && p.y<min(620.,leftEdge))
+                {
+                    at=(p-float2(0.,180.))*.8+float2(0.,416.);
+                    weight=smoothstep(0.,26.,min(min(p.y-180.,min(620.,leftEdge)-p.y),300.-p.x));
+                }
+                else if (_View.z>=3. && p.x>850. && p.x<1030. && p.y>96. && p.y<266.)
+                {
+                    at=p-float2(850.,96.)+float2(248.,416.);
+                    weight=smoothstep(0.,20.,min(90.-abs(p.x-940.),85.-abs(p.y-181.)));
+                }
+                else if (_View.z>=3. && p.x>1184. && p.x<1664. && p.y>280. && p.y<680.
+                      && p.y<530.+.975*(p.x-1210.))
+                {
+                    at=(p-float2(1184.,280.))*float2(422./480.,.88)+float2(432.,416.);
+                    weight=smoothstep(0.,28.,min(min(240.-abs(p.x-1424.),200.-abs(p.y-480.)),530.+.975*(p.x-1210.)-p.y));
+                }
+                else if (p.x<1536. && p.y>530.)
+                {
+                    at=p-float2(0.,530.);
+                    float edge=min(1536.-p.x,p.y-530.);
+                    edge=min(edge,p.y-524.-.93*(p.x-1210.));
+                    edge=min(edge,p.y-leftEdge);
+                    edge=min(edge,890.-p.y+max(0.,450.-p.x));
+                    weight=smoothstep(0.,22.,edge);
+                }
+                else return col;
+                return lerp(col,tex2Dlod(_VocalDecor,float4(at.x/1536.,1.-at.y/768.,0.,0.)).rgb,weight);
+            }
+
             half3 finish(float2 p, half3 col)
             {
-                if (_View.w>0. || _View.z<2.) return col;
+                if (_View.w>0.) return upgrades(p,col);
+                if (_View.z<2.) return col;
                 float panel=box(p,float4(512.,563.,632.,676.))*smoothstep(569.,576.,p.x+max(p.y-594.,0.)*1.34);
                 float emblem=oval(p,float2(933.,569.),float2(62.,60.));
                 float mask=max(panel,emblem);
@@ -194,7 +233,8 @@ Shader "ARTIST ON/Rain rehearsal"
                 if (any(_Ready.yzw)) col=lerp(col,tex2D(_Settle,uv).rgb,player(p,_Ready));
                 col=aisle(p,finish(p,act(p,col)));
                 if (_View.w>0.) col=microphone(p,col);
-                col=weather(p,col,_View.w>0.?float2(-200.,0.):float2(145.,711.));
+                bool behindSpeaker=_View.w>0. && _View.z>=3. && p.y>335. && (abs(p.x-1295.)<38. || abs(p.x-1514.)<43. || p.y>375.);
+                if (!behindSpeaker) col=weather(p,col,_View.w>0. && _View.z<2.?float2(-200.,0.):float2(145.,711.));
                 return half4(col,1.);
             }
             ENDCG

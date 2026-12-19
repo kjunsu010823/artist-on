@@ -25,7 +25,7 @@ namespace MusicTycoon.ArtistOn.Editor
             settings.isReadable = false;
             bool singer=assetPath.EndsWith("/Haram.png") || assetPath.EndsWith("/Microphones.png");
             settings.alphaIsTransparency = singer || assetPath.EndsWith("/Steps.png");
-            if (singer || assetPath.EndsWith("/VocalRoom.png"))
+            if (singer || assetPath.EndsWith("/VocalRoom.png") || assetPath.EndsWith("/VocalDecor.png"))
             {
                 settings.mipmapEnabled = false;
                 settings.filterMode = FilterMode.Bilinear;

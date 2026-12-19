@@ -17,7 +17,8 @@ namespace MusicTycoon.ArtistOn
         static readonly int ViewId = Shader.PropertyToID("_View");
         readonly Material paint;
         readonly Texture2D studio;
-        Texture2D vacant,bandRoom;
+        Texture2D vacant,bandRoom,decor;
+        static readonly int DecorId=Shader.PropertyToID("_VocalDecor");
         static readonly int HaramId = Shader.PropertyToID("_Haram");
         static readonly int PoseId = Shader.PropertyToID("_HaramPose");
         bool ensembleLoaded;
@@ -120,6 +121,12 @@ namespace MusicTycoon.ArtistOn
             Perform(now,beat,strength,playing,cue,approach);
             // 空房和仅有主唱的排练使用分层背景。其他乐手在场时继续使用旧合奏画。
             vacant=solo?studio:bandRoom;
+            if (solo && level>=2 && !decor)
+            {
+                decor=Resources.Load<Texture2D>(Root+"VocalDecor");
+                if (!decor) return false;
+                paint.SetTexture(DecorId,decor);
+            }
             paint.SetVector(ViewId, new Vector4((float)target.width / target.height, now, level, solo?1:0));
             var previous = RenderTexture.active;
             try { Graphics.Blit(vacant, target, paint, 0); }

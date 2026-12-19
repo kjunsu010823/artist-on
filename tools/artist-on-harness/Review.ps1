@@ -1,0 +1,97 @@
+[CmdletBinding()]
+param(
+    [string]$Editor = $env:UNITY_EDITOR,
+    [string]$OutputRoot,
+    [string]$Baseline,
+    [string]$Python = 'python'
+)
+$ErrorActionPreference = 'Stop'
+$repo = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
+$game = Join-Path $repo 'src/game'
+$version = ((Get-Content "$game/ProjectSettings/ProjectVersion.txt" -First 1) -split ' ')[-1]
+if (!$Editor) {
+    $Editor = @("D:/Tools/Unity/$version/Editor/Unity.exe",
+                "$env:ProgramFiles/Unity/Hub/Editor/$version/Editor/Unity.exe") |
+        Where-Object {Test-Path -LiteralPath $_} | Select-Object -First 1
+}
+if (!$Editor -or !(Test-Path -LiteralPath $Editor -PathType Leaf)) { throw "Specify -Editor <path to Unity $version Unity.exe>" }
+if (Test-Path -LiteralPath "$game/Temp/UnityLockfile") { throw "Close this project's editor before starting an isolated review." }
+if ($Baseline) { $Baseline = (Resolve-Path -LiteralPath $Baseline).Path }
+if (!$OutputRoot) { $OutputRoot = "$game/Library/ArtistOnReview" }
+$run = (New-Item -ItemType Directory -Path (Join-Path $OutputRoot (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))).FullName
+$log = Join-Path $run 'unity.log'
+$shots = Join-Path $run 'screens'
+$cli = Join-Path $game '.aibridge/cli/AIBridgeCLI.exe'
+Write-Host "Review: $run"
+function Invoke-ArtistOnBridge {
+    param([string[]]$Arguments)
+    $response = & $cli @Arguments
+    $result = ($response -join [Environment]::NewLine) | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0 -or !$result.success) { throw "AIBridge failed: $response" }
+    return $result.data
+}
+$oldPreviews = $env:ARTIST_ON_PREVIEWS
+$unity = $null
+Push-Location -LiteralPath $game
+try {
+    $env:ARTIST_ON_PREVIEWS = $shots
+    $unity = Start-Process -FilePath $Editor -WindowStyle Hidden -PassThru -WorkingDirectory $game -ArgumentList @(
+        '-batchmode', '-projectPath', ('"' + $game + '"'), '-buildTarget', 'Android', '-logFile', ('"' + $log + '"'))
+    $env:ARTIST_ON_PREVIEWS = $oldPreviews
+    $guard = "Application.isBatchMode && !Application.isPlaying && System.Diagnostics.Process.GetCurrentProcess().Id == $($unity.Id)"
+    $deadline = [DateTime]::UtcNow.AddMinutes(5)
+    do {
+        Start-Sleep -Seconds 2
+        if ($unity.HasExited) { throw "Unity exited during startup. Inspect $log" }
+        if ([DateTime]::UtcNow -gt $deadline) { throw "AIBridge startup timed out. Inspect $log" }
+        if (!(Test-Path $cli) -or !(Test-Path $log) -or !(Select-String -LiteralPath $log -Quiet -SimpleMatch 'AI Bridge initialized')) { continue }
+        try { $state = Invoke-ArtistOnBridge @('editor','get_state','--timeout','7000') }
+        catch { continue }
+        if (!$state.isUpdating -and !$state.isCompiling) { break }
+    } while ($true)
+    $state | ConvertTo-Json | Set-Content "$run/editor.json" -Encoding utf8
+    $code = "if (!($guard)) return -1; MusicTycoon.ArtistOn.Editor.ArtistOnChecks.Run(); return MusicTycoon.ArtistOn.ArtistOnApp.CaptureReview();"
+    $check = Invoke-ArtistOnBridge @('code','execute','--code',$code,'--timeout','180000')
+    if ($check.returnValue -eq -1) { throw 'Wrong Unity instance, review skipped.' }
+    $errors = Invoke-ArtistOnBridge @('get_logs','--logType','Error','--count','50','--timeout','10000')
+    $errors | ConvertTo-Json -Depth 6 | Set-Content "$run/errors.json" -Encoding utf8
+    if ($errors.logs.Count) { throw "Unity errors detected. Inspect $run/errors.json" }
+    $pass = (Select-String -LiteralPath $log -SimpleMatch 'LOCAL_TEST PASS checks=' | Select-Object -Last 1).Line
+    $rows = @(Import-Csv -LiteralPath "$shots/states.csv")
+    if (!$pass -or $check.returnValue -ne 39 -or $rows.Count -ne 39 -or
+        @($rows.image | Sort-Object -Unique).Count -ne 39) { throw "Incomplete checks or captures. Inspect $log" }
+    foreach ($row in $rows) {
+        if ((Get-Item -LiteralPath "$shots/$($row.image)").Length -lt 100) { throw "Invalid capture $($row.image)" }
+    }
+    $pending = @($rows | Where-Object { $_.image -like 'FocusMusic*' -and $_.rewardsPending -eq 'True' }).Count
+    @($pass, "Captures: $($rows.Count) | Unity console errors: 0", "Opening library from focus triggered settlement: $pending/3") |
+        Tee-Object -FilePath "$run/summary.txt"
+}
+finally {
+    $env:ARTIST_ON_PREVIEWS = $oldPreviews
+    try {
+        if ($unity -and !$unity.HasExited) {
+            # Never exit an interactive or other user's editor. Let the CLI send its reply before exit.
+            $close = "if (!($guard)) return false; var end = UnityEditor.EditorApplication.timeSinceStartup + 1; UnityEditor.EditorApplication.update += () => { if (UnityEditor.EditorApplication.timeSinceStartup > end) UnityEditor.EditorApplication.Exit(0); }; return true;"
+            if (Test-Path $cli) {
+                try { $null = Invoke-ArtistOnBridge @('code','execute','--code',$close,'--timeout','15000') }
+                catch { Write-Warning $_ }
+            }
+            if (!$unity.WaitForExit(30000)) {
+                Write-Warning "Closing the unresponsive batch process started by this review (PID $($unity.Id))."
+                $unity.Kill()
+                $unity.WaitForExit()
+            }
+        }
+    } finally { Pop-Location }
+}
+if ($unity.ExitCode -ne 0) { throw "Batch editor exited with $($unity.ExitCode). Inspect $log" }
+if ($Baseline) {
+    $oldUtf8 = $env:PYTHONUTF8
+    try {
+        $env:PYTHONUTF8 = '1'
+        & $Python "$repo/.agents/skills/unity-debug/scripts/golden_diff.py" $Baseline $shots |
+            Tee-Object -FilePath "$run/golden.txt"
+        if ($LASTEXITCODE -ne 0) { throw "Screenshot comparison returned $LASTEXITCODE. Inspect $run/golden.txt" }
+    } finally { $env:PYTHONUTF8 = $oldUtf8 }
+}

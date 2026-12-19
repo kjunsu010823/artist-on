@@ -465,7 +465,10 @@ namespace MusicTycoon.ArtistOn
         }
 #endif
 
-        void LateUpdate()
+        void LateUpdate() => RenderFrame(Time.unscaledTime);
+
+        // The editor review renders the same pose independently of startup time.
+        internal void RenderFrame(float now)
         {
             if (!stage) return;
             if (suspended || !image || !image.gameObject.activeInHierarchy)
@@ -475,7 +478,6 @@ namespace MusicTycoon.ArtistOn
             }
             var rect = image.rectTransform.rect;
             if (rect.width < 2 || rect.height < 2) return;
-            float now = Time.unscaledTime;
             if (!stage.gameObject.activeSelf) { stage.gameObject.SetActive(true); dirty = true; nextFrame = 0; }
             if (!dirty && now < nextFrame) return;
             float aspect = rect.width / rect.height;

@@ -1,0 +1,44 @@
+# ARTIST ON 화면 검토
+
+Windows의 이 저장소 루트에서 실행한다. Unity 6000.6.11f1과 Android Build Support, Git LFS로 받은 게임 에셋이 필요하다. 같은 프로젝트의 Unity 창은 먼저 닫는다. 처음에는 고정한 Git 패키지를 받기 위해 네트워크가 필요하다.
+
+```powershell
+./tools/artist-on-harness/Review.ps1
+```
+
+다른 설치 위치에서는 `-Editor 'C:/경로/Editor/Unity.exe'` 또는 환경 변수 `UNITY_EDITOR`를 사용한다. 기본 출력은 `src/game/Library/ArtistOnReview/<시각>`이다. `Library`를 정리해도 남길 결과는 `-OutputRoot`로 외부 경로를 지정한다.
+
+## 연결과 역할
+
+1. [AIBridge 1.6.1](https://github.com/liyingsong99/AIBridge/tree/c2ca7820d1bb0dcdeda899d7c55240f81b9a5f95)은 Unity 패키지로 설치했다. Unity에서 처음 로드하면 `src/game/.aibridge`에 CLI와 스킬이 생성된다. 현재 Windows의 에디터에서 로컬 C# 실행을 사용한다. 신뢰할 수 있는 코드만 실행한다. 플레이어 자동 삽입, 런타임 브리지, HTTP, LAN 탐색과 Code Index는 꺼져 있다. 설정은 `src/game/ProjectSettings/AIBridgeSettings.asset`에 있다.
+2. [Game Studio 0.62.0](../../.agents/GAME-STUDIO.md)의 세 스킬은 Codex가 화면 우선순위, uGUI 입력, 디버깅 증거를 검토할 때 사용한다. Codex에서 이 저장소 또는 `src/game`을 열고 스킬 이름으로 호출한다. 아래 기준 화면 비교는 그중 `unity-debug`의 Python 도구를 직접 실행한다.
+3. `Review.ps1`은 전용 Unity 배치 프로세스를 실행한다. CLI로 에디터 상태와 프로세스 ID를 확인한 뒤 기존 `ArtistOnChecks.Run()`과 [화면 검토 코드](../../src/game/Assets/_Project/ArtistOn/Client/ArtistOnUiReview.cs)를 실행하고 콘솔 오류를 확인한다. 마지막에 이 명령이 시작한 프로세스만 종료한다. 초기화가 실패하면 해당 실행의 `unity.log`를 확인한다.
+4. Android 로컬 게임은 빌드 시 `ARTIST_ON_LOCAL`로 진입한다. 화면 검토는 기본 Hub의 플레이 모드를 거치지 않고 같은 ArtistOnApp, AgencyWorld, AlbumPlayer와 uGUI를 에디터에서 구성한다. 메모리에서 만든 기획사만 사용한다. 저장소를 연결하지 않으며 실제 세이브를 읽거나 쓰지 않는다. 테스트 캐릭터의 자세와 집중 시계는 고정하고 음원은 일시 정지한다.
+
+## 결과를 읽는 법
+
+| 파일 | 확인할 항목 |
+| --- | --- |
+| `summary.txt`, `editor.json`, `errors.json`, `unity.log` | 로직 검사, 캡처 수, 곡명 탭 시 정산이 열린 비율, Unity 상태와 오류 |
+| `screens/*.png` | 안내, 사옥, 기획실, 작업실, 연습실, 세션 선택, 한 명인 연습실, 정기 녹음, 발매, 휴게실, 퍼즐, 집중, 곡명 탭 직후의 13개 상태. 1460×720, 720×1490, 720×900 순으로 파일명 끝에 1460, 720, Mini720을 붙인다. |
+| `screens/states.csv` | 화면·활성 버튼·텍스트 수와 정산 상태. 가려진 하위 패널까지 포함할 수 있다. 실제 노출 면적이나 터치 가능한 수의 실측값으로 해석하지 않는다. |
+| `screens/transitions.csv` | 같은 시작 퍼즐의 대기 60초와 근무 60초 순잔액 변화, C 등급 채용 시도와 차단 수, 정기 녹음 도중 합류·참여자 발매 시 진행 단위, 1인 발매 순수익. 상태 관찰값은 UX 개선 후 달라질 수 있다. |
+| `golden.txt` | 기준 화면을 지정한 경우에만 생성된다. 판정 기준과 각 PNG 차이를 기록한다. |
+
+## 바꾸기 전과 후를 비교하기
+
+첫 실행의 `screens` 폴더를 검토한 뒤 그 경로를 지정한다. Python 3과 Pillow가 필요하다. `-Python`으로 해당 환경의 실행 파일을 지정할 수 있다.
+
+```powershell
+$root = Join-Path $PWD 'src/game/Library/ArtistOnReview'
+$previous = Get-ChildItem -LiteralPath $root -Directory | Sort-Object Name -Descending | Select-Object -First 1
+./tools/artist-on-harness/Review.ps1 -Baseline (Join-Path $previous.FullName 'screens')
+```
+
+스크린샷 비교는 기존 파일을 덮어쓰지 않는다. Game Studio의 기본 비교 기준은 RGB 최대 채널 차이의 평균 2, 99백분위 24, 채널 차이가 48을 넘는 픽셀의 비율 0.5%다. 차이 감지 또는 비교 실패 시 스크립트가 오류로 종료된다. 의도한 디자인 변경인지 확인한 후 다음 기준을 고른다. 자동 통과는 사용성 승인과 별개다.
+
+**Codex 요청 예시**
+
+> $unity-game-ui와 $unity-ui-ugui로 이번 실행의 Home720, PieceMini720, Release1460을 검토해 줘. 각 화면의 첫 행동, 잃는 비용, 원래 위치로 돌아가는 경로를 확인하고 $unity-debug로 FocusMusic의 정산 상태를 확인해 줘. 코드와 실제 캡처 근거를 분리해서 써 줘.
+
+실제 Android의 노치·뒤로가기·드래그·기기 회전·사운드·발열·프레임은 기기에서 별도로 검증한다. 터치 대신 곡명 버튼의 실제 리스너를 호출하는 시나리오 한 가지가 포함된다. 나머지 화면은 대부분 준비한 상태에서 직접 연다.

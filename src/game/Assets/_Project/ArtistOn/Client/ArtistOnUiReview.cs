@@ -1,0 +1,198 @@
+#if UNITY_EDITOR
+using System;
+using System.IO;
+using System.Linq;
+using MusicTycoon.Core.UI.Kit;
+using MusicTycoon.Features.Playback;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace MusicTycoon.ArtistOn
+{
+    // Runs once in a dedicated batch editor. Never launch the normal app or attach a save store.
+    public sealed partial class ArtistOnApp
+    {
+        public static int CaptureReview()
+        {
+            string output = Environment.GetEnvironmentVariable("ARTIST_ON_PREVIEWS");
+            if (!Application.isBatchMode || Application.isPlaying || string.IsNullOrEmpty(output))
+                throw new InvalidOperationException("Run tools/artist-on-harness/Review.ps1 in a fresh batch editor.");
+            Directory.CreateDirectory(output);
+            ReviewTransitions(Path.Combine(output, "transitions.csv"));
+            var pages = new[] { "Tour", "Home", "Office", "Work", "Practice", "Choose", "Rookie",
+                                "Recording", "Release", "Lounge", "Piece", "Focus", "FocusMusic" };
+            var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
+            int count = 0;
+            using var index = new StreamWriter(Path.Combine(output, "states.csv"));
+            index.WriteLine("image,width,height,page,activeButtons,activeLabels,focusStarted,rewardsPending");
+            foreach (var size in sizes)
+            foreach (string label in pages)
+            {
+                var root = new GameObject("Review " + label, typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
+                var app = root.AddComponent<ArtistOnApp>();
+                app.enabled = false;
+                string name = label + (size.y == 900 ? "Mini" : "") + size.x + ".png";
+                app.ReviewPage(size.x, size.y, label, Path.Combine(output, name));
+                int buttons = root.GetComponentsInChildren<Button>().Count(b => b.isActiveAndEnabled && b.IsInteractable());
+                int labels = root.GetComponentsInChildren<Text>().Count(t => t.isActiveAndEnabled && !string.IsNullOrWhiteSpace(t.text));
+                index.WriteLine($"{name},{size.x},{size.y},{app.page},{buttons},{labels},{app.a.rewards.focus},{app.RewardsOpen}");
+                // Each app owns a stage outside its canvas. Isolate the next frame, then exit the editor.
+                root.SetActive(false);
+                GameObject.Find("ARTIST ON • Diorama")?.SetActive(false);
+                count++;
+            }
+            return count;
+        }
+
+        // Observations, not assertions. A design change may legitimately change these outcomes.
+        static void ReviewTransitions(string file)
+        {
+            var test = new Agency { clock = 1000 };
+            Puzzles.Init(test);
+            test.StartAgency(0);
+            test.AdvanceTour(1000, true);
+            var lead = test.artists[0];
+            using var log = new StreamWriter(file);
+            log.WriteLine("scenario,before,after,unit");
+            long Income(int job)
+            {
+                if (!test.Assign(lead, job)) throw new InvalidOperationException("Cannot set review job");
+                long balance = test.money;
+                test.Advance(test.clock + 60);
+                return test.money - balance;
+            }
+            log.WriteLine($"starter_board_idle_then_work,{Income(0)},{Income(1)},won_per_minute");
+            test.money = 900000;
+            int blocked = Enumerable.Range(1, 3).Count(i => test.Hire(i) != "");
+            log.WriteLine($"non_manager_hiring_at_C,3,{blocked},blocked_candidates");
+            test.artists.Add(new Artist { id=2, name=Agency.Names[2], job=3 });
+            test.studioTicks = 6;
+            if (!test.Assign(lead, 3)) throw new InvalidOperationException("Cannot join recording");
+            log.WriteLine($"join_recording,6,{test.studioTicks},studio_ticks");
+            test.studioTicks = 6;
+            if (!test.Release(new[] { -1, -1, -1, 2 }, out long profit, out string error))
+                throw new InvalidOperationException(error);
+            log.WriteLine($"release_recording_member,6,{test.studioTicks},studio_ticks");
+            log.WriteLine($"solo_release_net,0,{profit},won");
+        }
+
+        void ReviewPage(int width, int height, string label, string file)
+        {
+            w = width;
+            h = height;
+            var target = new RenderTexture(width, height, 24);
+            var cam = new GameObject("Review camera").AddComponent<Camera>();
+            var prior = RenderTexture.active;
+            var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+            try
+            {
+                target.Create();
+                cam.enabled = false;
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = Night;
+                cam.cullingMask = 1 << gameObject.layer;
+                cam.orthographic = true;
+                cam.orthographicSize = h / 2;
+                cam.targetTexture = target;
+                canvas = GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = cam;
+                canvas.planeDistance = 1;
+                canvas.scaleFactor = 1;
+                Canvas.ForceUpdateCanvases();
+                safe = Ui.Place(Ui.Node(transform, "Safe area"), 0, 0, w, h);
+                scene = Ui.Node(safe, "View");
+                SeedReview(label);
+                world = gameObject.AddComponent<AgencyWorld>();
+                world.Init(scene, a);
+                player = gameObject.AddComponent<AlbumPlayer>();
+                player.enabled = false;
+                a.music.paused = true;
+                a.music.volume = AudioPrefs.Bgm;
+                player.Init(a, null);
+                Go(Page.Home);
+                switch (label)
+                {
+                    case "Piece": Go(Page.Puzzle); break;
+                    case "Release": Go(Page.Studio); break;
+                    case "Focus":
+                    case "FocusMusic":
+                        Go(Page.Idle);
+                        if (page != Page.Idle || !a.rewards.focus)
+                            throw new InvalidOperationException("Could not enter focus mode");
+                        if (label == "FocusMusic")
+                            view.Find("Focus dock/Now playing/Music bar/음악 보관함").GetComponent<Button>().onClick.Invoke();
+                        break;
+                    case "Office": OnRoomTapped(0); break;
+                    case "Work": OnRoomTapped(1); break;
+                    case "Practice": case "Choose": case "Rookie":
+                        OnRoomTapped(2);
+                        if (label == "Choose") ChoosePractice(a.artists[1]);
+                        break;
+                    case "Recording": OnRoomTapped(3); break;
+                    case "Lounge": OnRoomTapped(4); break;
+                }
+                if (clockLabel) clockLabel.text = "10:30";
+                a.clock = Now;
+                UpdateRoomTimer();
+                Canvas.ForceUpdateCanvases();
+                if (scene.gameObject.activeSelf) world.RenderFrame(10f);
+                Canvas.ForceUpdateCanvases();
+                cam.Render();
+                RenderTexture.active = target;
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply();
+                File.WriteAllBytes(file, tex.EncodeToPNG());
+            }
+            finally
+            {
+                RenderTexture.active = prior;
+                cam.targetTexture = null;
+                target.Release();
+                DestroyImmediate(tex);
+                DestroyImmediate(target);
+                DestroyImmediate(cam.gameObject);
+            }
+        }
+
+        void SeedReview(string label)
+        {
+            a = new Agency { clock = 1000 };
+            Puzzles.Init(a);
+            a.StartAgency(0);
+            if (label != "Tour")
+            {
+                a.AdvanceTour(1000, true);
+                a.artists.Add(new Artist { id=1, name=Agency.Names[1], job=2 });
+                a.artists.Add(new Artist { id=2, name=Agency.Names[2], job=3 });
+                a.artists.Add(new Artist { id=3, name=Agency.Names[3], job=0 });
+                a.BeginFocus();
+                a.Accrue(1540, false, out _);
+                a.rewards = new RewardLedger();
+                a.money = 900000;
+                a.artists[0].job = 1;
+                a.artists[1].session = 1;
+                a.artists[1].xp[1] = 92;
+                a.artists[3].job = 2;
+                a.artists[3].session = 2;
+                a.artists[3].rest = 10;
+                a.artists[3].energy = 62;
+                a.studioTicks = 6;
+                if (label == "Practice" || label == "Choose")
+                {
+                    var sessions = new[] { 0, 1, 3, 2 };
+                    for (int i = 0; i < 4; i++)
+                    {
+                        a.artists[i].session = sessions[i];
+                        a.artists[i].job = 2;
+                        a.artists[i].rest = 0;
+                        a.artists[i].xp[sessions[i]] = 80 - i * 14;
+                    }
+                }
+                if (label == "Rookie") a.artists.RemoveRange(1, 3);
+            }
+            a.clock = Now;
+        }
+    }
+}
+#endif

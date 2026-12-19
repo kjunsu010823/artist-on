@@ -7,9 +7,11 @@ param(
     [switch]$Studio,
     [switch]$Rooms,
     [switch]$Facilities,
-    [switch]$Motion
+    [switch]$Motion,
+    [ValidateSet("all","Recording","Workshop","Office","Lounge")][string]$RoomPixels
 )
 $ErrorActionPreference = 'Stop'
+if ($RoomPixels) { $Facilities=$true; $Motion=$true }
 if ($Facilities) { $Rooms = $true }
 $repo = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
 $game = Join-Path $repo 'src/game'
@@ -35,11 +37,13 @@ function Invoke-ArtistOnBridge {
     if ($LASTEXITCODE -ne 0 -or !$result.success) { throw "AIBridge failed: $response" }
     return $result.data
 }
+$oldPixels = $env:ARTIST_ROOM_PIXELS
 $oldPreviews = $env:ARTIST_ON_PREVIEWS
 $unity = $null
 Push-Location -LiteralPath $game
 try {
     $env:ARTIST_ON_PREVIEWS = $shots
+    $env:ARTIST_ROOM_PIXELS = $RoomPixels
     $launch = @('-batchmode', '-projectPath', ('"' + $game + '"'), '-buildTarget', 'Android', '-logFile', ('"' + $log + '"'))
     if ($Motion) {
         $ffmpeg = (Get-Command ffmpeg -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
@@ -50,6 +54,7 @@ try {
     if ($Facilities) { $launch += '-artistFacilities' }
     $unity = Start-Process -FilePath $Editor -WindowStyle Hidden -PassThru -WorkingDirectory $game -ArgumentList $launch
     $env:ARTIST_ON_PREVIEWS = $oldPreviews
+    $env:ARTIST_ROOM_PIXELS = $oldPixels
     $guard = "Application.isBatchMode && !Application.isPlaying && System.Diagnostics.Process.GetCurrentProcess().Id == $($unity.Id)"
     $deadline = [DateTime]::UtcNow.AddMinutes(5)
     do {
@@ -84,6 +89,7 @@ try {
 }
 finally {
     $env:ARTIST_ON_PREVIEWS = $oldPreviews
+    $env:ARTIST_ROOM_PIXELS = $oldPixels
     try {
         if ($unity -and !$unity.HasExited) {
             # Never exit an interactive or other user's editor. Let the CLI send its reply before exit.
@@ -129,6 +135,13 @@ if ($Motion) {
         if ($name -eq 'TakeLive') {
             & $Python "$PSScriptRoot/encore_mix.py" verify $run
             if ($LASTEXITCODE -ne 0) { throw "Concert audio mismatch" }
+        }
+        if ($RoomPixels -and (($RoomPixels -eq "all" -and $name -in 'Office','Workshop','Recording','Lounge','Rotation','Transfer') -or
+            $name -eq $RoomPixels -or ($RoomPixels -eq "Recording" -and $name -eq "Transfer") -or ($RoomPixels -eq "Lounge" -and $name -eq "Rotation"))) {
+            $folder = "$run/pixels/$name/frames"
+            New-Item -ItemType Directory -Path $folder -Force | Out-Null
+            & $ffmpeg -nostdin -v error -n -f rawvideo -pix_fmt rgb24 -video_size 1460x720 -framerate $fps -i $raw -vf vflip -compression_level 1 -start_number 0 "$folder/%03d.png"
+            if ($LASTEXITCODE -ne 0 -or (Get-ChildItem "$folder/*.png").Count -ne 60) { throw "Missing lossless $name frames" }
         }
         Remove-Item -LiteralPath $raw
     }

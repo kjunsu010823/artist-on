@@ -344,6 +344,9 @@ namespace MusicTycoon.ArtistOn
                         var rgb=tex.GetRawTextureData();
                         buffer.Write(rgb,0,rgb.Length);
                     }
+                    if(FacilityShot(label) && Environment.GetEnvironmentVariable("ARTIST_ROOM_PIXELS") is string rooms &&
+                       (rooms=="all" || rooms==label))
+                        world.CaptureFacilityPixels(Path.Combine(Path.GetDirectoryName(raw),"pixels",label));
                     if(label=="Arrival") CaptureEntrances(Path.GetDirectoryName(raw),cam,target,tex);
                     if(label=="Ensemble") world.CheckRainMusic();
                 }

@@ -37,7 +37,7 @@ namespace MusicTycoon.ArtistOn
         readonly float[] arrival=new float[4];
         readonly bool[] wanted=new bool[4];
         readonly Vector4[] walks=new Vector4[4];
-        int room=-1;
+        int room=-1,soloTake=-1;
         float last;
         Vector4 cast,staff;
         internal bool Walking { get; private set; }
@@ -56,6 +56,11 @@ namespace MusicTycoon.ArtistOn
                 material.SetTexture("_Steps",steps);
             }
             if(!LoadDecks(id,path))return false;
+            var clean=id==3?Resources.Load<Texture2D>(path+"LiveRoom"):null;
+            var players=id==3?Resources.Load<Texture2D>(path+"Players"):null;
+            if(id==3 && (!clean || !players))return false;
+            material.SetTexture("_Clean",clean);
+            material.SetTexture("_Players",players);
             if(id==3)
             {
                 var producer=Resources.Load<Texture2D>(path+"Producer");
@@ -90,6 +95,17 @@ namespace MusicTycoon.ArtistOn
             var at=Vector2.Lerp(door,foot,u);
             at.y+=Sin(PI*u)*18;
             return Walker(at,Abs(at.x-foot.x),side*(entering?-1:1));
+        }
+
+        // 录音室右侧的谱架和座椅前方留出过道。走动时脚底不穿过坐着的监听员。
+        static Vector4 StudioWalk(int id,bool solo,float t,bool entering)
+        {
+            if (id==0 || (id==1 && !solo)) return Stride(Rooms[3].Feet[id],t,entering);
+            Vector2 end=solo?new Vector2(1254,790):Rooms[3].Feet[id];
+            float u=SmoothStep(0,1,Clamp01(t/.93f));
+            float x=Lerp(1832,end.x,Min(1,u*1.29f));
+            float y=Lerp(892,end.y,SmoothStep(0,1,InverseLerp(.73f,1,u)));
+            return Walker(new Vector2(x,y),Abs(x-end.x)+Abs(y-end.y),entering?-1:1);
         }
 
         static Vector4 Walker(Vector2 at,float distance,float facing)
@@ -140,6 +156,13 @@ namespace MusicTycoon.ArtistOn
                 count++;
             }
             if(id==4 && (present&8)!=0)navyPlace=count>2?3:(present&1)!=0?1:0;
+            // 先结束当前通道的行走，再切换录音位置。独奏中没有人在旁等候。
+            if(id==3)
+            {
+                if(reset || count>0)
+                    soloTake=count==1 ? present switch {2=>1,4=>2,8=>3,_=>-1} : -1;
+                material.SetFloat("_SoloTake",soloTake+1);
+            }
             Vector4 hands=Vector4.zero,eyes=Vector4.zero;
             for(int k=0;k<4;k++)
             {
@@ -162,6 +185,7 @@ namespace MusicTycoon.ArtistOn
                     hands[k]=Action(id,k,now,beat,strength,playing);
                     eyes[k]=Closed(now,k);
                 }
+                else if(progress>0 && id==3) walks[k]=StudioWalk(k,k==soloTake,progress,here);
                 else if(progress>0)walks[k]=Stride(Rooms[id].Feet[id==4 && k==3?navyPlace:k],progress,here);
             }
             if(id==4)SetLoungeSeats(people,now);

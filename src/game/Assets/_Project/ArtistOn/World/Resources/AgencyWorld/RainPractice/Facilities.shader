@@ -6,6 +6,9 @@ Shader "ARTIST ON/Rain facilities"
         _Band ("At work", 2D) = "black" {}
         _Beat ("Action", 2D) = "black" {}
         _Decor ("Furnishings", 2D) = "black" {}
+        _Clean ("Clear floor", 2D) = "black" {}
+        _Players ("Instrument takes", 2D) = "black" {}
+        _SoloTake ("Dedicated recording slot", Float) = 0
         _Steps ("Walk cycle", 2D) = "black" {}
         _Producer ("Producer and engineer", 2D) = "black" {}
         _ProducerAlone ("Producer only", 2D) = "black" {}
@@ -19,10 +22,21 @@ Shader "ARTIST ON/Rain facilities"
         {
             Cull Off ZWrite Off ZTest Always
             CGPROGRAM
-            #pragma vertex vert_img
+            #pragma vertex facilityVertex
             #pragma fragment frag
             #pragma target 3.0
             #include "UnityCG.cginc"
+            // 原画轮廓在移动端也需要全精度 UV。
+            struct FacilityVertex { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; };
+            FacilityVertex facilityVertex(appdata_img v)
+            {
+                FacilityVertex o;
+                o.pos=UnityObjectToClipPos(v.vertex);
+                o.uv=v.texcoord;
+                return o;
+            }
+            sampler2D _Clean, _Players;
+            float _SoloTake;
             sampler2D _MainTex, _Band, _Beat, _Decor, _Steps;
             sampler2D _Producer, _ProducerAlone;
             sampler2D _Deck0, _Deck1, _Deck2;
@@ -36,12 +50,18 @@ Shader "ARTIST ON/Rain facilities"
             {
                 return max(_Blink[id]*box(p,face),_Gesture[id]*box(p,hand));
             }
+            float strokeMask(float2 p,float2 a,float2 b,float r)
+            {
+                float2 axis=b-a;
+                float2 d=p-a-saturate(dot(p-a,axis)/dot(axis,axis))*axis;
+                return 1.-smoothstep(r-1.5,r+1.,length(d));
+            }
             #include "Office.cginc"
             #include "Workshop.cginc"
             #include "Recording.cginc"
             #include "Lounge.cginc"
 
-            half4 frag(v2f_img i) : SV_Target
+            half4 frag(FacilityVertex i) : SV_Target
             {
                 float height=max(847.,canvas.x/_View.x);
                 float2 size=float2(height*_View.x,height);
@@ -66,10 +86,11 @@ Shader "ARTIST ON/Rain facilities"
                 else if(_View.w==3.)col=recording(p,vacant,band,beat,decor);
                 else if(_View.w==4.)col=lounge(p,vacant,band,beat,decor);
                 else col=office(p,vacant,band,beat,decor);
-                col=walk(col,p,_Walk0,1.,front);
-                col=walk(col,p,_Walk2,2.,front);
-                col=walk(col,p,_Walk1,0.,0.);
-                col=walk(col,p,_Walk3,3.,0.);
+                float opacity=1.;
+                col=walkLayer(col,p,_Walk0,1.,front,true,opacity);
+                col=walkLayer(col,p,_Walk2,2.,front,true,opacity);
+                col=walkLayer(col,p,_Walk1,0.,0.,true,opacity);
+                col=walkLayer(col,p,_Walk3,3.,0.,true,opacity);
                 return half4(col,1.);
             }
             ENDCG

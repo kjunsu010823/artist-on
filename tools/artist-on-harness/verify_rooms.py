@@ -216,6 +216,30 @@ def performance(folder, room):
             "shapeSupportedReturns":supported, "activePairsPerLevel":motion}
 
 
+def solo_controls(folder):
+    # Four combinations per musician: rest, blink only, hand only, both.
+    result = {"failures":[]}
+    for name,size in SIZES.items():
+        region,_,_,_=projection(size)
+        for player in range(1,4):
+            label = name+str(player)
+            a,b,c,d = [read(folder/name/f"solo{player}-{i}.png",size) for i in range(4)]
+            eyes,hand = delta(a,b),delta(a,c)
+            combined = np.where((eyes>0)[...,None], b, c)
+            metrics = {"overlap":int(((eyes>0)&(hand>0)).sum()),"composition":int(delta(combined,d).max())}
+            for part,x,box in (("blink",eyes,(1178,408,1330,490)),("hand",hand,(1110,465,1390,619))):
+                count=int((x>=VISIBLE).sum())
+                sparse=isolated_points(x,x>=SUPPORT,(0,0))
+                x[region(box)]=0
+                metrics[part]=dict(activity=count,dust=sparse,spill=int((x>0).sum()))
+                if sparse or count<6 or x.any():
+                    result["failures"].append(label+"."+part)
+            if metrics["overlap"] or metrics["composition"]:
+                result["failures"].append(label+".combined")
+            result[label]=metrics
+    return result
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("run", type=Path)
@@ -224,6 +248,8 @@ def main():
     folder = args.run/"pixels"/args.room
     report = {s:isolation(folder,args.room,s) for s in SIZES}
     report["performance"] = performance(folder,args.room)
+    if args.room=="Recording" and (folder/"wide/solo1-0.png").exists():
+        report["solo"]=solo_controls(folder)
     ok = not any(r["failures"] for r in report.values())
     for name,row in report.items():
         print(name, ", ".join(row["failures"]) or "PASS")

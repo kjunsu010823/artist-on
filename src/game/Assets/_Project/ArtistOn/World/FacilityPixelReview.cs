@@ -39,6 +39,8 @@ namespace MusicTycoon.ArtistOn
                     try
                     {
                         test.SetVector(View,new Vector4((float)width/height,15.9f,1,room));
+                        test.SetVector(Cast,cast);
+                        test.SetFloat("_SoloTake",0);
                         for(int i=-1;i<8;i++)
                         {
                             var b=Vector4.zero;
@@ -51,6 +53,26 @@ namespace MusicTycoon.ArtistOn
                             output.ReadPixels(new Rect(0,0,width,height),0,0,false);
                             string file=i<0?"base":i<4?"blink"+i:"hand"+(i-4);
                             File.WriteAllBytes(Path.Combine(dir,file+".png"),output.EncodeToPNG());
+                        }
+                        if(room==3)
+                        {
+                            // 对三套独奏原画单独检查，不能只测四人合成画面。
+                            for(int player=1;player<=3;player++)
+                            {
+                                var one=Vector4.zero;
+                                one[player]=1;
+                                test.SetFloat("_SoloTake",player+1);
+                                test.SetVector(Cast,one);
+                                for(int action=0;action<4;action++)
+                                {
+                                    test.SetVector(Blink,(action&1)!=0?one:Vector4.zero);
+                                    test.SetVector(Gesture,(action&2)!=0?one:Vector4.zero);
+                                    Graphics.Blit(vacant,target,test,0);
+                                    RenderTexture.active=target;
+                                    output.ReadPixels(new Rect(0,0,width,height),0,0,false);
+                                    File.WriteAllBytes(Path.Combine(dir,$"solo{player}-{action}.png"),output.EncodeToPNG());
+                                }
+                            }
                         }
                     }
                     finally

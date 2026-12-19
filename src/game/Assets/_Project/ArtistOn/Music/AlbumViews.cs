@@ -49,7 +49,8 @@ namespace MusicTycoon.ArtistOn
         {
             if (r == null) return;
             r.gameObject.SetActive(false);
-            Destroy(r.gameObject);
+            if (Application.isPlaying) Destroy(r.gameObject);
+            else DestroyImmediate(r.gameObject);
         }
 
         static void Jacket(Transform p,int id,float x,float y,float side,bool locked=false)
@@ -75,17 +76,28 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        public void FocusBar(RectTransform parent,Action open)
+        internal void HideFocusBar()
         {
-            Remove(dock);
-            dock=Ui.Fill(Ui.Node(parent,"Music dock"));
+            // The page owns the hierarchy. Release its references before any
+            // track change, reward sheet, or cached-home activation can run.
+            if (dock) dock.gameObject.SetActive(false);
+            dock=dockContent=null;
+            dockProgress=null;
+            dockClock=null;
+            openLibrary=null;
+        }
+
+        internal void ShowFocusBar(RectTransform parent,Action open)
+        {
+            if (!agency.rewards.focus || agency.rewards.pending) return;
+            dock=parent;
             openLibrary=open;
             RefreshBar();
         }
 
         void RefreshBar()
         {
-            if (dock == null) return;
+            if (!dock || !dock.gameObject.activeInHierarchy || !agency.rewards.focus || agency.rewards.pending) return;
             Remove(dockContent);
             dockContent = Ui.Fill(Ui.Node(dock,"Now playing"));
             PlayerRow(dockContent,openLibrary,out dockProgress,out dockClock);

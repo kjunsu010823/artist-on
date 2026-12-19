@@ -19,10 +19,66 @@ namespace MusicTycoon.ArtistOn
             world.Focus(initial,true);
             var clock=Plate(view,"Focus time",24,22,208,96,Theme.Hex(0x141B2C,.75f),22);
             clockLabel=Txt(clock,DateTime.Now.ToString("HH:mm"),41,Theme.Ink,0,2,208,61,true,true);
-            Txt(clock,"F O C U S    /    L O F I",15,Mint,6,57,196,30,true,true);
+            Txt(clock,"집중 모드    /    LOFI",17,Mint,6,57,196,30,true,true);
             Btn(view,"사옥으로  ›",w-189,29,165,64,()=>Go(Page.Home));
-            player.FocusBar(Ui.Place(Ui.Node(view,"Focus dock"),0,h-100,w,100),()=>Go(Page.Music));
+            player.ShowFocusBar(Ui.Place(Ui.Node(view,"Focus dock"),0,h-100,w,100),()=>Go(Page.Music));
         }
+#if UNITY_EDITOR
+        internal static void CheckPlaybackPages()
+        {
+            var host=new GameObject("Music page checks",typeof(RectTransform));
+            int fps=Application.targetFrameRate, sleep=Screen.sleepTimeout;
+            try
+            {
+                var app=host.AddComponent<ArtistOnApp>();
+                app.safe=(RectTransform)host.transform;
+                app.scene=Ui.Node(app.safe,"Diorama");
+                app.a=new Agency{clock=Now};
+                app.a.StartAgency(0);
+                app.a.AdvanceTour(Now,true);
+                app.a.music.paused=true;
+                app.a.music.volume=MusicTycoon.Features.Playback.AudioPrefs.Bgm;
+                app.world=host.AddComponent<AgencyWorld>();
+                app.player=host.AddComponent<AlbumPlayer>();
+                app.player.Init(app.a,null);
+                void Visit(Page target,int width,int height)
+                {
+                    app.w=width;
+                    app.h=height;
+                    app.safe.sizeDelta=new Vector2(width,height);
+                    app.Go(target);
+                    int bars=host.GetComponentsInChildren<RectTransform>().Count(t=>t.name=="Music bar");
+                    if(app.page!=target || bars!=(target==Page.Idle?1:0))
+                        throw new InvalidOperationException("Music bar visibility on "+target);
+                    if(target==Page.Home && (!app.view.Find("Shortcuts/음악 보관함") ||
+                        !Mathf.Approximately(app.scene.rect.height,height-Theme.Hud-HomeDockHeight)))
+                        throw new InvalidOperationException("Home shortcut and available room height");
+                    if(target==Page.Music && !app.view.Find("Album player/Album content/Album controls"))
+                        throw new InvalidOperationException("Missing library controls");
+                }
+                Visit(Page.Home,1460,720);
+                var home=app.view;
+                Visit(Page.People,1460,720);
+                Visit(Page.Home,1460,720);
+                if(app.view!=home)throw new InvalidOperationException("Expected cached home");
+                Visit(Page.Music,1460,720);
+                Visit(Page.Home,720,1460);
+                Visit(Page.Idle,720,1460);
+                app.view.Find("Focus dock/Now playing/Music bar/셔플").GetComponent<Button>().onClick.Invoke();
+                Visit(Page.Idle,1460,720);
+                Visit(Page.Home,1460,720);
+                app.Go(Page.Idle);
+                if(app.page!=Page.Home || !app.RewardsOpen || !app.a.music.shuffle)
+                    throw new InvalidOperationException("Focus exit and music state");
+            }
+            finally
+            {
+                DestroyImmediate(host);
+                Application.targetFrameRate=fps;
+                Screen.sleepTimeout=sleep;
+            }
+        }
+#endif
         void Office()
         {
             Header("기획실   /   관리직");

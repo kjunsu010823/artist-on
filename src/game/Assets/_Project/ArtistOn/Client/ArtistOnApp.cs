@@ -170,12 +170,20 @@ namespace MusicTycoon.ArtistOn
         void Go(Page p)
         {
             if(Guiding && p!=Page.Home)return;
+            if(p==Page.Idle && RewardsOpen)return;
+            // Music keeps playing while the focus controls belong to a single page.
+            player.HideFocusBar();
             RewardTransition(p);
             highlights=null;
             if(nameField)draftName=nameField.text;
             if(p!=Page.People)DetachArtistDetails();
             bool resumeHome=SwitchHome(p);
-            if(view){view.gameObject.SetActive(false);Destroy(view.gameObject);}
+            if(view)
+            {
+                view.gameObject.SetActive(false);
+                if(Application.isPlaying)Destroy(view.gameObject);
+                else DestroyImmediate(view.gameObject);
+            }
             if(toast)Destroy(toast.gameObject);
             page=p;
             touched=Time.unscaledTime;

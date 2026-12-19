@@ -43,11 +43,22 @@ Shader "ARTIST ON/Rain rehearsal"
             // 麦克风、琴身和谱架始终属于房间，遮挡顺序在行走和演唱时一致。
             float foreground(float2 p)
             {
-                float top=max(493.,524.-.45*(p.x-363.));
-                top=max(top,493.+.555*(p.x-505.));
-                float keyboard=step(362.,p.x)*step(p.x,633.-.055*max(0.,p.y-564.))*smoothstep(top-1.,top+1.,p.y);
-                float rack=max(abs(p.x+.35*(p.y-490.)-537.)-47.,469.+.51*(p.x-500.)-p.y);
+                float top=p.x<410.?524.-.16*(p.x-362.):max(494.,516.-1.39*(p.x-410.));
+                if (p.x>=453.) top=max(485.,485.+.56*(p.x-493.));
+                float bottom=min(683.-.11*(p.x-513.),562.+.8*(p.x-362.));
+                float edge=min(p.x-362.,633.-.055*max(0.,p.y-564.)-p.x);
+                float keyboard=smoothstep(-1.,1.,min(edge,min(p.y-top,bottom-p.y)));
+                float rack=max(abs(p.x+.35*(p.y-490.)-540.)-47.,469.+.51*(p.x-500.)-p.y);
                 keyboard=max(keyboard,1.-smoothstep(-1.,1.,rack));
+                float leg=abs(p.x-602.-.14*(p.y-670.));
+                float leftLeg=abs(p.x-392.+.14*(p.y-577.));
+                float middleLeg=abs(p.x-461.-.04*(p.y-625.));
+                keyboard=max(keyboard,step(665.,p.y)*(1.-smoothstep(10.,12.,leg)));
+                keyboard=max(keyboard,step(573.,p.y)*(1.-smoothstep(7.,9.,leftLeg)));
+                keyboard=max(keyboard,step(624.,p.y)*(1.-smoothstep(6.,8.,middleLeg)));
+                float bench=max(622.+.25*(334.-p.x),621.+.7*(p.x-336.));
+                float stool=step(248.,p.x)*step(p.x,414.)*smoothstep(bench-1.,bench+2.,p.y);
+                keyboard=max(keyboard,stool);
                 float hair=oval(p,float2(375.,442.),float2(132.,112.))*saturate(_Seats.y+_Ready.y);
                 float mic=oval(p,float2(674.,359.),float2(16.5,16.5));
                 float2 v=p-float2(677.,360.);
@@ -61,13 +72,14 @@ Shader "ARTIST ON/Rain rehearsal"
 
             half3 aisle(float2 p,half3 color)
             {
-                if (_Vocal.z!=0.) color=walk(color,p,_Vocal,1.,foreground(p));
-                else if ((_Ready.x+_Seats.x)>0. && p.x>466. && p.x<768.)
+                bool walking=_Vocal.z!=0.;
+                if (walking || ((_Ready.x+_Seats.x)>0. && p.x>466. && p.x<768.))
                 {
-                    float2 local=p-float2(641.,689.);
+                    float2 local=walking?(p-_Vocal.xy)/abs(_Vocal.z):p-float2(641.,689.);
+                    if (walking) local.x*=sign(_Vocal.z);
                     half4 cel=haramCel(local);
                     float cover=1.-foreground(p);
-                    float2 shadow=(local-float2(16.,-3.))/float2(102.,21.);
+                    float2 shadow=(local-float2(walking?0.:16.,-3.))/float2(102.,21.);
                     color*=1.-.42*saturate(1.-dot(shadow,shadow))*cover;
                     color=lerp(color,cel.rgb,cel.a*cover);
                 }

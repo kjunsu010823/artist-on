@@ -28,12 +28,10 @@ namespace MusicTycoon.ArtistOn
             var shader = Resources.Load<Shader>(Root + "RainRoom");
             vacant = Resources.Load<Texture2D>(Root + "Vacant");
             var singer = Resources.Load<Texture2D>(Root + "Haram");
-            var steps = Resources.Load<Texture2D>(Root + "Steps");
             var finish = Resources.Load<Texture2D>(Root + "Finish");
-            if (!shader || !shader.isSupported || !vacant || !singer || !steps || !finish) return;
+            if (!shader || !shader.isSupported || !vacant || !singer || !finish) return;
             paint = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
             paint.SetTexture(HaramId, singer);
-            paint.SetTexture(StepsId, steps);
             paint.SetTexture("_Finish", finish);
         }
 
@@ -41,16 +39,19 @@ namespace MusicTycoon.ArtistOn
         bool LoadEnsemble()
         {
             if (ensembleLoaded) return true;
+            var steps = Resources.Load<Texture2D>(Root + "Steps");
             var band = Resources.Load<Texture2D>(Root + "Ensemble");
             var settle = Resources.Load<Texture2D>(Root + "Settle");
             var lift = Resources.Load<Texture2D>(Root + "Lift");
             var strike = Resources.Load<Texture2D>(Root + "Strike");
-            if (!band || !settle || !lift || !strike) return false;
+            if (!steps || !band || !settle || !lift || !strike) return false;
+            paint.SetTexture(StepsId, steps);
             paint.SetTexture(BandId, band);
             paint.SetTexture(SettleId, settle);
             paint.SetTexture("_Lift", lift);
             paint.SetTexture("_Strike", strike);
-            return ensembleLoaded = true;
+            ensembleLoaded = true;
+            return true;
         }
 
         // 其它配器由可自由组合的三维舞台处理，不能用错误的乐手代替。
@@ -63,7 +64,7 @@ namespace MusicTycoon.ArtistOn
         }
 
         // 脚底坐标以原画左上角为原点。后排绕行，前排先到琴凳前再坐下。
-        static readonly Vector2[] End = {new(611,689),new(343,800),new(955,595),new(1256,800)};
+        static readonly Vector2[] End = {new(619,689),new(343,800),new(955,595),new(1256,800)};
         static readonly Vector2[] Door = {new(-165,657),new(-162,783),new(1830,715),new(1830,849)};
         const float AtSeat=.79f, HandsOn=.958f;
         static Vector4 Walk(int id,float progress,bool leaving)
@@ -74,18 +75,22 @@ namespace MusicTycoon.ArtistOn
             if(id==0)foot.y-=Mathf.Sin(u*Mathf.PI)*34;
             if(id==2)foot.y-=51*Mathf.SmoothStep(0,1,Mathf.InverseLerp(1470,1240,foot.x));
             if(id==3)foot.y+=Mathf.Sin(u*Mathf.PI)*18;
-            float stride = Mathf.Abs(End[id].x-foot.x)/(id==2?142:162);
+            float distance = Mathf.Abs(End[id].x-foot.x);
+            float stride = distance/(id==0?HaramAnimation.Stride:id==2?142:162);
             float step=Mathf.Sin(Mathf.PI*stride);
             foot.y-=(1-step*step)*5;
             float facing=(id<2 ? 1 : -1)*(leaving && t<.93f ? -1 : 1);
             float scale=Mathf.Lerp(.86f,1.075f,Mathf.InverseLerp(514,820,foot.y));
-            return new Vector4(foot.x,foot.y,scale*facing,Mathf.Abs(step)>.68f?0:1);
+            float frame=id==0?HaramAnimation.Step(distance,leaving):Mathf.Abs(step)>.68f?0:1;
+            if (id==0) scale*=1.036f;
+            return new Vector4(foot.x,foot.y,scale*facing,frame);
         }
 
         internal bool Draw(RenderTexture target, WorldPerformer[] people, int level, float now,
                            float beat, float strength, bool playing, MemberCue cue)
         {
             if (!paint) return false;
+            float approach=0;
             seats = ready = Vector4.zero;
             Array.Clear(walkers,0,walkers.Length);
             foreach (var actor in people)
@@ -94,6 +99,7 @@ namespace MusicTycoon.ArtistOn
                 int id=actor.ArtistId;
                 if (id!=0 && !LoadEnsemble()) return false;
                 float t=actor.VisitProgress(now);
+                if (id==0) approach=Mathf.InverseLerp(AtSeat,1,t);
                 if(t<AtSeat)walkers[id]=Walk(id,t,actor.Departing);
                 else if(t<HandsOn)ready[id]=1;
                 else seats[id]=1;
@@ -101,7 +107,7 @@ namespace MusicTycoon.ArtistOn
             for(int i=0;i<4;i++)paint.SetVector(Routes[i],walkers[i]);
             paint.SetVector(ReadyId, ready);
             paint.SetVector(SeatsId, seats);
-            Perform(now,beat,strength,playing,cue);
+            Perform(now,beat,strength,playing,cue,approach);
             paint.SetVector(ViewId, new Vector4((float)target.width / target.height, now, level, 0));
             var previous = RenderTexture.active;
             try { Graphics.Blit(vacant, target, paint, 0); }

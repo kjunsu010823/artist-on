@@ -29,6 +29,7 @@ namespace MusicTycoon.ArtistOn
 
     internal sealed partial class RainPractice
     {
+        readonly Vector4[] soloPoses = new Vector4[120];
         partial void RunSoloChecks(string folder);
 
         // 只统计实际绑定的贴图。含 mip 的块大小不含驱动对齐、编辑器开销或 APK 压缩。
@@ -88,6 +89,7 @@ namespace MusicTycoon.ArtistOn
                     for (int frame = 0; frame < 6*fps; frame++)
                     {
                         Render(frame);
+                        soloPoses[frame]=paint.GetVector(PoseId);
                         if (frame == 17) CheckVisit(0,1);
                         if (frame == 37) CheckVisit(0,2);
                         if (frame == still)
@@ -104,6 +106,7 @@ namespace MusicTycoon.ArtistOn
                 Render(still,false);
                 if (paint.GetVector(GrooveId) != Vector4.zero || paint.GetVector(HandsId).x != 2)
                     throw new InvalidOperationException("Vocal pause failed");
+                if (paint.GetVector(PoseId)!=new Vector4(0,0,2,0)) throw new InvalidOperationException("Actor did not rest");
                 File.WriteAllBytes(Path.Combine(folder,"hold.png"),capture.EncodeToPNG());
                 actor.Hide();
                 Render(still);

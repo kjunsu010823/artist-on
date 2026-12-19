@@ -89,5 +89,10 @@ $music = "$game/Assets/_Project/Audio/Resources/Audio/bgm_default_theme.ogg"
 & $ffmpeg -nostdin -v error -n -f rawvideo -pix_fmt rgb24 -video_size 1460x720 -framerate 20 -i $raw -ss 60 -t 6 -i $music -vf vflip -c:a aac -b:a 192k -c:v libx264 -preset veryfast -crf 16 -pix_fmt yuv420p -movflags +faststart "$run/SOLO.mp4"
 if ($LASTEXITCODE -ne 0) { throw "Could not encode SOLO.mp4" }
 Remove-Item -LiteralPath $raw
-@($pass, $solo, "Frames: 120 | Unity console errors: 0", "PNG bytes: $($total.pngBytes) | Texture bytes incl. mipmaps: $($total.textureBytes)") |
+# Composite the separately rendered alpha film over a light paper background for playback.
+& $ffmpeg -nostdin -v error -n -f lavfi -i 'color=c=0xfff7ec:s=320x512:r=20:d=6' -framerate 20 -i "$run/alpha/%03d.png" -i "$run/SOLO.mp4" -filter_complex '[0:v][1:v]overlay=shortest=1[v]' -map '[v]' -map 2:a -c:a copy -c:v libx264 -crf 14 -pix_fmt yuv420p -movflags +faststart "$run/actor.mp4"
+if ($LASTEXITCODE -ne 0) { throw "Could not encode actor.mp4" }
+$motion = (Select-String -LiteralPath $log -SimpleMatch 'HARAM PASS steps=' | Select-Object -Last 1).Line
+if (!$motion -or (Get-ChildItem -LiteralPath "$run/alpha" -Filter '*.png').Count -ne 120) { throw 'Incomplete alpha test' }
+@($pass, $solo, $motion, "Frames: 120 | Unity console errors: 0", "PNG bytes: $($total.pngBytes) | Texture bytes incl. mipmaps: $($total.textureBytes)") |
     Tee-Object -FilePath "$run/summary.txt"

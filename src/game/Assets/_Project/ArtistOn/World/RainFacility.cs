@@ -34,6 +34,28 @@ namespace MusicTycoon.ArtistOn
         internal static bool Supports(int id)=>id>=0 && id<Rooms.Length && Rooms[id]!=null;
         Material material;
         Texture2D vacant;
+        static readonly int Vocal=Shader.PropertyToID("_Vocal");
+
+        // 前半句连唱，后半句拉长尾音后换气。音乐时钟只驱动发声，眨眼和呼吸使用独立时钟。
+        static Vector4 VocalPose(float now,float beat,float strength,bool playing)
+        {
+            float phase=Repeat(playing?beat:now*1.23f,8f);
+            float syllable=phase<3?phase*2:phase<5?6+(phase-3):8+(phase-5)*1.5f;
+            float note=Repeat(syllable+.08f,1);
+            float sustain=SmoothStep(0,1,InverseLerp(5.3f,6.2f,phase));
+            float envelope=SmoothStep(0,1,InverseLerp(0,.21f,note))*
+                           (1-SmoothStep(0,1,InverseLerp(.58f,1,note)));
+            float breath=SmoothStep(0,1,InverseLerp(7,7.55f,phase));
+            float voice=Lerp(.17f+.8f*envelope,.86f+.07f*Sin(phase*13),sustain)*(1-breath);
+            voice*=SmoothStep(0,1,InverseLerp(0,.19f,phase));
+            float blink=1-SmoothStep(0,1,InverseLerp(.035f,.126f,Abs(Repeat(now+.46f,3.74f)-1.87f)));
+            float feeling=SmoothStep(0,1,InverseLerp(5.6f,5.84f,phase))*
+                          (1-SmoothStep(0,1,InverseLerp(6.38f,6.7f,phase)));
+            float lift=Sin(phase*PI*.25f-.63f);
+            float dip=Sin(phase*PI+.48f)*(.6f+.4f*strength)+.55f*lift;
+            return new Vector4(Clamp01(voice*(.91f+.18f*strength)),Max(blink,feeling),lift,dip);
+        }
+
         Texture2D booth;
         int boothLevel, boothPass;
         bool vocalTake;
@@ -222,7 +244,11 @@ namespace MusicTycoon.ArtistOn
             vocalTake=id==3 && (present&1)!=0 && SelectBooth(Clamp(agency.rooms[id],1,3));
             try
             {
-                if(vocalTake)Graphics.Blit(booth,target,material,boothPass);
+                if(vocalTake)
+                {
+                    material.SetVector(Vocal,VocalPose(now,beat,strength,playing));
+                    Graphics.Blit(booth,target,material,boothPass);
+                }
                 else Graphics.Blit(vacant,target,material,0);
             }
             finally { RenderTexture.active=previous; }

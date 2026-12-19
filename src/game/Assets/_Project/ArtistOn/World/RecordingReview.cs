@@ -7,6 +7,57 @@ using UnityEngine;
 namespace MusicTycoon.ArtistOn
 {
     // 同一张临时存档，同一段歌曲。直接读取游戏焦点视图，避开 MP4 色度压缩。
+    internal sealed partial class RainFacility
+    {
+        // 固定脖颈、头发、推子与节拍。只改变一处表情，并检查原图和两种缩放下的像素边界。
+        internal void CaptureBoothPoses(string path)
+        {
+            if(!vocalTake || booth==null)throw new InvalidOperationException("No vocal close-up");
+            Directory.CreateDirectory(path);
+            var active=RenderTexture.active;
+            var view=material.GetVector(View);
+            var vocal=material.GetVector(Vocal);
+            try
+            {
+                void Series(string prefix,int w,int h)
+                {
+                    var target=RenderTexture.GetTemporary(w,h,0,RenderTextureFormat.ARGB32);
+                    var frame=new Texture2D(w,h,TextureFormat.RGB24,false);
+                    try
+                    {
+                        material.SetVector(View,new Vector4((float)w/h,view.y,view.z,view.w));
+                        void Shot(string name,float mouth,float eye)
+                        {
+                            material.SetVector(Vocal,new Vector4(mouth,eye,0,0));
+                            Graphics.Blit(booth,target,material,boothPass);
+                            RenderTexture.active=target;
+                            frame.ReadPixels(new Rect(0,0,w,h),0,0,false);
+                            File.WriteAllBytes(Path.Combine(path,prefix+"-"+name+".png"),frame.EncodeToPNG());
+                        }
+                        Shot("base",1,0);
+                        Shot("blink",1,1);
+                        Shot("close",0,0);
+                        Shot("half",.45f,0);
+                    }
+                    finally
+                    {
+                        RenderTexture.active=active;
+                        RenderTexture.ReleaseTemporary(target);
+                        UnityEngine.Object.DestroyImmediate(frame);
+                    }
+                }
+                Series("native",1672,941);
+                Series("wide",1460,720);
+                Series("small",730,360);
+            }
+            finally
+            {
+                material.SetVector(View,view);
+                material.SetVector(Vocal,vocal);
+            }
+        }
+    }
+
     public sealed partial class AgencyWorld
     {
         const int TakeWidth=1280, TakeHeight=720, TakeRate=24;
@@ -50,6 +101,7 @@ namespace MusicTycoon.ArtistOn
                             throw new InvalidOperationException("Recording surface missing or resized");
                         RenderTexture.active=world.surface;
                         frame.ReadPixels(new Rect(0,0,TakeWidth,TakeHeight),0,0,false);
+                        RenderTexture.active=previous;
                         var bottomUp=frame.GetRawTextureData();
                         const int stride=3*TakeWidth;
                         for(int row=0;row<TakeHeight;row++)
@@ -57,6 +109,7 @@ namespace MusicTycoon.ArtistOn
                         output.Write(topDown,0,topDown.Length);
                         if(i==0)File.WriteAllBytes(Path.Combine(path,$"LV{level}.png"),frame.EncodeToPNG());
                         count++;
+                        if(i==0)world.facility.CaptureBoothPoses(Path.Combine(path,"poses",$"LV{level}"));
                     }
                 }
                 // 全员与空房、三种器乐独奏、房间面板及竖屏。

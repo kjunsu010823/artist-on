@@ -32,10 +32,10 @@ switch ($Room) {
         $clip = 'Transfer.mp4'; $sequence = '녹음실 이동'; $enSequence = 'Studio transfer'
     }
     'Workshop' {
-        $title = '작업실'; $still = $primary; $stillCrop = 'crop=734:362:354:64'
+        $title = '작업실'; $still = $primary; $stillCrop = 'crop=844:416:308:246'
         $focus = '작업 장비'; $enFocus = 'Workstations'
         $clip = 'Arrange.mp4'; $sequence = '편곡 작업'; $enSequence = 'Arranging'
-        $detailCrop = 'crop=1054:520:202:80'
+        $detailCrop = 'crop=1054:520:202:141'
     }
     'Lounge' {
         $title = '휴게실'; $still = 'Rotation.mp4'; $stillTime = '0.7'; $stillCrop = 'crop=916:452:108:116'

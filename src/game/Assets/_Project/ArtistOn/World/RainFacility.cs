@@ -56,9 +56,14 @@ namespace MusicTycoon.ArtistOn
                 material.SetTexture("_Steps",steps);
             }
             if(!LoadDecks(id,path))return false;
-            var clean=id==3?Resources.Load<Texture2D>(path+"LiveRoom"):null;
-            var players=id==3?Resources.Load<Texture2D>(path+"Players"):null;
-            if(id==3 && (!clean || !players))return false;
+            var clean=id==3?Resources.Load<Texture2D>(path+"LiveRoom"):
+                      id==1?Resources.Load<Texture2D>(path+"Bare"):null;
+            var players=id==3?Resources.Load<Texture2D>(path+"Players"):
+                        id==1?Resources.Load<Texture2D>(path+"Monitor"):null;
+            var staged=id==1?Resources.Load<Texture2D>(path+"Seated"):null;
+            if ((id==3 || id==1) && (!clean || !players)) return false;
+            if (id==1 && !staged) return false;
+            material.SetTexture("_Seated",staged);
             material.SetTexture("_Clean",clean);
             material.SetTexture("_Players",players);
             if(id==3)

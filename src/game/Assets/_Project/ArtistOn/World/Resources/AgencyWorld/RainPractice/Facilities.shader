@@ -7,7 +7,8 @@ Shader "ARTIST ON/Rain facilities"
         _Beat ("Action", 2D) = "black" {}
         _Decor ("Furnishings", 2D) = "black" {}
         _Clean ("Clear floor", 2D) = "black" {}
-        _Players ("Instrument takes", 2D) = "black" {}
+        _Seated ("Occupied floor", 2D) = "black" {}
+        _Players ("Instrument or station", 2D) = "black" {}
         _SoloTake ("Dedicated recording slot", Float) = 0
         _Steps ("Walk cycle", 2D) = "black" {}
         _Producer ("Producer and engineer", 2D) = "black" {}
@@ -35,7 +36,7 @@ Shader "ARTIST ON/Rain facilities"
                 o.uv=v.texcoord;
                 return o;
             }
-            sampler2D _Clean, _Players;
+            sampler2D _Clean, _Players, _Seated;
             float _SoloTake;
             sampler2D _MainTex, _Band, _Beat, _Decor, _Steps;
             sampler2D _Producer, _ProducerAlone;

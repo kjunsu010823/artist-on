@@ -24,7 +24,7 @@ namespace MusicTycoon.ArtistOn.Editor
             settings.maxTextureSize = 2048;
             settings.isReadable = false;
             bool singer=assetPath.EndsWith("/Haram.png") || assetPath.EndsWith("/Microphones.png") ||
-                        assetPath.EndsWith("/Recording/Players.png");
+                        assetPath.EndsWith("/Recording/Players.png") || assetPath.EndsWith("/Workshop/Monitor.png");
             if (singer) settings.npotScale=TextureImporterNPOTScale.None;
             settings.alphaIsTransparency = singer || assetPath.EndsWith("/Steps.png");
             if (singer || assetPath.EndsWith("/VocalRoom.png") || assetPath.EndsWith("/VocalDecor.png"))

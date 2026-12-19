@@ -11,7 +11,7 @@ namespace MusicTycoon.ArtistOn
             { new(-1.54f,.063f,-.68f), new(1.42f,.063f,-.52f), new(-3.67f,.063f,-1.81f), new(3.65f,.063f,-1.81f) },
             { new(-1.25f,.028f,-.25f), new(-3.85f,.028f,-2.42f), new(.68f,.028f,-1.45f), new(2.78f,.028f,-1.45f) },
             { new(-3.343f,.196f,1.645f), new(1.656f,.065f,-.572f), new(-1.51f,.028f,-1.93f), new(4.87f,.028f,-2.41f) },
-            { new(.68f,.057f,-.28f), new(-3.72f,.028f,-.35f), new(-1.52f,.057f,.21f), new(2.54f,.057f,-.08f) }
+            { new(-2.02f,.045f,.84f), new(-3.73f,.045f,.84f), new(.47f,.057f,-1.59f), new(2.69f,.057f,-1.12f) }
         };
         internal static Vector3 Seat(int room, int number) => Seats[room, number];
 
@@ -393,7 +393,7 @@ namespace MusicTycoon.ArtistOn
                 points[i*2+1] = Joint(i*2+1, y, x, h, pivot, sin, cos);
             }
             body.SetVertices(points, 0, points.Length, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
-            rig.Sample(identity, part, time, new Vector2(sway, sit-lift), foot, Singing, phrase, pause,gear,grip);
+            rig.Sample(identity, part, time, new Vector2(sway, sit-lift), foot, Singing, phrase, pause,gear,grip,room==4 && seat.z>0);
             if (tag.gameObject.activeSelf == idle) tag.gameObject.SetActive(!idle);
             if (!idle) tag.localPosition = new Vector3(.44f, 2.81f + .045f * breath, -.065f);
         }

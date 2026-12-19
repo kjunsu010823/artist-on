@@ -55,7 +55,7 @@ namespace MusicTycoon.ArtistOn
         int who;
 
         internal void Sample(int id, int part, float t, V shift, float foot, bool singing, PerformancePhrase timing, float pause,
-            SessionGear gear=null, float grip=1f)
+            SessionGear gear=null, float grip=1f, bool sofa=false)
         {
             // The two finished vocal drawings already have a microphone and
             // hand. Other parts use the hands-free pose and jointed sleeves.
@@ -97,7 +97,7 @@ namespace MusicTycoon.ArtistOn
                 case 4: Keys(true); break;
                 case 5: Bass(); break;
                 case 6: Desk(); break;
-                case 7: Lounge(); break;
+                case 7: Lounge(sofa); break;
                 default: Planner(); break;
             }
             Submit();
@@ -435,15 +435,18 @@ namespace MusicTycoon.ArtistOn
             Box(219,919,662,17,Steel);
         }
 
-        void Lounge()
+        void Lounge(bool sofa)
         {
-            // A padded seat, blanket across bent knees and a steaming mug.
-            Box(181,1064,667,252,Ink);
-            Box(195,1079,639,223,0x864C51);
-            Pill(new(184,1044),new(184,1276),164,Ink);
-            Pill(new(835,1044),new(835,1276),164,Ink);
-            Pill(new(184,1044),new(184,1276),137,0xB57066);
-            Pill(new(835,1044),new(835,1276),137,0xB57066);
+            // Use the room sofa first. Additional visitors get a folding seat.
+            if(!sofa)
+            {
+                Box(181,1064,667,252,Ink);
+                Box(195,1079,639,223,0x864C51);
+                Pill(new(184,1044),new(184,1276),164,Ink);
+                Pill(new(835,1044),new(835,1276),164,Ink);
+                Pill(new(184,1044),new(184,1276),137,0xB57066);
+                Pill(new(835,1044),new(835,1276),137,0xB57066);
+            }
             Oval(new(514,1169),300,139,Ink);
             Oval(new(514,1169),286,126,0x54797D);
             Box(227,1168,573,157,Ink);

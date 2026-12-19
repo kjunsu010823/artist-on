@@ -132,6 +132,7 @@ namespace MusicTycoon.ArtistOn
             node.SetParent(parent,false);
             Shell(node,id,level);
             if(id==2 && level>0)Practice(node,level);
+            else if(level>0)OtherStudios.Furnish(node,id,level);
             return node;
         }
         internal static void Release(Transform node)

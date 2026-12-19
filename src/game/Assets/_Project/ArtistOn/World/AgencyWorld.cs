@@ -13,7 +13,6 @@ namespace MusicTycoon.ArtistOn
         internal const int Layer = 30;
         internal const string Art = "AgencyWorld/";
         const float FloorHeight = 5.06f;
-        static readonly string[] Models = { "Planning", "Workroom", "Practice", "Recording", "Lounge" };
         // Construction order doubles as the permanent floor plan. Neither a
         // viewport rotation nor a close-up changes the location of a room.
         static readonly int[] Order = { 0, 2, 1, 4, 3 };
@@ -179,24 +178,6 @@ namespace MusicTycoon.ArtistOn
             return r;
         }
 
-        static void Isolate(Transform root)
-        {
-            root.gameObject.layer = Layer;
-            for (int i = 0; i < root.childCount; ++i) Isolate(root.GetChild(i));
-        }
-
-        Transform Place(ref Transform node, string model, Vector3 offset)
-        {
-            if (!node)
-            {
-                node = Instantiate(Resources.Load<GameObject>(Art + model), stage, false).transform;
-                Isolate(node);
-            }
-            node.localPosition = offset;
-            node.gameObject.SetActive(true);
-            return node;
-        }
-
         bool Built(int index) => agency.rooms != null && index >= 0 && index < agency.rooms.Length && agency.rooms[index] > 0;
 
         static Vector3 Origin(int slot) => new((slot % 2 == 0 ? -Wing : Wing), slot / 2 * FloorHeight, 0);
@@ -235,18 +216,14 @@ namespace MusicTycoon.ArtistOn
                 int room = Order[i];
                 if (Built(room))
                 {
-                    if(room==2)
+                    if(rooms[room]==null || interiors[room]!=agency.rooms[room])
                     {
-                        if(rooms[room]==null || interiors[room]!=agency.rooms[room])
-                        {
-                            StudioInterior.Release(rooms[room]);
-                            rooms[room]=StudioInterior.Build(stage,room,agency.rooms[room]);
-                            interiors[room]=agency.rooms[room];
-                        }
-                        rooms[room].localPosition=Origin(i);
-                        rooms[room].gameObject.SetActive(true);
+                        StudioInterior.Release(rooms[room]);
+                        rooms[room]=StudioInterior.Build(stage,room,agency.rooms[room]);
+                        interiors[room]=agency.rooms[room];
                     }
-                    else Place(ref rooms[room], Models[room], Origin(i));
+                    rooms[room].localPosition=Origin(i);
+                    rooms[room].gameObject.SetActive(true);
                 }
                 else if (rooms[room]) rooms[room].gameObject.SetActive(false);
             }
@@ -292,7 +269,7 @@ namespace MusicTycoon.ArtistOn
                 mask |= 1<<i;
                 slots = i+1;
             }
-            mask|=agency.rooms[2]<<8;
+            for(int r=0;r<5;r++)mask|=agency.rooms[r]<<(8+2*r);
             if (placedRooms != mask) PlaceStructure(mask,slots);
 
             practice.Arrange(stage,rooms[2],agency,show!=null);
@@ -711,6 +688,25 @@ namespace MusicTycoon.ArtistOn
                 throw new System.InvalidOperationException("Ensemble cue timing or partner mismatch");
         }
 
+        internal void VerifyFurnishings()
+        {
+            for(int id=0;id<5;id++)
+            {
+                if(rooms[id]==null || interiors[id]!=agency.rooms[id])throw new System.InvalidOperationException("Incorrect room");
+                if(id==2)continue;
+                int last=0;
+                for(int lv=1;lv<=3;lv++)
+                {
+                    var test=StudioInterior.Build(stage,id,lv);
+                    int total=0;
+                    foreach(var f in test.GetComponentsInChildren<MeshFilter>())total+=f.sharedMesh.vertexCount;
+                    if(total<=last)throw new System.InvalidOperationException("Missing upgrade "+id);
+                    last=total;
+                    StudioInterior.Release(test);
+                }
+            }
+            Debug.Log("INTERIOR PASS 4 rooms x 3 levels");
+        }
         internal void VerifyVisit(int frame)
         {
             practice.Check(agency);
@@ -848,7 +844,7 @@ namespace MusicTycoon.ArtistOn
             FreeTarget(ref spare);
             FreeTarget(ref surface);
             practice.Dispose();
-            StudioInterior.Release(rooms[2]);
+            foreach(var room in rooms)StudioInterior.Release(room);
             if (atmosphere != null) atmosphere.Dispose();
             foreach (var p in people) p?.Dispose();
             if (parapet) Destroy(parapet);

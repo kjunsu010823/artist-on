@@ -78,6 +78,7 @@ namespace MusicTycoon.ArtistOn
                     throw new InvalidOperationException("Stale offer was granted");
                 Debug.Log("MOMENT PASS stale_offer=blocked");
             }
+            if(label=="Interiors")world.VerifyFurnishings();
             if(label is "Piano" or "Unison" or "Finish" or "Ensemble" or "Sessions")world.VerifyHands();
             if (label is "FocusBand" or "Ensemble" or "Finish" or "Loft") world.VerifyPracticeSet();
             if (label is "FocusBand" or "FocusAlt" or "FocusRecording" or "FocusBallad" or "FocusRnb")

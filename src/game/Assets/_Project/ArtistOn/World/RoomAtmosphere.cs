@@ -54,6 +54,7 @@ namespace MusicTycoon.ArtistOn
             vertices.Clear();
             colors.Clear();
             faces.Clear();
+            Window(time,climate);
             switch (id)
             {
                 case 0: Office(time,climate); break;
@@ -70,7 +71,6 @@ namespace MusicTycoon.ArtistOn
                 case 4: Lounge(time); break;
             }
             if (cue.Lead != null && (id==2 || id==3)) Exchange(cue,room.localPosition);
-            if (id==0 || id==1) Window(id,time,climate);
             mesh.Clear();
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
@@ -146,10 +146,9 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        void Window(int id,float t,AgencySky weather)
+        void Window(float t,AgencySky weather)
         {
-            float left = id==0 ? -1.32f : -5.3f;
-            float right = id==0 ? 3.44f : -.75f;
+            const float left=2.91f,right=5.68f;
             float wet = weather.Rain+weather.Snow;
             float opacity = Max((1-weather.Sun)*.76f,wet*.45f);
             if (opacity<.01f && weather.Dusk<.01f) return;
@@ -170,53 +169,17 @@ namespace MusicTycoon.ArtistOn
 
         void Office(float t,AgencySky climate)
         {
-            Grade(0x85421E,.14f,1.18f);
-            float light = climate.Sun*(1-climate.Rain-climate.Snow);
-            Halo(new(.39f,2.69f),2.1f,1.9f,0xFFDA77,.36f*light,1.15f);
-            Halo(new(.39f,2.69f),.32f,.32f,0xFFFEE1,.86f*light,1.15f,true);
-            float drift = .17f*Sin(t*.31f);
-            Beam(new(1.43f,3.95f),new(-1.36f+drift,.1f),.53f,1.04f,0xFFE19B,.32f*light,-.2f);
-            Beam(new(2.51f,3.95f),new(-.55f+drift,.1f),.14f,.24f,Pearl,.25f*light,-.2f);
-            Halo(new(-.04f,.17f),2.86f,.19f,Amber,.33f*light);
-            Dust(t,new(-1.38f,.61f),new(3.45f,2.88f),Pearl);
-            for (int i=0;i<3;i++)
-            {
-                float progress = Repeat(.073f*t-.047f*i,1);
-                float flap = .036f*Sin(t*5-i);
-                V p = new(-.28f+2.66f*progress,3.16f+.085f*i+.13f*Sin(progress*PI*2));
-                float alpha = .79f*Sin(progress*PI)*light;
-                Line(p,p+new V(-.092f,.023f+flap),.023f,0x995E5B,alpha,2.34f);
-                Line(p,p+new V(.078f,.023f+flap),.02f,0x995E5B,alpha,2.34f);
-            }
-        }
-
-        void Scan(float x, float y, float width, float height, float phase, int hue, float depth)
-        {
-            V tip = new(x + phase * width, y + height);
-            Line(tip,tip-V.up*height,.023f,hue,.89f,depth);
-            V trail = V.left * Min(.26f,phase*width);
-            Strip(tip,tip-V.up*height,tip+trail-V.up*height,tip+trail,hue,.22f,0,depth);
-            Line(tip+V.left*.045f,tip+V.right*.045f,.05f,Pearl,.98f,depth);
+            float light=climate.Sun*(1-climate.Rain-climate.Snow);
+            Beam(new(4.14f,3.98f),new(1.04f,.06f),.82f,1.21f,0xFFDF96,.2f*light,.54f);
+            Halo(new(-1.34f,1.96f),1.32f,1.31f,Amber,.36f);
+            Dust(t,new(-2,.33f),new(6,3.25f),Pearl);
         }
 
         void Desk(float t)
         {
-            Grade(0x132A54,.41f,.43f);
-            Halo(new(-3.6f,2.72f),1.91f,1.44f,0xFF9356,.38f,.57f);
-            for (int i=0;i<2;i++)
-            {
-                float x = i==0 ? -3.62f : 2.25f;
-                int hue = i==0 ? Ice : 0xB4A4FF;
-                Halo(new(x+.93f,1.88f),1.74f,1.09f,hue,.21f+.045f*Sin(2*t+i),-.1f);
-                Scan(x,1.55f,1.78f,.83f,Repeat(t*.178f+i*.39f,1),hue,-.12f);
-                for (int j=0; j<2; j++)
-                {
-                    V lamp = new((i==0?-3.97f:1.67f)+j*2.32f,3.25f);
-                    Beam(lamp,lamp-V.up*2.04f,.27f,.95f,i==0?Amber:Ice,.21f,-.2f);
-                    Halo(lamp,.45f,.14f,Pearl,.52f);
-                }
-                Halo(new(x+.87f,1.14f),1.87f,.18f,hue,.35f,-.18f);
-            }
+            Halo(new(-3.6f,2.87f),1.4f,1.57f,Amber,.24f);
+            Halo(new(.24f,2.12f),1.95f,1.12f,Ice,.09f+.026f*Sin(t*2));
+            Dust(t,new(-3,.3f),new(7,3.5f),Ice);
         }
 
         void Live(float t, bool playing, float songBeat,float strength,StageGenre genre)
@@ -270,28 +233,7 @@ namespace MusicTycoon.ArtistOn
             Halo(new(1.45f,2.18f),2.14f,1.25f,0xA481FF,.21f,-.32f);
             if (!occupied) return;
             Halo(new(-3.28f,3.82f),1.09f,.32f,0xFF3E29,.56f+.1f*Sin(t*2));
-            Scan(.22f,1.56f,2.73f,1.11f,Repeat(t*.149f,1),0xFFA579,.04f);
-            for (int j=0;j<2;j++)
-            {
-                V reel = new(4.68f+.48f*j,2.77f);
-                Halo(reel,.222f,.222f,0xB79985,1,.02f,true);
-                Halo(reel,.193f,.193f,0x785F64,.67f,.02f,true);
-                for (int i=0;i<3;i++)
-                {
-                    float a = t*(j==0?2.64f:2.02f)+2*PI*i/3;
-                    Halo(reel+new V(Cos(a),Sin(a))*.124f,.052f,.052f,0x281E2B,1,.02f,true);
-                }
-                Halo(reel,.041f,.041f,Pearl,1,.02f,true);
-            }
-            for (int i=0; i<6; i++)
-            {
-                int lit = RoundToInt(3+Sin(t*3+i*.8f)+Sin(t*5+i));
-                for (int j=0; j<lit; j++)
-                {
-                    V p = new(4.5f+.054f*j,1.42f-i*.237f);
-                    Line(p,p+V.right*.039f,.044f,j>=4?Amber:Ice,.96f,-.43f);
-                }
-            }
+            Dust(t,new(-3.6f,.28f),new(6.4f,3),Amber);
         }
 
         void Exchange(MemberCue cue, Vector3 origin)
@@ -354,30 +296,7 @@ namespace MusicTycoon.ArtistOn
 
         void Lounge(float t)
         {
-            Grade(0x4B1D45,.36f,.01f);
-            for(int i=0;i<3;i++)
-            {
-                V lamp = i==0?new V(-2.08f,3.27f):i==1?new V(2.36f,3.38f):new V(2.84f,3.11f);
-                Halo(lamp,1.22f,1.54f,0xFF974D,.41f+.05f*Sin(t+i));
-                Halo(lamp,.47f,.53f,Pearl,.62f);
-                Halo(lamp,.19f,.19f,0xFFF5AC,.87f,Front,true);
-            }
-            for(int i=0;i<6;i++)
-            {
-                float power = Pow(.5f+.5f*Sin(1.52f*t+i*2.15f),3);
-                V star = new(-1.09f+i*.54f,3.37f+Repeat(i*.21f,.39f));
-                float r=.021f+power*.063f;
-                Line(star-V.up*r,star+V.up*r,.021f,Pearl,power);
-                Line(star-V.right*r*.8f,star+V.right*r*.8f,.019f,Pearl,power);
-                Halo(star,.14f,.14f,Pearl,.55f*power);
-            }
-            Halo(new(-.08f,2.87f),1.56f,1.03f,0xFFAA59,.33f);
-            for(int i=0;i<9;i++)
-            {
-                float wave = .12f*Sin(i*2+t*2.1f);
-                V p = new(-.22f+wave,2.51f-.044f*i);
-                Line(p,p+V.right*(.24f+wave),.017f,Pearl,.47f);
-            }
+            Halo(new(-4.66f,2.98f),1.65f,1.56f,0xFF974D,.42f+.03f*Sin(t));
             Dust(t*.61f,new(-3.12f,.25f),new(5.83f,2.53f),0xFFDE9C);
         }
     }

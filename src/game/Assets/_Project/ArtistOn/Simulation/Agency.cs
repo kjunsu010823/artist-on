@@ -77,17 +77,18 @@ namespace MusicTycoon.ArtistOn
         }
         public bool Spend(long amount)
         {
-            if(amount<0 || amount>money) return false;
+            if(amount<0 || amount>money || (amount>0 && Touring)) return false;
             spent+=amount; money-=amount; return true;
         }
         void Give(long amount) { money+=amount; earned+=amount; }
         public bool Loan()
         {
-            if(principal>0 || debt>0) return false;
+            if(Touring || principal>0 || debt>0) return false;
             principal=debt=LoanLimit;money+=principal;return true;
         }
         public long Repay()
         {
+            if(Touring)return 0;
             long pay=Math.Min(debt,money);
             debt-=pay; money-=pay; principal=Math.Min(debt,principal);
             if(debt==0) interestRemainder=0;
@@ -97,6 +98,7 @@ namespace MusicTycoon.ArtistOn
         {
             get
             {
+                if(Touring)return 0;
                 long value=0;
                 foreach(int grade in staff) if(grade>=0)value+=Salary[grade];
                 value+=Rent[rank];
@@ -124,7 +126,6 @@ namespace MusicTycoon.ArtistOn
             if(level>0 && rank < (level==1?1:3))return level==1?"기획사 B부터 개선할 수 있어요.":"기획사 S부터 개선할 수 있어요.";
             if(!Spend(RoomCost(i)))return "개선비가 부족해요.";
             rooms[i]++;
-            if(rooms.All(v=>v>0))lesson=6;
             return "";
         }
         public string Hire(int i)
@@ -166,7 +167,7 @@ namespace MusicTycoon.ArtistOn
             double rate=Bonus(a,5);
             return (long)(rate*(1L<<(rank*2))*(1+Bonus(a,0)+.1*(rooms[1]-1)+.04*Math.Max(0,staff[0]))*(1+.1*rank));
         }
-        public long LessonCost(Artist a) => (long)Math.Ceiling(Tuition[a.Rank]*.5*(1-Bonus(a,2))*(Intensive&&a.intensive?2:1));
+        public long LessonCost(Artist a) => Touring ? 0 : (long)Math.Ceiling(Tuition[a.Rank]*.5*(1-Bonus(a,2))*(Intensive&&a.intensive?2:1));
         public double LessonXp(Artist a) => (a.Rank==0?12.5:8.5)*(1+Bonus(a,1)+.1*Math.Max(0,rooms[2]-1)+.05*Math.Max(0,staff[2]))*(Intensive&&a.intensive?2:1);
         public int Cycle => rooms[3]>=3 ? 10 : rooms[3]==2 ? 15 : 20;
         long Cut(Artist a) => 1000L*(1L<<(rank*2))*(1L<<a.Rank)/8;
@@ -205,17 +206,25 @@ namespace MusicTycoon.ArtistOn
             return true;
         }
         [NonSerialized] List<Artist> group;
-        public int Advance(long now)
+        public int Advance(long now) => Advance(now,null);
+        int Advance(long now, RewardLedger report)
         {
             if(clock==0){clock=now;return 0;}
             if(now<=clock)return 0;
+            // Tutorial is a guided preview. No charge, debt accrual or unattended farming.
+            if(Touring){clock=now;return 0;}
             int steps=(int)Math.Min(2880L*30,(now-clock)/30);
             if(steps==0)return 0;
             clock=now-(now-clock)%30;
-            if(artists.Count>0)for(int i=0;i<steps;i++) Tick();
+            if(artists.Count>0)
+            {
+                report?.Stock(puzzle,-1);
+                for(int i=0;i<steps;i++) Tick(report);
+                report?.Stock(puzzle,1);
+            }
             return steps;
         }
-        void Tick()
+        void Tick(RewardLedger report)
         {
             Supply(30);
             group??=new List<Artist>(4);
@@ -230,15 +239,24 @@ namespace MusicTycoon.ArtistOn
                 {
                     long rate=Work(a);
                     if(rate<=0){a.job=0;continue;}
-                    Give((rate+(a.ticks%2))/2);
+                    long payment=(rate+(a.ticks%2))/2;
+                    Give(payment);
+                    if(report!=null)report.work+=payment;
                     // Five half-minute ticks consume four points of stamina.
                     a.progress+=4;
                 }
                 if(a.job==2)
                 {
                     if(a.xp[a.session]>=a.Cap(a.session)&&(!a.follow||!a.SelectNext())){a.job=0;continue;}
-                    if(!Spend(LessonCost(a))){a.job=0;continue;}
-                    a.xp[a.session]=Math.Min(a.Cap(a.session),a.xp[a.session]+LessonXp(a));
+                    long cost=LessonCost(a);
+                    if(!Spend(cost)){a.job=0;continue;}
+                    double before=a.xp[a.session];
+                    a.xp[a.session]=Math.Min(a.Cap(a.session),before+LessonXp(a));
+                    if(report!=null)
+                    {
+                        report.tuition+=cost;
+                        report.xp[a.id]+=a.xp[a.session]-before;
+                    }
                     a.progress+=6;
                 }
                 a.energy=Math.Max(0,a.energy-a.progress/5);
@@ -254,7 +272,14 @@ namespace MusicTycoon.ArtistOn
                 long fee=(long)(cuts/group.Count*(group.Count==1?100:group.Count==2?180:group.Count==3?250:320)*(rooms[3]>=3?.6:rooms[3]==2?.825:1));
                 if(Spend(fee))
                 {
-                    Give(fee+Margin(group)); contracts++;
+                    long gross=fee+Margin(group);
+                    Give(gross); contracts++;
+                    if(report!=null)
+                    {
+                        report.studio+=gross;
+                        report.production+=fee;
+                        report.recordings++;
+                    }
                     foreach(var a in group)
                     {
                         a.energy=Math.Max(0,a.energy-Cycle);
@@ -269,9 +294,13 @@ namespace MusicTycoon.ArtistOn
             {
                 payrollRemainder+=DailyBill/2880d;
                 long bill=(long)payrollRemainder;
-                payrollRemainder-=bill; Spend(Math.Min(money,bill));
+                payrollRemainder-=bill;
+                long paid=Math.Min(money,bill);
+                Spend(paid);
+                if(report!=null)report.fixedCosts+=paid;
             }
             interestRemainder+=principal*.02/2880;
+            if(report!=null)report.interest+=(long)interestRemainder;
             debt+=(long)interestRemainder;interestRemainder-=(long)interestRemainder;
         }
     }

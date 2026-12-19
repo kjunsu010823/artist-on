@@ -1,0 +1,142 @@
+using System;
+using System.IO;
+using System.Linq;
+
+namespace MusicTycoon.ArtistOn.Editor
+{
+    public static class RewardChecks
+    {
+        const long Epoch = 1800000000L;
+
+        public static int Run()
+        {
+            int count = 0;
+            void Require(bool pass, string test)
+            {
+                if (!pass) throw new InvalidOperationException("REWARD_TEST failed: " + test);
+                count++;
+            }
+
+            int[] order = {0,2,1,4,3};
+            var tour = new Agency { clock = Epoch };
+            tour.StartAgency(2);
+            long original = tour.money;
+            for (int i=0; i<5; i++)
+            {
+                Require(tour.Touring && tour.lesson == i+1 && !tour.Automated &&
+                    tour.rooms.Count(n => n>0) == i+1 &&
+                    order.Take(i+1).All(room => tour.rooms[room] == 1), "guided room " + (i+1));
+                long end = Epoch + (i+1)*3600L;
+                tour.Accrue(end, true, out _);
+                tour.AdvanceTour(end);
+                Require(tour.spent == 0 && tour.money == original && !tour.rewards.pending,
+                    "free guided step " + (i+1));
+            }
+            Require(!tour.Touring && tour.lesson == 6 && tour.staff[0] == 0 &&
+                tour.artists[0].job == 1, "guided handoff");
+            for (int i=0; i<5; i++)
+            {
+                var skip = new Agency { clock = Epoch, money = 0 };
+                skip.StartAgency(i%4);
+                for (int j=0; j<i; j++) skip.AdvanceTour(Epoch+j);
+                skip.AdvanceTour(Epoch+900,true);
+                skip.AdvanceTour(Epoch+950,true);
+                Require(!skip.Touring && skip.lesson == 6 && skip.clock == Epoch+900 &&
+                    skip.rooms.SequenceEqual(tour.rooms) && skip.staff.SequenceEqual(tour.staff) &&
+                    skip.spent == 0 && skip.money == 0 && skip.artists[0].job == 1,
+                    "skip grants same facilities and manager once at step " + (i+1));
+            }
+
+            var a = new Agency { clock = Epoch };
+            a.Accrue(Epoch + 30, true, out _);
+            Require(!a.rewards.pending, "empty account");
+            a.StartAgency(0);
+            var leader = a.Find(0);
+            long start = a.money;
+            Require(a.Touring && a.rooms.SequenceEqual(new[] {1,0,0,0,0}), "planning only");
+            Require(!a.Spend(1) && !a.Loan() && a.money == start, "paid actions blocked");
+            a.ImproveRoom(2);
+            a.Assign(leader, 2);
+            Require(a.LessonCost(leader) == 0 && a.DailyBill == 0, "no introductory fees");
+            double xp = leader.xp[leader.Main];
+            a.principal = a.debt = 150000;
+            a.Accrue(Epoch+86400, true, out _);
+            Require(leader.xp[leader.Main] == xp && leader.energy == 120 && !a.rewards.pending,
+                "training preview has no farming");
+            Require(a.debt == a.principal && a.Repay() == 0 && a.money == start && a.spent == 0,
+                "no tutorial interest or outflow");
+            foreach (int i in new[] {1,4,3}) a.ImproveRoom(i);
+            Require(a.Touring && a.Hire(0) == "" && a.money == start, "final free manager");
+            long now = Epoch + 86418;
+            a.FinishTour(now);
+            Require(!a.Touring && a.Advance(now+29) == 0 && a.money == start,
+                "first paid tick starts after tour");
+
+            a.artists.Add(new Artist { id=1, name=Agency.Names[1] });
+            a.artists.Add(new Artist { id=2, name=Agency.Names[2] });
+            a.Assign(leader,1);
+            a.Assign(a.Find(1),2);
+            a.Assign(a.Find(2),3);
+            a.BeginFocus();
+            a.Accrue(now+30, false, out _);
+            a.BeginFocus();
+            a.Accrue(now+600, true, out _);
+            var report = a.rewards;
+            Require(report.focus && !report.pending && report.ticks == 20, "focus survives pause and redraw");
+            Require(report.work > 0 && report.recordings == 1 && report.production > 0 && report.studio > 0,
+                "income by source");
+            Require(report.Net == a.money-start && report.fixedCosts > 0 && report.tuition > 0 &&
+                report.interest == a.debt-a.principal, "net cash and unpaid interest");
+            Require(report.xp[1] == a.Find(1).xp.Sum() && report.xp[1] > 0, "actual experience delta");
+            Require(report.blocks.Sum() == 10, "manager supply");
+            a.EndFocus();
+            long balance = a.money;
+            Require(report.pending && a.AcknowledgeRewards() && !a.AcknowledgeRewards() && a.money == balance,
+                "dismiss never grants twice");
+            a.BeginFocus();
+            a.EndFocus();
+            Require(a.rewards.pending && a.rewards.Net == 0 && a.rewards.ticks == 0, "short focus");
+            a.AcknowledgeRewards();
+            a.Accrue(now+660, true, out _);
+            Require(a.rewards.pending && !a.rewards.focus && a.rewards.Net == a.money - balance &&
+                a.rewards.ticks == 2, "offline receipt");
+
+            string path = Path.Combine(Path.GetTempPath(), "ArtistRewards-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var store = new AgencyStore(path);
+                store.Write(a);
+                var copy = store.Load();
+                copy.Accrue(now+660, true, out _);
+                Require(copy.rewards.pending && copy.rewards.ticks == 2 && copy.money == a.money &&
+                    copy.rewards.Net == a.rewards.Net, "persist receipt without replay");
+                var legacy = new Agency();
+                legacy.StartAgency(0);
+                legacy.ImproveRoom(2);
+                legacy.ImproveRoom(1);
+                legacy.rewards = null;
+                legacy.revision = copy.revision;
+                store.Write(legacy);
+                copy = store.Load();
+                Require(copy.Touring && copy.lesson == 3 && !copy.rewards.pending,
+                    "restore partial tour from existing rooms");
+            }
+            finally
+            {
+                foreach (string file in new[] {"studio-0.json","studio-1.json","studio-0.json.tmp","studio-1.json.tmp"})
+                    File.Delete(Path.Combine(path,file));
+                if (Directory.Exists(path) && !Directory.EnumerateFileSystemEntries(path).Any()) Directory.Delete(path);
+            }
+
+            var auction = new Agency { clock=Epoch, guided=false, rank=3, money=Agency.StartingBid };
+            auction.StartAgency(0);
+            auction.Bid(Agency.Lot(Epoch,0),Agency.StartingBid,Epoch);
+            auction.seed = 20261219;
+            auction.clock = auction.due-1;
+            auction.Accrue(auction.due, true, out bool settled);
+            Require(settled && auction.rewards.pending && auction.rewards.refund == Agency.StartingBid &&
+                auction.rewards.Net == auction.money, "exact auction refund even without a full tick");
+            return count;
+        }
+    }
+}

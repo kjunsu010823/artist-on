@@ -51,10 +51,11 @@ namespace MusicTycoon.ArtistOn
             for(int i=0;i<4;i++)if(Eligible(i,top))n++;
             return n;
         }
-        public bool CanSign(Resume r) => r!=null && offers.Contains(r) && Eligible(r.id,r.grade) &&
+        public bool CanSign(Resume r) => !Touring && r!=null && offers.Contains(r) && Eligible(r.id,r.grade) &&
             (premium || money>=Signing);
         public string Search(bool high,bool untilS)
         {
+            if(Touring)return "시설 안내를 먼저 마쳐 주세요.";
             if(artists.Count==0)return "첫 멤버를 먼저 골라 주세요.";
             if(high&&!Advanced)return "기획사와 스카우터 S, 기획실 Lv.3에서 열려요.";
             if(Remaining(high?3:RegularLimit)==0)return "현재 영입 가능한 잠재 등급을 모두 달성했어요.";
@@ -109,6 +110,7 @@ namespace MusicTycoon.ArtistOn
         public static int Lot(long now,int index) => (int)((now/21600+index)%4);
         public string Bid(int id,long value,long now)
         {
+            if(Touring)return "시설 안내를 먼저 마쳐 주세요.";
             if(rank!=3||!Eligible(id,3)||auctionId>=0||now<nextBid)return "현재 이 입찰에 참여할 수 없어요.";
             if(id!=Lot(now,0)&&id!=Lot(now,1)&&id!=Lot(now,2))return "새 경매 회차가 열렸어요.";
             if(value<StartingBid||(value-StartingBid)%Increment!=0||!Spend(value))return "입찰 금액과 잔액을 확인해 주세요.";

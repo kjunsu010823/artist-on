@@ -196,9 +196,13 @@ namespace MusicTycoon.ArtistOn
                 if(cast[i]>0)shown|=1<<i;
                 if(walks[i].z!=0 && cast[i]>0)throw new InvalidOperationException("Duplicate painted member");
             }
-            if (!material || room!=id || !vacant || vacant.width!=1672 || vacant.height!=941 ||
+            if (!material || room!=id || !vacant || vacant.width!=2048 || vacant.height!=1024 ||
                 material.GetVector(View).z!=level || shown!=mask || moving!=Walking)
                 throw new InvalidOperationException($"Painting room={room} level={level} members={shown}/{mask} crossing={Walking}/{moving}");
+#if UNITY_ANDROID
+            if(vacant.format!=TextureFormat.ASTC_4x4)
+                throw new InvalidOperationException("Uncompressed room texture: "+vacant.format);
+#endif
             if(id==4)
             {
                 int occupied=0;

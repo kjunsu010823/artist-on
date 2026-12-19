@@ -82,6 +82,31 @@ namespace MusicTycoon.ArtistOn
                 Click("S 잠김");
                 Check(Find<RectTransform>("Locked board") && root.GetComponentInChildren<PuzzleGesture>()==null,"locked board is read-only");
                 Click("C 판");
+                // A five-cell bar dropped at the corner needs space on both
+                // sides of its pivot. Neither the grid nor the button can move.
+                var bar=Issue(state,0,x.Main,9,0);
+                root.GetComponentInChildren<PuzzlePanel>().refresh();
+                Drag("Block "+bar.uid,"Cell "+(Origin+4*Step));
+                Rect Bounds(string key)
+                {
+                    var rect=Find<RectTransform>(key);
+                    return new Rect(rect.anchoredPosition,rect.sizeDelta);
+                }
+                var initialBoard=Bounds("Canvas");
+                var initialTray=Bounds("Block actions");
+                var initialPiece=Bounds("Placement preview");
+                for(int t=1;t<=4;t++)
+                {
+                    Click("회전");
+                    Check(Bounds("Canvas")==initialBoard && Bounds("Block actions")==initialTray,"fixed rotation frame");
+                    var ghosts=root.GetComponentsInChildren<Image>().Where(i=>i.name=="Ghost").ToArray();
+                    Check(ghosts.Length==5 && ghosts.All(i=>i.rectTransform.rect.width==ghosts[0].rectTransform.rect.width),"five equal cells");
+                }
+                Check(Bounds("Placement preview")==initialPiece && bar.owner<0 && saves==0,"full turn restores position without saving");
+                Check(TryBack(frame),"cancel matrix preview");
+                state.blocks.Remove(bar);
+                state.revision++;
+                root.GetComponentInChildren<PuzzlePanel>().refresh();
                 Drag(inventoryBlock,"Cell "+(Origin+4+4*Step));
                 Click("회전");
                 Check(!Find<Button>("배치 확정").interactable &&

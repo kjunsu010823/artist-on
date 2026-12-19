@@ -23,6 +23,24 @@ namespace MusicTycoon.ArtistOn
             {
                 var rotations = ShapesOf[id];
                 Check(rotations.Length == 4 && rotations.All(r => r.Length == size), "rotations " + id);
+                var shape=new PuzzleBlock{shape=id};
+                var baseCells=rotations[0].Select(d=>FrameStart(shape,0)+d).ToArray();
+                int width=baseCells.Max(i=>i%Step)-baseCells.Min(i=>i%Step)+1;
+                int height=baseCells.Max(i=>i/Step)-baseCells.Min(i=>i/Step)+1;
+                int axis=width%2==0 && height%2==0?5:4;
+                for(int t=0;t<4;t++)
+                {
+                    int next=Rotate(t);
+                    var nextCells=rotations[next].Select(d=>FrameStart(shape,next)+d).ToHashSet();
+                    foreach(int offset in rotations[t])
+                    {
+                        int at=FrameStart(shape,t)+offset;
+                        int x=at%Step,y=at/Step;
+                        Check(x>=0 && x<5 && y>=0 && y<5,"outside frame "+id);
+                        Check(nextCells.Contains(axis-y+Step*x),"unstable pivot "+id+"/"+t);
+                    }
+                    if(id==4)Check(nextCells.SetEquals(baseCells),"square wandered");
+                }
                 // An I or O shape can repeat its own footprint, but never a different ID's.
                 foreach (string key in rotations.Select(r => string.Join(",", r)).Distinct())
                     Check(known.Add(key), "duplicate footprint " + id);

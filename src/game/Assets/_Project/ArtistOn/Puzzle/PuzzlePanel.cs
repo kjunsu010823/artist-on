@@ -278,7 +278,10 @@ namespace MusicTycoon.ArtistOn
             void ChangeTurn()
             {
                 if(!Editable || removing)return;
-                turn=Rotate(turn);
+                int next=Rotate(turn);
+                if(target!=NoSlot)
+                    target+=FrameStart(selected,next)-FrameStart(selected,turn);
+                turn=next;
                 Sfx.Play("button",1.15f);
                 Message();
             }

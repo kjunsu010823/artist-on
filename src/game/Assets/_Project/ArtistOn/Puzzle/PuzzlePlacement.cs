@@ -17,18 +17,21 @@ namespace MusicTycoon.ArtistOn
             // offset the padded board also admits negative rows and columns.
             static int Row(int offset) => Mathf.FloorToInt((offset+5)/(float)Step);
             static int Col(int offset) => offset-Row(offset)*Step;
-            Rect Footprint(int anchor)
+            Rect RotationBounds(int anchor)
             {
-                int d=anchor-Origin;
-                int x=Col(d),y=Row(d);
-                int left=x, right=x, bottom=y;
-                foreach(int offset in Shape(selected,removing?selected.turn:turn))
+                // Resolve padded board coordinates first. A matrix corner can
+                // be farther outside the board than an occupied anchor.
+                int d=anchor-Origin,start=FrameStart(selected,removing?selected.turn:turn);
+                int x=Col(d)-start%Step,y=Row(d)-start/Step;
+                int left=FrameSide,right=0,top=FrameSide,bottom=0;
+                for(int t=0;t<4;t++)
+                foreach(int offset in Shape(selected,t))
                 {
-                    left=Math.Min(left,x+Col(offset));
-                    right=Math.Max(right,x+Col(offset));
-                    bottom=Math.Max(bottom,y+Row(offset));
+                    int at=FrameStart(selected,t)+offset;
+                    left=Math.Min(left,at%Step);right=Math.Max(right,at%Step);
+                    top=Math.Min(top,at/Step);bottom=Math.Max(bottom,at/Step);
                 }
-                return Rect.MinMaxRect(left,y,right+1,bottom+1);
+                return Rect.MinMaxRect(x+left,y+top,x+right+1,y+bottom+1);
             }
 
             void FrameBoard(RectTransform p,float w,float h,Map map)
@@ -37,9 +40,9 @@ namespace MusicTycoon.ArtistOn
                 bool hasTarget=Editable && (removing || target!=NoSlot);
                 if(hasTarget)
                 {
-                    pieceBounds=Footprint(removing?selected.anchor:target);
-                    // Include the complete invalid footprint, even after a rotation
-                    // on a cutout or edge. The anchor itself never gets snapped to fit.
+                    pieceBounds=RotationBounds(removing?selected.anchor:target);
+                    // Reserve every orientation once. Repeated turns never move
+                    // the playfield or the controls, even on a cutout or edge.
                     range=Rect.MinMaxRect(Mathf.Min(0,pieceBounds.xMin),Mathf.Min(0,pieceBounds.yMin),
                         Mathf.Max(map.w,pieceBounds.xMax),Mathf.Max(map.h,pieceBounds.yMax));
                 }

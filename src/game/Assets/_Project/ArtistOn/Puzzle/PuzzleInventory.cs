@@ -87,15 +87,14 @@ namespace MusicTycoon.ArtistOn
             }
             static void Mini(Transform p,PuzzleBlock b,int t,float cx,float cy,float w,float h,Color? tint=null)
             {
-                int lo=0,hi=0,bottom=0;
-                var shape=Shape(b,t);
-                foreach(int d in shape) {
-                    lo=Math.Min(lo,Col(d));hi=Math.Max(hi,Col(d));bottom=Math.Max(bottom,Row(d));
-                }
-                float side=Mathf.Min(25,Mathf.Min(w/(hi-lo+1),h/(bottom+1)));
-                foreach (int d in shape)
-                    Box(p,"Square",cx+(Col(d)-(hi+lo+1)*.5f)*side,cy+(Row(d)-(bottom+1)*.5f)*side,
+                float side=Mathf.Max(2,Mathf.Floor(Mathf.Min(w,h)/FrameSide));
+                float left=cx-FrameSide*side*.5f,top=cy-FrameSide*side*.5f;
+                foreach(int offset in Shape(b,t))
+                {
+                    int cell=FrameStart(b,t)+offset;
+                    Box(p,"Square",left+(cell%Step)*side+.5f,top+(cell/Step)*side+.5f,
                         side-1,side-1,tint??Ink[b.trait],3);
+                }
             }
 
             void OpenBag(PuzzleBlock first)

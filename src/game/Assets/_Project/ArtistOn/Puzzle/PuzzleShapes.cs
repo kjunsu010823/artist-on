@@ -74,6 +74,12 @@ namespace MusicTycoon.ArtistOn
             return group[a.Roll(group.Length)];
         }
 
+        // The 5x5 frame is never cropped during rotation. A saved anchor still
+        // points to the first occupied cell, so old saves require no new version.
+        const int FrameSide=5;
+        static readonly int[,] FrameStarts=new int[OriginalShapes+ReflectedSources.Length,4];
+        static int FrameStart(PuzzleBlock block,int orientation) => FrameStarts[block.shape,orientation&3];
+
         static int[][][] Variants() {
             string[] templates = {
                 "##", "##/#.", "###", "###/#..", "##/##", "###/.#.", "####", "##./.##",
@@ -86,19 +92,31 @@ namespace MusicTycoon.ArtistOn
                 int source = reflected ? ReflectedSources[i - OriginalShapes] : i;
                 result[i] = new int[4][];
                 var rows = templates[source].Split('/');
-                for (int t = 0; t < 4; t++) {
-                    var points = new List<int>();
-                    for (int y = 0; y < rows.Length; y++)
-                    for (int x = 0; x < rows[y].Length; x++) {
-                        if (rows[y][x] != '#') continue;
-                        int u = reflected ? -x : x, v = y;
-                        for (int r = 0; r < t; r++) (u,v) = (-v,u);
-                        points.Add(u + Step*v);
+                int width=rows[0].Length,height=rows.Length;
+                var cells=new bool[FrameSide,FrameSide];
+                int left=(FrameSide-width+1)/2, top=(FrameSide-height+1)/2;
+                for(int y=0;y<height;y++)
+                for(int x=0;x<width;x++)
+                    cells[top+y,left+x]=rows[y][reflected?width-1-x:x]=='#';
+
+                // An even-by-even block pivots between cells. This keeps the
+                // square stationary and the 4-by-2 pieces on their own centre.
+                int axis=FrameSide-1+(((width|height)&1)==0?1:0);
+                for(int t=0;t<4;t++)
+                {
+                    var next=new bool[FrameSide,FrameSide];
+                    var offsets=new List<int>(5);
+                    for(int y=0;y<FrameSide;y++)
+                    for(int x=0;x<FrameSide;x++)
+                    {
+                        if(!cells[y,x])continue;
+                        int cell=x+Step*y;
+                        if(offsets.Count==0)FrameStarts[i,t]=cell;
+                        offsets.Add(cell-FrameStarts[i,t]);
+                        next[x,axis-y]=true;
                     }
-                    points.Sort();
-                    int first = points[0];
-                    for (int k = 0; k < points.Count; k++) points[k] -= first;
-                    result[i][t] = points.ToArray();
+                    result[i][t]=offsets.ToArray();
+                    cells=next;
                 }
             }
             return result;

@@ -104,9 +104,10 @@ namespace MusicTycoon.ArtistOn
             var home=rooms[room];
             if(room==4)
             {
-                for(int k=0;k<2;k++)
-                    stations[4,k]=new RoomStation(home,RoomAction.Sofa,WorldPerformer.Seat(4,k),lv);
-                stations[4,2]=new RoomStation(home,RoomAction.Vinyl,RoomStation.VinylSeat,lv);
+                // Left cushion, right cushion, ottoman, record player in the painted order.
+                for(int k=0;k<3;k++)
+                    stations[4,k]=new RoomStation(home,RoomAction.Sofa,LoungePlaces.Foot(k),lv);
+                stations[4,3]=new RoomStation(home,RoomAction.Vinyl,RoomStation.VinylSeat,lv);
             }
             if(room==1)stations[1,0]=new RoomStation(home,RoomAction.Midi,RoomStation.MidiSeat,lv);
             if(room==3)
@@ -132,7 +133,7 @@ namespace MusicTycoon.ArtistOn
                 if(item.Level!=agency.rooms[room])throw new System.InvalidOperationException("Stale station");
                 if(item.Owner<0)
                 {
-                    if(i<assigned[room])throw new System.InvalidOperationException("Unassigned station "+i);
+                    if(room!=4 && i<assigned[room])throw new System.InvalidOperationException("Unassigned station "+i);
                     continue;
                 }
                 var actor=System.Array.Find(people,p=>p.OnStage && p.ArtistId==item.Owner);
@@ -140,8 +141,10 @@ namespace MusicTycoon.ArtistOn
                     throw new System.InvalidOperationException("Station ownership "+item.Action);
                 mask|=1<<item.Owner;
                 actor.VerifyStation();
-                if(room==4 && i==0 && assigned[room]==1)actor.CheckLoungeWalk();
+                if(room==4 && item.Deck!=null && assigned[room]==1)actor.CheckLoungeWalk();
             }
+            if(room==4 && mask!=LoungePlaces.Members(agency))
+                throw new System.InvalidOperationException("Missing lounge station");
         }
 #endif
     }

@@ -3,6 +3,40 @@ using static UnityEngine.Mathf;
 
 namespace MusicTycoon.ArtistOn
 {
+    // The three cushions and the turntable use the same left-to-right indices in both views.
+    internal static class LoungePlaces
+    {
+        internal static int Members(Agency agency)
+        {
+            int mask=0;
+            if(agency.artists!=null)
+                foreach(var member in agency.artists)
+                    if(member!=null && member.Room==4)mask|=1<<member.id;
+            return mask;
+        }
+
+        internal static int Home(int member,int members)
+        {
+            if(member!=3)return member;
+            // Only Navy has alternate hand-painted sofa plates. With three or more
+            // members Navy operates the deck, even if an earlier cushion is vacant.
+            int others=members&7;
+            return others switch {0 or 2 or 4=>0,1=>1,_=>3};
+        }
+
+        // The nearest occupied cushion has the shortest unobstructed route to the player.
+        internal static int Visitor(int occupied)=>occupied switch
+        {
+            1=>0, 2 or 3=>1, 4 or 5 or 6=>2, _=>-1
+        };
+
+        internal static Vector3 Foot(int seat)=>seat switch
+        {
+            0=>WorldPerformer.Seat(4,1), 1=>WorldPerformer.Seat(4,0),
+            2=>new Vector3(-.51f,.057f,-.15f), _=>RoomStation.VinylSeat
+        };
+    }
+
     internal sealed partial class WorldPerformer
     {
         // 与三维场景共用唱机的预约和节拍，不另开计时器。
@@ -21,6 +55,7 @@ namespace MusicTycoon.ArtistOn
 
     internal sealed partial class RainFacility
     {
+        static readonly int LoungeCup=Shader.PropertyToID("_LoungeCup");
         static readonly int LoungeSeats=Shader.PropertyToID("_LoungeSeats");
         static readonly int[] Decks={Shader.PropertyToID("_Deck0"),Shader.PropertyToID("_Deck1"),Shader.PropertyToID("_Deck2")};
         Vector4 seats;
@@ -41,6 +76,7 @@ namespace MusicTycoon.ArtistOn
         void SetLoungeSeats(WorldPerformer[] people,float now)
         {
             seats=Vector4.zero;
+            float cup=-1;
             foreach(var person in people)
             {
                 if(!person.OnStage || person.Room!=4)continue;
@@ -48,6 +84,9 @@ namespace MusicTycoon.ArtistOn
                 if(cast[id]==0)continue;
                 int home=id==3?navyPlace:id;
                 float t=person.VinylTrip(now,out bool back);
+                // Standing and seated cels are discrete. Park the mug on the armrest
+                // on that same frame so it never travels through the air on its own.
+                if(home==0 && t>0)cup=1;
                 if(t<=0) seats[home]=id+1;
                 else if(t>=1)seats.w=id+1;
                 else
@@ -63,6 +102,7 @@ namespace MusicTycoon.ArtistOn
                     Walking=true;
                 }
             }
+            material.SetFloat(LoungeCup,cup);
             material.SetVector(LoungeSeats,seats);
         }
 

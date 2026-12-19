@@ -160,7 +160,7 @@ namespace MusicTycoon.ArtistOn
                 present|=1<<artist.id;
                 count++;
             }
-            if(id==4 && (present&8)!=0)navyPlace=count>2?3:(present&1)!=0?1:0;
+            if(id==4 && (present&8)!=0)navyPlace=LoungePlaces.Home(3,present);
             // 先结束当前通道的行走，再切换录音位置。独奏中没有人在旁等候。
             if(id==3)
             {

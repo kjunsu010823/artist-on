@@ -8,8 +8,10 @@ namespace MusicTycoon.ArtistOn
     {
         Transform pad,throwRug,cup;
         int armSide;
-        #if UNITY_EDITOR
+
+#if UNITY_EDITOR
         internal float CushionTravel,HighestSip;
+        internal bool HasCup=>cup && cup.gameObject.activeSelf;
 #endif
         internal float Weight {get;private set;}
         internal float Sip {get;private set;}
@@ -18,11 +20,22 @@ namespace MusicTycoon.ArtistOn
         void BuildSofa()
         {
             armSide=Seat.x< -2.86f?-1:1;
-            float x=-2.86f+armSide*.825f-Seat.x;
             var f=new Furnishing();
-            f.Box(x,.143f,.89f,1.61f,.31f,1.13f,0x848858);
-            f.Disc(x,.276f,.87f,.805f,.118f,.597f,0xA9A66B);
-            f.Disc(x,.180f,.33f,.81f,.166f,.12f,0x90955C);
+            bool ottoman=Seat.x> -1;
+            if(ottoman)
+            {
+                // Keep the third cushion in front of the tea table and clear of the deck.
+                f.Rod(new(0,-.04f,.34f),new(0,.08f,.34f),.49f,0x754432);
+                f.Rod(new(0,.08f,.34f),new(0,.31f,.34f),.65f,0xAE5630);
+                f.Disc(0,.31f,.34f,.65f,.105f,.65f,0xDC8543);
+            }
+            else
+            {
+                float x=-2.86f+armSide*.825f-Seat.x;
+                f.Box(x,.143f,.89f,1.61f,.31f,1.13f,0x848858);
+                f.Disc(x,.276f,.87f,.805f,.118f,.597f,0xA9A66B);
+                f.Disc(x,.180f,.33f,.81f,.166f,.12f,0x90955C);
+            }
             pad=Bake(f,"Lounge.SeatPad");
             pad.localPosition=new(0,.457f,0);
             f=new Furnishing();
@@ -39,6 +52,11 @@ namespace MusicTycoon.ArtistOn
             }
             throwRug=Bake(f,"Lounge.WovenThrow");
             f=new Furnishing();
+            if(ottoman)
+            {
+                f.Disc(.97f,.027f,.26f,.23f,.03f,.22f,0x583729);
+                f.Rod(new(.97f,.03f,.26f),new(.97f,1.22f,.26f),.032f,0x83553D);
+            }
             f.Box(.97f*armSide,1.235f,.26f,.407f,.044f,.459f,0x80543F);
             f.Disc(.96f*armSide,1.265f,.25f,.179f,.022f,.163f,0xF2BD7E);
             Bake(f,"Lounge.CupTray");
@@ -60,6 +78,7 @@ namespace MusicTycoon.ArtistOn
             Weight=Sip=0;
             pad.localScale=Vector3.one;
             throwRug.gameObject.SetActive(false);
+            cup.gameObject.SetActive(Owner>=0);
             cup.localPosition=RestingCup;
             cup.localRotation=Quaternion.identity;
         }

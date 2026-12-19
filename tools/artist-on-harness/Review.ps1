@@ -37,6 +37,9 @@ function Invoke-ArtistOnBridge {
     if ($LASTEXITCODE -ne 0 -or !$result.success) { throw "AIBridge failed: $response" }
     return $result.data
 }
+$checkLounge = $RoomPixels -in 'Lounge','all'
+$loungeShots = Join-Path $run 'pixels/Lounge/roster'
+$oldLounge = $env:ARTIST_ON_LOUNGE_PREVIEWS
 $oldPixels = $env:ARTIST_ROOM_PIXELS
 $oldPreviews = $env:ARTIST_ON_PREVIEWS
 $unity = $null
@@ -44,6 +47,7 @@ Push-Location -LiteralPath $game
 try {
     $env:ARTIST_ON_PREVIEWS = $shots
     $env:ARTIST_ROOM_PIXELS = $RoomPixels
+    if ($checkLounge) { $env:ARTIST_ON_LOUNGE_PREVIEWS = $loungeShots }
     $launch = @('-batchmode', '-projectPath', ('"' + $game + '"'), '-buildTarget', 'Android', '-logFile', ('"' + $log + '"'))
     if ($Motion) {
         $ffmpeg = (Get-Command ffmpeg -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
@@ -55,6 +59,7 @@ try {
     $unity = Start-Process -FilePath $Editor -WindowStyle Hidden -PassThru -WorkingDirectory $game -ArgumentList $launch
     $env:ARTIST_ON_PREVIEWS = $oldPreviews
     $env:ARTIST_ROOM_PIXELS = $oldPixels
+    $env:ARTIST_ON_LOUNGE_PREVIEWS = $oldLounge
     $guard = "Application.isBatchMode && !Application.isPlaying && System.Diagnostics.Process.GetCurrentProcess().Id == $($unity.Id)"
     $deadline = [DateTime]::UtcNow.AddMinutes(5)
     do {
@@ -72,6 +77,22 @@ try {
     $code = "if (!($guard)) return -1; MusicTycoon.ArtistOn.Editor.ArtistOnChecks.Run(); return MusicTycoon.ArtistOn.ArtistOnApp.CaptureReview();"
     $check = Invoke-ArtistOnBridge @('code','execute','--code',$code,'--timeout','180000')
     if ($check.returnValue -eq -1) { throw 'Wrong Unity instance, review skipped.' }
+    if ($checkLounge) {
+        # Use the same guarded batch editor. Keep roster evidence outside screens/states.csv.
+        $loungeCode = "if (!($guard)) return -1; MusicTycoon.ArtistOn.LoungeReview.Capture(); return 1;"
+        $roster = Invoke-ArtistOnBridge @('code','execute','--code',$loungeCode,'--timeout','120000')
+        if ($roster.returnValue -ne 1) { throw "Lounge roster capture failed or wrong editor. Inspect $log" }
+        foreach ($mask in 0..15) {
+            $labels = @('overview','seated')
+            if ($mask -in 1,2,3,4,5,6,8,9,10,12) { $labels += 'outbound','vinyl','return','home' }
+            foreach ($label in $labels) {
+                $shot = Join-Path $loungeShots ('{0:D2}-{1}.png' -f $mask,$label)
+                if (!(Test-Path -LiteralPath $shot -PathType Leaf) -or (Get-Item -LiteralPath $shot).Length -lt 100) {
+                    throw "Missing lounge roster evidence: $shot"
+                }
+            }
+        }
+    }
     $errors = Invoke-ArtistOnBridge @('get_logs','--logType','Error','--count','50','--timeout','10000')
     $errors | ConvertTo-Json -Depth 6 | Set-Content "$run/errors.json" -Encoding utf8
     if ($errors.logs.Count) { throw "Unity errors detected. Inspect $run/errors.json" }
@@ -84,12 +105,14 @@ try {
         if ((Get-Item -LiteralPath "$shots/$($row.image)").Length -lt 100) { throw "Invalid capture $($row.image)" }
     }
     $pending = @($rows | Where-Object { $_.image -like 'FocusMusic*' -and $_.rewardsPending -eq 'True' }).Count
-    @($pass, "Captures: $($rows.Count) | Unity console errors: 0", "Opening library from focus triggered settlement: $pending/3") |
-        Tee-Object -FilePath "$run/summary.txt"
+    $summary = @($pass, "Captures: $($rows.Count) | Unity console errors: 0", "Opening library from focus triggered settlement: $pending/3")
+    if ($checkLounge) { $summary += 'LOUNGE ROSTER PASS masks=16 permutations=2 vinyl_round_trips=20 captures=72' }
+    $summary | Tee-Object -FilePath "$run/summary.txt"
 }
 finally {
     $env:ARTIST_ON_PREVIEWS = $oldPreviews
     $env:ARTIST_ROOM_PIXELS = $oldPixels
+    $env:ARTIST_ON_LOUNGE_PREVIEWS = $oldLounge
     try {
         if ($unity -and !$unity.HasExited) {
             # Never exit an interactive or other user's editor. Let the CLI send its reply before exit.

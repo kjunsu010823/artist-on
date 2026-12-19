@@ -309,6 +309,8 @@ namespace MusicTycoon.ArtistOn
             practice.Arrange(stage,rooms[2],agency,show!=null);
             // The rehearsal camera crops the aisle where staff coach the band.
             staff.Arrange(stage,rooms,agency,show!=null || idle && focus==2);
+            int loungeMask=show==null && Built(4)?LoungePlaces.Members(agency):0;
+            int occupiedSeats=0;
             int visible = 0;
             if (agency.artists != null)
                 foreach (var artist in agency.artists)
@@ -319,6 +321,11 @@ namespace MusicTycoon.ArtistOn
                     int room = show!=null ? focus : artist.Room;
                     if (!Built(room)) continue;
                     int index=assigned[room]++;
+                    if(room==4 && show==null)
+                    {
+                        index=LoungePlaces.Home(artist.id,loungeMask);
+                        occupiedSeats|=1<<index;
+                    }
                     var station=show==null?stations[room,index]:null;
                     station?.Reserve(artist.id);
                     Vector3 seat = rooms[room].localPosition + (station?.Seat ?? WorldPerformer.Seat(room,index));
@@ -329,12 +336,15 @@ namespace MusicTycoon.ArtistOn
                     people[visible++].Assign(artist,room,seat,part,practice.Instrument(slot,artist.session),slot,frameTime,station);
                 }
             for (int i = visible; i < people.Length; ++i) people[i].Hide();
-            for(int r=0;r<5;r++)
+            for(int r=0;r<4;r++)
                 for(int i=show==null?assigned[r]:0;i<4;i++)stations[r,i]?.Reserve(-1);
-
-
-            bool visit=show==null && assigned[4] is 1 or 2;
-            stations[4,0]?.Offer(visit?stations[4,2]:null);
+            // The lounge is sparse. A visitor keeps the sofa reserved during a record change.
+            int visitor=LoungePlaces.Visitor(occupiedSeats);
+            for(int i=0;i<4;i++)
+            {
+                if((occupiedSeats&(1<<i))==0)stations[4,i]?.Reserve(-1);
+                if(i<3)stations[4,i]?.Offer(i==visitor?stations[4,3]:null);
+            }
 
             fit = Fit(slots, aspect, out buildingCentre, out buildingSize);
             sky.SetVector(RoofId, new Vector4(buildingCentre.x, buildingSize.y - .45f, buildingSize.x, 0));
@@ -356,7 +366,7 @@ namespace MusicTycoon.ArtistOn
                     left = Mathf.Min(left, x);
                     right = Mathf.Max(right, x);
                 }
-                if(focus==4 && visit && (follow<0 || follow==stations[4,0].Owner))
+                if(focus==4 && visitor>=0 && (follow<0 || follow==stations[4,visitor].Owner))
                     right=Mathf.Max(right,RoomStation.VinylSeat.x+.22f);
                 bool occupied = right >= left;
                 float narrow = Mathf.InverseLerp(2.2f, .68f, aspect);

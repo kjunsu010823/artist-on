@@ -94,5 +94,7 @@ Remove-Item -LiteralPath $raw
 if ($LASTEXITCODE -ne 0) { throw "Could not encode actor.mp4" }
 $motion = (Select-String -LiteralPath $log -SimpleMatch 'HARAM PASS steps=' | Select-Object -Last 1).Line
 if (!$motion -or (Get-ChildItem -LiteralPath "$run/alpha" -Filter '*.png').Count -ne 120) { throw 'Incomplete alpha test' }
-@($pass, $solo, $motion, "Frames: 120 | Unity console errors: 0", "PNG bytes: $($total.pngBytes) | Texture bytes incl. mipmaps: $($total.textureBytes)") |
+$face = (Select-String -LiteralPath $log -SimpleMatch 'HARAM FACE PASS combinations=9 leaks=0' | Select-Object -Last 1).Line
+if (!$face) { throw 'Incomplete face test' }
+@($pass, $solo, $motion, $face, "Frames: 120 | Unity console errors: 0", "PNG bytes: $($total.pngBytes) | Texture bytes incl. mipmaps: $($total.textureBytes)") |
     Tee-Object -FilePath "$run/summary.txt"

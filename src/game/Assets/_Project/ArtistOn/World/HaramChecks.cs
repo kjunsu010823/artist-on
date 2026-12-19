@@ -7,6 +7,42 @@ namespace MusicTycoon.ArtistOn
 {
     internal sealed partial class RainPractice
     {
+        // 采样点以 320×512 透明图的左上角为原点。用亮度和通道差检查闭眼残留与串色。
+        static void CheckFace(Color32[][] faces)
+        {
+            static int Delta(Color32 a,Color32 b) =>
+                Math.Max(Math.Abs(a.r-b.r),Math.Max(Math.Abs(a.g-b.g),Math.Abs(a.b-b.b)));
+            int leaks=0;
+            for (int index=0;index<faces.Length;index++)
+            {
+                int nearEye=0,farEye=0,mouth=0;
+                var current=faces[index];
+                for (int y=0;y<512;y++)
+                for (int x=0;x<320;x++)
+                {
+                    int p=(511-y)*320+x;
+                    var c=current[p];
+                    if (c.a!=faces[0][p].a) leaks++;
+                    int blink=Delta(c,faces[index%3][p]);
+                    int vowel=Delta(c,faces[index-index%3][p]);
+                    bool left=x>=115 && x<=157 && y>=100 && y<136;
+                    bool right=x>=164 && x<=185 && y>=91 && y<120;
+                    bool lips=x>=153 && x<=178 && y>=124 && y<148 && x+y<319;
+                    if ((blink>0 && !left && !right) || (vowel>0 && !lips) || (blink>0 && vowel>0)) leaks++;
+                    if (blink>=12 && left) nearEye++;
+                    if (blink>=12 && right) farEye++;
+                    if (vowel>=12) mouth++;
+                    // 闭眼时不能残留原瞳孔，也不能多出一个鼻尖。
+                    if (index>=3 && x==152 && y==126 && (c.g<140 || c.b<95)) leaks++;
+                    if (index>=3 && x==173 && y==117 && c.g<145) leaks++;
+                }
+                if ((index>=3 && (nearEye<200 || farEye<70)) || (index%3!=0 && mouth<100))
+                    throw new InvalidOperationException($"Inactive face {index} L={nearEye} R={farEye} lips={mouth}");
+            }
+            if (leaks!=0) throw new InvalidOperationException($"Haram face leakage: {leaks}");
+            Debug.Log("HARAM FACE PASS combinations=9 leaks=0");
+        }
+
         // 使用与游戏一致的着色函数在无背景缓冲区独立绘制角色，检查透明边界和脚底。
         partial void RunSoloChecks(string folder)
         {
@@ -22,12 +58,16 @@ namespace MusicTycoon.ArtistOn
             try
             {
                 var frames=Directory.CreateDirectory(Path.Combine(folder,"alpha"));
-                void Save(string name,Vector4 pose,bool check=true)
+                void RenderActor(Vector4 pose)
                 {
                     actor.SetVector(PoseId,pose);
                     Graphics.Blit(null,target,actor);
                     RenderTexture.active=target;
                     frame.ReadPixels(new Rect(0,0,320,512),0,0,false);
+                }
+                void Save(string name,Vector4 pose,bool check=true)
+                {
+                    RenderActor(pose);
                     File.WriteAllBytes(Path.Combine(check?folder:frames.FullName,name+".png"),frame.EncodeToPNG());
                     if (!check) return;
                     var colors = frame.GetPixels32();
@@ -49,6 +89,14 @@ namespace MusicTycoon.ArtistOn
                 Save("vowel",new Vector4(3,2,1,0));
                 for(int arm=0;arm<6;arm++) Save("arm"+arm,new Vector4(arm,0,0,0));
                 for(int step=1;step<=4;step++) Save("step"+step,new Vector4(0,0,2,step));
+                // 穷举眼睛与嘴的组合，避免只检查动画时序却漏掉边缘闪烁。
+                var faces=new Color32[9][];
+                for(int index=0;index<faces.Length;index++)
+                {
+                    RenderActor(new Vector4(3,index/3,index%3,0));
+                    faces[index]=frame.GetPixels32();
+                }
+                CheckFace(faces);
                 int arms=0,steps=0,lips=0,eyes=0;
                 using var trace=File.CreateText(Path.Combine(folder,"poses.csv"));
                 trace.WriteLine("frame,arm,eyes,lip,step");

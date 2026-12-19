@@ -6,6 +6,21 @@ half4 haramTex(float2 p)
     return tex2Dlod(_Haram,float4(p.x/1536.,1.-p.y/512.,0.,0.));
 }
 
+// 在原画的像素坐标中沿眼睑和唇角收边。两眼分别取样，保留鼻尖、刘海和下颌的底色。
+// 近眼瞳孔的下缘紧挨嘴角，用同一条斜线分隔，两个通道不会在同一像素上竞争。
+float2 haramFaceCoverage(float2 q)
+{
+    float split=q.y-131.5+.6*(q.x-155.);
+    float nearTop=max(101.,213.-.8*q.x);
+    float nearEye=min(min(q.x-116.,158.5-q.x),min(q.y-nearTop,136.-q.y));
+    nearEye=min(nearEye,-split);
+    float farEye=min(min(q.x-165.,187.-q.x),min(q.y-91.,120.-q.y));
+    farEye=min(farEye,184.+.35*(q.y-101.)-q.x);
+    float lips=min(min(q.x-154.,180.-q.x),min(q.y-124.,148.-q.y));
+    lips=min(lips,min(split,320.-q.x-q.y));
+    return smoothstep(0.,2.5,float2(max(nearEye,farEye),lips));
+}
+
 half4 haramCel(float2 local)
 {
     float stepIndex=_HaramPose.w;
@@ -30,15 +45,18 @@ half4 haramCel(float2 local)
     }
     half4 body=haramTex(q);
 
-    // 两种眼神和三种口型可独立曝光。只在脸部范围内换色，发梢和下颌轮廓不变化。
-    if (q.x>110. && q.x<196. && q.y>86. && q.y<149.)
+    if (q.x>116. && q.x<187. && q.y>91. && q.y<148. && any(_HaramPose.yz))
     {
-        bool lips=q.x>153. && q.x<181. && q.y>125.;
-        float pose=lips?_HaramPose.z:(_HaramPose.y>0.?1.:0.);
-        if (pose>0.)
+        float2 mask=haramFaceCoverage(q);
+        float weight=max(mask.x,mask.y);
+        float pose=mask.y>0.?_HaramPose.z:(_HaramPose.y>0.?1.:0.);
+        if (weight>0. && pose>0.)
         {
-            half4 patch=haramTex(q+float2(260.,pose==2.?268.:344.));
-            body.rgb=lerp(body.rgb,patch.rgb,patch.a);
+            // 闭眼原画里的鼻尖偏高。对齐远眼的下睑，让鼻尖始终来自底图。
+            float offset=pose==2.?268.:344.;
+            if (mask.x>0. && q.x>165.) offset-=3.;
+            half4 patch=haramTex(q+float2(260.,offset));
+            body.rgb=lerp(body.rgb,patch.rgb,weight*patch.a);
         }
     }
     return body;

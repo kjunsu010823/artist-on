@@ -29,6 +29,26 @@ namespace MusicTycoon.ArtistOn
         readonly Vector3[] points = new Vector3[2 * (Rows + 1)];
         int identity = -1, room = -1;
         float offset;
+        internal int ArtistId { get; private set; }
+        internal int Room => room;
+        internal Vector3 SeatPosition => root.localPosition;
+
+        // Compare taps with the performer as projected into the rendered texture.
+        // Small distant figures get a minimum target; neighbours resolve by distance.
+        internal float TapDistance(Camera lens, Vector2 viewport, Vector2 frame)
+        {
+            if (!root.gameObject.activeSelf || !artist.enabled) return float.PositiveInfinity;
+            Vector2 centre = lens.WorldToViewportPoint(root.position + Vector3.up * (Height * .5f));
+            Vector2 delta = Vector2.Scale(viewport - centre, frame);
+            float scale = frame.y / (2 * lens.orthographicSize);
+            float radius = Mathf.Max(19, scale * .95f);
+            float halfHeight = Mathf.Max(23, scale * 1.47f);
+            bool onFigure = Mathf.Abs(delta.x) <= radius && Mathf.Abs(delta.y) <= halfHeight;
+            Vector2 marker = lens.WorldToViewportPoint(tag.position);
+            bool onBadge = tag.gameObject.activeSelf &&
+                Vector2.Distance(Vector2.Scale(viewport - marker, frame), Vector2.zero) <= Mathf.Max(10, scale * .32f);
+            return onFigure || onBadge ? delta.sqrMagnitude : float.PositiveInfinity;
+        }
 
         public WorldPerformer(Transform scene, int index)
         {
@@ -113,6 +133,7 @@ namespace MusicTycoon.ArtistOn
 
         public void Assign(int id, string name, int place, Vector3 floor)
         {
+            ArtistId = id;
             int key = name switch
             {
                 "윤하람" or "하람" => 0, "세이지" => 1, "플럼" => 2, "네이비" => 3,

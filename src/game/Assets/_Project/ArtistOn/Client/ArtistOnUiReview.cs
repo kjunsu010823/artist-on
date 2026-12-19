@@ -18,6 +18,7 @@ namespace MusicTycoon.ArtistOn
             if (!Application.isBatchMode || Application.isPlaying || string.IsNullOrEmpty(output))
                 throw new InvalidOperationException("Run tools/artist-on-harness/Review.ps1 in a fresh batch editor.");
             Directory.CreateDirectory(output);
+            AlbumPlayer.CheckMusicGrid();
             ReviewTransitions(Path.Combine(output, "transitions.csv"));
             var pages = new[] { "Tour", "Home", "Office", "Work", "Practice", "Choose", "Rookie",
                                 "Recording", "Release", "Lounge", "Piece", "Focus", "FocusMusic",
@@ -151,6 +152,7 @@ namespace MusicTycoon.ArtistOn
                 a.music.paused = true;
                 a.music.volume = AudioPrefs.Bgm;
                 player.Init(a, null);
+                world.Playback=player;
                 Go(Page.Home);
                 switch (label)
                 {
@@ -213,7 +215,9 @@ namespace MusicTycoon.ArtistOn
                 a.clock = Now;
                 UpdateRoomTimer();
                 Canvas.ForceUpdateCanvases();
-                if (scene.gameObject.activeSelf) world.RenderFrame(label=="PracticeBeat"?10.32f:10f);
+                float moment = label=="PracticeBeat" ? .32f : 0;
+                player.ReviewPlayback(60+moment);
+                if (scene.gameObject.activeSelf) world.RenderFrame(10+moment);
                 Canvas.ForceUpdateCanvases();
                 cam.Render();
                 RenderTexture.active = target;
@@ -234,6 +238,7 @@ namespace MusicTycoon.ArtistOn
                     {
                         if(i>0)
                         {
+                            player.ReviewPlayback(60+i/(double)fps);
                             world.RenderFrame(10f+i/(float)fps);
                             Canvas.ForceUpdateCanvases();
                             cam.Render();

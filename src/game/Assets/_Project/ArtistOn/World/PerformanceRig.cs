@@ -4,14 +4,13 @@ using static UnityEngine.Mathf;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 合奏共用一个练习节拍，和播放器的播放、暂停及存档相互独立。
+    // 所有乐手共用同一帧读取的音频节拍，仅身体反应有少量延迟。
     internal readonly struct PerformancePhrase
     {
-        const float Tempo = 96f / 60f;
         internal readonly float Beat, Nod, Reach;
-        internal PerformancePhrase(float time, int id)
+        internal PerformancePhrase(float beat, int id)
         {
-            Beat = time * Tempo;
+            Beat = beat;
             float response = Beat - id * .027f;
             Nod = Hit(response - .09f, 1) * (.78f + .22f * Cos(PI * response));
             float bar = Repeat(response, 8);

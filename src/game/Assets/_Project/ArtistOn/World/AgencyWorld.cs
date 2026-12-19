@@ -32,6 +32,7 @@ namespace MusicTycoon.ArtistOn
         MaterialPropertyBlock sky;
 
         Agency agency;
+        internal AlbumPlayer Playback { get; set; }
         RawImage image;
         WorldGestures gestures;
         MeshRenderer dusk;
@@ -504,11 +505,12 @@ namespace MusicTycoon.ArtistOn
             ApplyCamera();
             sky.SetVector(FrameId, new Vector4(centre.x, centre.y, lens.aspect * height, height));
             dusk.SetPropertyBlock(sky);
-            for (int i = 0; i < people.Length; i++) people[i].Pose(now, Quaternion.identity, idle);
+            float songBeat = Playback != null ? Playback.PerformanceBeat ?? 0f : 0f;
+            for (int i = 0; i < people.Length; i++) people[i].Pose(now, Quaternion.identity, idle, songBeat);
             bool detail = Built(focus);
             if (detail && atmosphere == null) atmosphere = new RoomAtmosphere(stage);
             if (atmosphere != null)
-                atmosphere.Sample(detail ? rooms[focus] : null, focus, now, detail && assigned[focus] > 0);
+                atmosphere.Sample(detail ? rooms[focus] : null, focus, now, detail && assigned[focus] > 0, songBeat);
             if(idle && focus>=0)
             {
                 float intensity=.95f+.05f*Mathf.Sin(now*.7f);

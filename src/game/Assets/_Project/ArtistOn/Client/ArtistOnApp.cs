@@ -76,6 +76,7 @@ namespace MusicTycoon.ArtistOn
             world.Init(scene,a);
             world.RoomTapped=OnRoomTapped;
             player=gameObject.AddComponent<AlbumPlayer>();
+            world.Playback=player;
             selected=0; draftName=a.title;
             if(a.artists.Count>0)
             {

@@ -46,7 +46,7 @@ namespace MusicTycoon.ArtistOn
             Object.Destroy(blend);
         }
 
-        internal void Sample(Transform room, int id, float time, bool occupied)
+        internal void Sample(Transform room, int id, float time, bool occupied, float songBeat)
         {
             layer.enabled = room != null;
             if (room == null) return;
@@ -58,7 +58,7 @@ namespace MusicTycoon.ArtistOn
             {
                 case 0: Office(time); break;
                 case 1: Desk(time); break;
-                case 2: Live(time, occupied); break;
+                case 2: Live(time, occupied, songBeat); break;
                 case 3: Booth(time, occupied); break;
                 case 4: Lounge(time); break;
             }
@@ -187,10 +187,10 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        void Live(float t, bool playing)
+        void Live(float t, bool playing, float songBeat)
         {
             Grade(0x130E40,.5f,.38f);
-            float accent = playing ? new PerformancePhrase(t,0).Nod : 0;
+            float accent = playing ? PerformancePhrase.Hit(songBeat,1) : 0;
             for (int i=0;i<4;i++)
             {
                 int hue = i%2==0 ? 0x56EDFF : 0xD589FF;
@@ -205,7 +205,7 @@ namespace MusicTycoon.ArtistOn
             for (int i=0;i<36;i++)
             {
                 float x = -5.58f+i*.32f;
-                float h = .044f + (.083f+.038f*accent) * (1+Sin(i*1.3f+t*3))*.5f;
+                float h = .028f + (.059f+.117f*accent) * (1+Sin(i*1.3f+songBeat*PI*.5f))*.5f;
                 Line(new(x,.17f),new(x,.17f+h),.142f,i%4<2 ? Ice : 0xD599FF,.71f,.31f);
             }
         }

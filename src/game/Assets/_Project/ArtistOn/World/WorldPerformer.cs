@@ -196,7 +196,7 @@ namespace MusicTycoon.ArtistOn
             return new Vector3(x + dx*cos - dy*sin, h + dx*sin + dy*(cos-1), 0) * Unit;
         }
 
-        public void Pose(float time, Quaternion facing, bool idle)
+        public void Pose(float time, Quaternion facing, bool idle, float songBeat)
         {
             if (!root.gameObject.activeSelf) return;
             root.localRotation = facing;
@@ -206,7 +206,7 @@ namespace MusicTycoon.ArtistOn
             float sway = Mathf.Sin(rhythm) * 9;
             float lift = 7 * breath;
             float roll = 0;
-            var phrase = new PerformancePhrase(time, identity);
+            var phrase = new PerformancePhrase(songBeat, identity);
             float pause = performing ? 0 : PerformanceRig.Pause(time, identity, part);
             if (performing)
             {

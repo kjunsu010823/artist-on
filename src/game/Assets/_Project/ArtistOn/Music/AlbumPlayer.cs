@@ -14,6 +14,9 @@ namespace MusicTycoon.ArtistOn
         static readonly string[] Titles = { "작업실의 오후", "첫눈에", "안녕 그대 안녕", "그대 눈에 눈이 와요", "얼어 죽어도 아이스", "Just Right", "불 꺼진 방" };
         static readonly double[] Bpm = { 0,74.85,67.54,72,98,85.66,90 };
         static readonly int[] Beat = { 0,160,720,0,1065,308,0 };
+        // 正式混音与短预览不是同一录音。两首代表曲保留各自的预览节拍。
+        static readonly double[] MixTempo = { 95,74.85,67.54,65.73,98,85.66,103.01 };
+        static readonly int[] MixOriginMs = { 0,160,720,725,1065,308,455 };
         static readonly string[] Genre = { "발라드", "R&B" };
         static readonly string[] Sessions = { "보컬", "피아노", "스트링", "드럼", "신스 패드", "베이스" };
         static readonly string[] Stem = { "vocal","piano","strings","drum","synth_pad","bass" };
@@ -50,6 +53,55 @@ namespace MusicTycoon.ArtistOn
         bool Listening => !m.paused && !Previewing && video == null;
         int Style => m.genre;
         int Target => m.Target(Style);
+
+        static float MixBeat(int track, int sample, int rate) =>
+            (float)(((double)sample/rate - MixOriginMs[track]*.001) * (MixTempo[track]/60));
+
+        internal float? PerformanceBeat
+        {
+            get
+            {
+                if (Previewing) return (float)stems.PlaybackBeat;
+                if (m == null || source == null || source.clip == null) return null;
+                int sample = source.timeSamples;
+#if UNITY_EDITOR
+                if (reviewCursor >= 0) sample = reviewCursor;
+#endif
+                // 暂停时维持当前采样点，拖动进度、切歌和循环会直接切到新的节拍。
+                return MixBeat(m.current,sample,source.clip.frequency);
+            }
+        }
+
+#if UNITY_EDITOR
+        int reviewCursor = -1;
+        internal void ReviewPlayback(double seconds)
+        {
+            if (!Application.isBatchMode || source == null || source.clip == null || m.current != 0)
+                throw new InvalidOperationException("Expected the default review track");
+            reviewCursor = (int)Math.Round(seconds * source.clip.frequency) % source.clip.samples;
+            if (Math.Abs(PerformanceBeat.Value - seconds*95/60) > .001)
+                throw new InvalidOperationException("Default song cursor drift");
+        }
+
+        internal static void CheckMusicGrid()
+        {
+            if (Titles.Length != MixTempo.Length || Titles.Length != MixOriginMs.Length)
+                throw new InvalidOperationException("Missing track grid");
+            for (int i=0; i<Titles.Length; ++i)
+            {
+                var song = Resources.Load<AudioClip>(ClipKey(i));
+                if (song == null || song.frequency<=0 || MixTempo[i]<=0)
+                    throw new InvalidOperationException("Invalid mix " + i);
+                int rate = song.frequency;
+                int start = (int)Math.Round(rate * MixOriginMs[i] * .001);
+                int bar = start + (int)Math.Round(rate*240/MixTempo[i]);
+                if (bar >= song.samples || Mathf.Abs(MixBeat(i,start,rate)) > .001f ||
+                    Mathf.Abs(MixBeat(i,bar,rate)-4) > .001f)
+                    throw new InvalidOperationException("Invalid bar " + i);
+            }
+            Debug.Log("MUSIC_GRID PASS mixes=7 reviewSeconds=60..66");
+        }
+#endif
 
         public void Init(Agency a, Action save)
         {

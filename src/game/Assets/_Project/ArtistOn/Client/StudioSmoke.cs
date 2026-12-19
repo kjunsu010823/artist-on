@@ -19,7 +19,8 @@ namespace MusicTycoon.ArtistOn
             using var intent=activity.Call<AndroidJavaObject>("getIntent");
             string run=intent.Call<string>("getStringExtra","studioSmoke");
             if(string.IsNullOrEmpty(run) || run.Length!=13 || !run.All(c=>c>='0' && c<='9'))return false;
-            gameObject.AddComponent<StudioSmoke>().Arm(this,run,intent.Call<bool>("getBooleanExtra","studioImages",false));
+            bool rooms=intent.Call<bool>("getBooleanExtra","studioRooms",false);
+            gameObject.AddComponent<StudioSmoke>().Arm(this,run,rooms || intent.Call<bool>("getBooleanExtra","studioImages",false),rooms);
             return true;
         }
 
@@ -115,7 +116,7 @@ namespace MusicTycoon.ArtistOn
         int width,height;
         internal int Windows {get;private set;}
 
-        internal void Arm(ArtistOnApp app,string id,bool capture)
+        internal void Arm(ArtistOnApp app,string id,bool capture,bool rooms)
         {
             prefix=Path.Combine(Application.persistentDataPath,"studio-"+id);
             log=prefix+".txt";
@@ -126,7 +127,7 @@ namespace MusicTycoon.ArtistOn
             expires=Time.realtimeSinceStartupAsDouble+75;
             Application.logMessageReceived+=OnLog;
             Note("START run="+id+" package="+Application.identifier);
-            StartCoroutine(Guarded(app.StudioSequence(this)));
+            StartCoroutine(Guarded(rooms?app.StudioRooms(this):app.StudioSequence(this)));
         }
 
         IEnumerator Guarded(IEnumerator sequence)
@@ -135,7 +136,11 @@ namespace MusicTycoon.ArtistOn
             {
                 bool moved=false;
                 try{Check();moved=sequence.MoveNext();}
-                catch(Exception e){Abort(e is InvalidOperationException ? "state" : "runtime");}
+                catch(Exception e)
+                {
+                    if(active && e is InvalidOperationException)Note("STATE "+e.Message.Replace('\n',' '));
+                    Abort(e is InvalidOperationException ? "state" : "runtime");
+                }
                 if(!moved || !active)yield break;
                 yield return sequence.Current;
             }

@@ -40,6 +40,7 @@ namespace MusicTycoon.ArtistOn
                     {
                         test.SetVector(View,new Vector4((float)width/height,15.9f,1,room));
                         test.SetVector(Cast,cast);
+                        test.SetVector(Staff,Vector4.zero);
                         test.SetFloat("_SoloTake",0);
                         for(int i=-1;i<8;i++)
                         {
@@ -53,6 +54,22 @@ namespace MusicTycoon.ArtistOn
                             output.ReadPixels(new Rect(0,0,width,height),0,0,false);
                             string file=i<0?"base":i<4?"blink"+i:"hand"+(i-4);
                             File.WriteAllBytes(Path.Combine(dir,file+".png"),output.EncodeToPNG());
+                        }
+                        if(room==0)
+                        {
+                            // Fixed office beats: resting, nod, pen, presenter blink, clipboard.
+                            test.SetVector(Staff,new Vector4(1,1,0,0));
+                            test.SetVector(Blink,Vector4.zero);
+                            test.SetVector(Gesture,Vector4.zero);
+                            float[] samples={.7f,.47f,.98f,4.96f,1.35f};
+                            for(int i=0;i<samples.Length;i++)
+                            {
+                                test.SetVector(View,new Vector4((float)width/height,samples[i],1,room));
+                                Graphics.Blit(vacant,target,test,0);
+                                RenderTexture.active=target;
+                                output.ReadPixels(new Rect(0,0,width,height),0,0,false);
+                                File.WriteAllBytes(Path.Combine(dir,$"staff{i}.png"),output.EncodeToPNG());
+                            }
                         }
                         if(room==3)
                         {

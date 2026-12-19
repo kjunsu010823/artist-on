@@ -183,8 +183,8 @@ def performance(folder, room):
     effects = (w>0) & (y<292+.356*w) & (y>5+.23*w)
     extras = {
         "Recording":[(730,435,823,488),(213,109,279,133)],
-        "Workshop":[(705,158,919,253),(470,496,514,568)],
-        "Office":[(398,458,442,530)],
+        "Workshop":[(470,496,514,568)],
+        "Office":[],
         "Lounge":[(1215,439,1253,453),(342,331,386,403),(352,391,396,463)],
     }
     for box in extras[room]:
@@ -240,6 +240,33 @@ def solo_controls(folder):
     return result
 
 
+def office_staff(folder):
+    # Independent clock samples from the actual shader. Isolate the meeting
+    # area so that animated rain to the right never masks a failed gesture.
+    controls = [("nod",(598,232,796,420)), ("pen",(619,421,728,547)),
+                ("eyelids",(881,243,971,303)), ("page",(821,329,1004,447))]
+    result = {"failures":[]}
+    for name,size in SIZES.items():
+        region,_,_,_=projection(size)
+        images = [read(folder/name/f"staff{i}.png",size) for i in range(5)]
+        focus = region((575,177,1062,606))
+        owners = np.zeros(images[0].shape[:2],dtype=bool)
+        for i,(label,box) in enumerate(controls,1):
+            d = delta(images[0], images[i])
+            cut = np.zeros_like(d)
+            cut[focus] = d[focus]
+            count = int((cut>=VISIBLE).sum())
+            sparse = isolated_points(cut,cut>=SUPPORT,(0,0))
+            overlap = int(((cut>0)&owners).sum())
+            owners |= cut>0
+            cut[region(box)]=0
+            key = f"{name}.{label}"
+            result[key] = dict(activity=count, dust=sparse, overlap=overlap, spill=int((cut>0).sum()))
+            if sparse or count<6 or cut.any() or overlap:
+                result["failures"].append(key)
+    return result
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("run", type=Path)
@@ -248,7 +275,9 @@ def main():
     folder = args.run/"pixels"/args.room
     report = {s:isolation(folder,args.room,s) for s in SIZES}
     report["performance"] = performance(folder,args.room)
-    if args.room=="Recording" and (folder/"wide/solo1-0.png").exists():
+    if args.room=="Office":
+        report["staff"]=office_staff(folder)
+    if args.room=="Recording":
         report["solo"]=solo_controls(folder)
     ok = not any(r["failures"] for r in report.values())
     for name,row in report.items():

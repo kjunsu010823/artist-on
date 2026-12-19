@@ -9,6 +9,9 @@ Shader "ARTIST ON/Rain facilities"
         _Steps ("Walk cycle", 2D) = "black" {}
         _Producer ("Producer and engineer", 2D) = "black" {}
         _ProducerAlone ("Producer only", 2D) = "black" {}
+        _Deck0 ("Haram selects a record", 2D) = "black" {}
+        _Deck1 ("Sage selects a record", 2D) = "black" {}
+        _Deck2 ("Plum selects a record", 2D) = "black" {}
     }
     SubShader
     {
@@ -22,6 +25,8 @@ Shader "ARTIST ON/Rain facilities"
             #include "UnityCG.cginc"
             sampler2D _MainTex, _Band, _Beat, _Decor, _Steps;
             sampler2D _Producer, _ProducerAlone;
+            sampler2D _Deck0, _Deck1, _Deck2;
+            float4 _LoungeSeats;
             float4 _View, _Clock, _Cast, _Staff, _Blink, _Gesture;
             float4 _Walk0, _Walk1, _Walk2, _Walk3;
             #include "RainCommon.cginc"
@@ -34,6 +39,7 @@ Shader "ARTIST ON/Rain facilities"
             #include "Office.cginc"
             #include "Workshop.cginc"
             #include "Recording.cginc"
+            #include "Lounge.cginc"
 
             half4 frag(v2f_img i) : SV_Target
             {
@@ -58,6 +64,7 @@ Shader "ARTIST ON/Rain facilities"
                     if(_Walk0.z!=0. || _Walk2.z!=0.) front=workshopFront(p);
                 }
                 else if(_View.w==3.)col=recording(p,vacant,band,beat,decor);
+                else if(_View.w==4.)col=lounge(p,vacant,band,beat,decor);
                 else col=office(p,vacant,band,beat,decor);
                 col=walk(col,p,_Walk0,1.,front);
                 col=walk(col,p,_Walk2,2.,front);

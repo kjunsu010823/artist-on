@@ -66,6 +66,25 @@ namespace MusicTycoon.ArtistOn
                 world.RenderFrame(50.2f+.1f*i);
                 if(i is 4 or 8 or 14 or 35)world.VerifyFacility(room,a.rooms[room],i==35?15:0,i!=35);
             }
+            if(room!=4)return;
+            for(int id=0;id<4;id++)
+            {
+                foreach(var member in a.artists)
+                {
+                    member.job=member.id==id?4:0;
+                    member.rest=member.job==4?30:0;
+                }
+                a.rooms[room]=1;
+                float start=60+25*id;
+                world.Refresh();
+                world.RenderFrame(start);
+                float[] times={7.2f,10.5f,15.2f,17.6f};
+                for(int i=0;i<times.Length;i++)
+                {
+                    world.RenderFrame(start+times[i]);
+                    world.VerifyVisitToDeck(id,i);
+                }
+            }
         }
 
         void RoomFrame(string label,int frame)

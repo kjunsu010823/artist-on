@@ -29,7 +29,7 @@ namespace MusicTycoon.ArtistOn
             new("Workshop",new Vector2(621,521),new Vector2(361,789),new Vector2(1017,520),new Vector2(1328,809)),
             null,
             new("Recording",new Vector2(222,706),new Vector2(565,806),new Vector2(1060,695),new Vector2(1384,794)),
-            null
+            new("Lounge",new Vector2(413,764),new Vector2(649,746),new Vector2(959,786),new Vector2(1442,750))
         };
         internal static bool Supports(int id)=>id>=0 && id<Rooms.Length && Rooms[id]!=null;
         Material material;
@@ -44,14 +44,18 @@ namespace MusicTycoon.ArtistOn
 
         bool Open(int id)
         {
+            room=-1;
             string path=Root+Rooms[id].Name+"/";
             if(!material)
             {
                 var shader=Resources.Load<Shader>(Root+"Facilities");
                 if(!shader || !shader.isSupported)return false;
+                var steps=Resources.Load<Texture2D>(Root+"Steps");
+                if(!steps)return false;
                 material=new Material(shader){hideFlags=HideFlags.HideAndDontSave};
-                material.SetTexture("_Steps",Resources.Load<Texture2D>(Root+"Steps"));
+                material.SetTexture("_Steps",steps);
             }
+            if(!LoadDecks(id,path))return false;
             if(id==3)
             {
                 var producer=Resources.Load<Texture2D>(path+"Producer");
@@ -127,11 +131,19 @@ namespace MusicTycoon.ArtistOn
             last=now;
             Walking=false;
             cast=Vector4.zero;
+            // 集中模式长时间运行，逐帧读取名单时避免创建查找闭包。
+            int present=0,count=0;
+            foreach(var artist in agency.artists)
+            {
+                if(artist==null || artist.Room!=id)continue;
+                present|=1<<artist.id;
+                count++;
+            }
+            if(id==4 && (present&8)!=0)navyPlace=count>2?3:(present&1)!=0?1:0;
             Vector4 hands=Vector4.zero,eyes=Vector4.zero;
             for(int k=0;k<4;k++)
             {
-                var member=agency.Find(k);
-                bool here=member!=null && member.Room==id;
+                bool here=(present&(1<<k))!=0;
                 // 变更方向时保留同一落脚点。长时间离屏不补播以前的派工。
                 if(reset) arrival[k]=here?1:0;
                 else if(wanted[k]==here)
@@ -150,8 +162,9 @@ namespace MusicTycoon.ArtistOn
                     hands[k]=Action(id,k,now,beat,strength,playing);
                     eyes[k]=Closed(now,k);
                 }
-                else if(progress>0)walks[k]=Stride(Rooms[id].Feet[k],progress,here);
+                else if(progress>0)walks[k]=Stride(Rooms[id].Feet[id==4 && k==3?navyPlace:k],progress,here);
             }
+            if(id==4)SetLoungeSeats(people,now);
             bool manager=agency.staff[0]>=0 || agency.Founding;
             staff=new Vector4(manager?1:0,agency.staff[1]>=0?1:0,agency.staff[3]>=0?1:0,0);
             material.SetVector(Staff,staff);
@@ -186,6 +199,12 @@ namespace MusicTycoon.ArtistOn
             if (!material || room!=id || !vacant || vacant.width!=1672 || vacant.height!=941 ||
                 material.GetVector(View).z!=level || shown!=mask || moving!=Walking)
                 throw new InvalidOperationException($"Painting room={room} level={level} members={shown}/{mask} crossing={Walking}/{moving}");
+            if(id==4)
+            {
+                int occupied=0;
+                for(int i=0;i<4;i++)if(seats[i]>0)occupied|=1<<((int)seats[i]-1);
+                if(occupied!=shown)throw new InvalidOperationException($"Lounge seats {seats} expected {shown}");
+            }
             Debug.Log($"FACILITY PASS room={room} level={level} members={shown} moving={Walking} staff={staff}");
         }
 #endif

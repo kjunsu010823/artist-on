@@ -11,7 +11,7 @@ namespace MusicTycoon.ArtistOn
     {
         sealed partial class Panel
         {
-            enum Dialog { None, Bag, Mix, Sell, Effects, Encore, Manager }
+            enum Dialog { None, Bag, Mix, Sell, Effects, Encore, Manager, CompletionInfo, RecallAll }
             Dialog dialog;
             ScrollRect inventoryScroll, bagScroll;
             RectTransform modal, blockCard;
@@ -25,7 +25,7 @@ namespace MusicTycoon.ArtistOn
                 var bag=new List<PuzzleBlock>();
                 var space=new bool?[ShapesOf.Length];
                 foreach (var b in State.blocks) {
-                    if (b.owner==artist.id && b.board==rank) on.Add(b);
+                    if (OnThisBoard(b)) on.Add(b);
                     else if (Eligible(artist,b) && (space[b.shape]??=grid.HasSpace(b))) bag.Add(b);
                 }
                 var visible=equipped?on:bag;
@@ -172,6 +172,8 @@ namespace MusicTycoon.ArtistOn
             {
                 var shade=modal=Box(page,"Modal",0,0,w,h,Theme.Alpha(Theme.Track,.82f));
                 shade.GetComponent<Image>().raycastTarget=true;
+                if(dialog==Dialog.CompletionInfo){CompletionInfo(shade,w,h);return;}
+                if(dialog==Dialog.RecallAll){RecallPrompt(shade,w,h);return;}
                 if(dialog==Dialog.Manager){MixView(shade,w,h);return;}
                 if(dialog is Dialog.Bag or Dialog.Mix or Dialog.Sell)
                 {

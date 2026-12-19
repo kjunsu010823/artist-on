@@ -34,6 +34,7 @@ namespace MusicTycoon.ArtistOn
                 pay+=BasePay(p);
             }
             internal double completion;
+            internal static double CompletionRate(int grade) => .15 + .10*grade;
             internal void Score(int encore)
             {
                 Array.Clear(bonus,0,bonus.Length);
@@ -44,7 +45,7 @@ namespace MusicTycoon.ArtistOn
                     bonus[j] += (p.trait == j ? 2 : 1) * w;
                     if (p.trait == 4 && w == 2) bonus[4] += .01;
                 }
-                multiplier = Complete ? .15 + .10*minimum : 0;
+                multiplier = Complete ? CompletionRate(minimum) : 0;
                 for(int j=0;j<4;j++)
                     bonus[j] *= (rank == 0 ? 2 : 1) * (j<2 ? .04 : .02) /
                         map.max[j];

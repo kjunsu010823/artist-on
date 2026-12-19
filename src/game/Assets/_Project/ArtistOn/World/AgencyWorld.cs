@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.Rendering;
+using Unity.Profiling;
 
 namespace MusicTycoon.ArtistOn
 {
@@ -34,7 +35,13 @@ namespace MusicTycoon.ArtistOn
         Transform terrace, floorNumber;
         Transform stage;
         Camera lens;
-        RenderTexture surface;
+        // Home and the member sheet alternate between two stable aspect ratios.
+        RenderTexture surface, spare;
+        bool allowSpare = true;
+        int placedRooms = -1;
+        static readonly ProfilerMarker CreateTarget = new("ArtistOn.World.CreateTarget");
+        static readonly ProfilerMarker PlaceRooms = new("ArtistOn.World.PlaceRooms");
+        static readonly ProfilerMarker RenderWorld = new("ArtistOn.World.Render");
         Vector2 centre, planned, buildingCentre, buildingSize;
         float height, plannedHeight, fit, nextFrame, lastFrame;
         int focus = -1, follow = -1;
@@ -47,6 +54,7 @@ namespace MusicTycoon.ArtistOn
             get => interactive && !idle;
             set
             {
+                if (interactive == value) return;
                 interactive = value;
                 if (image) image.raycastTarget = Interactive;
                 if (!Interactive && gestures) gestures.Cancel();
@@ -78,6 +86,7 @@ namespace MusicTycoon.ArtistOn
         public void Init(RectTransform parent, Agency a)
         {
             if (stage != null) return;
+            Application.lowMemory += DropCache;
             agency = a;
             sky = new MaterialPropertyBlock();
             var panel = new GameObject("Agency view", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
@@ -195,18 +204,15 @@ namespace MusicTycoon.ArtistOn
             return -1;
         }
 
-        void Arrange(float aspect)
+        void PlaceStructure(int mask,int slots)
         {
-            dirty = false;
-            lens.aspect = aspect;
-            int slots = 0;
+            using var marker = PlaceRooms.Auto();
+            placedRooms = mask;
             for (int i = 0; i < Order.Length; ++i)
             {
                 int room = Order[i];
-                assigned[room] = 0;
                 if (Built(room))
                 {
-                    slots = i + 1;
                     Place(ref rooms[room], Models[room], Origin(i));
                 }
                 else if (rooms[room]) rooms[room].gameObject.SetActive(false);
@@ -242,6 +248,21 @@ namespace MusicTycoon.ArtistOn
                 Trim(ref terrace, parapet, Origin(slots), "Rooftop");
             }
             else if (terrace) terrace.gameObject.SetActive(false);
+        }
+
+        void Arrange(float aspect)
+        {
+            dirty = false;
+            lens.aspect = aspect;
+            int mask = 0, slots = 0;
+            for (int i=0; i<Order.Length; i++)
+            {
+                assigned[i]=0;
+                if (!Built(Order[i])) continue;
+                mask |= 1<<i;
+                slots = i+1;
+            }
+            if (placedRooms != mask) PlaceStructure(mask,slots);
 
             int visible = 0;
             if (agency.artists != null)
@@ -445,8 +466,7 @@ namespace MusicTycoon.ArtistOn
             if (rect.width < 2 || rect.height < 2) return;
             float now = Time.unscaledTime;
             if (!stage.gameObject.activeSelf) { stage.gameObject.SetActive(true); dirty = true; nextFrame = 0; }
-            if (now < nextFrame) return;
-            nextFrame = now + (idle ? .125f : .04f);
+            if (!dirty && now < nextFrame) return;
             float aspect = rect.width / rect.height;
             EnsureSurface(aspect);
             if (dirty || Mathf.Abs(lens.aspect - aspect) > .001f) Arrange(aspect);
@@ -457,11 +477,14 @@ namespace MusicTycoon.ArtistOn
             lastFrame = now;
             centre = Vector2.Lerp(centre, planned, t);
             height = Mathf.Lerp(height, plannedHeight, t);
+            // 40 ms throttling on a 30 Hz game would skip every other zoom frame.
+            bool moving = (planned-centre).sqrMagnitude > .0001f || Mathf.Abs(height-plannedHeight)>.01f;
+            nextFrame = now + (idle ? .125f : moving ? 0f : .04f);
             ApplyCamera();
             sky.SetVector(FrameId, new Vector4(centre.x, centre.y, lens.aspect * height, height));
             dusk.SetPropertyBlock(sky);
             for (int i = 0; i < people.Length; i++) people[i].Pose(now, Quaternion.identity, idle);
-            lens.Render();
+            using (RenderWorld.Auto()) lens.Render();
             image.enabled = true;
         }
 
@@ -471,40 +494,78 @@ namespace MusicTycoon.ArtistOn
             lens.transform.localPosition = Front * new Vector3(centre.x, centre.y, -45f);
         }
 
-        void EnsureSurface(float aspect)
+        static Vector2Int SurfaceSize(float aspect)
         {
-            float shortEdge = Mathf.Min(720f, 2304f / Mathf.Max(aspect, 1f / aspect));
-            int width = Mathf.Max(2, Mathf.RoundToInt(shortEdge * Mathf.Max(1f, aspect)));
-            int height = Mathf.Max(2, Mathf.RoundToInt(shortEdge * Mathf.Max(1f, 1f / aspect)));
-            if (surface && surface.width == width && surface.height == height)
-            {
-                if (!surface.IsCreated()) surface.Create();
-                return;
-            }
-            ReleaseSurface();
-            surface = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32)
+            // Cap each target at 1.25 MP, ~10 MiB with RGBA8 and 32-bit depth.
+            float ratio = Mathf.Max(aspect, 1f / aspect);
+            float edge = Mathf.Min(720f, Mathf.Min(2304f/ratio, Mathf.Sqrt(1310720f/ratio)));
+            return new Vector2Int(Mathf.Max(2, Mathf.FloorToInt(edge*Mathf.Max(1,aspect))),
+                Mathf.Max(2, Mathf.FloorToInt(edge*Mathf.Max(1,1/aspect))));
+        }
+
+        static bool Matches(RenderTexture rt, Vector2Int size) =>
+            rt && rt.width == size.x && rt.height == size.y;
+
+        static RenderTexture AllocateTarget(Vector2Int size)
+        {
+            using var marker = CreateTarget.Auto();
+            var rt = new RenderTexture(size.x, size.y, 24, RenderTextureFormat.ARGB32)
             {
                 name = "Agency Diorama", filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp, useMipMap = false, autoGenerateMips = false
             };
-            surface.Create();
+            rt.Create();
+            return rt;
+        }
+
+        internal void WarmDetailSurface(float aspect)
+        {
+            if (suspended || !allowSpare || !surface) return;
+            var size = SurfaceSize(aspect);
+            if (Matches(surface,size) || Matches(spare,size)) return;
+            FreeTarget(ref spare);
+            spare = AllocateTarget(size);
+        }
+
+        void EnsureSurface(float aspect)
+        {
+            var size = SurfaceSize(aspect);
+            if (Matches(surface,size))
+            {
+                if (!surface.IsCreated()) surface.Create();
+                return;
+            }
+            if (!Matches(spare,size))
+            {
+                FreeTarget(ref spare);
+                spare = AllocateTarget(size);
+            }
+            (surface,spare) = (spare,surface);
+            if (!surface.IsCreated()) surface.Create();
             image.texture = lens.targetTexture = surface;
+            if (!allowSpare) FreeTarget(ref spare);
             dirty = true;
         }
 
-        void ReleaseSurface()
+        static void FreeTarget(ref RenderTexture target)
         {
-            if (!surface) return;
-            if (lens) lens.targetTexture = null;
-            if (image) image.texture = null;
-            surface.Release();
-            Destroy(surface);
-            surface = null;
+            if (!target) return;
+            target.Release();
+            if (Application.isPlaying) Destroy(target);
+            else DestroyImmediate(target);
+            target=null;
+        }
+
+        void DropCache()
+        {
+            allowSpare = false;
+            FreeTarget(ref spare);
         }
 
         void OnApplicationPause(bool paused)
         {
             suspended = paused;
+            if (paused) FreeTarget(ref spare);
             if (gestures) gestures.Cancel();
         }
 
@@ -515,7 +576,11 @@ namespace MusicTycoon.ArtistOn
 
         void OnDestroy()
         {
-            ReleaseSurface();
+            Application.lowMemory -= DropCache;
+            if (lens) lens.targetTexture = null;
+            if (image) image.texture = null;
+            FreeTarget(ref spare);
+            FreeTarget(ref surface);
             foreach (var p in people) p?.Dispose();
             if (parapet) Destroy(parapet);
             if (wall) Destroy(wall);

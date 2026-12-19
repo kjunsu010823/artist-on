@@ -205,7 +205,7 @@ namespace MusicTycoon.ArtistOn
             float actionY=inHud?11:y-(h>w*1.6f?190:78);
             fullNotice=Btn(view,"",(w-346)/2,actionY,346,62,()=>{
                 if(recommended==1)OpenMix();
-                else if(recommended==2)Go(Page.Studio);
+                else if(recommended==2){Go(Page.Studio);player.PreviewLineup();}
             },1);
             fullNotice.name="Next action";
             nextAction=fullNotice.GetComponentInChildren<Text>();

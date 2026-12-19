@@ -219,16 +219,13 @@ namespace MusicTycoon.ArtistOn
                 }
                 preview=Modified ? Preview(State,artist,rank,selected,turn,target,removing) : null;
                 float space=h-86;
-                float sideH=tall?Mathf.Clamp(space*.45f,520,686):space;
-                float leftW=tall?w*.41f:Mathf.Clamp(w*.21f,232,315);
-                float rightW=tall?w-leftW-36:Mathf.Clamp(w*.267f,296,402);
-                float boardW=tall?w-24:w-leftW-rightW-48, boardH=tall?space-sideH-12:space;
+                float sideH=tall?Mathf.Clamp(space*.39f,402,570):space;
+                float rightW=tall?w-24:Mathf.Clamp(w*.43f,442,680);
+                float boardW=tall?w-24:w-rightW-36, boardH=tall?space-sideH-12:space;
                 float y=tall?h-sideH-12:74;
-                var board=Box(page,"Board",tall?12:24+leftW,74,boardW,boardH,Theme.Alpha(Deep,.68f),20);
-                var stats=Box(page,"Stats",12,y,leftW,sideH,Theme.Alpha(Deep,.94f),18);
+                var board=Box(page,"Board",12,74,boardW,boardH,Theme.Alpha(Deep,.68f),20);
                 inventory=Box(page,"Inventory",w-12-rightW,y,rightW,sideH,Theme.Alpha(Deep,.94f),18);
                 Board(board,boardW,boardH);
-                Readout(stats,leftW,sideH);
                 Inventory(inventory,rightW,sideH);
                 if (dialog!=Dialog.None) Overlay(w,h);
             }
@@ -237,9 +234,7 @@ namespace MusicTycoon.ArtistOn
             void Board(RectTransform p,float w,float h)
             {
                 var map=grid.map;
-                Label(p,map.name,17,4,w*.52f,46,25,Theme.Ink,true);
-                Label(p,grid.occupied+" / "+map.cells.Length+"칸   ·   "+(100*grid.occupied/map.cells.Length)+"%",
-                    w*.5f,4,w*.5f-17,46,20,Mint,true,TextAnchor.MiddleRight);
+                Readout(p,w);
                 FrameBoard(p,w,h,map);
                 float bw=map.w*unit, bh=map.h*unit;
                 if (grid.Complete) {
@@ -288,18 +283,20 @@ namespace MusicTycoon.ArtistOn
                     bool active=artist.job==1 && lastAvailable && rate>0;
                     bool ready=rate>0 && lastAvailable && !active;
                     var bar=Box(p,"Work rate",10,h-109,w-20,64,Card,14);
-                    string caption=active?"근무 중  ":!lastAvailable?"회복 후  ":"근무 시  ";
-                    Label(bar,caption+rate.ToString("N0")+"원 / 분",14,5,w-210,54,21,Mint,true);
-                    string verb=active?"근무 중 · 돌아가기":rate<=0?"조각을 배치하세요":!lastAvailable?"휴식 중":artist.name+" 외주 시작";
-                    Btn(bar,verb,w-194,5,168,54,active?back:work,false,active||ready,ready);
+                    string caption=active?"외주 진행 중":!lastAvailable?"회복 후 예상 보수":"근무 시 예상 보수";
+                    Label(bar,caption,16,5,152,54,19,Theme.Ink,true);
+                    Label(bar,rate.ToString("N0")+"원 / 분",174,5,w-396,54,26,Mint,true);
+                    string verb=active?"돌아가기":rate<=0?"먼저 블록 배치":!lastAvailable?"휴식 중":artist.name+" 외주 시작";
+                    Btn(bar,verb,w-210,5,184,54,active?back:work,false,active||ready,ready);
                 }
-                string status=hint ?? (selected==null && grid.Complete?"완성 보상에서 강화할 구역을 고르세요":
-                    selected==null?"블록을 0.25초간 누른 뒤 원하는 칸으로 끌어 주세요":
+                string status=hint ?? (selected==null && grid.Complete?"강화 선택을 눌러 한 구역의 효과를 높이세요":
+                    selected==null?"블록과 빈 칸을 차례로 누르거나, 블록을 길게 눌러 끌어 보세요":
                     selected.locked?"잠금을 해제하면 옮길 수 있어요":
-                    removing?"회수를 확정하거나 취소하세요":
-                    Modified && preview==null?"놓을 수 없어요. 빨간 블록을 옮기거나 회전하세요.":
-                    Modified?"다시 끌어 옮기거나 확정을 눌러 저장하세요":selected.owner>=0?"바로 끌어 옮기세요. 목록에 놓으면 장착이 해제돼요":"원하는 칸을 누르거나 선택한 블록을 바로 끌어 놓으세요");
-                statusLabel=Label(p,status,12,h-42,w-24,36,18,Modified && preview==null?Theme.Coral:Sky,false,TextAnchor.MiddleCenter);
+                    Modified?"놓을 수 없어요. 빨간 블록을 옮기거나 회전하세요.":
+                    selected.owner>=0?"바로 끌어 옮기세요. 목록에 놓으면 장착이 해제돼요":"원하는 칸을 누르거나 선택한 블록을 바로 끌어 놓으세요");
+                if(preview!=null)status=PreviewIncome();
+                statusLabel=Label(p,status,12,h-42,w-24,36,preview==null?18:21,
+                    Modified && preview==null?Theme.Coral:preview!=null?Mint:Sky,preview!=null,TextAnchor.MiddleCenter);
                 DrawChanges(p,w,h);
             }
 

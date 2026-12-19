@@ -238,6 +238,11 @@ namespace MusicTycoon.ArtistOn
             Changed();
         }
 
+        internal void PreviewLineup()
+        {
+            if(recording && !Previewing && preview!=null && preview.interactable) TogglePreview();
+        }
+
         void TogglePreview()
         {
             if (Previewing) StopPreview();

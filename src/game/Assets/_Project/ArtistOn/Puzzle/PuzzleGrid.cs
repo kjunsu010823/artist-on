@@ -113,6 +113,7 @@ namespace MusicTycoon.ArtistOn
 #if UNITY_EDITOR
             GestureChecks(1460,720);
             GestureChecks(720,1460);
+            GestureChecks(720,900);
 #endif
             void Check(bool ok,string error) { if (!ok) throw new InvalidOperationException("Puzzle: "+error); }
             for(int i=0; i<Maps.Length; i++) {

@@ -21,7 +21,7 @@ namespace MusicTycoon.ArtistOn
             ReviewTransitions(Path.Combine(output, "transitions.csv"));
             var pages = new[] { "Tour", "Home", "Office", "Work", "Practice", "Choose", "Rookie",
                                 "Recording", "Release", "Lounge", "Piece", "Focus", "FocusMusic",
-                                "Warning", "Confirm", "StartWork", "Manage", "Return" };
+                                "Warning", "Confirm", "StartWork", "Manage", "Return", "Requirements", "Booked" };
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             int count = 0;
             using var index = new StreamWriter(Path.Combine(output, "states.csv"));
@@ -48,6 +48,16 @@ namespace MusicTycoon.ArtistOn
 
         void VerifyReviewAction(string label)
         {
+            if(label=="Tour")
+            {
+                GetComponent<AudioSource>().mute=true;
+                long before=a.money;
+                view.GetComponentsInChildren<Button>().First(b=>b.name.EndsWith("듣고 시작하기")).onClick.Invoke();
+                if(page!=Page.Studio || a.music.lineup[0]!=0 || a.money!=before || a.Touring || !a.Automated)
+                    throw new InvalidOperationException("First preview must open the lead part for free");
+            }
+            if(label=="Requirements" && (!player.CloseStudioDialog() || a.published!=0))
+                throw new InvalidOperationException("Requirements disclosure must not publish");
             if(label=="Return" && !Wide && (!overview.gameObject.activeSelf || !world.IsZoomed))
                 throw new InvalidOperationException("Return to focused room needs an overview action");
             if(label=="Home" && view.GetComponentsInChildren<Button>().Count(b=>b.IsInteractable())>8)
@@ -90,8 +100,12 @@ namespace MusicTycoon.ArtistOn
             if (!test.Assign(lead, 3)) throw new InvalidOperationException("Cannot join recording");
             log.WriteLine($"join_recording,6,{test.studioTicks},studio_ticks");
             test.studioTicks = 6;
-            if (!test.Release(new[] { -1, -1, -1, 2 }, out long profit, out string error))
+            var single=new[] { -1, -1, -1, 2 };
+            long expected=test.EstimateReleaseProfit(single), priorBalance=test.money;
+            if (!test.Release(single, out long profit, out string error))
                 throw new InvalidOperationException(error);
+            if(profit!=expected || test.money!=priorBalance+expected)
+                throw new InvalidOperationException("Preview must match actual net profit");
             log.WriteLine($"release_recording_member,6,{test.studioTicks},studio_ticks");
             log.WriteLine($"solo_release_net,0,{profit},won");
         }
@@ -142,6 +156,16 @@ namespace MusicTycoon.ArtistOn
                         OpenPuzzle(a.artists[0]);
                         break;
                     case "Warning": OnRoomTapped(3); ChangeAssignment(a.artists[0]); break;
+                    case "Booked":
+                        OnRoomTapped(3);
+                        ChangeAssignment(a.artists[0]);
+                        view.GetComponentsInChildren<Button>().First(b=>b.name=="다음 녹음에 합류 예약").onClick.Invoke();
+                        if(!a.artists[0].joinNextRecording || a.studioTicks!=6)throw new InvalidOperationException("Reservation interrupted session");
+                        break;
+                    case "Requirements":
+                        Go(Page.Studio);
+                        view.GetComponentsInChildren<Button>().First(b=>b.name=="해금 조건").onClick.Invoke();
+                        break;
                     case "Confirm":
                         Go(Page.Studio);
                         view.GetComponentsInChildren<Button>().First(b=>b.name=="발매 진행").onClick.Invoke();

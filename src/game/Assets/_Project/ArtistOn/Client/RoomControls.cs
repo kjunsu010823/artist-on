@@ -178,7 +178,8 @@ namespace MusicTycoon.ArtistOn
             action.name="Assign "+x.id;
             refreshRoom+=()=>{
                 bool here=x.Room==roomId;
-                bool queued=x.rest>0 && x.job==roomId;
+                bool booked=roomId==3 && x.joinNextRecording;
+                bool queued=booked || x.rest>0 && x.job==roomId;
                 var tint=here?Mint:Theme.Ink;
                 row.GetComponent<Image>().color=here?Theme.Hex(0x1D343B):Theme.Raised;
                 title.color=tint;
@@ -199,7 +200,8 @@ namespace MusicTycoon.ArtistOn
                         line.text=SessionProgress(x,s,out ratio);
                         break;
                     case 3:
-                        title.text=here?"녹음 진행 중":queued?"회복 후 녹음":x.rest>0?"복귀 예약 가능":"배정 가능";
+                        title.text=here?"녹음 진행 중":booked?"다음 녹음 합류 예정":queued?"회복 후 녹음":x.rest>0?"복귀 예약 가능":"배정 가능";
+                        if(booked)title.color=Mint;
                         line.text="체력 "+x.energy+" / 120";
                         ratio=x.energy/120f;
                         break;
@@ -231,6 +233,11 @@ namespace MusicTycoon.ArtistOn
 
         void ChangeAssignment(Artist x)
         {
+            if(roomId==3 && x.joinNextRecording)
+            {
+                x.joinNextRecording=false;
+                Save();refreshRoom();return;
+            }
             if(roomId==2 && x.job!=2){ChoosePractice(x);return;}
             if(roomId==1 && x.job!=1 && a.Work(x)<=0)
             {
@@ -268,24 +275,77 @@ namespace MusicTycoon.ArtistOn
             recordingWarning=Plate(view,"Recording warning",0,0,w,h,Theme.Hex(0x050812,.81f),0);
             recordingWarning.GetComponent<Image>().raycastTarget=true;
             float width=Mathf.Min(w-44,640);
-            const float height=302;
+            bool canBook=next==3 && x.job!=3 && x.rest==0 && x.energy>0 && !x.joinNextRecording;
+            float height=canBook?424:302;
             var card=Plate(recordingWarning,"Recording change",(w-width)/2,(h-height)/2,width,height,Theme.Surface,22);
             int ticks=a.studioTicks;
-            Txt(card,"팀의 정기 녹음이 초기화돼요",28,Theme.Ink,24,17,width-48,46,true);
-            Txt(card,$"진행률  {100*ticks/a.Cycle}%  →  0%     ·     {ticks/2}분 {ticks%2*30}초 진행",22,Theme.Amber,24,75,width-48,43,true);
+            long completed=a.contracts;
+            Txt(card,canBook?x.name+"  ·  언제 합류할까요?":"팀의 정기 녹음이 초기화돼요",28,Theme.Ink,24,17,width-48,46,true);
+            Txt(card,$"지금 변경하면 팀 진행률  {100*ticks/a.Cycle}%  →  0%",22,Theme.Amber,24,75,width-48,43,true);
             string action=next==0?"업무 중지":Jobs[next]+(x.rest>0?" 예약":" 시작");
-            Txt(card,x.name+"  ·  "+action+"을 지금 적용할까요?",20,Theme.Ink,24,125,width-48,50);
+            bool booked=a.artists.Any(member=>member.joinNextRecording);
+            string reset=booked?"팀의 다음 녹음 예약도 취소돼요.":"";
+            if(canBook)
+            {
+                Txt(card,"예약하면 이번 녹음을 마친 뒤 합류해요.\n업무를 바꾸거나 휴식에 들어가면 예약이 취소돼요.",20,Theme.Ink,24,120,width-48,75);
+                Btn(card,"다음 녹음에 합류 예약",24,208,width-48,72,()=>{
+                    if(!DismissRecordingWarning())return;
+                    if(a.contracts!=completed || !a.BookRecording(x))
+                    { Notify("녹음 상태가 바뀌었어요. 다시 선택하세요.");return; }
+                    Save();
+                    if(page==Page.Room)refreshRoom();
+                    else if(page==Page.People)OpenRoom(3);
+                },2);
+                if(booked)Txt(card,"지금 초기화하면 "+reset,18,Theme.Amber,24,283,width-48,36);
+            }
+            else Txt(card,x.name+"  ·  "+action+"을 지금 적용할까요?\n"+reset,20,Theme.Ink,24,120,width-48,74);
             float side=(width-60)/2;
-            Btn(card,"취소",24,205,side,70,()=>DismissRecordingWarning(),2);
-            Btn(card,"초기화하고 변경",36+side,205,side,70,()=>{
+            Btn(card,"취소",24,height-97,side,70,()=>DismissRecordingWarning(),canBook?0:2);
+            Btn(card,"초기화하고 변경",36+side,height-97,side,70,()=>{
                 if(!DismissRecordingWarning())return;
                 // If the simulation advanced, show the new amount at risk.
+                if(a.contracts!=completed){ Notify("이번 녹음이 끝났어요. 다시 선택하세요.");return; }
                 if(a.studioTicks!=ticks){WithRecordingWarning(x,next,perform);return;}
                 perform();
             });
         }
 
 #if UNITY_EDITOR
+        static void CheckRecordingBookings()
+        {
+            void Check(bool ok,string name)
+            {
+                if(!ok)throw new InvalidOperationException("Recording booking: "+name);
+            }
+            var old=JsonUtility.FromJson<Artist>("{\"id\":1,\"job\":2}");
+            Check(!old.joinNextRecording && old.job==2,"legacy member");
+            var test=new Agency{clock=1000};
+            Puzzles.Init(test);
+            test.StartAgency(0);
+            test.AdvanceTour(1000,true);
+            var singer=test.artists[0];
+            var guest=new Artist{id=1,name=Names[1]};
+            test.artists.Add(guest);
+            test.Assign(singer,3);
+            test.studioTicks=test.Cycle-1;
+            test.money=900000;
+            Check(test.BookRecording(guest) && !test.BookRecording(guest),"one reservation");
+            var saved=JsonUtility.ToJson(test);
+            var copy=JsonUtility.FromJson<Agency>(saved);
+            Check(copy.artists[1].joinNextRecording,"serialized booking");
+            copy.Advance(copy.clock+60);
+            Check(copy.contracts==1 && copy.studioTicks==1 && copy.artists[1].job==3 &&
+                copy.artists[1].energy==120 && !copy.artists[1].joinNextRecording,"offline rollover");
+            Check(test.Assign(guest,2) && !guest.joinNextRecording && test.studioTicks==test.Cycle-1,"change other job");
+            Check(test.BookRecording(guest) && test.Assign(singer,0) && !guest.joinNextRecording && test.studioTicks==0,"reset team");
+            test=JsonUtility.FromJson<Agency>(saved);
+            Check(test.Release(new[]{0,-1,-1,-1},out _,out _) && !test.artists[1].joinNextRecording,"release resets booking");
+            test=JsonUtility.FromJson<Agency>(saved);
+            test.money=0;
+            test.Advance(test.clock+30);
+            Check(test.contracts==0 && !test.artists[1].joinNextRecording && test.artists[1].job==0,"failed recording");
+        }
+
         // Run on the disposable agency used for the page-transition checks.
         void CheckRoomPages()
         {
@@ -330,6 +390,11 @@ namespace MusicTycoon.ArtistOn
             refreshRoom();
             Click("Assign 1");Click("취소");
             Check(a.artists[1].job==2 && a.studioTicks==6,"cancel joining recording");
+            Click("Assign 1");Click("다음 녹음에 합류 예약");
+            Check(a.artists[1].joinNextRecording && a.artists[1].job==2 && a.studioTicks==6,"book without interrupting");
+            Click("Assign 1");
+            Check(!a.artists[1].joinNextRecording && a.artists[1].job==2 && a.studioTicks==6,"cancel booking");
+            CheckRecordingBookings();
             Click("Assign 2");
             Check(DismissRecordingWarning() && a.artists[2].job==3 && a.studioTicks==6,"cancel stopping recording");
             Click("Assign 1");Click("초기화하고 변경");

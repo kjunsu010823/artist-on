@@ -219,6 +219,7 @@ namespace MusicTycoon.ArtistOn
             CloseMovie();
             Resume();
             recording=studio;
+            showRequirements=false;
             confirming=false;
             artworkOpen=ending=false;
             pickSlot=-1;
@@ -242,9 +243,9 @@ namespace MusicTycoon.ArtistOn
             var arrow=Ui.Place(Ui.Node(body,"돌아가기"),10,9,68,64);
             Hit(arrow,Exit);
             Ui.Icon(arrow,"back",28,Theme.Ink,20,18);
-            Word(body,recording?"녹음실":"음악 보관함",31,Theme.Ink,82,8,w-390,64,true);
+            Word(body,recording?"앨범 제작":"음악 보관함",31,Theme.Ink,82,8,recording?150:w-390,64,true);
             KeyButton(body,"앨범 목록","보관함  "+m.Count+"/6",w-297,12,136,56,()=>Mode(false),!recording);
-            KeyButton(body,"정식 제작","정식 발매",w-150,12,130,56,()=>Mode(true),recording);
+            KeyButton(body,"정식 제작","편성",w-150,12,130,56,()=>Mode(true),recording);
             if (recording) Studio(w,h);
             else Collection(w,h);
         }

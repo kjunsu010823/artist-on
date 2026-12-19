@@ -9,7 +9,6 @@ namespace MusicTycoon.ArtistOn
     {
         sealed partial class Panel
         {
-            readonly Text[] values=new Text[7];
             RectTransform changes;
             float changesUntil;
             const float ChangeDuration=3.4f;
@@ -17,18 +16,20 @@ namespace MusicTycoon.ArtistOn
             readonly System.Collections.Generic.List<(string label,double first,double last,string suffix,string delta)> diff=new();
             bool settled;
 
-            void Stat(RectTransform p,int index,string title,float y,float w,float h,Color c)
-            {
-                Label(p,title,15,y,w*.4f,h,18,c,true);
-                values[index]=Label(p,"",w*.43f,y,w*.57f-13,h,21,c,true,TextAnchor.MiddleRight);
-            }
             double Union(Grid g,int i) => 100*(g.bonus[i]-(i==Reward?g.completion:0));
-            void UpdateValues()
+            string PreviewIncome()
             {
-                // Until confirmation this column always represents saved placements.
-                values[0].text=grid.pay.ToString("#,0.##")+"원";
-                for(int i=0;i<5;i++)values[i+1].text=Union(grid,i).ToString("0.##")+"%";
-                values[6].text=(100*grid.completion).ToString("0.##")+"%p";
+                var boards=Stats(agency,artist).boards;
+                double pay=0, bonus=0;
+                for(int i=0;i<=artist.Rank;i++)
+                {
+                    var b=i==rank?preview:boards[i];
+                    pay+=b.pay;
+                    bonus+=b.bonus[0];
+                }
+                long current=agency.Work(artist), next=agency.WorkRate(pay>0?pay+500:0,bonus);
+                return (removing?"회수 후":"배치 후")+" 분당 보수   "+current.ToString("N0")+" → "+
+                    next.ToString("N0")+"원   ("+(next-current).ToString("+#,0;-#,0;변동 없음")+")";
             }
 
             void ClearChanges()
@@ -90,31 +91,16 @@ namespace MusicTycoon.ArtistOn
                 settled=t>=1;
             }
 
-            void Readout(RectTransform p,float w,float h)
+            void Readout(RectTransform board,float w)
             {
-                Label(p,"이 판의 효과",15,7,w-30,42,22,Theme.Ink,true);
-                Label(p,"블록   /   분당 기본액",15,50,w-30,33,18,Color.white,true);
-                Stat(p,0,"보수",82,w,30,Color.white);
-                Label(p,"유니온   /   같은 색 ×2",15,134,w-30,33,17,Sky,true);
-                float row=Mathf.Min(68,(h-321)/5);
-                for (int i=0;i<5;i++) {
-                    float y=170+i*row;
-                    Box(p,"Zone",13,y+10,7,14,Ink[i],3);
-                    Stat(p,i+1,"   "+(i==2?"훈련비 절감":Effects[i]),y,w,30,Sky);
-                }
-                float end=170+row*5;
-                Label(p,"완성 보너스",15,end,w-82,35,18,Gold,true);
-                Btn(p,"?",w-60,end-7,48,46,()=>{
-                    previewGrade=grid.occupied==0?0:grid.minimum;
-                    dialog=Dialog.CompletionInfo;
-                    Draw();
-                },true);
-                Stat(p,6,Effects[Reward]+" 추가",end+45,w,29,Gold);
-                float half=(w-32)/2;
-                Btn(p,"모두 해제",12,h-56,half,46,()=>{dialog=Dialog.RecallAll;Draw();},false,
-                    State.blocks.Exists(b=>OnThisBoard(b) && !b.locked));
-                Btn(p,"전체 효과  ›",20+half,h-56,half,46,()=>{dialog=Dialog.Effects;Draw();});
-                UpdateValues();
+                var p=Ui.Place(Ui.Node(board,"Stats"),0,0,w,54);
+                Label(p,grid.map.name,18,4,144,48,24,Theme.Ink,true);
+                int total=grid.map.cells.Length;
+                Label(p,grid.occupied+" / "+total+"칸   ·   "+(100*grid.occupied/total)+"%",
+                    170,4,w-(grid.Complete?454:318),48,20,Mint,true);
+                if(grid.Complete)
+                    Btn(p,"강화 선택",w-274,6,126,44,()=>{dialog=Dialog.Encore;Draw();},false,true,true);
+                Btn(p,"효과 보기  ›",w-140,6,128,44,()=>{dialog=Dialog.Effects;Draw();});
             }
 
             bool OnThisBoard(PuzzleBlock b) => b.owner==artist.id && b.board==rank;
@@ -220,15 +206,6 @@ namespace MusicTycoon.ArtistOn
                 Label(p,"현재 배치 기준이에요. 성급을 눌러도 실제 보상은 바뀌지 않아요.",20,596,w-40,29,17,Theme.Muted,false,TextAnchor.MiddleCenter);
             }
 
-            void Completion(RectTransform p,float w,float y)
-            {
-                var card=Box(p,"Minimum star",10,y,w-20,78,Theme.Alpha(Gold,.095f),11);
-                Label(card,"완성 보상 · 유니온 강화",12,4,w-152,31,18,Gold,true);
-                Btn(card,"강화 선택",w-135,8,108,59,()=>{dialog=Dialog.Encore;Draw();},false,grid.Complete);
-                string reward=grid.Complete?Stars(grid.minimum)+"  ·  "+Effects[Reward]+" ×"+(1+grid.multiplier).ToString("0.00"):
-                    "미완성    ·    "+(grid.map.cells.Length-grid.occupied)+"칸 남음";
-                Label(card,reward,12,35,w-152,38,17,Gold,true);
-            }
         }
     }
 }

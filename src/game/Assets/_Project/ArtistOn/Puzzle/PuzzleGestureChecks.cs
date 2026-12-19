@@ -106,6 +106,12 @@ namespace MusicTycoon.ArtistOn
                 string inventoryBlock="Block "+block.uid;
                 string Readout()=>string.Join("|",Find<RectTransform>("Stats").GetComponentsInChildren<Text>().Select(t=>t.text));
                 string baseline=Readout();
+                bool VisibleButton(string name)=>root.GetComponentsInChildren<Button>().Any(b=>b.name==name);
+                Check(!VisibleButton("강화 선택") && !VisibleButton("모두 해제"),"inapplicable actions are hidden");
+                Click("효과 보기  ›");
+                Check(Find<RectTransform>("Payout") && !Find<RectTransform>("Dialog")
+                    .GetComponentsInChildren<Text>().Any(t=>t.text=="+0%"),"details show only active effects");
+                Click("닫기");
                 Click("S 잠김");
                 Check(Find<RectTransform>("Locked board") && root.GetComponentInChildren<PuzzleGesture>()==null,"locked board is read-only");
                 Click("C 판");
@@ -113,7 +119,7 @@ namespace MusicTycoon.ArtistOn
                 // sides of its pivot. Neither the grid nor the button can move.
                 var bar=Issue(state,0,x.Main,9,0);
                 // Overflow the viewport even without size headings in the board list.
-                for(int i=0;i<8;i++)Issue(state,0,x.Main,0,0);
+                for(int i=0;i<26;i++)Issue(state,0,x.Main,0,0);
                 root.GetComponentInChildren<PuzzlePanel>().refresh();
                 var swipe=Find<PuzzleGesture>(inventoryBlock);
                 var list=Find<ScrollRect>("Inventory blocks");
@@ -185,7 +191,9 @@ namespace MusicTycoon.ArtistOn
                 Check(block.owner==-1 && Progress(a,x)==(2,25) && saves==0,"position is provisional");
                 Click("회전");
                 Check(Readout()==baseline && !root.GetComponentsInChildren<RectTransform>().Any(t=>t.name=="Confirmed changes"),"no early stat changes");
+                string quote=root.GetComponentsInChildren<Text>().First(t=>t.text.StartsWith("배치 후 분당 보수")).text;
                 Click("배치 확정");
+                Check(quote.Contains("→ "+a.Work(x).ToString("N0")+"원"),"quoted and confirmed rates match");
                 Check(block.owner==x.id && block.turn==1 && block.anchor==Origin && saves==1,"confirmed rotation");
                 Check(Find<RectTransform>("Confirmed changes")!=null,"confirmation feedback");
                 Drag("Cell "+(Origin+Step),"Cell "+(Origin+3*Step));
@@ -260,7 +268,7 @@ namespace MusicTycoon.ArtistOn
                 Check(Math.Abs(raw*1.45-Bonus(a,x,0))<1e-7,"only selected union stat gets a multiplier");
                 Click("강화 선택");
                 Check(TryBack(frame),"encore dialog");
-                Click("?");
+                Click("효과 보기  ›");Click("완성 보너스  ›");
                 string TierReadout()=>string.Join("|",Find<RectTransform>("Tier effect").GetComponentsInChildren<Text>().Select(t=>t.text));
                 var applied=TierReadout();
                 Check(Find<Button>("Tier 4").GetComponentsInChildren<Text>().Any(t=>t.text=="적용 중"),"lowest grade marked");
@@ -271,14 +279,15 @@ namespace MusicTycoon.ArtistOn
                 var protectedPiece=state.blocks.First(b=>b.owner==x.id && b.board==0);
                 protectedPiece.locked=true;
                 root.GetComponentInChildren<PuzzlePanel>().refresh();
+                Click("장착 7");
                 Click("모두 해제");Click("취소");
                 Check(saves==3 && Stats(a,x).boards[0].Complete && Stock(state)==Capacity(a),"cancel recall at capacity");
                 Click("모두 해제");Click("해제 확정");
                 Check(saves==4 && Stock(state)==Capacity(a)+6 && state.blocks.Count(b=>b.heldForLayout)==6 &&
                     other.owner==x.id && other.board==1 && protectedPiece.owner==x.id &&
-                    !Find<Button>("모두 해제").interactable && Stats(a,x).boards[0].completion==0,
+                    !VisibleButton("모두 해제") && Stats(a,x).boards[0].completion==0,
                     "recall above capacity preserves locked pieces and other boards in one save");
-                Click("?");
+                Click("효과 보기  ›");Click("완성 보너스  ›");
                 Check(!Find<RectTransform>("Board completion stats").GetComponentsInChildren<Text>().Any(t=>t.text=="적용 중"),
                     "unfinished board has no active tier");
                 Check(TryBack(frame),"close completion stats");

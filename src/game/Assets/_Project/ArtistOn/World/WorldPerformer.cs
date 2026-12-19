@@ -244,7 +244,7 @@ namespace MusicTycoon.ArtistOn
             return new Vector3(x + dx*cos - dy*sin, h + dx*sin + dy*(cos-1), 0) * Unit;
         }
 
-        public void Pose(float time, Quaternion facing, bool idle, float songBeat, MemberCue cue)
+        public void Pose(float time, Quaternion facing, bool idle, float songBeat, MemberCue cue, float strength)
         {
             if (!root.gameObject.activeSelf) return;
             root.localRotation = facing;
@@ -254,7 +254,7 @@ namespace MusicTycoon.ArtistOn
             float sway = Mathf.Sin(rhythm) * 9;
             float lift = 7 * breath;
             float roll = 0;
-            var phrase = new PerformancePhrase(songBeat, identity);
+            var phrase = new PerformancePhrase(songBeat, identity, strength);
             float pause = performing ? 0 : PerformanceRig.Pause(time, identity, part);
             if (performing)
             {
@@ -288,7 +288,15 @@ namespace MusicTycoon.ArtistOn
                     performing ? songBeat : time*1.16f+offset,reaction,
                     ref sway,ref lift,ref roll,ref smile,ref blink);
             }
+            if (performing)
+            {
+                // 缩放肩部和头部的运动幅度，手脚触点和同伴提示的节拍不变。
+                sway *= phrase.Gain;
+                lift *= phrase.Gain;
+                roll = Mathf.Clamp(roll*phrase.Gain,-.29f,.29f);
+            }
             float sing = part==0 ? .5f+.5f*Mathf.Cos(songBeat*2*Mathf.PI+.23f) : 0;
+            if (part==0) sing*=Mathf.Min(1f,phrase.Gain);
             if (part==7) blink = Mathf.Max(blink,pause);
             portrait.SetVector(Expression,new Vector4(blink,part==0 ? 1-sing : 0,smile,1));
             artist.SetPropertyBlock(portrait);

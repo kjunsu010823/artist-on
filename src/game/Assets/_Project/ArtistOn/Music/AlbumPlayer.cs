@@ -69,19 +69,19 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        internal float? PerformanceBeat
+        // 一次读取同一采样位置，避免跨 DSP 缓冲区时节拍与强度错位。分轨预听使用中性强度。
+        internal float? ReadPerformance(out float strength)
         {
-            get
-            {
-                if (Previewing) return (float)stems.PlaybackBeat;
-                if (m == null || source == null || source.clip == null) return null;
-                int sample = source.timeSamples;
+            strength=.5f;
+            if (Previewing) return (float)stems.PlaybackBeat;
+            if (m == null || source == null || source.clip == null) return null;
+            int sample = source.timeSamples;
 #if UNITY_EDITOR
-                if (reviewCursor >= 0) sample = reviewCursor;
+            if (reviewCursor >= 0) sample = reviewCursor;
 #endif
-                // 暂停时维持当前采样点，拖动进度、切歌和循环会直接切到新的节拍。
-                return MixBeat(m.current,sample,source.clip.frequency);
-            }
+            int rate=source.clip.frequency;
+            if (AgencyWorld.Enhanced) strength=SongDynamics.Sample(m.current,sample/(float)rate);
+            return MixBeat(m.current,sample,rate);
         }
 
 #if UNITY_EDITOR
@@ -91,7 +91,7 @@ namespace MusicTycoon.ArtistOn
             if (!Application.isBatchMode || source == null || source.clip == null || m.current != 0)
                 throw new InvalidOperationException("Expected the default review track");
             reviewCursor = (int)Math.Round(seconds * source.clip.frequency) % source.clip.samples;
-            if (Math.Abs(PerformanceBeat.Value - seconds*95/60) > .001)
+            if (Math.Abs(ReadPerformance(out _).Value - seconds*95/60) > .001)
                 throw new InvalidOperationException("Default song cursor drift");
         }
 
@@ -110,7 +110,20 @@ namespace MusicTycoon.ArtistOn
                 if (bar >= song.samples || Mathf.Abs(MixBeat(i,start,rate)) > .001f ||
                     Mathf.Abs(MixBeat(i,bar,rate)-4) > .001f)
                     throw new InvalidOperationException("Invalid bar " + i);
+                float low=1, high=0;
+                for (int k=0;k<song.length*10;k++)
+                {
+                    float value=SongDynamics.Sample(i,k*.1f);
+                    if (!(value>=0 && value<=1)) throw new InvalidOperationException("Bad dynamics");
+                    low=Mathf.Min(low,value);
+                    high=Mathf.Max(high,value);
+                }
+                if (high-low<.35f) throw new InvalidOperationException("Missing dynamics " + i);
             }
+            if (SongDynamics.Sample(0,60)-SongDynamics.Sample(0,58)<.2f ||
+                SongDynamics.Sample(0,62)-SongDynamics.Sample(0,110)<.35f)
+                throw new InvalidOperationException("Default song phrasing");
+            Debug.Log("SECTION PASS mixes=7 intro=0 rise=57 end=105");
             Debug.Log("MUSIC_GRID PASS mixes=7 reviewSeconds=60..66");
         }
 #endif

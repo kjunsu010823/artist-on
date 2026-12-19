@@ -584,7 +584,8 @@ namespace MusicTycoon.ArtistOn
             height = Mathf.Lerp(height, plannedHeight, t);
             // 40 ms throttling on a 30 Hz game would skip every other zoom frame.
             bool moving = (planned-centre).sqrMagnitude > .0001f || Mathf.Abs(height-plannedHeight)>.01f;
-            float songBeat = Playback != null ? Playback.PerformanceBeat ?? 0f : 0f;
+            float strength=.5f;
+            float songBeat = Playback != null ? Playback.ReadPerformance(out strength) ?? 0f : 0f;
             bool playing = Playback != null && Playback.Performing;
             Vector2 aim = centre;
             float extent = height;
@@ -609,12 +610,12 @@ namespace MusicTycoon.ArtistOn
             for (int r=0; r<cues.Length; r++)
                 cues[r] = assigned[r]>1 ? MemberCue.At(people,r,songBeat,now,playing) : default;
             foreach (var person in people)
-                if (person.OnStage) person.Pose(now,Quaternion.identity,idle,songBeat,cues[person.Room]);
+                if (person.OnStage) person.Pose(now,Quaternion.identity,idle,songBeat,cues[person.Room],strength);
             bool detail = Built(focus);
             if (detail && atmosphere == null) atmosphere = new RoomAtmosphere(stage);
             if (atmosphere != null)
                 atmosphere.Sample(detail ? rooms[focus] : null, focus, now, detail && assigned[focus] > 0,
-                    songBeat, detail ? cues[focus] : default, season);
+                    songBeat, detail ? cues[focus] : default, season,strength);
             if(idle && focus>=0)
             {
                 float intensity=.95f+.05f*Mathf.Sin(now*.7f);

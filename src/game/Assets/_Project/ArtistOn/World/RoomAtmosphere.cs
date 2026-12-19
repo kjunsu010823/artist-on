@@ -46,7 +46,7 @@ namespace MusicTycoon.ArtistOn
             Object.Destroy(blend);
         }
 
-        internal void Sample(Transform room, int id, float time, bool occupied, float songBeat, MemberCue cue, AgencySky climate)
+        internal void Sample(Transform room, int id, float time, bool occupied, float songBeat, MemberCue cue, AgencySky climate, float strength)
         {
             layer.enabled = room != null;
             if (room == null) return;
@@ -58,7 +58,7 @@ namespace MusicTycoon.ArtistOn
             {
                 case 0: Office(time,climate); break;
                 case 1: Desk(time); break;
-                case 2: Live(time, occupied, songBeat); break;
+                case 2: Live(time, occupied, songBeat,strength); break;
                 case 3: Booth(time, occupied); break;
                 case 4: Lounge(time); break;
             }
@@ -212,17 +212,18 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        void Live(float t, bool playing, float songBeat)
+        void Live(float t, bool playing, float songBeat,float strength)
         {
             Grade(0x130E40,.5f,.38f);
             float accent = playing ? PerformancePhrase.Hit(songBeat,1) : 0;
+            float gain = playing ? .54f+.92f*strength : 1;
             for (int i=0;i<4;i++)
             {
                 int hue = i%2==0 ? 0x56EDFF : 0xD589FF;
                 float x = (i-1.5f)*3.23f;
                 V lamp = new(x,3.74f);
                 V target = new(x*.8f+.69f*Sin(t*.94f+i*1.43f),.04f);
-                Beam(lamp,target,.102f,1.12f,hue,.54f+.046f*accent,.24f);
+                Beam(lamp,target,.102f,1.12f,hue,(.54f+.046f*accent)*gain,.24f);
                 Halo(lamp,.54f,.31f,hue,.69f);
                 Halo(target,1.36f,.137f,hue,.44f+.11f*accent);
                 Halo(target+V.up*.57f,1.65f,1.2f,hue,.16f,.26f);
@@ -230,7 +231,7 @@ namespace MusicTycoon.ArtistOn
             for (int i=0;i<36;i++)
             {
                 float x = -5.58f+i*.32f;
-                float h = .028f + (.059f+.117f*accent) * (1+Sin(i*1.3f+songBeat*PI*.5f))*.5f;
+                float h = .028f + gain*(.059f+.117f*accent) * (1+Sin(i*1.3f+songBeat*PI*.5f))*.5f;
                 Line(new(x,.17f),new(x,.17f+h),.142f,i%4<2 ? Ice : 0xD599FF,.71f,.31f);
             }
         }

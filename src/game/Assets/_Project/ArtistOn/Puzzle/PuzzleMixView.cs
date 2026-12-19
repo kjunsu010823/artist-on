@@ -54,7 +54,7 @@ namespace MusicTycoon.ArtistOn
                 Edge(p,Line,21);
                 int cap=Capacity(agency), stock=Stock(State), manager=Manager(agency);
                 Label(p,batch==null?"블록 조합":"일괄 조합 확인",24,9,185,49,25,Theme.Ink,true);
-                string bag="공용 "+Math.Min(stock,cap)+" / "+cap+(stock>cap?"   ·   대기 "+(stock-cap)+"개":"");
+                string bag="공용 "+stock+" / "+cap+(stock>=cap?"   ·   수급 일시정지":"");
                 Label(p,(manager<0?"매니저 미채용":Grades[manager]+" 매니저")+"   /   "+bag,
                     216,10,w-356,47,19,stock>=cap?Gold:Sky,true,TextAnchor.MiddleRight);
                 Btn(p,"닫기",w-117,10,96,48,()=>{batch=null;dialog=Dialog.None;Message();});
@@ -89,7 +89,7 @@ namespace MusicTycoon.ArtistOn
                 // Filters change the candidates, never the displayed agency stock.
                 var held=new int[4];
                 foreach(var b in State.blocks)if(b.owner<0)held[b.grade]++;
-                var plan=new MixPlan(agency,grades,excluded);
+                var plan=new MixPlan(agency,grades,excluded,automatic);
                 if(wide) GradeSummary(p,left,h-424,grades,enabled,held,plan);
                 else
                 {
@@ -136,7 +136,7 @@ namespace MusicTycoon.ArtistOn
                 {
                     if(b.owner>=0)continue;
                     held[b.shape]++;
-                    if((grades&(1<<b.grade))!=0 && Allowed(b,excluded))candidates[b.shape]++;
+                    if((grades&(1<<b.grade))!=0 && Allowed(b,excluded,automatic))candidates[b.shape]++;
                 }
                 int blocked=0;
                 foreach(var group in ShapeGroups)
@@ -148,7 +148,8 @@ namespace MusicTycoon.ArtistOn
                     else manualExclusions=0;
                     Message();
                 },false,blocked>0);
-                Label(pane,"보유는 보관함 전체, 대상은 필터에 맞는 잠금 해제 블록이에요.",18,58,w-36,35,17,Theme.Muted);
+                Label(pane,automatic?"잠긴 블록과 퍼즐판에서 회수한 블록은 자동 조합에서 보호돼요.":
+                    "보유는 보관함 전체, 대상은 필터에 맞는 잠금 해제 블록이에요.",18,58,w-36,35,17,Theme.Muted);
 
                 // Each size starts a new section, even if the previous row has free slots.
                 const float tileH=134, step=142, header=46;

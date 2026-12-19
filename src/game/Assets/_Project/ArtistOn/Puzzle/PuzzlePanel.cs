@@ -96,7 +96,7 @@ namespace MusicTycoon.ArtistOn
             {
                 int stock=Stock(State), cap=Capacity(agency);
                 int left=Math.Max(0,Interval(agency)-State.timer);
-                if (stock>=cap) return $"공용 {cap} / {cap}   ·   "+(stock>cap?"대기 1개":"보관함 가득 참");
+                if (stock>=cap) return $"공용 {stock} / {cap}   ·   외주 수급 일시정지";
                 return "공용 "+stock+" / "+cap+"     "+(Manager(agency)<0?"매니저 필요":
                     "다음 외주  "+left/60+":"+(left%60).ToString("00"));
             }
@@ -312,7 +312,7 @@ namespace MusicTycoon.ArtistOn
                 long oldPay=agency.Work(artist);
                 bool recalled=removing;
                 if (recalled) {
-                    if (!Recall(agency,selected)) { Message("공용 보관함에 자리가 필요해요"); return; }
+                    if (!Recall(agency,selected)) { Message("블록의 잠금과 장착 상태를 확인하세요"); return; }
                     Sfx.Play("button",.74f);
                     equipped=false;
                 }

@@ -94,6 +94,7 @@ namespace MusicTycoon.ArtistOn
         static void Put(PuzzleState s,Artist x,int r,PuzzleBlock p,int t,int anchor)
         {
             p.owner=x.id; p.board=r; p.anchor=anchor; p.turn=t;
+            p.heldForLayout=false;
             s.revision++;
         }
         static bool Manual(PuzzleState s,Artist x,int r,PuzzleBlock p,int t,int anchor)
@@ -154,7 +155,7 @@ namespace MusicTycoon.ArtistOn
             Check(Progress(a,x)==(2,25),"no manager auto-fitting");
             Check(Combine(a,0,s.blocks[2],new []{s.blocks[2],s.blocks[2],s.blocks[3]})==null,
                 "duplicate ingredients");
-            Check(Stock(s)==Capacity(a)+1,"offline");
+            Check(Stock(s)==Capacity(a),"offline supply stops at capacity");
             var old=a.money;
             Check(Sell(a,s.blocks[1]) && a.money>old,"sell");
             s.blocks.Clear(); s.revision++;

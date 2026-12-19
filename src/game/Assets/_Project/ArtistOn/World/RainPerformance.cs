@@ -37,7 +37,7 @@ namespace MusicTycoon.ArtistOn
             return new Vector4(lip,fingers,tom,strum);
         }
 
-        void Perform(float now,float beat,float strength,bool playing,MemberCue cue,float approach)
+        void Perform(float now,float beat,float strength,bool playing,MemberCue cue,float approach,bool beforeContact)
         {
             var hands=Gestures(beat,strength,playing,out Vector4 groove);
             var eyes=new Vector4(Lid(now+.25f,4.65f,.24f),Lid(now+1.4f,3.79f,.23f),
@@ -56,6 +56,7 @@ namespace MusicTycoon.ArtistOn
                 }
             }
             var pose=HaramAnimation.Sample(beat,strength,playing,approach,seats.x>0,eyes.x,hands.x,walkers[0].w);
+            if (beforeContact) pose.z=2;
             paint.SetVector(PoseId,pose);
             paint.SetVector(HandsId,hands);
             paint.SetVector(EyesId,eyes);

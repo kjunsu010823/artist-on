@@ -701,6 +701,7 @@ namespace MusicTycoon.ArtistOn
                 rain ??= new RainPractice();
                 using (RenderWorld.Auto()) RainVisible=rain.Draw(surface,people,agency.rooms[2],now,
                     songBeat,strength,playing,cues[2]);
+                if (RainVisible && rain.ChangingGrip) nextFrame=now;
             }
             else if(roomView && detail && show==null && RainFacility.Supports(focus))
             {

@@ -61,7 +61,21 @@ namespace MusicTycoon.ArtistOn
                 Render(70);
                 CheckVisit(0,0);
                 Save("empty");
-                Debug.Log($"MIC PASS level={level} frames=160");
+                // 反向播放不能跳帧，退场要在第一步前放手。
+                UpdateGrip(30,true,true,false);
+                UpdateGrip(30.55f,true,true,false);
+                float mid=grip;
+                UpdateGrip(30.55f,true,false,false);
+                if (mid<=0 || mid>=1 || grip!=mid || !ChangingGrip) throw new InvalidOperationException("Interrupted grip");
+                UpdateGrip(30.70f,true,false,false);
+                if (grip>=mid || grip<=0) throw new InvalidOperationException("Release direction");
+                UpdateGrip(30.70f,true,true,false);
+                UpdateGrip(32,true,true,false);
+                if (grip!=1 || ChangingGrip) throw new InvalidOperationException("Resume singing");
+                UpdateGrip(32,true,true,true);
+                UpdateGrip(32.33f,true,true,true);
+                if (grip!=0 || ChangingGrip) throw new InvalidOperationException("Leave before walk");
+                Debug.Log($"MIC PASS level={level} frames=160 reversed=1 departure=1");
             }
             finally
             {

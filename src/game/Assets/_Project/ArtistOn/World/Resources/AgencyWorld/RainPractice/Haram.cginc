@@ -21,7 +21,7 @@ float2 haramFaceCoverage(float2 q)
     return smoothstep(0.,2.5,float2(max(nearEye,farEye),lips));
 }
 
-half4 haramCel(float2 local)
+half4 haramCel(float2 local,float arm)
 {
     float stepIndex=_HaramPose.w;
     if (stepIndex>0.)
@@ -36,7 +36,6 @@ half4 haramCel(float2 local)
     }
     float2 q=local+float2(161.,491.);
     if (any(q<0.) || q.x>=221. || q.y>=503.) return 0.;
-    float arm=_HaramPose.x;
     if (arm!=3. && q.x>=38. && q.x<170. && q.y>=158. && q.y<(arm==0.?346.:298.))
     {
         float2 origin=arm==0.?float2(224.,4.):arm==1.?float2(224.,204.):
@@ -60,4 +59,9 @@ half4 haramCel(float2 local)
         }
     }
     return body;
+}
+
+half4 haramCel(float2 local)
+{
+    return haramCel(local,_HaramPose.x);
 }

@@ -32,10 +32,12 @@ namespace MusicTycoon.ArtistOn
             var mic = Resources.Load<Texture2D>(Root + "Microphones");
             vacant = studio;
             var singer = Resources.Load<Texture2D>(Root + "Haram");
-            if (!shader || !shader.isSupported || !studio || !singer || !mic) return;
+            var reach = Resources.Load<Texture2D>(Root + "HaramReach");
+            if (!shader || !shader.isSupported || !studio || !singer || !mic || !reach) return;
             paint = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
             paint.SetTexture(HaramId, singer);
             paint.SetTexture("_Microphones",mic);
+            paint.SetTexture("_ReachArt",reach);
         }
 
         // 独唱不依赖整幅合奏画。其它乐手首次进场时才加载旧资源。
@@ -96,7 +98,7 @@ namespace MusicTycoon.ArtistOn
                            float beat, float strength, bool playing, MemberCue cue)
         {
             if (!paint) return false;
-            bool solo=true;
+            bool solo=true, leaving=false;
             float approach=0;
             seats = ready = Vector4.zero;
             Array.Clear(walkers,0,walkers.Length);
@@ -110,7 +112,11 @@ namespace MusicTycoon.ArtistOn
                     solo=false;
                 }
                 float t=actor.VisitProgress(now);
-                if (id==0) approach=Mathf.InverseLerp(AtSeat,1,t);
+                if (id==0)
+                {
+                    approach=Mathf.InverseLerp(AtSeat,1,t);
+                    leaving=actor.Departing;
+                }
                 if(t<AtSeat)walkers[id]=Walk(id,t,actor.Departing);
                 else if(t<HandsOn)ready[id]=1;
                 else seats[id]=1;
@@ -118,7 +124,9 @@ namespace MusicTycoon.ArtistOn
             for(int i=0;i<4;i++)paint.SetVector(Routes[i],walkers[i]);
             paint.SetVector(ReadyId, ready);
             paint.SetVector(SeatsId, seats);
-            Perform(now,beat,strength,playing,cue,approach);
+            bool atStand=solo && seats.x+ready.x>0;
+            UpdateGrip(now,atStand,playing,leaving);
+            Perform(now,beat,strength,playing,cue,approach,atStand && grip<1);
             // 空房和仅有主唱的排练使用分层背景。其他乐手在场时继续使用旧合奏画。
             vacant=solo?studio:bandRoom;
             if (solo && level>=2 && !decor)

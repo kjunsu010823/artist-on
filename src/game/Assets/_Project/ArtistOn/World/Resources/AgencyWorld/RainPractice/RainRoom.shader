@@ -4,6 +4,8 @@ Shader "ARTIST ON/Rain rehearsal"
     {
         _MainTex ("Empty seats", 2D) = "black" {}
         _Haram ("Haram RGBA", 2D) = "black" {}
+        _ReachArt ("Haram sleeves and hands", 2D) = "black" {}
+        _Grip ("Hand progress, axis and curl", Vector) = (0,0,1,0)
         _VocalDecor ("Upgrade details", 2D) = "black" {}
         _Microphones ("Vocal microphones", 2D) = "black" {}
         _Band ("Ensemble", 2D) = "black" {}
@@ -30,6 +32,7 @@ Shader "ARTIST ON/Rain rehearsal"
             float4 _Vocal, _Keys, _Drums, _Strings;
             #include "RainCommon.cginc"
             #include "Haram.cginc"
+            #include "Reach.cginc"
             // 按轮廓之间的空隙分区，键盘前沿和麦克风各自保留完整。
             float player(float2 p,float4 seats)
             {
@@ -79,7 +82,8 @@ Shader "ARTIST ON/Rain rehearsal"
                 {
                     float2 local=walking?(p-_Vocal.xy)/abs(_Vocal.z):p-float2(641.,689.);
                     if (walking) local.x*=sign(_Vocal.z);
-                    half4 cel=haramCel(local);
+                    half4 cel=haramCel(local,_View.w>0.?3.:_HaramPose.x);
+                    if (_View.w>0. && !walking) cel=jacket(local+float2(161.,491.),cel);
                     float cover=_View.w>0.?1.:1.-foreground(p);
                     float2 shadow=(local-float2(walking?0.:16.,-3.))/float2(102.,21.);
                     color*=1.-.42*saturate(1.-dot(shadow,shadow))*cover;
@@ -232,7 +236,11 @@ Shader "ARTIST ON/Rain rehearsal"
                 if (any(_Seats.yzw)) col=lerp(col,tex2D(_Band,uv).rgb,player(p,_Seats));
                 if (any(_Ready.yzw)) col=lerp(col,tex2D(_Settle,uv).rgb,player(p,_Ready));
                 col=aisle(p,finish(p,act(p,col)));
-                if (_View.w>0.) col=microphone(p,col);
+                if (_View.w>0.)
+                {
+                    col=microphone(p,col);
+                    if (_Seats.x+_Ready.x>0.) col=gripArm(p,col);
+                }
                 bool behindSpeaker=_View.w>0. && _View.z>=3. && p.y>335. && (abs(p.x-1295.)<38. || abs(p.x-1514.)<43. || p.y>375.);
                 if (!behindSpeaker) col=weather(p,col,_View.w>0. && _View.z<2.?float2(-200.,0.):float2(145.,711.));
                 return half4(col,1.);

@@ -54,9 +54,7 @@ namespace MusicTycoon.ArtistOn
             if(!CanExplore || id<0 || id>4)return;
             if(page==Page.Build){Construction(id);return;}
             if(a.rooms[id]==0)return;
-            focus=focus==id?-1:id;
-            world.Focus(focus,false);
-            touched=Time.unscaledTime;
+            OpenRoom(id);
         }
         void Construction(int id=-1)
         {
@@ -84,19 +82,21 @@ namespace MusicTycoon.ArtistOn
                 Txt(b.transform,"집중 모드",21,Mint,44,0,108,62,true,true);
             }
         }
-        // Keep one suspended home page during direct artist inspection only.
+        // Room controls and artist details share the same camera and home sizes.
         // Navigating elsewhere or rotating the screen drops the old layout.
         bool SwitchHome(Page destination)
         {
-            if(page==Page.Home && destination==Page.People && view && !Guiding)
+            bool inspecting=destination==Page.People || destination==Page.Room;
+            if(page==Page.Home && inspecting && view && !Guiding)
             {
                 cachedHome=view; cachedHud=hud; view=null;
                 cachedHome.gameObject.SetActive(false);
             }
             bool reuse=cachedHome && destination==Page.Home && homeSize==new Vector2(w,h);
-            if(cachedHome && !reuse && (destination!=Page.People || homeSize!=new Vector2(w,h)))
+            if(cachedHome && !reuse && (!inspecting || homeSize!=new Vector2(w,h)))
             {
-                Destroy(cachedHome.gameObject);
+                if(Application.isPlaying)Destroy(cachedHome.gameObject);
+                else DestroyImmediate(cachedHome.gameObject);
                 cachedHome=null;cachedHud=null;
             }
             hud=reuse?cachedHud:null;

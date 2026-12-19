@@ -11,7 +11,7 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp : MonoBehaviour
     {
-        enum Page { Title, Start, Home, Build, People, Office, Scout, Auction, PuzzleRoster, Puzzle, Mail, Alerts, Profile, Studio, Music, Money, Options, Idle }
+        enum Page { Title, Start, Home, Build, People, Office, Scout, Auction, PuzzleRoster, Puzzle, Mail, Alerts, Profile, Studio, Music, Money, Options, Idle, Room }
         Agency a;
         AgencyStore store;
         AgencyWorld world;
@@ -104,6 +104,7 @@ namespace MusicTycoon.ArtistOn
                 if(view && !review && !RewardsOpen)
                 {
                     if(page==Page.People)People();
+                    else if(page==Page.Room)refreshRoom?.Invoke();
                     else if(page==Page.Money || page==Page.Auction || page==Page.Profile)Go(page);
                 }
                 if(!returning && settled && page!=Page.Idle)Notify(a.settlement);
@@ -153,6 +154,7 @@ namespace MusicTycoon.ArtistOn
             {
                 check=t+1;
                 Progress(false);
+                if(page==Page.Room)UpdateRoomTimer();
                 if(page==Page.Idle)
                 {
                     if(clockLabel)clockLabel.text=DateTime.Now.ToString("HH:mm");
@@ -171,6 +173,8 @@ namespace MusicTycoon.ArtistOn
         {
             if(Guiding && p!=Page.Home)return;
             if(p==Page.Idle && RewardsOpen)return;
+            refreshRoom=null;
+            roomTimer=null;
             // Music keeps playing while the focus controls belong to a single page.
             player.HideFocusBar();
             RewardTransition(p);
@@ -189,7 +193,7 @@ namespace MusicTycoon.ArtistOn
             touched=Time.unscaledTime;
             wallet=null;clockLabel=null;nameField=null;review=null;
             view=resumeHome?cachedHome:Ui.Fill(Ui.Node(safe,p.ToString()));
-            scene.gameObject.SetActive(p==Page.Home||p==Page.Build||p==Page.People||p==Page.Idle);
+            scene.gameObject.SetActive(p==Page.Home||p==Page.Build||p==Page.People||p==Page.Idle||p==Page.Room);
             world.ArtistTapped=p==Page.Home?OnArtistTapped:null;
             world.Interactive=CanExplore;
             Application.targetFrameRate=p==Page.Idle?12:30;
@@ -206,6 +210,7 @@ namespace MusicTycoon.ArtistOn
                 case Page.Scout: Scout();break;
                 case Page.Auction: Auction();break;
                 case Page.People: People();break;
+                case Page.Room: RoomControls();break;
                 case Page.PuzzleRoster: PuzzleRoster();break;
                 case Page.Puzzle:
                     Puzzles.Show(view,a,artist,Save,()=>Go(Page.PuzzleRoster),openMix);

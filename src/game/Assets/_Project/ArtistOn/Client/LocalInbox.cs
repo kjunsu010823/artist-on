@@ -47,7 +47,7 @@ namespace MusicTycoon.ArtistOn
                 Item(4,"기획사 승급","상위 랭크 멤버가 있어요. 승급 조건을 확인하세요.",()=>Go(Page.Profile));
                 Item(32,"보관함이 가득 찼어요","블록을 조합해 새 외주를 받을 공간을 만드세요.",OpenMix);
                 Item(8,"외주 도착","공용 보관함에 블록 "+a.puzzle.blocks.Count(b=>b.owner<0)+"개가 있어요.",()=>Go(Page.PuzzleRoster));
-                Item(2,"회복 중",string.Join(", ",a.artists.Where(x=>x.rest>0).Select(x=>x.name))+" · 휴게실을 확인하세요.",()=>{focus=4;Go(Page.Home);});
+                Item(2,"회복 중",string.Join(", ",a.artists.Where(x=>x.rest>0).Select(x=>x.name))+" · 휴게실을 확인하세요.",()=>OpenRoom(4));
                 Item(16,"배정 대기","사옥에서 멤버를 누르면 업무를 정할 수 있어요.",()=>{focus=0;Go(Page.Home);});
                 Item(1,"네 명이 모였어요","녹음실에서 장르와 파트를 골라 보세요.",()=>Go(Page.Studio));
                 a.seenAlerts=current;

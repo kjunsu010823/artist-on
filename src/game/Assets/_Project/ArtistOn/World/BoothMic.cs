@@ -78,6 +78,7 @@ namespace MusicTycoon.ArtistOn
             switch(item.Action)
             {
                 case RoomAction.Vocal: SingIntoMic(item,elapsed);break;
+                case RoomAction.Sofa: SofaBreak(item,elapsed);break;
                 case RoomAction.Midi:
                     for(int hand=0;hand<2;hand++)
                     {

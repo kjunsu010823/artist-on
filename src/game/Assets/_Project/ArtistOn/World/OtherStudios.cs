@@ -213,9 +213,6 @@ namespace MusicTycoon.ArtistOn
                 }
                 Panel(sofa,seat,1.22f,1.999f,1.60f,.79f,0x636C45,0x909660);
                 Panel(sofa,seat,1.718f,1.999f,1.155f,.243f,0x909660,0xA3A466);
-                sofa.Box(seat,.645f,1.73f,1.61f,.31f,1.13f,0x848858);
-                sofa.Disc(seat,.778f,1.71f,.805f,.118f,.597f,0xA9A66B);
-                sofa.Disc(seat,.682f,1.17f,.81f,.166f,.12f,0x90955C);
             }
             sofa.Box(-2.86f,.408f,1.91f,4.12f,.209f,1.45f,0x505845);
             sofa.Bake(room,"Lounge.MossSofa");

@@ -349,6 +349,8 @@ namespace MusicTycoon.ArtistOn
                 lift += pause * (part == 7 ? -22 : 14);
                 roll = .019f * breath + pause * (part == 7 ? .046f : part == 6 ? .115f : -.088f);
             }
+            float elapsed=Mathf.Max(0,time-stationTime);
+            if(Station?.Action==RoomAction.Sofa)Station.Settle(elapsed);
             float sit = Station?.Sit ?? (room == 4 ? 145 : gear!=null && (part is 1 or 3 or 4) ? 118*grip : 0);
             float cycle = Mathf.Repeat(time + identity*1.16f + .16f,3.35f + identity*.18f);
             float blink = 1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.074f,.21f,Mathf.Abs(cycle-.12f)));
@@ -374,7 +376,6 @@ namespace MusicTycoon.ArtistOn
                 roll=Mathf.Lerp(step*.053f,roll,grip);
                 lift*=grip;
             }
-            float elapsed=Mathf.Max(0,time-stationTime);
             if(Station?.Action==RoomAction.Vocal)
             {
                 sway=57+phrase.Reach*54+15*breath;
@@ -394,9 +395,18 @@ namespace MusicTycoon.ArtistOn
                 sway+=follow*19;lift-=phrase.Nod*19;
                 roll=.048f*follow+.014f*breath;
             }
+            else if(Station?.Action==RoomAction.Sofa)
+            {
+                float tilt=Station.ArmSide*(1-Station.Sip);
+                lift=breath*7+15*Station.Sip;
+                roll=-.055f*tilt-.08f*Station.Sip;
+                sway=44*tilt+8*breath;
+                blink=Mathf.Max(blink,Station.Sip);
+                smile=Mathf.Max(smile,.68f*Station.Weight);
+            }
             float sing = part==0 ? .5f+.5f*Mathf.Cos(songBeat*2*Mathf.PI+.23f) : 0;
             if (part==0) sing*=Mathf.Min(1f,phrase.Gain);
-            if (part==7)
+            if (part==7 && (Station==null || Station.TeaPhase(elapsed)>=6))
             {
                 int prop=PerformanceRig.Prop(identity,time);
                 if (prop==4) blink=Mathf.Max(blink,pause);

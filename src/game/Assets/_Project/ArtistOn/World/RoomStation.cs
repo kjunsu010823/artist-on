@@ -3,7 +3,7 @@ using static UnityEngine.Mathf;
 
 namespace MusicTycoon.ArtistOn
 {
-    internal enum RoomAction { Vocal, Mix, Midi }
+    internal enum RoomAction { Vocal, Mix, Midi, Sofa }
 
     // A fixture belongs to the room, independently of who currently operates it.
     // Its origin is the actor's floor mark, including the height of any riser.
@@ -14,8 +14,8 @@ namespace MusicTycoon.ArtistOn
         internal int Level {get;}
         internal int Owner {get;private set;}=-1;
         internal Vector3 Seat=>root.localPosition;
-        internal int Part=>Action==RoomAction.Vocal?0:6;
-        internal float Sit=>Action switch { RoomAction.Mix=>98, RoomAction.Midi=>118, _=>0 };
+        internal int Part=>Action switch {RoomAction.Vocal=>0, RoomAction.Sofa=>7, _=>6};
+        internal float Sit=>Action switch { RoomAction.Mix=>98, RoomAction.Midi=>118, RoomAction.Sofa=>40+119*Weight, _=>0 };
 
         internal RoomStation(Transform room,RoomAction action,Vector3 foot,int level)
         {
@@ -29,6 +29,7 @@ namespace MusicTycoon.ArtistOn
                 case RoomAction.Vocal: BuildBooth(); break;
                 case RoomAction.Mix: BuildConsole(); break;
                 case RoomAction.Midi: BuildMidi(); break;
+                case RoomAction.Sofa: BuildSofa(); break;
             }
         }
 
@@ -50,6 +51,7 @@ namespace MusicTycoon.ArtistOn
                 case RoomAction.Vocal: ResetMic(); break;
                 case RoomAction.Mix: ResetConsole(); break;
                 case RoomAction.Midi: ResetMidi(); break;
+                case RoomAction.Sofa: ResetSofa(); break;
             }
         }
 
@@ -69,12 +71,15 @@ namespace MusicTycoon.ArtistOn
         internal void BeginCheck()
         {
             Contacts=0;Error=0;Notes=0;KeyTravel=0;
+            CushionTravel=HighestSip=0;
             MinFader=MinGain=float.PositiveInfinity;
             MaxFader=MaxGain=float.NegativeInfinity;
         }
 
         internal void VerifyTravel()
         {
+            if(Action==RoomAction.Sofa && (CushionTravel<.25f || HighestSip<.99f))
+                throw new System.InvalidOperationException("Sofa settling or mug lift");
             if(Action==RoomAction.Midi && (Notes!=63 || KeyTravel<.025f || Contacts<20))
                 throw new System.InvalidOperationException("MIDI key travel "+Notes+" / "+KeyTravel);
             if(Action==RoomAction.Mix && (MaxFader-MinFader<.19f || MaxGain-MinGain<.15f))
@@ -92,6 +97,11 @@ namespace MusicTycoon.ArtistOn
             int lv=interiors[room];
             if(lv<=0)return;
             var home=rooms[room];
+            if(room==4)
+            {
+                for(int k=0;k<2;k++)
+                    stations[4,k]=new RoomStation(home,RoomAction.Sofa,WorldPerformer.Seat(4,k),lv);
+            }
             if(room==1)stations[1,0]=new RoomStation(home,RoomAction.Midi,RoomStation.MidiSeat,lv);
             if(room==3)
             {

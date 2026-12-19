@@ -80,7 +80,7 @@ namespace MusicTycoon.ArtistOn
                 Debug.Log("MOMENT PASS stale_offer=blocked");
             }
             if(RoomPages.Contains(label))world.VerifyRoomActions(ShotRoom(label));
-            if(label is "Transfer" or "Arrange")
+            if(label is "Transfer" or "Arrange" or "Break")
             {
                 int room=ShotRoom(label);
                 for(int turn=0;turn<4;turn++)

@@ -11,65 +11,6 @@ namespace MusicTycoon.ArtistOn
     public sealed partial class ArtistOnApp
     {
         static readonly Color[] Rarity={Theme.Muted,Mint,Lilac,Theme.Amber};
-        void People()
-        {
-            Header("아티스트   /   "+a.artists.Count+"명");
-            float tab=(w-32)/4;
-            for(int i=0;i<4;i++)
-            {
-                int id=i;var m=a.Find(i);
-                Btn(view,m==null?"+ 영입":m.name,16+i*tab,88,tab-6,62,()=>{
-                    if(m==null){Go(Page.Scout);return;}artist=id;Go(Page.People);
-                },id==artist?2:0);
-            }
-            var x=a.Find(artist)??a.artists[0];
-            float left=Wide?Math.Min(410,w*.31f):w-44;
-            float high=Wide?h-179:Math.Min(340,h*.27f);
-            var card=Plate(view,"Artist",22,166,left,high-10,Theme.Surface);
-            float portrait=Wide?left:left*.4f;
-            float imgH=Wide?high-237:high-20;
-            Portraits.Draw(Ui.Place(Ui.Node(card,"Photo"),4,3,portrait-8,imgH-3),x.name);
-            float tx=Wide?16:portrait,ty=Wide?imgH:12,tw=Wide?left-32:left-portrait-12;
-            Txt(card,x.name+"   "+Grades[x.Rank]+"    잠재 "+Grades[x.potential],25,Rarity[x.potential],tx,ty,tw,43,true);
-            Txt(card,"종합 "+x.Score.ToString("N0")+"   ·   고유 특성  ?",18,Theme.Muted,tx,ty+45,tw,34);
-            string work=x.rest>0?"휴식 중  "+Math.Ceiling(x.rest*.5)+"분":x.job==0?"대기":Rooms[x.job]+" 활동";
-            Txt(card,work+"   ·   체력 "+x.energy+"/120",20,Mint,tx,ty+82,tw,37,true);
-            Ui.Place(Ui.Bar(card,x.energy/120f,Mint),tx,ty+126,tw,10);
-            Btn(card,"외주 퍼즐   +"+Cash(a.Work(x))+" / 분",tx,ty+149,tw,58,()=>{
-                if(a.rooms[1]==0){Go(Page.Build);return;}artist=x.id;Go(Page.Puzzle);
-            },3);
-            float lx=Wide?left+39:22,ly=Wide?166:166+high+8,rw=w-lx-22;
-            float area=h-ly-14;
-            float rows=Math.Min(248,(area-184)*.62f);
-            for(int i=0;i<6;i++)
-            {
-                int session=i;float sw=rw/3;
-                string label=Sessions[i]+(i==x.Main?" ★":"")+"  "+Skills[x.Skill(i)];
-                var b=Btn(view,"",lx+sw*(i%3),ly+(i/3)*rows*.5f,sw-7,rows*.5f-7,()=>{x.session=session;Done();},x.session==i?2:0);
-                Txt(b.transform,label,20,Theme.Ink,2,3,sw-11,rows*.2f,true,true);
-                Txt(b.transform,((int)x.xp[i]).ToString("N0")+" / "+x.Cap(i).ToString("N0"),17,Theme.Muted,2,rows*.2f,sw-11,rows*.17f,false,true);
-                Ui.Place(Ui.Bar(b.transform,(float)(x.xp[i]/x.Cap(i)),x.session==i?Mint:Lilac),13,rows*.39f,sw-32,8);
-            }
-            float y=ly+rows;
-            Txt(view,$"{Sessions[x.session]} 연습   +{a.LessonXp(x):0.##} EXP   /   {Cash(a.LessonCost(x))}원 · 30초",21,Theme.Ink,lx,y,rw,43,true);
-            Btn(view,x.follow?"한계 도달 시 세션 전환":"현재 세션만 연습",lx,y+50,rw*.5f-6,62,()=>{x.follow=!x.follow;Done();},x.follow?2:0);
-            Btn(view,!a.Intensive?"집중 훈련  ·  만렙 해금":x.intensive?"집중 훈련  2배":"일반 훈련  1배",lx+rw*.5f,y+50,rw*.5f-6,62,
-                !a.Intensive?null:()=>{x.intensive=!x.intensive;Done();},x.intensive?1:0);
-            Txt(view,a.Automated?"매니저 자동 운영   ·   휴식 후 배정한 업무로 복귀":"수동 운영   ·   기획실에서 매니저를 채용하면 자동화돼요",19,Mint,lx,y+118,rw,40);
-            string[] labels={"대기","외주","연습","정기 녹음","휴식"};
-            for(int i=0;i<5;i++)
-            {
-                int j=i;
-                Btn(view,labels[i],lx+i*rw/5,y+170,rw/5-6,70,()=>{
-                    if(j>0 && a.rooms[j]==0){Go(Page.Build);Notify(Rooms[j]+"을 먼저 열어 주세요.");return;}
-                    if(j==1&&a.Work(x)<=0){Go(Page.Puzzle);Notify("퍼즐에 외주 조각을 먼저 배치해 주세요.");return;}
-                    if(!a.Assign(x,j)){Notify(j==4?"회복할 체력이 없거나 휴식 중이에요.":"연습 가능한 세션을 확인해 주세요.");return;}
-                    focus=x.Room;
-                    Done(x.name+"   ·   "+labels[j]+" 배정 완료",Page.Home);
-                },x.Room==i?1:0);
-            }
-            if(area>rows+284)Txt(view,"정기 녹음은 "+(a.Cycle/2d)+"분마다 정산해요. 앨범은 홈에서 직접 발매해요.",18,Theme.Muted,lx,y+250,rw,42);
-        }
         void Scout()
         {
             Header("영입   /   "+a.artists.Count+"명");
@@ -95,7 +36,7 @@ namespace MusicTycoon.ArtistOn
                 string action=existing==null?"계약":a.Eligible(offer.id,offer.grade)?"재계약":"보유 중";
                 Btn(tile,action,12,ch-83,cw-33,60,a.CanSign(offer)?()=>Confirm(Names[offer.id]+"  잠재 "+Grades[offer.grade]+"  ·  "+(a.premium?"추가 비용 없음":Cash(a.Signing)+"원")+"\n이 계약으로 다른 후보는 마감돼요.",()=>{
                     if(!a.Sign(offer)){Notify("계약 조건이 바뀌었어요.");return;}
-                    artist=offer.id; Done(Names[artist]+" 계약 완료",Page.People);
+                    artist=offer.id; focus=a.Find(artist).Room; Done(Names[artist]+" 계약 완료  ·  캐릭터를 눌러 업무를 정하세요.",Page.Home);
                 }):null,offer.grade==3?1:2);
                 if(reveal)StartCoroutine(Reveal(tile,rim,offer,i));
             }

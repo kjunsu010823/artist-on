@@ -1,0 +1,98 @@
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using MusicTycoon.Core.UI;
+using MusicTycoon.Core.UI.Kit;
+using UnityEngine;
+using static MusicTycoon.ArtistOn.Agency;
+
+namespace MusicTycoon.ArtistOn
+{
+    public sealed partial class Agency
+    {
+        public int openedLetters,seenAlerts;
+        public string seenSettlement;
+    }
+
+    public sealed partial class ArtistOnApp
+    {
+        int LetterMask=>1 | (a.Automated?2:0) | (a.music.Count>0?4:0) | (a.music.Count==6?8:0);
+        int AlertMask=>(a.artists.Count==4?1:0) | (a.artists.Any(x=>x.rest>0)?2:0)
+            | (a.rank<3 && a.artists.Any(x=>x.Rank>a.rank)?4:0)
+            | (a.puzzle.blocks.Count(b=>b.owner<0)>0?8:0)
+            | (a.artists.Any(x=>x.job==0 && x.rest==0)?16:0);
+        static int CountBits(int n)
+        {
+            int total=0;
+            for(;n>0;n>>=1)total+=n&1;
+            return total;
+        }
+        int UnreadLetters=>CountBits(LetterMask&~a.openedLetters);
+        int UnreadAlerts=>CountBits(AlertMask&~a.seenAlerts)+
+            (!string.IsNullOrEmpty(a.settlement)&&a.settlement!=a.seenSettlement?1:0);
+
+        void Inbox(bool alerts)
+        {
+            Header(alerts?"알림":"우편함");
+            var rows=new List<(string title,string note,Action open)>();
+            var old=alerts?a.seenAlerts:a.openedLetters;
+            int current=alerts?AlertMask:LetterMask;
+            void Item(int mask,string title,string msg,Action click)
+            {
+                if((current&mask)!=0)rows.Add((((old&mask)==0?"●  ":"")+title,msg,click));
+            }
+            if(alerts)
+            {
+                if(!string.IsNullOrEmpty(a.settlement))rows.Add(("경매 종료",a.settlement,()=>Go(Page.Auction)));
+                Item(4,"기획사 승급","상위 랭크 멤버가 있어요. 승급 조건을 확인하세요.",()=>Go(Page.Profile));
+                Item(8,"외주 도착","공용 보관함에 블록 "+a.puzzle.blocks.Count(b=>b.owner<0)+"개가 있어요.",()=>Go(Page.PuzzleRoster));
+                Item(2,"회복 중",string.Join(", ",a.artists.Where(x=>x.rest>0).Select(x=>x.name))+" · 휴게실을 확인하세요.",()=>{focus=4;Go(Page.Home);});
+                Item(16,"배정 대기","사옥에서 멤버를 누르면 업무를 정할 수 있어요.",()=>{focus=0;Go(Page.Home);});
+                Item(1,"네 명이 모였어요","녹음실에서 장르와 파트를 골라 보세요.",()=>Go(Page.Studio));
+                a.seenAlerts=current;
+                a.seenSettlement=a.settlement;
+            }
+            else
+            {
+                Item(8,"전곡 수집 축하 편지","여섯 장을 다 모았어요. 오늘의 재생 목록을 골라 볼까요?",()=>Go(Page.Music));
+                Item(4,"녹음실에서 보낸 편지","해금한 음원을 음악 보관함에 넣어 두었어요.",()=>Go(Page.Music));
+                Item(2,"매니저의 첫 보고","외주는 제가 가져올게요. 퍼즐에 놓을 자리를 골라 주세요.",()=>Go(Page.PuzzleRoster));
+                Item(1,a.title+"에 오신 걸 환영해요","시설별 설명은 설정에서 다시 볼 수 있어요.",()=>Go(Page.Options));
+                a.openedLetters=current;
+            }
+            Save();
+            if(rows.Count==0)Txt(view,"새 소식이 없어요.",24,Theme.Muted,24,h/2-40,w-48,80,false,true);
+            float gap=Math.Min(136,(h-118)/Math.Max(1,rows.Count));
+            for(int i=0;i<rows.Count;i++)
+            {
+                var row=rows[i];
+                var b=Btn(view,"",22,96+i*gap,w-44,gap-9,row.open);
+                Txt(b.transform,row.title,22,Mint,21,4,w-142,(gap-12)/2,true);
+                Txt(b.transform,row.note,20,Theme.Ink,21,(gap-12)/2,w-142,(gap-12)/2);
+                Txt(b.transform,"›",34,Theme.Muted,w-104,0,51,gap-9,false,true);
+            }
+        }
+
+        void Profile()
+        {
+            Header("기획사 프로필");
+            float left=Math.Max(22,(w-900)/2),width=w-left*2;
+            var tile=Plate(view,"Profile",left,102,width,184,Theme.Surface);
+            Portraits.Draw(Ui.Place(Ui.Node(tile,"Founder"),10,7,143,170),a.artists[0].name);
+            Txt(tile,a.title,32,Theme.Ink,176,16,width-196,58,true);
+            Txt(tile,"Lv."+(a.rank+1)+"   ·   "+Grades[a.rank]+" 랭크    /    소속 "+a.artists.Count+"명",24,Mint,176,78,width-200,44,true);
+            Txt(tile,"앨범 "+a.music.Count+" / 6    ·    대표 멤버  "+a.artists[0].name,20,Theme.Muted,176,123,width-205,37);
+            int peak=a.artists.Max(x=>x.Score);
+            string target=a.rank==3?"최고 랭크 달성":Grades[a.rank+1]+" 승급 목표   ·   멤버 최고 종합 "+peak.ToString("N0")+" / "+Milestones[a.rank+1].ToString("N0");
+            Txt(view,target,24,Theme.Ink,left,307,width,52,true);
+            Ui.Place(Ui.Bar(view,a.rank==3?1:Mathf.InverseLerp(Milestones[a.rank],Milestones[a.rank+1],peak),Mint),left,372,width,14);
+            Txt(view,a.rank==3?"모든 기획사 등급을 해금했어요.":a.rank==0?"매니저와 다섯 시설, B랭크 멤버가 필요해요.":"다섯 시설과 매니저, 멤버 4명 중 한 명이 목표 랭크에 도달해야 해요.",20,Theme.Muted,left,395,width,52);
+            Btn(view,a.rank>=3?"S 기획사":"기획사 승급   ·   "+Cash(a.Permit)+"원",left,465,width,74,a.rank>=3?null:()=>{
+                string reason=a.Promote();if(reason!=""){Notify(reason);return;}
+                Done("기획사 "+Grades[a.rank]+" 달성");
+            },1);
+            Btn(view,"재무 장부",left,555,width/2-7,68,()=>Go(Page.Money),2);
+            Btn(view,"건설 모드",w/2+7,555,width/2-7,68,()=>Construction());
+        }
+    }
+}

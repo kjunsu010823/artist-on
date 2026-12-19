@@ -46,7 +46,7 @@ namespace MusicTycoon.ArtistOn
             Object.Destroy(blend);
         }
 
-        internal void Sample(Transform room, int id, float time, bool occupied, float songBeat, MemberCue cue)
+        internal void Sample(Transform room, int id, float time, bool occupied, float songBeat, MemberCue cue, AgencySky climate)
         {
             layer.enabled = room != null;
             if (room == null) return;
@@ -56,13 +56,14 @@ namespace MusicTycoon.ArtistOn
             faces.Clear();
             switch (id)
             {
-                case 0: Office(time); break;
+                case 0: Office(time,climate); break;
                 case 1: Desk(time); break;
                 case 2: Live(time, occupied, songBeat); break;
                 case 3: Booth(time, occupied); break;
                 case 4: Lounge(time); break;
             }
             if (cue.Lead != null && (id==2 || id==3)) Exchange(cue,room.localPosition);
+            if (id==0 || id==1) Window(id,time,climate);
             mesh.Clear();
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
@@ -138,22 +139,45 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        void Office(float t)
+        void Window(int id,float t,AgencySky weather)
+        {
+            float left = id==0 ? -1.32f : -5.3f;
+            float right = id==0 ? 3.44f : -.75f;
+            float wet = weather.Rain+weather.Snow;
+            float opacity = Max((1-weather.Sun)*.76f,wet*.45f);
+            if (opacity<.01f && weather.Dusk<.01f) return;
+            int tone = weather.Snow>.1f ? 0x394779 : 0x162A52;
+            Strip(new(left,3.85f),new(right,3.85f),new(right,1.34f),new(left,1.34f),tone,opacity,opacity*.68f,2.09f);
+            Strip(new(left,3.8f),new(right,3.8f),new(right,1.34f),new(left,1.34f),0xFB7C6D,.42f*weather.Dusk,.07f*weather.Dusk,2.08f);
+            if (wet<=0) return;
+            for (int i=1;i<=34;i++)
+            {
+                float rate = 1.72f + (i%7)*.121f;
+                float v = Repeat(.347f*i+t*rate,1);
+                float x = Lerp(left+.14f,right-.14f,Repeat(.618f*i,1));
+                V p = new(x-.09f*v,3.78f-2.23f*v);
+                if (weather.Rain>0) Line(p,p+new V(.023f,.151f),.018f,0xC8E8FF,.61f*weather.Rain,2.05f);
+                if (weather.Snow>0) Halo(new(x+.08f*Sin(t+i),3.8f-2.33f*Repeat(i*.35f+t*rate*.091f,1)),.04f,.04f,0xFFFFFF,.78f*weather.Snow,2.05f,true);
+            }
+        }
+
+        void Office(float t,AgencySky climate)
         {
             Grade(0x85421E,.14f,1.18f);
-            Halo(new(.39f,2.69f),2.1f,1.9f,0xFFDA77,.36f,1.15f);
-            Halo(new(.39f,2.69f),.32f,.32f,0xFFFEE1,.86f,1.15f,true);
+            float light = climate.Sun*(1-climate.Rain-climate.Snow);
+            Halo(new(.39f,2.69f),2.1f,1.9f,0xFFDA77,.36f*light,1.15f);
+            Halo(new(.39f,2.69f),.32f,.32f,0xFFFEE1,.86f*light,1.15f,true);
             float drift = .17f*Sin(t*.31f);
-            Beam(new(1.43f,3.95f),new(-1.36f+drift,.1f),.53f,1.04f,0xFFE19B,.32f,-.2f);
-            Beam(new(2.51f,3.95f),new(-.55f+drift,.1f),.14f,.24f,Pearl,.25f,-.2f);
-            Halo(new(-.04f,.17f),2.86f,.19f,Amber,.33f);
+            Beam(new(1.43f,3.95f),new(-1.36f+drift,.1f),.53f,1.04f,0xFFE19B,.32f*light,-.2f);
+            Beam(new(2.51f,3.95f),new(-.55f+drift,.1f),.14f,.24f,Pearl,.25f*light,-.2f);
+            Halo(new(-.04f,.17f),2.86f,.19f,Amber,.33f*light);
             Dust(t,new(-1.38f,.61f),new(3.45f,2.88f),Pearl);
             for (int i=0;i<3;i++)
             {
                 float progress = Repeat(.073f*t-.047f*i,1);
                 float flap = .036f*Sin(t*5-i);
                 V p = new(-.28f+2.66f*progress,3.16f+.085f*i+.13f*Sin(progress*PI*2));
-                float alpha = .79f*Sin(progress*PI);
+                float alpha = .79f*Sin(progress*PI)*light;
                 Line(p,p+new V(-.092f,.023f+flap),.023f,0x995E5B,alpha,2.34f);
                 Line(p,p+new V(.078f,.023f+flap),.02f,0x995E5B,alpha,2.34f);
             }

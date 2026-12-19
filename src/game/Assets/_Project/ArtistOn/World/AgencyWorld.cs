@@ -22,6 +22,11 @@ namespace MusicTycoon.ArtistOn
         static readonly int FrameId = Shader.PropertyToID("_Frame");
         static readonly int FocusLightId = Shader.PropertyToID("_ArtistOnFocusLight");
         static readonly int RoofId = Shader.PropertyToID("_Roof");
+        static readonly int ClimateId = Shader.PropertyToID("_Climate");
+        static readonly int SkyTimeId = Shader.PropertyToID("_SkyTime");
+#if UNITY_EDITOR
+        internal AgencySky? ReviewSky { get; set; }
+#endif
         readonly Transform[] rooms = new Transform[5];
         readonly Transform[] lifts = new Transform[3], supports = new Transform[4];
         readonly Mesh[] landings = new Mesh[3];
@@ -505,6 +510,12 @@ namespace MusicTycoon.ArtistOn
             nextFrame = now + (idle ? .125f : moving ? 0f : .04f);
             ApplyCamera();
             sky.SetVector(FrameId, new Vector4(centre.x, centre.y, lens.aspect * height, height));
+            var season = AgencySky.At(System.DateTime.Now);
+#if UNITY_EDITOR
+            if (ReviewSky.HasValue) season = ReviewSky.Value;
+#endif
+            sky.SetVector(ClimateId,season.Light);
+            sky.SetVector(SkyTimeId,new Vector4(season.Hour,now,0,0));
             dusk.SetPropertyBlock(sky);
             float songBeat = Playback != null ? Playback.PerformanceBeat ?? 0f : 0f;
             bool playing = Playback != null && Playback.Performing;
@@ -516,7 +527,7 @@ namespace MusicTycoon.ArtistOn
             if (detail && atmosphere == null) atmosphere = new RoomAtmosphere(stage);
             if (atmosphere != null)
                 atmosphere.Sample(detail ? rooms[focus] : null, focus, now, detail && assigned[focus] > 0,
-                    songBeat, detail ? cues[focus] : default);
+                    songBeat, detail ? cues[focus] : default, season);
             if(idle && focus>=0)
             {
                 float intensity=.95f+.05f*Mathf.Sin(now*.7f);

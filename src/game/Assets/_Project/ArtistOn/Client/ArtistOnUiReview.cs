@@ -19,6 +19,7 @@ namespace MusicTycoon.ArtistOn
                 throw new InvalidOperationException("Run tools/artist-on-harness/Review.ps1 in a fresh batch editor.");
             Directory.CreateDirectory(output);
             AlbumPlayer.CheckMusicGrid();
+            AgencySky.Verify();
             ReviewTransitions(Path.Combine(output, "transitions.csv"));
             var pages = new[] { "Tour", "Home", "Office", "Work", "Practice", "Choose", "Rookie",
                                 "Recording", "Release", "Lounge", "Piece", "Focus", "FocusMusic",
@@ -219,6 +220,7 @@ namespace MusicTycoon.ArtistOn
                 Canvas.ForceUpdateCanvases();
                 float moment = label=="PracticeBeat" ? .32f : 0;
                 player.ReviewPlayback(60+moment);
+                world.ReviewSky = AgencySky.Scenario(label,moment);
                 if (scene.gameObject.activeSelf) world.RenderFrame(10+moment);
                 Canvas.ForceUpdateCanvases();
                 cam.Render();
@@ -241,6 +243,7 @@ namespace MusicTycoon.ArtistOn
                         if(i>0)
                         {
                             player.ReviewPlayback(60+i/(double)fps);
+                            world.ReviewSky = AgencySky.Scenario(label,i/(float)fps);
                             world.RenderFrame(10f+i/(float)fps);
                             Canvas.ForceUpdateCanvases();
                             cam.Render();

@@ -23,8 +23,7 @@ namespace MusicTycoon.ArtistOn.Editor
             settings.wrapMode = TextureWrapMode.Clamp;
             settings.maxTextureSize = 2048;
             settings.isReadable = false;
-            bool singer=assetPath.EndsWith("/Haram.png") || assetPath.EndsWith("/Microphones.png") ||
-                        assetPath.EndsWith("/HaramGrip.png");
+            bool singer=assetPath.EndsWith("/Haram.png") || assetPath.EndsWith("/Microphones.png");
             settings.alphaIsTransparency = singer || assetPath.EndsWith("/Steps.png");
             if (singer || assetPath.EndsWith("/VocalRoom.png") || assetPath.EndsWith("/VocalDecor.png"))
             {

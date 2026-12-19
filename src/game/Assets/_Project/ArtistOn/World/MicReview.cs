@@ -38,7 +38,7 @@ namespace MusicTycoon.ArtistOn
                 void Save(string label)=>File.WriteAllBytes(Path.Combine(folder,label+".png"),image.EncodeToPNG());
                 using var raw=File.Create(Path.Combine(folder,"mic.rgb"));
                 using var csv=File.CreateText(Path.Combine(folder,"poses.csv"));
-                csv.WriteLine("frame,arm,eyes,lip,step,grip");
+                csv.WriteLine("frame,arm,eyes,lip,step,singing,lean,lift");
                 for (int f=0;f<160;f++)
                 {
                     Render(f);
@@ -46,11 +46,11 @@ namespace MusicTycoon.ArtistOn
                     if (f==37) CheckVisit(0,2);
                     if (f==70) CheckVisit(0,4);
                     var pose=paint.GetVector(PoseId);
-                    float grip=paint.HasProperty("_Grip")?paint.GetVector("_Grip").x:0;
-                    if (grip!=(f>=34 && f<120 ? 1f : 0f))
-                        throw new InvalidOperationException($"Direct grip frame={f} grip={grip}");
-                    csv.WriteLine(string.Format(CultureInfo.InvariantCulture,"{0},{1},{2},{3},{4},{5:F5}",
-                                                f,pose.x,pose.y,pose.z,pose.w,grip));
+                    var voice=paint.GetVector(VoiceId);
+                    if (voice.x!=(f>=34 && f<120 ? 1f : 0f) || (f>=34 && pose.x!=3))
+                        throw new InvalidOperationException($"Chest pose frame={f} voice={voice}");
+                    csv.WriteLine(string.Format(CultureInfo.InvariantCulture,"{0},{1},{2},{3},{4},{5},{6},{7}",
+                                                f,pose.x,pose.y,pose.z,pose.w,voice.x,voice.y,voice.z));
                     if (f==50) Save("reach");
                     if (f==70) Save("held");
                     if (f==128) Save("release");
@@ -63,8 +63,8 @@ namespace MusicTycoon.ArtistOn
                 Render(70);
                 CheckVisit(0,0);
                 Save("empty");
-                if (paint.GetVector(GripId)!=Vector4.zero) throw new InvalidOperationException("Empty grip");
-                Debug.Log($"MIC PASS level={level} frames=160 firstGrip=34 firstRest=120");
+                if (paint.GetVector(VoiceId)!=Vector4.zero) throw new InvalidOperationException("Empty singer");
+                Debug.Log($"MIC PASS level={level} frames=160 firstVoice=34 firstRest=120");
             }
             finally
             {

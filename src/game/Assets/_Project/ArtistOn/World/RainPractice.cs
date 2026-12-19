@@ -20,7 +20,7 @@ namespace MusicTycoon.ArtistOn
         Texture2D vacant,bandRoom,decor;
         static readonly int DecorId=Shader.PropertyToID("_VocalDecor");
         static readonly int HaramId = Shader.PropertyToID("_Haram");
-        static readonly int GripId = Shader.PropertyToID("_Grip");
+        static readonly int VoiceId = Shader.PropertyToID("_Voice");
         static readonly int PoseId = Shader.PropertyToID("_HaramPose");
         bool ensembleLoaded;
         Vector4 seats, ready;
@@ -33,12 +33,10 @@ namespace MusicTycoon.ArtistOn
             var mic = Resources.Load<Texture2D>(Root + "Microphones");
             vacant = studio;
             var singer = Resources.Load<Texture2D>(Root + "Haram");
-            var poses = Resources.Load<Texture2D>(Root + "HaramGrip");
-            if (!shader || !shader.isSupported || !studio || !singer || !mic || !poses) return;
+            if (!shader || !shader.isSupported || !studio || !singer || !mic) return;
             paint = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
             paint.SetTexture(HaramId, singer);
             paint.SetTexture("_Microphones",mic);
-            paint.SetTexture("_GripArt",poses);
         }
 
         // 独唱不依赖整幅合奏画。其它乐手首次进场时才加载旧资源。
@@ -125,11 +123,8 @@ namespace MusicTycoon.ArtistOn
             for(int i=0;i<4;i++)paint.SetVector(Routes[i],walkers[i]);
             paint.SetVector(ReadyId, ready);
             paint.SetVector(SeatsId, seats);
-            // 到位的第一帧直接切换整张握持图。暂停和离场不经过中间姿势。
             bool atStand=solo && seats.x+ready.x>0;
-            bool holding=atStand && playing && !leaving;
-            paint.SetVector(GripId,holding ? new Vector4(1,0,0,0) : Vector4.zero);
-            Perform(now,beat,strength,playing,cue,approach,atStand,holding);
+            Perform(now,beat,strength,playing,cue,approach,atStand,playing && !leaving);
             // 空房和仅有主唱的排练使用分层背景。其他乐手在场时继续使用旧合奏画。
             vacant=solo?studio:bandRoom;
             if (solo && level>=2 && !decor)

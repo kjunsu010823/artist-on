@@ -14,7 +14,7 @@ import zipfile
 
 PACKAGE = 'com.musictycoon.game.artistonstudio'
 WIDTH, HEIGHT, FPS, FRAMES = 1460, 720, 20, 160
-MARKS = {50: 'grip', 70: 'held', 128: 'release', 152: 'released'}
+MARKS = {50: 'phrase', 70: 'voice', 128: 'pause', 152: 'rest'}
 
 
 def require(ok, why):
@@ -43,8 +43,8 @@ def summarize(raw, run):
     levels = [row(i, 'LEVEL') for i in range(3, 6)]
     for expected, level in enumerate(levels, start=1):
         require(int(level['level']) == expected and int(level['frames']) == FRAMES and
-                abs(float(level['held70'])-1) < .001 and abs(float(level['released152'])) < .001,
-                'Missing level or wrong grip state')
+                abs(float(level['singing70'])-1) < .001 and abs(float(level['paused152'])) < .001,
+                'Missing level or wrong vocal state')
     capture = row(6, 'CAPTURE')
     require(capture == dict(frames=str(FRAMES), fps=str(FPS), levels='3', png='483'), 'Invalid capture count')
     return dict(run=run, package=PACKAGE, display=display, levels=levels, artist=0, room=2,
@@ -70,13 +70,13 @@ def extract(archive, out):
                 require(bundle.getinfo(key).file_size < 32_768, 'Unexpected CSV size')
                 text = bundle.read(key).decode('utf-8-sig')
                 lines = text.splitlines()
-                require(len(lines) == FRAMES+1 and lines[0] == 'frame,arm,eyes,lip,step,grip', 'Pose header/count')
+                require(len(lines) == FRAMES+1 and lines[0] == 'frame,arm,eyes,lip,step,singing,lean,lift', 'Pose header/count')
                 for i, line in enumerate(lines[1:]):
                     cols = line.split(',')
-                    require(len(cols) == 6 and cols[0] == str(i) and all(math.isfinite(float(v)) for v in cols),
+                    require(len(cols) == 8 and cols[0] == str(i) and all(math.isfinite(float(v)) for v in cols),
                             'Invalid pose row')
-                require(abs(float(lines[71].split(',')[-1])-1) < .001 and
-                        abs(float(lines[153].split(',')[-1])) < .001, 'Unexpected grip CSV')
+                require(abs(float(lines[71].split(',')[5])-1) < .001 and
+                        abs(float(lines[153].split(',')[5])) < .001, 'Unexpected singing CSV')
                 (out / key).write_bytes(text.encode('utf-8'))
                 continue
             require(200 < bundle.getinfo(key).file_size < 4_500_000, 'Unexpected PNG size')
@@ -94,7 +94,7 @@ def extract(archive, out):
         for mark in ['empty', *MARKS.values()]:
             name = f'lv{level}-{mark}.png'
             hashes[name] = hashlib.sha256((out / name).read_bytes()).hexdigest()
-        require(hashes[f'lv{level}-empty.png'] != hashes[f'lv{level}-held.png'], 'No visible singer at F070')
+        require(hashes[f'lv{level}-empty.png'] != hashes[f'lv{level}-voice.png'], 'No visible singer at F070')
     require(len({hashes[f'lv{level}-empty.png'] for level in (1, 2, 3)}) == 3, 'Empty levels look identical')
     return hashes
 

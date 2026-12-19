@@ -67,3 +67,11 @@ half4 haramCel(float2 local)
 {
     return haramCel(local,_HaramPose.x);
 }
+
+// 上身的整张原画按帧平移，手和外套不分层。重心变化在膝盖处收住，鞋底和地面不滑动。
+float4 _Voice;
+half4 vocalCel(float2 local)
+{
+    float upper=1.-smoothstep(282.,409.,local.y+491.);
+    return haramCel(local-_Voice.yz*upper,3.);
+}

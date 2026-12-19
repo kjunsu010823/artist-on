@@ -37,14 +37,14 @@ namespace MusicTycoon.ArtistOn
             return new Vector4(lip,fingers,tom,strum);
         }
 
-        void Perform(float now,float beat,float strength,bool playing,MemberCue cue,float approach,bool atStand,bool holding)
+        void Perform(float now,float beat,float strength,bool playing,MemberCue cue,float approach,bool atStand,bool singing)
         {
             var hands=Gestures(beat,strength,playing,out Vector4 groove);
             var eyes=new Vector4(Lid(now+.25f,4.65f,.24f),Lid(now+1.4f,3.79f,.23f),
                                  Lid(now+2.7f,4.31f,.20f),Lid(now+.8f,3.84f,.24f));
             if (playing)
             {
-                if(Repeat(beat,8)>5.9f)eyes.x=2;
+                if(!atStand && Repeat(beat,8)>5.9f)eyes.x=2;
                 if(Repeat(beat+3,12)>10.35f)eyes.y=2;
                 if(Repeat(beat+1,8)>6.7f)eyes.w=2;
                 // 在同伴回应的一拍睁眼，熟悉的两人一起听下一句。
@@ -55,9 +55,12 @@ namespace MusicTycoon.ArtistOn
                     eyes[cue.Partner.ArtistId]=shared;
                 }
             }
-            var pose=atStand
-                ? holding ? new Vector4(3,eyes.x,hands.x,0) : new Vector4(0,0,2,0)
-                : HaramAnimation.Sample(beat,strength,playing,approach,seats.x>0,eyes.x,hands.x,walkers[0].w);
+            Vector4 pose, voice=Vector4.zero;
+            if (atStand)
+                pose=HaramAnimation.Sing(beat,strength,approach,singing,eyes.x,out voice);
+            else
+                pose=HaramAnimation.Sample(beat,strength,playing,approach,seats.x>0,eyes.x,hands.x,walkers[0].w);
+            paint.SetVector(VoiceId,voice);
             paint.SetVector(PoseId,pose);
             paint.SetVector(HandsId,hands);
             paint.SetVector(EyesId,eyes);

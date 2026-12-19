@@ -5,7 +5,7 @@ namespace MusicTycoon.ArtistOn
 {
     internal sealed partial class RainPractice
     {
-        internal Vector4 GripProbe => paint.GetVector("_Grip");
+        internal Vector4 VoiceProbe => paint.GetVector(VoiceId);
         internal Vector4 SoloPoseProbe => paint.GetVector("_HaramPose");
     }
 }

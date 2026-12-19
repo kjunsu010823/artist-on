@@ -30,7 +30,7 @@ namespace MusicTycoon.ArtistOn
         volatile bool error;
         int width, height, savedSleep, savedRate, began, level, frame, saved;
         double expires, start, last;
-        float held, released;
+        float singing, paused;
         RenderTexture target;
         Texture2D snapshot;
         RainPractice room;
@@ -177,7 +177,7 @@ namespace MusicTycoon.ArtistOn
                     // 空房采用与握持截图相同的天气时钟，并与入场状态隔离。
                     using (var empty = new RainPractice()) Render(empty,Nobody,level,70f/Rate);
                     WritePng($"LV{level}/empty.png");
-                    poses.Clear().Append("frame,arm,eyes,lip,step,grip\n");
+                    poses.Clear().Append("frame,arm,eyes,lip,step,singing,lean,lift\n");
                     Visit();
                     frame=0;
                     phase=Phase.Capture;
@@ -185,18 +185,18 @@ namespace MusicTycoon.ArtistOn
                 case Phase.Capture:
                     Render(room,solo,level,frame/(float)Rate);
                     var pose=room.SoloPoseProbe;
-                    float grip=room.GripProbe.x;
-                    poses.Append(FormattableString.Invariant($"{frame},{pose.x},{pose.y},{pose.z},{pose.w},{grip:F5}\n"));
-                    if (frame==70) held=grip;
-                    if (frame==152) released=grip;
+                    var voice=room.VoiceProbe;
+                    poses.Append(FormattableString.Invariant($"{frame},{pose.x},{pose.y},{pose.z},{pose.w},{voice.x},{voice.y},{voice.z}\n"));
+                    if (frame==70) singing=voice.x;
+                    if (frame==152) paused=voice.x;
                     WritePng($"LV{level}/frames/{frame:D3}.png");
                     if (++frame==Frames)
                     {
                         byte[] csv=System.Text.Encoding.UTF8.GetBytes(poses.ToString());
                         using (var stream=bundle.CreateEntry($"LV{level}/poses.csv",CompressionLevel.NoCompression).Open())
                             stream.Write(csv,0,csv.Length);
-                        Note(FormattableString.Invariant($"LEVEL level={level} frames={frame} held70={held:F5} released152={released:F5}"));
-                        if (!(Mathf.Abs(held-1)<.001f && Mathf.Abs(released)<.001f)) { Stop("ABORT grip"); return; }
+                        Note(FormattableString.Invariant($"LEVEL level={level} frames={frame} singing70={singing:F5} paused152={paused:F5}"));
+                        if (!(Mathf.Abs(singing-1)<.001f && Mathf.Abs(paused)<.001f)) { Stop("ABORT voice"); return; }
                         if (++level<=3) phase=Phase.Empty;
                         else
                         {

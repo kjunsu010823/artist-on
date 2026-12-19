@@ -299,7 +299,8 @@ namespace MusicTycoon.ArtistOn
             if (placedRooms != mask) PlaceStructure(mask,slots);
 
             practice.Arrange(stage,rooms[2],agency,show!=null);
-            staff.Arrange(stage,rooms,agency,show!=null);
+            // The rehearsal camera crops the aisle where staff coach the band.
+            staff.Arrange(stage,rooms,agency,show!=null || idle && focus==2);
             int visible = 0;
             if (agency.artists != null)
                 foreach (var artist in agency.artists)
@@ -782,6 +783,7 @@ namespace MusicTycoon.ArtistOn
         internal void VerifyHands()
         {
             practice.Check(agency);
+            if(idle && focus==2 && staff.Visible()!=0)throw new System.InvalidOperationException("Staff cropped in rehearsal shot");
             int total=0;
             foreach(var actor in people) if(actor.OnStage && actor.Room==2) total+=actor.CheckHands();
             if(total==0)throw new System.InvalidOperationException("No 3D contacts");

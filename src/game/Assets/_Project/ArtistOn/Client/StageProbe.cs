@@ -11,6 +11,9 @@ namespace MusicTycoon.ArtistOn
     {
         IEnumerator RunStageProbe()
         {
+#if UNITY_ANDROID
+            if(TryStudioSmoke())yield break;
+#endif
             if (StageProbe.Soak)
             {
                 Go(Page.Idle);

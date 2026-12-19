@@ -1,0 +1,38 @@
+# ARTIST ON Studio 검증
+
+## 연습실과 사옥
+
+`Review.ps1 -Studio -Motion`은 기존 검토 도구의 장면 목록을 연습실용 10개로 바꾼다. Unity 에디터의 Android 대상에서 세 비율로 PNG 30장, 가로 화면으로 6초씩 MP4 10개를 쓴다. 화면 캡처 시각을 재현할 수 있도록 오디오는 게임의 해당 음원 구간을 뒤에서 합친다. 영상의 음향 동기와 실제 스피커 지연은 구분한다.
+
+```powershell
+./tools/artist-on-harness/Review.ps1 -Studio -Motion -OutputRoot $captureRoot
+python -B ./tools/artist-on-harness/verify_studio.py $previousRun $currentRun
+./tools/artist-on-harness/Review.ps1 -Motion -OutputRoot $fullRoot
+python -B ./tools/artist-on-harness/verify_motion.py $previousFullRun $currentFullRun
+```
+
+| 장면 | 확인할 내용 |
+| --- | --- |
+| Loft | 원목 바닥과 조명, 석양 창, 비어 있을 때의 악기 |
+| Piano · Unison | 피아노 1인 및 건반 4대 동시 연습, 손끝과 건반 접촉 |
+| Arrival | 10·30·44·58프레임의 입장, 착석, 퇴장, 예약 반납 |
+| Ensemble · Sessions | 기본 편성과 대체 편성의 여섯 파트 |
+| Finish | 1·2·3레벨을 차례로 적용하고 악기 메시와 거울·흡음재 변화를 검사 |
+| Interiors | 기획실·작업실·녹음실·휴게실의 세 단계 가구와 각 방의 최종 연출 |
+| Founders | 새 게임 15장면을 4프레임 간격으로 진행한다. 별도 시뮬레이션 검사에서 저장 복원과 건너뛰기를 확인한다. |
+| Rise | 시작 정지는 B등급, 재생 시 첫 전환부터 C→B→A→S. 옥상과 빈방, 엘리베이터 위치를 확인한다. |
+
+손 오차는 월드 좌표에서 측정한다. 연주는 음원 진행 시점과 파트별 박자 규칙에 맞춘다. 입퇴장은 연습실 내 지정 경로를 따른다. 스크린샷 차이는 의도한 외형 변경도 포함하므로 시각적 차이와 상태 검사 결과를 구분한다.
+
+## Android
+
+Unity `MusicTycoon.ArtistOn.Editor.ArtistOnBuild.Run`을 단독 옵션 `-artistStudio`와 함께 실행하면 `Builds/ArtistOn-Studio.apk`가 생성된다. 별도 패키지 `com.musictycoon.game.artistonstudio`로 실행하며 일반 실행에서는 이 앱 자체의 저장소를 쓴다. 기기가 사용 가능한 상태일 때 설치하고 검증한다.
+
+```powershell
+python -B ./tools/artist-on-harness/studio_phone.py --adb $adb --serial $serial --out $newRun --images
+ffmpeg -f mjpeg -framerate 8 -i "$newRun/levels.mjpg" -pix_fmt yuv420p -c:v libx264 -crf 16 "$newRun/levels.mp4"
+```
+
+이 경로는 앱의 테스트 세션에서 버튼 콜백을 실행한다. 일반 게임 저장을 건너뛰며, 기기 설정과 시스템 음량을 변경하지 않는다. 기기 입력, 포커스 이탈, 화면 크기 변경 시 검사를 중단한다. 테스트 중에도 사용자의 기기 조작이 우선이다. `--collect`는 새 실행 없이 기존 결과만 다시 수집한다.
+
+성능 기록은 4인 합주를 약 7초간 재생한 구간이다. 앱을 음소거한 상태에서 재생 샘플의 진행과 렌더 횟수를 확인한다. `--images`는 게임 프레임 버퍼에서 PNG 5장과 측정 후 레벨별 영상용 JPEG 48장을 수집한다. 등급·레벨 전환은 검증용 상태 변경이며 경제 조건을 통한 실제 구매는 별도 검사 대상이다. 장시간 발열·배터리 측정은 [별도 절차](android/soak/README.md)를 따른다.

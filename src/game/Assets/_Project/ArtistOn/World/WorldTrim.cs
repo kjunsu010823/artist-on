@@ -3,9 +3,8 @@ using UnityEngine;
 
 namespace MusicTycoon.ArtistOn
 {
-    // A single unlit, non-interactive mesh for the unused half of the roof.
-    // It shares the vertex-colour material with activity badges.
-    internal sealed class WorldTrim
+    // The roof and lift landings share the unlit vertex-colour material with activity badges.
+    internal sealed partial class WorldTrim
     {
         readonly List<Vector3> points = new();
         readonly List<Color32> colours = new();
@@ -32,18 +31,6 @@ namespace MusicTycoon.ArtistOn
             mesh.SetTriangles(indices, 0);
             mesh.UploadMeshData(true);
             return mesh;
-        }
-
-        public static Mesh ThirdFloorPlate()
-        {
-            // The elevator prefab has a baked 2F LED. Cover only the digit,
-            // keeping the original plaque, lettering and indicator lights.
-            var m = new WorldTrim();
-            const int led = 0xFFFCE0;
-            m.Band(-.608f,3.421f,-.413f,.389f,.533f,0x1E282F);
-            for (int i = 0; i < 3; i++) m.Band(-.572f,3.451f+i*.199f,-.421f,.315f,.075f,led);
-            m.Band(-.337f,3.45f,-.423f,.08f,.472f,led);
-            return m.Build("3F LED");
         }
 
         public static Mesh Facade()

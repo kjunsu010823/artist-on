@@ -45,6 +45,7 @@ namespace MusicTycoon.ArtistOn.Editor
                 Onboarding(a);
                 Roster(a);
                 Recording(a);
+                SmallRecording();
                 Offline(a);
                 AuctionAndPersistence(a, store);
                 Premium(a, store);
@@ -153,6 +154,78 @@ namespace MusicTycoon.ArtistOn.Editor
             Step(a,1);
             Require(a.contracts==count+1 && a.earned>earned && a.money>old, "studio payout after one cycle");
             Require(a.money-old==a.earned-earned-(a.spent-spent), "studio ledger with payroll");
+        }
+
+        static void SmallRecording()
+        {
+            var a=new Agency{guided=false,clock=Epoch};
+            a.rooms[3]=1;
+            for(int i=0;i<4;i++)a.artists.Add(new Artist{id=i,name=Agency.Names[i]});
+            int[] fees={12500,22500,31250,40000};
+            for(int count=1;count<=4;count++)
+            {
+                int[] slots={-1,-1,-1,-1};
+                for(int i=0;i<count;i++)slots[3-i]=i;
+                long funds=a.money, paid=a.spent;
+                var stamina=a.artists.Select(x=>x.energy).ToArray();
+                Require(a.RecordCost(slots)==fees[count-1],"production quote for "+count);
+                Require(a.Release(slots,out long profit,out _) && a.published==count &&
+                    profit==18750*count-fees[count-1] && a.money==funds+profit && a.spent-paid==fees[count-1],
+                    "production settlement for "+count);
+                Require(a.artists.All(x=>x.energy==stamina[x.id]-(x.id<count?20:0)),"participants only "+count);
+            }
+            long before=a.money;
+            foreach(int[] invalid in new[]{new int[0],new[]{-1,-1,-1,-1},new[]{1,1},new[]{-2,2},new[]{4},new[]{0,1,2,3,-1}})
+                Require(!a.Release(invalid,out _,out _) && a.money==before && a.published==4,"invalid recording group");
+            a.Find(0).rest=8;
+            a.Find(1).energy=19;
+            Require(!a.Release(new[]{0},out _,out _) && !a.Release(new[]{1},out _,out _) && a.money==before,
+                "unavailable members cannot record");
+            a.Find(2).xp[3]=120;
+            a.Find(3).job=3;
+            a.studioTicks=8;
+            Require(a.Release(new[]{-1,-1,-1,2},out long solo,out _) && solo==10000 && a.studioTicks==8,
+                "sparse solo keeps drum skill and unrelated studio progress");
+            Require(a.Release(new[]{3},out _,out _) && a.studioTicks==0,"studio participant resets recording cycle");
+            var music=new MusicState();
+            Require(!music.Commit(0,3,75,900,Epoch) && music.Count==0 && music.releases==1 &&
+                music.Penalty(0,Epoch+1,out _)==10 && music.Penalty(1,Epoch+1,out _)==0,"trio earns but cannot unlock");
+            Require(music.Commit(0,4,75,900,Epoch+1200) && music.Count==1,"quartet still unlocks");
+
+            var host=new GameObject("Recording controls",typeof(RectTransform));
+            try
+            {
+                var frame=(RectTransform)host.transform;
+                frame.sizeDelta=new Vector2(1460,720);
+                var player=host.AddComponent<AlbumPlayer>();
+                a.music.paused=true;
+                a.music.volume=MusicTycoon.Features.Playback.AudioPrefs.Bgm;
+                player.Init(a,null);
+                player.Show(frame,true,null);
+                UnityEngine.UI.Button Find(string name)=>host.GetComponentsInChildren<UnityEngine.UI.Button>().First(b=>b.name==name);
+                void Press(string name)
+                {
+                    var b=Find(name);
+                    Require(b.interactable,"studio control "+name);
+                    b.onClick.Invoke();
+                }
+                Require(a.music.lineup.Take(4).Count(id=>id>=0)==1 && a.music.lineup[2]==3 &&
+                    Find("발매 진행").interactable,"assigned artist first on studio entry");
+                Press("배정 초기화");
+                Require(!Find("발매 진행").interactable && !Find("미리듣기").interactable,"empty studio prevents publishing");
+                Press("Session 3");Press("Artist 2");
+                frame.sizeDelta=new Vector2(720,1460);
+                player.Show(frame,true,null);
+                Require(a.music.lineup[3]==2 && Find("미리듣기").interactable,"manual solo preserved");
+                before=a.money;
+                Press("발매 진행");Press("제작 및 발매");
+                Require(a.money==before+solo && a.music.releases==1 && a.music.Count==0,"solo payment through UI");
+                var restored=JsonUtility.FromJson<MusicState>(JsonUtility.ToJson(a.music));
+                restored.Validate();
+                Require(restored.lineup.SequenceEqual(a.music.lineup) && restored.studioRoster.SequenceEqual(a.music.studioRoster)
+                    && restored.releases==1 && restored.recent[0]>0,"solo release save and reload");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(host); }
         }
 
         static void Offline(Agency a)

@@ -262,12 +262,15 @@ namespace MusicTycoon.ArtistOn
 
         void SetPreviewParts()
         {
+            bool audible=false;
             for (int i=0;i<4;i++)
             {
                 int s = Parts[Style][i];
                 var artist = Assigned(i);
+                audible|=artist!=null;
                 stems.SetPart(s+1,artist==null ? 0 : StemPlayer.Skilled);
             }
+            if (!audible) StopPreview();
         }
 
         void StopPreview()
@@ -332,18 +335,18 @@ namespace MusicTycoon.ArtistOn
             for (int i=1;i<=6;i++)
             {
                 int g=(i-1)/3;
-                if (test.Target(g)!=i || !test.Commit(g,92,MusicState.Index(92,3,3,0),t)
+                if (test.Target(g)!=i || !test.Commit(g,4,92,MusicState.Index(92,3,3,0),t)
                     || (i<6 && test.endingAt!=0) || test.Penalty(g,t+1,out _)!=10 || test.Penalty(g,t+1200,out _)!=0)
                     throw new InvalidOperationException("Album completion " + i);
                 t+=1200;
             }
             var misses = new MusicState();
             for(int i=0; i<4; i++)
-                if (misses.Commit(1,65,900,t+i)) throw new InvalidOperationException("Award on low score");
+                if (misses.Commit(1,4,65,900,t+i)) throw new InvalidOperationException("Award on low score");
             if (misses.Penalty(1,t+10,out _)!=30 || misses.Penalty(0,t+10,out _)!=0 || misses.Target(1)!=4)
                 throw new InvalidOperationException("Genre penalty");
             var stored = JsonUtility.FromJson<MusicState>(JsonUtility.ToJson(test));
-            if (stored.Count!=6 || stored.endingAt==0 || stored.Commit(0,100,1200,t))
+            if (stored.Count!=6 || stored.endingAt==0 || stored.Commit(0,4,100,1200,t))
                 throw new InvalidOperationException("Album serialization");
             for (int i=0;i<=6;i++)
                 if (Resources.Load<AudioClip>(ClipKey(i))==null)

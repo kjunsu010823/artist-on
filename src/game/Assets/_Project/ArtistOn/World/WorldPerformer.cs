@@ -50,6 +50,46 @@ namespace MusicTycoon.ArtistOn
         readonly Mesh body, disc, icon;
         readonly MeshRenderer artist, action;
         readonly MaterialPropertyBlock texture = new();
+        readonly MaterialPropertyBlock portrait = new();
+        static readonly int Expression = Shader.PropertyToID("_Expression");
+        static readonly int Lip = Shader.PropertyToID("_Lip");
+        static readonly int Eyes = Shader.PropertyToID("_Eyes");
+        static readonly int Ends = Shader.PropertyToID("_Ends");
+        static readonly int LT = Shader.PropertyToID("_LidLT"), LB = Shader.PropertyToID("_LidLB");
+        static readonly int RT = Shader.PropertyToID("_LidRT"), RB = Shader.PropertyToID("_LidRB");
+        static readonly int Skin = Shader.PropertyToID("_Skin");
+
+        // 五个采样点跟随原画的上下眼线，避免闭眼时盖住刘海。最后两个为歌手专用姿势。
+        readonly struct Face
+        {
+            readonly Vector4 eyes, lt, lb, rt, rb, ends, lip;
+            readonly Vector3 skin;
+            public Face(Vector4 eyes, Vector4 lt, Vector4 lb, Vector4 rt, Vector4 rb, Vector4 ends, Vector4 lip, Vector3 skin)
+            {
+                this.eyes=eyes; this.lt=lt; this.lb=lb; this.rt=rt; this.rb=rb;
+                this.ends=ends; this.lip=lip; this.skin=skin/255f;
+            }
+            internal void Apply(MaterialPropertyBlock block)
+            {
+                block.SetVector(Eyes,eyes); block.SetVector(Ends,ends);
+                block.SetVector(LT,lt); block.SetVector(LB,lb);
+                block.SetVector(RT,rt); block.SetVector(RB,rb);
+                block.SetVector(Lip,lip); block.SetVector(Skin,skin);
+            }
+        }
+        static readonly Face[] Faces = {
+            new(new(401,516,575,680),new(394,386,378,374),new(401,422,420,416),new(396,368,359,356),new(402,407,408,406),
+                new(398,403,366,380),new(550,468,-.08f,44),new(253,196,164)),
+            new(new(392,430,475,557),new(283,279,279,284),new(301,328,330,329),new(311,296,297,307),new(319,346,348,346),
+                new(302,316,321,335),new(449,389,.23f,29),new(250,200,176)),
+            new(new(393,498,554,660),new(338,330,323,319),new(351,366,367,365),new(346,315,306,303),new(353,361,361,358),
+                new(345,354,315,329),new(526,417,-.03f,43),new(252,194,165)),
+            new(new(385,415,448,527),new(246,243,242,243),new(259,270,273,271),new(235,219,217,218),new(241,256,256,249),
+                new(248,256,222,236),new(448,323,.15f,27),new(253,197,175)),
+            new(new(508,585,622,660),new(318,305,296,289),new(326,330,330,324),new(281,267,259,254),new(288,294,295,291),
+                new(292,307,254,273),new(616,370,-.34f,35),new(253,202,177)),
+            new(default,default,default,default,default,default,new(621,392,-.54f,25),new(252,194,165))
+        };
         readonly Vector3[] points = new Vector3[2 * (Rows + 1)];
         int identity = -1, room = -1;
         float offset;
@@ -152,8 +192,9 @@ namespace MusicTycoon.ArtistOn
                 if (sprite) art = sprite.texture;
             }
             r.enabled = art != null;
-            texture.SetTexture(MainTex, art);
-            r.SetPropertyBlock(texture);
+            var block = r == artist ? portrait : texture;
+            block.SetTexture(MainTex, art);
+            r.SetPropertyBlock(block);
         }
 
         public void Assign(int id, string name, int place, Vector3 floor, int session)
@@ -171,6 +212,7 @@ namespace MusicTycoon.ArtistOn
                 part = next;
                 offset = key * 1.71f;
                 bool neutral = !Singing && (key == 0 || key == 2);
+                Faces[Singing ? (key==0 ? 4 : 5) : key].Apply(portrait);
                 TextureFor(artist, (neutral ? AgencyWorld.Art + "Band/" : "Cartoons/") + Cast[key]);
                 TextureFor(action, "Icons/ic_" + Activities[part]);
                 for (int i = 0; i <= Rows; i++)
@@ -229,6 +271,13 @@ namespace MusicTycoon.ArtistOn
                 roll = .019f * breath + pause * (part == 7 ? .046f : part == 6 ? .115f : -.088f);
             }
             float sit = room == 4 ? 145 : 0;
+            float cycle = Mathf.Repeat(time + identity*1.16f + .16f,3.35f + identity*.18f);
+            float blink = 1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.074f,.21f,Mathf.Abs(cycle-.12f)));
+            float smile = part==7 ? pause : performing ? phrase.Reach*.48f : pause*.54f;
+            float sing = part==0 ? .5f+.5f*Mathf.Cos(songBeat*2*Mathf.PI+.23f) : 0;
+            if (part==7) blink = Mathf.Max(blink,pause);
+            portrait.SetVector(Expression,new Vector4(blink,part==0 ? 1-sing : 0,smile,1));
+            artist.SetPropertyBlock(portrait);
             float foot = Floor;
             for (int i = 0; i <= Rows; i++)
             {

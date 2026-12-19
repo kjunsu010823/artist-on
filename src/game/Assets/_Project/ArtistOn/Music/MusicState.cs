@@ -14,6 +14,8 @@ namespace MusicTycoon.ArtistOn
         public float volume = .8f;
         public int[] lineup = { -1,-1,-1,-1, -1,-1,-1,-1 };
         public int[] arrangedFor = { -1, -1 };
+        // Remember the room roster per genre so reopening the same session keeps manual edits.
+        public int[] studioRoster = new int[2];
 
         public int Count
         {
@@ -38,6 +40,7 @@ namespace MusicTycoon.ArtistOn
                 arrangedFor = new[] { -1,-1 };
             }
             if (arrangedFor == null || arrangedFor.Length != 2) arrangedFor = new[] { -1, -1 };
+            if (studioRoster == null || studioRoster.Length != 2) studioRoster = new int[2];
             if (!Available(current)) current = 0;
             genre = Mathf.Clamp(genre, 0, 1);
             repeat = Mathf.Clamp(repeat, 0, 2);
@@ -75,15 +78,16 @@ namespace MusicTycoon.ArtistOn
         internal static bool Qualifies(int target, int parts, int score, int index) =>
             parts == 4 && score >= RequiredScore[(target-1)%3] && index >= RequiredIndex[(target-1)%3];
 
-        // Only called after a successful four-person transaction.
-        internal bool Commit(int style, int score, int index, long now)
+        // All releases affect the genre cooldown. Only a complete band can unlock a track.
+        internal bool Commit(int style, int parts, int score, int index, long now)
         {
+            if(parts<1 || parts>4)return false;
             int n = style*3, id = Target(style);
             recent[n+2] = recent[n+1];
             recent[n+1] = recent[n];
             recent[n] = now;
             releases++;
-            if (Available(id) || !Qualifies(id,4,score,index)) return false;
+            if (Available(id) || !Qualifies(id,parts,score,index)) return false;
             unlocked[id-1] = now;
             if (Count == 6 && endingAt == 0) endingAt = now;
             return true;

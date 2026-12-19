@@ -171,11 +171,26 @@ namespace MusicTycoon.ArtistOn
         public double LessonXp(Artist a) => (a.Rank==0?12.5:8.5)*(1+Bonus(a,1)+.1*Math.Max(0,rooms[2]-1)+.05*Math.Max(0,staff[2]))*(Intensive&&a.intensive?2:1);
         public int Cycle => rooms[3]>=3 ? 10 : rooms[3]==2 ? 15 : 20;
         long Cut(Artist a) => 1000L*(1L<<(rank*2))*(1L<<a.Rank)/8;
+        static double RecordingFee(double cuts,int count) =>
+            cuts/count*(count==1?100:count==2?180:count==3?250:320);
+
+        // Keep empty parts in place. A soloist in slot 3 still plays drums.
         public long RecordCost(int[] ids)
         {
+            if(ids==null || ids.Length<1 || ids.Length>4)return 0;
             long sum=0;
-            foreach(int i in ids){ var a=artists.Find(x=>x.id==i); if(a==null)return 0; sum+=Cut(a); }
-            return sum*80;
+            int count=0;
+            for(int slot=0;slot<ids.Length;slot++)
+            {
+                int id=ids[slot];
+                if(id==-1)continue;
+                if(id<0 || Array.IndexOf(ids,id,0,slot)>=0)return 0;
+                var member=Find(id);
+                if(member==null)return 0;
+                sum+=Cut(member);
+                count++;
+            }
+            return count==0 ? 0 : (long)RecordingFee(sum,count);
         }
         long Margin(List<Artist> team,int[] lineup=null)
         {
@@ -189,20 +204,22 @@ namespace MusicTycoon.ArtistOn
                 baseSum+=Cut(a);
                 gross+=10*SessionPay[part]*Cut(a)*(1+Bonus(a,3)+Math.Max(0,staff[3])*.03);
             }
-            double fee=baseSum/team.Count*(team.Count==1?100:team.Count==2?180:team.Count==3?250:320);
+            double fee=RecordingFee(baseSum,team.Count);
             double volume=formal?1:rooms[3]>=3?.6:rooms[3]==2?.825:1;
             return (long)((gross-fee)*volume*(1+rank*.1));
         }
         public bool Release(int[] ids,out long profit,out string reason)
         {
             profit=0;reason="";
-            if(rooms[3]==0||ids==null||ids.Length!=4||ids.Distinct().Count()!=4||artists.Count!=4||artists.Any(x=>!ids.Contains(x.id))){
-                reason="녹음실과 서로 다른 아티스트 네 명이 필요해요.";return false;}
-            if(artists.Any(x=>x.energy<20||x.rest>0)){reason="네 명 모두 휴식을 마치고 체력 20 이상이 필요해요.";return false;}
+            if(rooms[3]==0){reason="녹음실을 먼저 지어 주세요.";return false;}
             long fee=RecordCost(ids);
+            if(fee==0){reason="서로 다른 멤버를 1~4명 배정해 주세요.";return false;}
+            var team=artists.FindAll(x=>Array.IndexOf(ids,x.id)>=0);
+            if(team.Any(x=>x.energy<20||x.rest>0)){reason="참여 멤버는 휴식을 마치고 체력 20 이상이 필요해요.";return false;}
             if(!Spend(fee)){reason="제작비가 부족해요.";return false;}
-            profit=Margin(artists,ids);Give(fee+profit);published++;studioTicks=0;
-            foreach(var a in artists){a.energy-=20;if(a.energy==0)Rest(a);}
+            profit=Margin(team,ids);Give(fee+profit);published++;
+            if(team.Any(x=>x.job==3))studioTicks=0;
+            foreach(var a in team){a.energy-=20;if(a.energy==0)Rest(a);}
             return true;
         }
         [NonSerialized] List<Artist> group;
@@ -269,7 +286,7 @@ namespace MusicTycoon.ArtistOn
                 studioTicks=0;
                 double cuts=0;
                 foreach(var a in group)cuts+=Cut(a);
-                long fee=(long)(cuts/group.Count*(group.Count==1?100:group.Count==2?180:group.Count==3?250:320)*(rooms[3]>=3?.6:rooms[3]==2?.825:1));
+                long fee=(long)(RecordingFee(cuts,group.Count)*(rooms[3]>=3?.6:rooms[3]==2?.825:1));
                 if(Spend(fee))
                 {
                     long gross=fee+Margin(group);

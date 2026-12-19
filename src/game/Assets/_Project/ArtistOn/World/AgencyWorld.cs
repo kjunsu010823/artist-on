@@ -13,29 +13,78 @@ namespace MusicTycoon.ArtistOn
         internal const string Art = "AgencyWorld/";
         const float FloorHeight = 5.06f;
         static readonly string[] Models = { "Planning", "Workroom", "Practice", "Recording", "Lounge" };
-        static readonly int[] Order = { 4, 2, 3, 1, 0 };
+        // Construction order doubles as the permanent floor plan. Neither a
+        // viewport rotation nor a close-up changes the location of a room.
+        static readonly int[] Order = { 0, 2, 1, 4, 3 };
+        const float Wing = 8.65f;
+        static readonly Quaternion Front = Quaternion.Euler(4f, 0, 0);
+        static readonly int FrameId = Shader.PropertyToID("_Frame");
+        static readonly int RoofId = Shader.PropertyToID("_Roof");
         readonly Transform[] rooms = new Transform[5];
-        readonly Transform[] lifts = new Transform[2];
-        readonly int[] layout = new int[5], assigned = new int[5];
+        readonly Transform[] lifts = new Transform[3], supports = new Transform[4];
+        readonly int[] assigned = new int[5];
         readonly WorldPerformer[] people = new WorldPerformer[4];
+        MaterialPropertyBlock sky;
 
         Agency agency;
         RawImage image;
+        WorldGestures gestures;
+        MeshRenderer dusk;
+        Mesh parapet, wall, floorPlate;
+        Transform terrace, floorNumber;
         Transform stage;
         Camera lens;
         RenderTexture surface;
-        Vector3 target;
-        float distance, pitch, yaw, nextFrame;
-        int focus = -1;
-        bool idle, dirty, single, suspended;
+        Vector2 centre, planned, buildingCentre, buildingSize;
+        float height, plannedHeight, fit, nextFrame, lastFrame;
+        int focus = -1, follow = -1;
+        bool idle, dirty, suspended, manual, interactive;
+
+        public System.Action<int> ArtistTapped;
+        public System.Action<int> RoomTapped;
+        public bool Interactive
+        {
+            get => interactive && !idle;
+            set
+            {
+                interactive = value;
+                if (image) image.raycastTarget = Interactive;
+                if (!Interactive && gestures) gestures.Cancel();
+            }
+        }
+
+        public void ResetView()
+        {
+            focus = follow = -1;
+            manual = false;
+            dirty = true;
+            nextFrame = 0;
+        }
+
+        // Bottom-left viewport coordinates, intentionally not clipped when
+        // a room extends beyond the current zoom. Use the front slab as bounds.
+        public bool TryRoomRect(int room, out Rect bounds)
+        {
+            bounds = default;
+            if (!lens || height <= 0 || room < 0 || room >= rooms.Length ||
+                !Built(room) || !rooms[room] || !rooms[room].gameObject.activeInHierarchy) return false;
+            var origin = rooms[room].position;
+            Vector2 min = lens.WorldToViewportPoint(origin + new Vector3(-6.25f, -.43f, -3.38f));
+            Vector2 max = lens.WorldToViewportPoint(origin + new Vector3(6.25f, FloorHeight - .43f, -3.38f));
+            bounds = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+            return true;
+        }
 
         public void Init(RectTransform parent, Agency a)
         {
             if (stage != null) return;
             agency = a;
+            sky = new MaterialPropertyBlock();
             var panel = new GameObject("Agency view", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
             image = panel.GetComponent<RawImage>();
-            image.raycastTarget = false;
+            image.raycastTarget = Interactive;
+            gestures = panel.AddComponent<WorldGestures>();
+            gestures.world = this;
             var rect = image.rectTransform;
             rect.SetParent(parent, false);
             rect.SetAsFirstSibling();
@@ -49,6 +98,8 @@ namespace MusicTycoon.ArtistOn
             lens = new GameObject("Diorama camera").AddComponent<Camera>();
             lens.enabled = false;
             lens.transform.SetParent(stage, false);
+            lens.orthographic = true;
+            lens.transform.localRotation = Front;
             lens.clearFlags = CameraClearFlags.SolidColor;
             lens.backgroundColor = new Color(.07f, .08f, .14f);
             lens.nearClipPlane = .1f;
@@ -58,7 +109,7 @@ namespace MusicTycoon.ArtistOn
             lens.useOcclusionCulling = false;
             lens.cullingMask = 1 << Layer;
 
-            var dusk = Shape(lens.transform, "Twilight", Resources.GetBuiltinResource<Mesh>("Quad.fbx"),
+            dusk = Shape(lens.transform, "Twilight", Resources.GetBuiltinResource<Mesh>("Quad.fbx"),
                 Resources.Load<Material>(Art + "Backdrop"));
             dusk.transform.localPosition = Vector3.forward * 50f;
             for (int i = 0; i < people.Length; ++i) people[i] = new WorldPerformer(stage, i);
@@ -71,6 +122,10 @@ namespace MusicTycoon.ArtistOn
             if (focus == requested && this.idle == idle) return;
             this.idle = idle;
             focus = requested;
+            follow = -1;
+            manual = false;
+            if (image) image.raycastTarget = Interactive;
+            if (gestures) gestures.Cancel();
             dirty = true;
             nextFrame = 0;
         }
@@ -111,77 +166,272 @@ namespace MusicTycoon.ArtistOn
             return node;
         }
 
-        bool Built(int index) => agency.rooms != null && index < agency.rooms.Length && agency.rooms[index] > 0;
+        bool Built(int index) => agency.rooms != null && index >= 0 && index < agency.rooms.Length && agency.rooms[index] > 0;
+
+        static Vector3 Origin(int slot) => new((slot % 2 == 0 ? -Wing : Wing), slot / 2 * FloorHeight, 0);
+
+        void Trim(ref Transform trim, Mesh mesh, Vector3 position, string label)
+        {
+            if (!trim) trim = Shape(stage, label, mesh, Resources.Load<Material>(Art + "Emblem")).transform;
+            trim.localPosition = position;
+            trim.gameObject.SetActive(true);
+        }
+
+        static float Fit(int slots, float aspect, out Vector2 middle, out Vector2 size)
+        {
+            size = new Vector2(slots < 2 ? 12.5f : 29.8f, Mathf.Max(1, (slots+1)/2) * FloorHeight);
+            middle = new Vector2(slots < 2 ? -Wing : 0, size.y * .5f - .47f);
+            return Mathf.Max(size.y + 2.65f, (size.x + 2.35f) / aspect);
+        }
+
+        static int RoomAt(Vector2 point)
+        {
+            for (int i = 0; i < Order.Length; i++)
+            {
+                var offset = point - (Vector2)Origin(i);
+                if (Mathf.Abs(offset.x) <= 6.25f && offset.y >= -.65f && offset.y < FloorHeight - .65f)
+                    return Order[i];
+            }
+            return -1;
+        }
 
         void Arrange(float aspect)
         {
             dirty = false;
-            int count = 0;
-            bool closeUp = focus >= 0 && Built(focus);
-            foreach (int r in Order)
+            lens.aspect = aspect;
+            int slots = 0;
+            for (int i = 0; i < Order.Length; ++i)
             {
-                assigned[r] = 0;
-                if (Built(r) && (!closeUp || r == focus)) layout[count++] = r;
-                else if (rooms[r]) rooms[r].gameObject.SetActive(false);
-            }
-            bool paired = count >= 2 && aspect >= (count == 2 ? 1.75f : count <= 4 ? 1.08f : .97f);
-            int rows = paired ? (count + 1) / 2 : count;
-            int pairs = paired ? count / 2 : 0;
-            for (int i = 0; i < lifts.Length; i++)
-            {
-                if (i < pairs) Place(ref lifts[i], i == 0 ? "Elevator1F" : "Elevator2F", Vector3.up * (i * FloorHeight));
-                else if (lifts[i]) lifts[i].gameObject.SetActive(false);
-            }
-            for (int i = 0; i < count; ++i)
-            {
-                int room = layout[i];
-                float x = i < pairs * 2 ? (i % 2 == 0 ? -8.65f : 8.65f) : 0;
-                float y = (paired ? i / 2 : i) * FloorHeight;
-                Place(ref rooms[room], Models[room], new Vector3(x, y, 0));
+                int room = Order[i];
+                assigned[room] = 0;
+                if (Built(room))
+                {
+                    slots = i + 1;
+                    Place(ref rooms[room], Models[room], Origin(i));
+                }
+                else if (rooms[room]) rooms[room].gameObject.SetActive(false);
             }
 
-            float left = 6f, right = -6f;
+            int rows = Mathf.Max(1, (slots + 1) / 2);
+            for (int i = 0; i < lifts.Length; ++i)
+            {
+                if (slots >= 2 && i < rows)
+                    Place(ref lifts[i], i == 0 ? "Elevator1F" : "Elevator2F", Vector3.up * (i * FloorHeight));
+                else if (lifts[i]) lifts[i].gameObject.SetActive(false);
+            }
+            if (rows == 3)
+            {
+                if (!floorPlate) floorPlate = WorldTrim.ThirdFloorPlate();
+                Trim(ref floorNumber, floorPlate, Vector3.up * (2 * FloorHeight), "3F");
+            }
+            else if (floorNumber) floorNumber.gameObject.SetActive(false);
+            // Older saves could open facilities out of sequence. A closed facade
+            // supports upper rooms while keeping unbuilt facilities non-interactive.
+            for (int i = 0; i < supports.Length; i++)
+            {
+                if (i < slots - 1 && !Built(Order[i]))
+                {
+                    if (!wall) wall = WorldTrim.Facade();
+                    Trim(ref supports[i], wall, Origin(i), "Closed facade");
+                }
+                else if (supports[i]) supports[i].gameObject.SetActive(false);
+            }
+            if (slots >= 3 && slots % 2 == 1)
+            {
+                if (!parapet) parapet = WorldTrim.Terrace();
+                Trim(ref terrace, parapet, Origin(slots), "Rooftop");
+            }
+            else if (terrace) terrace.gameObject.SetActive(false);
+
             int visible = 0;
             if (agency.artists != null)
                 foreach (var artist in agency.artists)
                 {
                     if (artist == null || visible >= people.Length) continue;
                     int room = artist.Room;
-                    if (room < 0 || room >= 5 || !rooms[room] || !rooms[room].gameObject.activeSelf) continue;
-                    Vector3 floor = rooms[room].localPosition + WorldPerformer.Seat(room, assigned[room]++);
-                    people[visible++].Assign(artist.id, artist.name, room, floor);
-                    left = Mathf.Min(floor.x, left);
-                    right = Mathf.Max(floor.x, right);
+                    if (!Built(room)) continue;
+                    Vector3 seat = rooms[room].localPosition + WorldPerformer.Seat(room, assigned[room]++);
+                    people[visible++].Assign(artist.id, artist.name, room, seat);
                 }
             for (int i = visible; i < people.Length; ++i) people[i].Hide();
 
-            single = count == 1;
-            float height;
-            if (single)
+            fit = Fit(slots, aspect, out buildingCentre, out buildingSize);
+            sky.SetVector(RoofId, new Vector4(buildingCentre.x, buildingSize.y - .45f, buildingSize.x, 0));
+
+            if (manual)
             {
-                // With a narrow phone viewport keep the actor at the centre of the crop.
-                float coverage = visible == 0 ? 0 : Mathf.Clamp((left + right) * .5f, -3.45f, 3.45f);
-                float narrow = Mathf.InverseLerp(1.95f, .67f, aspect);
-                target = new Vector3(coverage * narrow, 1.94f, 0);
-                distance = 16.3f;
-                pitch = 7.3f;
-                yaw = layout[0] == 0 || layout[0] == 1 || layout[0] == 2 ? 2.9f : -2.9f;
-                float width = Mathf.Lerp(15.5f, 5.25f, narrow);
-                if (visible > 1) width = Mathf.Max(width, (right - left + 2.15f) * 1.16f);
-                height = Mathf.Max(6.64f, width / aspect);
+                height = plannedHeight = Mathf.Clamp(height, MinHeight, fit);
+                centre = planned = ClampToBounds(centre, height);
+            }
+            else if (Built(focus))
+            {
+                Vector3 roomCentre = rooms[focus].localPosition;
+                float left = float.PositiveInfinity, right = float.NegativeInfinity;
+                for (int i = 0; i < visible; ++i)
+                {
+                    var actor = people[i];
+                    if (actor.Room != focus || follow >= 0 && actor.ArtistId != follow) continue;
+                    float x = actor.SeatPosition.x - roomCentre.x;
+                    left = Mathf.Min(left, x);
+                    right = Mathf.Max(right, x);
+                }
+                bool occupied = right >= left;
+                float narrow = Mathf.InverseLerp(2.2f, .68f, aspect);
+                float width = Mathf.Lerp(13.75f, occupied ? 5.3f : 11f, narrow);
+                if (occupied) width = Mathf.Max(width, right - left + 2.4f);
+                float offset = occupied ? (left + right) * .5f : 0;
+                float limit = Mathf.Max(0, 6.24f - width * .5f);
+                planned = new Vector2(roomCentre.x + Mathf.Clamp(offset, -limit, limit), roomCentre.y + 2.02f);
+                plannedHeight = Mathf.Min(fit, Mathf.Max(5.85f, width / aspect));
             }
             else
             {
-                distance = 55f;
-                pitch = 1.6f;
-                yaw = 0;
-                float span = Mathf.Max(rows, 1) * FloorHeight;
-                target = new Vector3(0, span * .5f - .46f, 0);
-                height = Mathf.Max(span * 1.095f, (paired ? 32.55f : 13.8f) / aspect);
+                planned = buildingCentre;
+                plannedHeight = fit;
             }
-            lens.aspect = aspect;
-            lens.fieldOfView = 2f * Mathf.Atan2(height * .5f, distance) * Mathf.Rad2Deg;
+            if (height <= 0)
+            {
+                height = plannedHeight;
+                centre = planned;
+            }
         }
+
+        float MinHeight => Mathf.Max(4.15f, 3.35f / lens.aspect);
+        Vector2 Window(float h) => new(lens.aspect * h, h);
+
+        static Vector2 Reframe(Vector2 point, Vector2 previous, Vector2 current, Vector2 before, Vector2 after)
+        {
+            Vector2 origin = Vector2.one * .5f;
+            return point + Vector2.Scale(previous - origin, before) - Vector2.Scale(current - origin, after);
+        }
+
+        Vector2 ClampToBounds(Vector2 p, float h)
+        {
+            var limit = (buildingSize - Window(h)) * .5f + new Vector2(.95f, .95f);
+            limit = Vector2.Max(Vector2.zero, limit);
+            return Vector2.Max(buildingCentre - limit, Vector2.Min(p, buildingCentre + limit));
+        }
+
+        internal void Move(Vector2 previous, Vector2 current, float ratio)
+        {
+            if (!Interactive || height <= 0) return;
+            // Keep the same spot under the fingers while translating and zooming.
+            float h = Mathf.Clamp(height / ratio, MinHeight, fit);
+            var point = Reframe(centre, previous, current, Window(height), Window(h));
+            centre = planned = ClampToBounds(point, h);
+            height = plannedHeight = h;
+            manual = h < fit - .001f;
+            focus = follow = -1;
+            nextFrame = 0;
+        }
+
+        internal void Pick(Vector2 uv)
+        {
+            if (!Interactive || height <= 0) return;
+            if (ArtistTapped != null)
+            {
+                float best = float.PositiveInfinity;
+                WorldPerformer found = null;
+                foreach (var p in people)
+                {
+                    float score = p.TapDistance(lens, uv, image.rectTransform.rect.size);
+                    if (score < best) { found = p; best = score; }
+                }
+                if (found != null)
+                {
+                    Focus(found.Room, false);
+                    follow = found.ArtistId;
+                    manual = false;
+                    Refresh();
+                    ArtistTapped(found.ArtistId);
+                    return;
+                }
+            }
+            if (RoomTapped == null) return;
+            var point = centre + Vector2.Scale(uv - Vector2.one * .5f, Window(height));
+            int room = RoomAt(point);
+            if (Built(room)) RoomTapped(room);
+        }
+
+#if UNITY_EDITOR
+        // Run on a disposable rendered home preview. Test both the overview
+        // and its character-specific close-up using the actual camera matrices.
+        public void CheckPicks()
+        {
+            var artistTap = ArtistTapped;
+            var roomTap = RoomTapped;
+            bool enabledBefore = interactive;
+            int picked = -1;
+            Interactive = true;
+            ArtistTapped = id => picked = id;
+            RoomTapped = null;
+            void Snap()
+            {
+                Arrange(lens.aspect);
+                height = plannedHeight;
+                centre = planned;
+                ApplyCamera();
+            }
+            try
+            {
+                foreach (var actor in people)
+                {
+                    if (actor.Room < 0) continue;
+                    ResetView();
+                    Snap();
+                    for (int i = 0; i < 2; i++)
+                    {
+                        Vector2 uv = lens.WorldToViewportPoint(stage.TransformPoint(actor.SeatPosition + Vector3.up * 1.25f));
+                        picked = -1;
+                        Pick(uv);
+                        if (picked != actor.ArtistId || !new Rect(0,0,1,1).Contains(uv)
+                            || !TryRoomRect(actor.Room, out Rect roomBounds) || !roomBounds.Contains(uv))
+                            throw new System.InvalidOperationException("Actor selection " + actor.ArtistId + " at " + uv);
+                        Snap();
+                        if (focus != actor.Room || height >= fit)
+                            throw new System.InvalidOperationException("Actor close-up failed.");
+                    }
+                }
+            }
+            finally
+            {
+                Interactive = enabledBefore;
+                ArtistTapped = artistTap;
+                RoomTapped = roomTap;
+                ResetView();
+                Snap();
+            }
+        }
+
+        public static void Smoke()
+        {
+            var backdrop = Resources.Load<Material>(Art + "Backdrop");
+            if (!backdrop || !backdrop.mainTexture || backdrop.mainTexture.name != "AgencyBuilding")
+                throw new System.InvalidOperationException("Original hub skyline is missing.");
+            if (RoomAt(new Vector2(0,1)) != -1 || RoomAt((Vector2)Origin(5) + Vector2.up) != -1)
+                throw new System.InvalidOperationException("The lift and roof must not select a facility.");
+            foreach (float aspect in new[]{.5f, 1f, 2.2f, 3.4f})
+            for (int slots = 1; slots <= Order.Length; slots++)
+            {
+                float h = Fit(slots, aspect, out var middle, out var size);
+                var span = new Vector2(h * aspect, h);
+                if (span.x < size.x || span.y < size.y) throw new System.InvalidOperationException("Building cropped.");
+                for (int i = 0; i < slots; i++)
+                {
+                    int room = Order[i];
+                    Vector2 point = Origin(i) + WorldPerformer.Seat(room,0) + Vector3.up;
+                    Vector2 uv = (point - middle) / span + Vector2.one * .5f;
+                    if (RoomAt(point) != room || !new Rect(0,0,1,1).Contains(uv))
+                        throw new System.InvalidOperationException("Room slot projection failed.");
+                    var target = new Vector2(.33f,.4f);
+                    Vector2 zoomed = Reframe(middle, uv, target, span, span * .5f);
+                    Vector2 after = zoomed + Vector2.Scale(target - Vector2.one * .5f, span * .5f);
+                    if ((after-point).sqrMagnitude > .00001f)
+                        throw new System.InvalidOperationException("Pinch lost its anchor.");
+                }
+            }
+        }
+#endif
 
         void LateUpdate()
         {
@@ -201,16 +451,24 @@ namespace MusicTycoon.ArtistOn
             EnsureSurface(aspect);
             if (dirty || Mathf.Abs(lens.aspect - aspect) > .001f) Arrange(aspect);
 
-            // Use a small parallax orbit on the real room geometry. The camera
-            // never wakes up the other panels or changes the host's frame rate.
-            float turn = yaw + Mathf.Sin(now * .089f) * (single ? 1.45f : .32f);
-            Quaternion aim = Quaternion.Euler(pitch, turn, 0);
-            lens.transform.localRotation = aim;
-            lens.transform.localPosition = target - aim * (Vector3.forward * distance);
-            Quaternion facing = Quaternion.Euler(0, turn, 0);
-            for (int i = 0; i < people.Length; i++) people[i].Pose(now, facing, idle);
+            // Fixed frontal projection. Only the framing changes, so touch
+            // targets remain stable even while performers animate.
+            float t = 1f - Mathf.Exp(-(now - lastFrame) * (idle ? 5f : 13f));
+            lastFrame = now;
+            centre = Vector2.Lerp(centre, planned, t);
+            height = Mathf.Lerp(height, plannedHeight, t);
+            ApplyCamera();
+            sky.SetVector(FrameId, new Vector4(centre.x, centre.y, lens.aspect * height, height));
+            dusk.SetPropertyBlock(sky);
+            for (int i = 0; i < people.Length; i++) people[i].Pose(now, Quaternion.identity, idle);
             lens.Render();
             image.enabled = true;
+        }
+
+        void ApplyCamera()
+        {
+            lens.orthographicSize = height * .5f;
+            lens.transform.localPosition = Front * new Vector3(centre.x, centre.y, -45f);
         }
 
         void EnsureSurface(float aspect)
@@ -244,7 +502,11 @@ namespace MusicTycoon.ArtistOn
             surface = null;
         }
 
-        void OnApplicationPause(bool paused) => suspended = paused;
+        void OnApplicationPause(bool paused)
+        {
+            suspended = paused;
+            if (gestures) gestures.Cancel();
+        }
 
         void OnDisable()
         {
@@ -255,6 +517,9 @@ namespace MusicTycoon.ArtistOn
         {
             ReleaseSurface();
             foreach (var p in people) p?.Dispose();
+            if (parapet) Destroy(parapet);
+            if (wall) Destroy(wall);
+            if (floorPlate) Destroy(floorPlate);
             if (stage) Destroy(stage.gameObject);
             if (image) Destroy(image.gameObject);
         }

@@ -5,12 +5,14 @@ Properties{
   [Enum(UnityEngine.Rendering.BlendMode)]_Dst("Destination",Float)=0
   [Enum(UnityEngine.Rendering.CullMode)]_Cull("Cull",Float)=2
   [Toggle]_Write("Write depth",Float)=1
+  [HideInInspector] _ColorMask("Target channels",Float)=15
   [Toggle(CUTOUT)] _AlphaCut("Cutout",Float)=0
 }
 SubShader{
   Tags{"RenderType"="Opaque" "Queue"="Geometry"}
   Pass{
     Cull [_Cull] ZWrite [_Write] Blend [_Src] [_Dst]
+    ColorMask [_ColorMask]
     CGPROGRAM
     #pragma vertex vert
     #pragma fragment frag

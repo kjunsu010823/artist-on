@@ -50,6 +50,7 @@ namespace MusicTycoon.ArtistOn
 
         void VerifyReviewAction(string label)
         {
+            if (label=="FocusBand") world.VerifyPracticeSet();
             if(label=="Tour")
             {
                 GetComponent<AudioSource>().mute=true;

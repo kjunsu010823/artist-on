@@ -27,6 +27,8 @@ namespace MusicTycoon.ArtistOn
         readonly Mesh[] landings = new Mesh[3];
         readonly int[] assigned = new int[5];
         readonly WorldPerformer[] people = new WorldPerformer[4];
+        readonly PracticeBackline backline = new();
+        RoomAtmosphere atmosphere;
         MaterialPropertyBlock sky;
 
         Agency agency;
@@ -276,6 +278,7 @@ namespace MusicTycoon.ArtistOn
                     people[visible++].Assign(artist.id, artist.name, room, seat, artist.session);
                 }
             for (int i = visible; i < people.Length; ++i) people[i].Hide();
+            backline.SetOccupied(rooms[2],assigned[2]>0);
 
             fit = Fit(slots, aspect, out buildingCentre, out buildingSize);
             sky.SetVector(RoofId, new Vector4(buildingCentre.x, buildingSize.y - .45f, buildingSize.x, 0));
@@ -502,12 +505,18 @@ namespace MusicTycoon.ArtistOn
             sky.SetVector(FrameId, new Vector4(centre.x, centre.y, lens.aspect * height, height));
             dusk.SetPropertyBlock(sky);
             for (int i = 0; i < people.Length; i++) people[i].Pose(now, Quaternion.identity, idle);
+            bool detail = Built(focus);
+            if (detail && atmosphere == null) atmosphere = new RoomAtmosphere(stage);
+            if (atmosphere != null)
+                atmosphere.Sample(detail ? rooms[focus] : null, focus, now, detail && assigned[focus] > 0);
             if(idle && focus>=0)
             {
                 float intensity=.95f+.05f*Mathf.Sin(now*.7f);
                 var light=focus switch {
-                    2=>new Vector4(.05f,.15f,.14f,intensity),
-                    3=>new Vector4(.17f,.075f,.13f,intensity),
+                    1=>new Vector4(.024f,.102f,.196f,intensity),
+                    2=>new Vector4(.044f,.122f,.195f,intensity),
+                    3=>new Vector4(.162f,.06f,.163f,intensity),
+                    4=>new Vector4(.187f,.067f,.055f,intensity),
                     _=>new Vector4(.175f,.091f,.018f,intensity)
                 };
                 light=new Vector4(light.x*intensity,light.y*intensity,light.z*intensity,height);
@@ -518,6 +527,17 @@ namespace MusicTycoon.ArtistOn
             else using (RenderWorld.Auto()) lens.Render();
             image.enabled = true;
         }
+
+#if UNITY_EDITOR
+        internal void VerifyPracticeSet()
+        {
+            if (!backline.Active) throw new System.InvalidOperationException("Practice set did not clear");
+            backline.SetOccupied(rooms[2],false);
+            if (!backline.Restored) throw new System.InvalidOperationException("Practice set did not reset");
+            backline.SetOccupied(rooms[2],true);
+            if (!backline.Active) throw new System.InvalidOperationException("Practice set did not resume");
+        }
+#endif
 
         void ApplyCamera()
         {
@@ -612,6 +632,8 @@ namespace MusicTycoon.ArtistOn
             if (image) image.texture = null;
             FreeTarget(ref spare);
             FreeTarget(ref surface);
+            backline.Dispose();
+            if (atmosphere != null) atmosphere.Dispose();
             foreach (var p in people) p?.Dispose();
             if (parapet) Destroy(parapet);
             if (wall) Destroy(wall);

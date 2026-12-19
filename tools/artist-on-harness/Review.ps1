@@ -3,7 +3,8 @@ param(
     [string]$Editor = $env:UNITY_EDITOR,
     [string]$OutputRoot,
     [string]$Baseline,
-    [string]$Python = 'python'
+    [string]$Python = 'python',
+    [switch]$Motion
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
@@ -35,8 +36,12 @@ $unity = $null
 Push-Location -LiteralPath $game
 try {
     $env:ARTIST_ON_PREVIEWS = $shots
-    $unity = Start-Process -FilePath $Editor -WindowStyle Hidden -PassThru -WorkingDirectory $game -ArgumentList @(
-        '-batchmode', '-projectPath', ('"' + $game + '"'), '-buildTarget', 'Android', '-logFile', ('"' + $log + '"'))
+    $launch = @('-batchmode', '-projectPath', ('"' + $game + '"'), '-buildTarget', 'Android', '-logFile', ('"' + $log + '"'))
+    if ($Motion) {
+        $ffmpeg = (Get-Command ffmpeg -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+        $launch += '-artistMotion'
+    }
+    $unity = Start-Process -FilePath $Editor -WindowStyle Hidden -PassThru -WorkingDirectory $game -ArgumentList $launch
     $env:ARTIST_ON_PREVIEWS = $oldPreviews
     $guard = "Application.isBatchMode && !Application.isPlaying && System.Diagnostics.Process.GetCurrentProcess().Id == $($unity.Id)"
     $deadline = [DateTime]::UtcNow.AddMinutes(5)
@@ -58,8 +63,8 @@ try {
     if ($errors.logs.Count) { throw "Unity errors detected. Inspect $run/errors.json" }
     $pass = (Select-String -LiteralPath $log -SimpleMatch 'LOCAL_TEST PASS checks=' | Select-Object -Last 1).Line
     $rows = @(Import-Csv -LiteralPath "$shots/states.csv")
-    if (!$pass -or $check.returnValue -ne 60 -or $rows.Count -ne 60 -or
-        @($rows.image | Sort-Object -Unique).Count -ne 60) { throw "Incomplete checks or captures. Inspect $log" }
+    if (!$pass -or $check.returnValue -ne 66 -or $rows.Count -ne $check.returnValue -or
+        @($rows.image | Sort-Object -Unique).Count -ne $rows.Count) { throw "Incomplete checks or captures. Inspect $log" }
     foreach ($row in $rows) {
         if ((Get-Item -LiteralPath "$shots/$($row.image)").Length -lt 100) { throw "Invalid capture $($row.image)" }
     }
@@ -86,6 +91,16 @@ finally {
     } finally { Pop-Location }
 }
 if ($unity.ExitCode -ne 0) { throw "Batch editor exited with $($unity.ExitCode). Inspect $log" }
+if ($Motion) {
+    foreach ($name in 'Practice','AltBand','Focus') {
+        $fps = if ($name -eq 'Focus') { 8 } else { 20 }
+        $raw = Join-Path $run "$name.rgb"
+        if ((Get-Item -LiteralPath $raw).Length -ne (1460*720*3*4*$fps)) { throw "Incomplete frames for $name" }
+        & $ffmpeg -nostdin -v error -n -f rawvideo -pix_fmt rgb24 -video_size 1460x720 -framerate $fps -i $raw -vf vflip -an -c:v libx264 -preset fast -crf 16 -pix_fmt yuv420p -movflags +faststart "$run/$name.mp4"
+        if ($LASTEXITCODE -ne 0) { throw "Could not encode $name.mp4" }
+        Remove-Item -LiteralPath $raw
+    }
+}
 if ($Baseline) {
     $oldUtf8 = $env:PYTHONUTF8
     try {

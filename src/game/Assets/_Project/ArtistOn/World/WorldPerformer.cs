@@ -16,12 +16,36 @@ namespace MusicTycoon.ArtistOn
         internal static Vector3 Seat(int room, int number) => Seats[room, number];
 
         static readonly string[] Cast = { "Haram", "Sage", "Plum", "Navy" };
-        static readonly string[] Activities = { "calendar", "briefcase", "music", "mic", "headphones" };
+        static readonly string[] Activities = { "mic", "piano", "strings", "drum", "synth", "bass", "briefcase", "headphones", "calendar" };
         // Transparent gap underneath each pair of shoes, measured on 1024x1536 originals.
-        static readonly float[] Feet = { 14f/1536, 29f/1536, 28f/1536, 18f/1536 };
+        static readonly float[] Feet = { 1529, 1507, 1523, 1518 };
         static readonly int MainTex = Shader.PropertyToID("_MainTex");
-        const int Rows = 12;
+        // Follow the jacket edge between shoulder and hip. Unused painted
+        // sleeves disappear behind the two articulated arms, without modifying
+        // the source textures used by the artist sheet and other screens.
+        static readonly int[] Band = { 0, 375, 423, 450, 505, 578, 654, 745, 838, 895, 950, 1005, 1080, 1120, 1240, 1400, 1536 };
+        static readonly int[,] Left =
+        {
+            { 0,0,0,0,0,340,370,372,347,350,350,350,350,310,0,0,0 },
+            { 0,0,60,265,303,353,363,332,219,200,0,0,0,0,0,0,0 },
+            { 0,0,0,0,300,362,385,374,374,370,365,360,352,0,0,0,0 },
+            { 0,0,0,200,340,366,365,363,343,328,303,0,0,0,0,0,0 }
+        };
+        static readonly int[,] Right =
+        {
+            { 1024,1024,1024,1024,1024,698,684,677,690,687,686,686,688,728,1024,1024,1024 },
+            { 1024,1024,1024,1024,1024,714,656,661,668,709,798,1024,1024,1024,1024,1024,1024 },
+            { 1024,1024,1024,1024,728,656,644,651,654,654,660,663,675,1024,1024,1024,1024 },
+            { 1024,1024,1024,864,714,681,671,676,714,767,1024,1024,1024,1024,1024,1024,1024 }
+        };
+        const int Rows = 16;
         const float Height = 2.69f;
+        const float Unit = Height / 1536;
+        readonly PerformanceRig rig;
+        readonly Vector2[] source = new Vector2[2 * (Rows+1)];
+        int part = -1;
+        bool Singing => part == 0 && (identity == 0 || identity == 2);
+        float Floor => Singing ? (identity == 0 ? 1522 : 1508) : Feet[identity];
         readonly Transform root, tag;
         readonly Mesh body, disc, icon;
         readonly MeshRenderer artist, action;
@@ -61,6 +85,7 @@ namespace MusicTycoon.ArtistOn
             AgencyWorld.Shape(root, "Foot contact", shadow, Resources.Load<Material>(AgencyWorld.Art + "50-Shadow-Blend"));
             body = Strip();
             artist = AgencyWorld.Shape(root, "Cartoon", body, cut);
+            rig = new PerformanceRig(root, matte, Unit);
             disc = Badge();
             tag = AgencyWorld.Shape(root, "Activity", disc, matte).transform;
             icon = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
@@ -131,7 +156,7 @@ namespace MusicTycoon.ArtistOn
             r.SetPropertyBlock(texture);
         }
 
-        public void Assign(int id, string name, int place, Vector3 floor)
+        public void Assign(int id, string name, int place, Vector3 floor, int session)
         {
             ArtistId = id;
             int key = name switch
@@ -139,17 +164,24 @@ namespace MusicTycoon.ArtistOn
                 "윤하람" or "하람" => 0, "세이지" => 1, "플럼" => 2, "네이비" => 3,
                 _ => Mathf.Clamp(id, 0, Cast.Length - 1)
             };
-            if (identity != key)
+            int next = place switch { 0 => 8, 1 => 6, 4 => 7, _ => Mathf.Clamp(session, 0, 5) };
+            if (identity != key || part != next)
             {
                 identity = key;
+                part = next;
                 offset = key * 1.71f;
-                TextureFor(artist, "Cartoons/" + Cast[identity]);
+                bool neutral = !Singing && (key == 0 || key == 2);
+                TextureFor(artist, (neutral ? AgencyWorld.Art + "Band/" : "Cartoons/") + Cast[key]);
+                TextureFor(action, "Icons/ic_" + Activities[part]);
+                for (int i = 0; i <= Rows; i++)
+                {
+                    float v = 1 - Band[i]/1536f;
+                    source[i*2] = new Vector2(Singing ? 0 : Left[key,i]/1024f,v);
+                    source[i*2+1] = new Vector2(Singing ? 1 : Right[key,i]/1024f,v);
+                }
+                body.uv = source;
             }
-            if (room != place)
-            {
-                room = place;
-                TextureFor(action, "Icons/ic_" + Activities[room]);
-            }
+            room = place;
             root.localPosition = floor;
             root.gameObject.SetActive(true);
         }
@@ -160,28 +192,31 @@ namespace MusicTycoon.ArtistOn
         {
             if (!root.gameObject.activeSelf) return;
             root.localRotation = facing;
-            bool performing = room == 2 || room == 3;
-            float rhythm = time * (room == 4 ? 1.1f : performing ? 3.55f : 2.03f) + offset;
+            bool performing = part < 6;
+            float rhythm = time * (room == 4 ? 1.1f : performing ? 4.19f : 2.03f) + offset;
             float breath = Mathf.Sin(1.86f * time + offset);
-            float sway = Mathf.Sin(rhythm) * (performing ? .042f : .018f);
-            float lift = .012f * breath + (performing ? .014f * Mathf.Cos(rhythm * 2) : 0);
+            float sway = Mathf.Sin(rhythm) * (performing ? 20 : 9);
+            float lift = 7 * breath + (performing ? 8 * Mathf.Cos(rhythm * 2) : 0);
+            float sit = room == 4 ? 145 : 0;
+            float foot = Floor;
             for (int i = 0; i <= Rows; i++)
             {
-                float y = (float)i / Rows;
-                // Anchor the shoes, lean from the waist, move the face as one piece.
-                float shoulder = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.12f, .62f, y));
-                float x = shoulder * sway;
-                float h = (y - Feet[identity]) * Height + shoulder * lift;
-                points[i*2] = new Vector3(x - Height / 3f, h, 0);
-                points[i*2+1] = new Vector3(x + Height / 3f, h, 0);
+                float y = Band[i];
+                float upper = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1350, 820, y));
+                float x = upper * sway;
+                float h = foot - y + upper*lift - sit*Mathf.InverseLerp(1350, 950, y);
+                points[i*2] = new Vector3(x + 1024*source[i*2].x - 512, h, 0) * Unit;
+                points[i*2+1] = new Vector3(x + 1024*source[i*2+1].x - 512, h, 0) * Unit;
             }
             body.SetVertices(points, 0, points.Length, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
+            rig.Sample(identity, part, time, new Vector2(sway, sit-lift), foot, Singing);
             if (tag.gameObject.activeSelf == idle) tag.gameObject.SetActive(!idle);
             if (!idle) tag.localPosition = new Vector3(.44f, 2.81f + .045f * breath, -.065f);
         }
 
         internal void Dispose()
         {
+            rig.Dispose();
             Object.Destroy(body);
             Object.Destroy(disc);
         }

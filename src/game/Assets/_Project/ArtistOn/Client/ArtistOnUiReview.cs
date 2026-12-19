@@ -21,7 +21,8 @@ namespace MusicTycoon.ArtistOn
             ReviewTransitions(Path.Combine(output, "transitions.csv"));
             var pages = new[] { "Tour", "Home", "Office", "Work", "Practice", "Choose", "Rookie",
                                 "Recording", "Release", "Lounge", "Piece", "Focus", "FocusMusic",
-                                "Warning", "Confirm", "StartWork", "Manage", "Return", "Requirements", "Booked" };
+                                "Warning", "Confirm", "StartWork", "Manage", "Return", "Requirements", "Booked",
+                                "PracticeBeat", "AltBand" };
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             int count = 0;
             using var index = new StreamWriter(Path.Combine(output, "states.csv"));
@@ -181,7 +182,7 @@ namespace MusicTycoon.ArtistOn
                         break;
                     case "Office": OnRoomTapped(0); break;
                     case "Work": OnRoomTapped(1); break;
-                    case "Practice": case "Choose": case "Rookie":
+                    case "Practice": case "PracticeBeat": case "AltBand": case "Choose": case "Rookie":
                         OnRoomTapped(2);
                         if (label == "Choose") ChoosePractice(a.artists[1]);
                         break;
@@ -192,13 +193,34 @@ namespace MusicTycoon.ArtistOn
                 a.clock = Now;
                 UpdateRoomTimer();
                 Canvas.ForceUpdateCanvases();
-                if (scene.gameObject.activeSelf) world.RenderFrame(10f);
+                if (scene.gameObject.activeSelf) world.RenderFrame(label=="PracticeBeat"?10.32f:10f);
                 Canvas.ForceUpdateCanvases();
                 cam.Render();
                 RenderTexture.active = target;
                 tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 tex.Apply();
                 File.WriteAllBytes(file, tex.EncodeToPNG());
+                if(width==1460 && (label=="Practice" || label=="Focus" || label=="AltBand") &&
+                    Environment.GetCommandLineArgs().Contains("-artistMotion"))
+                {
+                    // Sample the live 3D scene at its own render cadence. The review never records device audio.
+                    int fps=label=="Focus"?8:20;
+                    string raw=Path.Combine(Path.GetDirectoryName(file),"..",label+".rgb");
+                    using var buffer=File.Create(raw);
+                    for(int i=0;i<4*fps;i++)
+                    {
+                        if(i>0)
+                        {
+                            world.RenderFrame(10f+i/(float)fps);
+                            Canvas.ForceUpdateCanvases();
+                            cam.Render();
+                            RenderTexture.active=target;
+                            tex.ReadPixels(new Rect(0,0,width,height),0,0,false);
+                        }
+                        var rgb=tex.GetRawTextureData();
+                        buffer.Write(rgb,0,rgb.Length);
+                    }
+                }
             }
             finally
             {
@@ -234,9 +256,9 @@ namespace MusicTycoon.ArtistOn
                 a.artists[3].rest = 10;
                 a.artists[3].energy = 62;
                 a.studioTicks = 6;
-                if (label == "Practice" || label == "Choose")
+                if (label == "Practice" || label == "PracticeBeat" || label == "AltBand" || label == "Choose")
                 {
-                    var sessions = new[] { 0, 1, 3, 2 };
+                    var sessions = label=="AltBand" ? new[] { 5, 4, 3, 0 } : new[] { 0, 1, 3, 2 };
                     for (int i = 0; i < 4; i++)
                     {
                         a.artists[i].session = sessions[i];

@@ -161,6 +161,39 @@ namespace MusicTycoon.ArtistOn
                 Check(Math.Abs(raw*1.45-Bonus(a,x,0))<1e-7,"only selected union stat gets a multiplier");
                 Click("강화 선택");
                 Check(TryBack(frame),"encore dialog");
+
+                // Even a completed board opens on all unassigned agency stock.
+                var locked=Issue(state,0,x.Main,1,0);
+                locked.locked=true;
+                var advanced=Issue(state,3,(x.Main+1)%6,9,0);
+                var onOtherBoard=Issue(state,0,x.Main,0,0);
+                Check(Manual(state,x,1,onOtherBoard,0,Origin+Step),"separate board fixture");
+                root.GetComponentInChildren<PuzzlePanel>().refresh();
+                bool ShowsOnly(Func<PuzzleBlock,bool> include) =>
+                    Find<ScrollRect>("Inventory blocks").content.GetComponentsInChildren<PuzzleGesture>()
+                        .Select(item=>item.name).OrderBy(name=>name)
+                        .SequenceEqual(state.blocks.Where(include).Select(b=>"Block "+b.uid).OrderBy(name=>name));
+                Check(ShowsOnly(b=>b.owner<0),"full board keeps all stock visible");
+                void Inspect(PuzzleBlock item,string reason)
+                {
+                    Find<PuzzleGesture>("Block "+item.uid).tap();
+                    Check(Find<RectTransform>("Board").GetComponentsInChildren<Text>().Any(t=>t.text.Contains(reason)),
+                        "explain unavailable block "+reason);
+                    Check(!root.GetComponentsInChildren<Button>().Any(b=>b.name=="배치 확정" && b.interactable) &&
+                        item.owner<0 && saves==3,"inspection cannot equip a blocked piece");
+                }
+                Inspect(locked,"잠금");
+                Inspect(advanced,"Lv.");
+                Inspect(block,"공간");
+                Click("장착 7");
+                Check(ShowsOnly(b=>b.owner==x.id && b.board==0),"equipped tab contains only this board");
+                Click("보관함 "+Stock(state));
+                Check(ShowsOnly(b=>b.owner<0),"stock tab restores every unassigned piece");
+                Drag("Block "+advanced.uid,OriginCell);
+                Check(Find<Button>("조합").interactable && saves==3 && advanced.owner<0,"blocked drag allows inspection and mixing only");
+                Find<PuzzleGesture>("Block "+locked.uid).tap();
+                Click("잠금 해제");
+                Check(ShowsOnly(b=>b.owner<0) && !locked.locked && saves==4,"unlock keeps the same list");
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }

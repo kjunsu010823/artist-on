@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using CompressionLevel = System.IO.Compression.CompressionLevel;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;

@@ -63,7 +63,7 @@ try {
     if ($errors.logs.Count) { throw "Unity errors detected. Inspect $run/errors.json" }
     $pass = (Select-String -LiteralPath $log -SimpleMatch 'LOCAL_TEST PASS checks=' | Select-Object -Last 1).Line
     $rows = @(Import-Csv -LiteralPath "$shots/states.csv")
-    if (!$pass -or $check.returnValue -ne 66 -or $rows.Count -ne $check.returnValue -or
+    if (!$pass -or $check.returnValue -ne 75 -or $rows.Count -ne $check.returnValue -or
         @($rows.image | Sort-Object -Unique).Count -ne $rows.Count) { throw "Incomplete checks or captures. Inspect $log" }
     foreach ($row in $rows) {
         if ((Get-Item -LiteralPath "$shots/$($row.image)").Length -lt 100) { throw "Invalid capture $($row.image)" }

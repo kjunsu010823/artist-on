@@ -330,6 +330,8 @@ namespace MusicTycoon.ArtistOn
             test.studioTicks=test.Cycle-1;
             test.money=900000;
             Check(test.BookRecording(guest) && !test.BookRecording(guest),"one reservation");
+            Check(test.Assign(singer,3) && test.studioTicks==test.Cycle-1 && guest.joinNextRecording,
+                "repeat selection keeps team progress");
             var saved=JsonUtility.ToJson(test);
             var copy=JsonUtility.FromJson<Agency>(saved);
             Check(copy.artists[1].joinNextRecording,"serialized booking");

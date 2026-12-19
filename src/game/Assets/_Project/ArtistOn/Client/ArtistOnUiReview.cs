@@ -22,7 +22,7 @@ namespace MusicTycoon.ArtistOn
             var pages = new[] { "Tour", "Home", "Office", "Work", "Practice", "Choose", "Rookie",
                                 "Recording", "Release", "Lounge", "Piece", "Focus", "FocusMusic",
                                 "Warning", "Confirm", "StartWork", "Manage", "Return", "Requirements", "Booked",
-                                "PracticeBeat", "AltBand" };
+                                "PracticeBeat", "AltBand", "Quiet", "FocusRooms", "FocusBand" };
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             int count = 0;
             using var index = new StreamWriter(Path.Combine(output, "states.csv"));
@@ -56,6 +56,9 @@ namespace MusicTycoon.ArtistOn
                 view.GetComponentsInChildren<Button>().First(b=>b.name.EndsWith("듣고 시작하기")).onClick.Invoke();
                 if(page!=Page.Studio || a.music.lineup[0]!=0 || a.money!=before || a.Touring || !a.Automated)
                     throw new InvalidOperationException("First preview must open the lead part for free");
+                view.GetComponentsInChildren<Button>().First(b=>b.name=="배정 초기화").onClick.Invoke();
+                player.PreviewLineup();
+                if(a.music.lineup[0]!=0 || a.money!=before)throw new InvalidOperationException("Empty lineup preview");
             }
             if(label=="Requirements" && (!player.CloseStudioDialog() || a.published!=0))
                 throw new InvalidOperationException("Requirements disclosure must not publish");
@@ -172,6 +175,7 @@ namespace MusicTycoon.ArtistOn
                         view.GetComponentsInChildren<Button>().First(b=>b.name=="발매 진행").onClick.Invoke();
                         break;
                     case "Release": Go(Page.Studio); break;
+                    case "Quiet": case "FocusRooms": case "FocusBand":
                     case "Focus":
                     case "FocusMusic":
                         Go(Page.Idle);
@@ -179,6 +183,9 @@ namespace MusicTycoon.ArtistOn
                             throw new InvalidOperationException("Could not enter focus mode");
                         if (label == "FocusMusic")
                             view.Find("Focus dock/Now playing/Music bar/음악 보관함").GetComponent<Button>().onClick.Invoke();
+                        if(label=="FocusRooms")FocusRooms();
+                        if(label=="Quiet")QuietFocus(true);
+                        if(label=="FocusBand")SetFocusRoom(2,true);
                         break;
                     case "Office": OnRoomTapped(0); break;
                     case "Work": OnRoomTapped(1); break;
@@ -256,7 +263,7 @@ namespace MusicTycoon.ArtistOn
                 a.artists[3].rest = 10;
                 a.artists[3].energy = 62;
                 a.studioTicks = 6;
-                if (label == "Practice" || label == "PracticeBeat" || label == "AltBand" || label == "Choose")
+                if (label == "Practice" || label == "PracticeBeat" || label == "AltBand" || label == "Choose" || label == "FocusBand")
                 {
                     var sessions = label=="AltBand" ? new[] { 5, 4, 3, 0 } : new[] { 0, 1, 3, 2 };
                     for (int i = 0; i < 4; i++)

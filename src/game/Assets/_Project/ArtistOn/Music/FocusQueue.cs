@@ -7,6 +7,7 @@ namespace MusicTycoon.ArtistOn
     public sealed partial class AlbumPlayer
     {
         RectTransform focusQueue;
+        internal bool FocusQueueOpen => focusQueue!=null;
         int queueTrack;
         bool queuePaused;
 

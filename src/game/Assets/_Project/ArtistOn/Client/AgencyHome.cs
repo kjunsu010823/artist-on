@@ -10,19 +10,92 @@ namespace MusicTycoon.ArtistOn
     public sealed partial class ArtistOnApp
     {
         static readonly string[] Role={"외주 수급과 자동 복귀","영입 잠재 진화와 고급 심사","연습 경험치와 집중 훈련","파트별 발매량 증가"};
+        bool focusPinned, focusQuiet;
+        int focusRoom;
+        Text focusRoomTitle;
+        RectTransform roomPicker;
+        CanvasGroup focusHead,focusPlayer;
+
+        void SetFocusRoom(int room, bool pin)
+        {
+            focusRoom=room;
+            focusPinned=pin;
+            nextScene=Time.unscaledTime+45;
+            world.Focus(room,true);
+            if(focusRoomTitle)
+                focusRoomTitle.text=(room<0?"사옥":Rooms[room])+"   ·   "+(pin?"고정":"자동")+"   ›";
+        }
+
+        void AdvanceFocusRoom()
+        {
+            if(focusPinned || roomPicker || player.FocusQueueOpen)return;
+            var rooms=a.artists.Select(x=>x.Room).Distinct().Append(-1).ToArray();
+            int index=Array.IndexOf(rooms,focusRoom);
+            SetFocusRoom(rooms[(index+1)%rooms.Length],false);
+        }
+
+        bool CloseFocusRooms()
+        {
+            if(!roomPicker)return false;
+            roomPicker.gameObject.SetActive(false);
+            if(Application.isPlaying)Destroy(roomPicker.gameObject);else DestroyImmediate(roomPicker.gameObject);
+            roomPicker=null;
+            return true;
+        }
+
+        void FocusRooms()
+        {
+            if(roomPicker || player.FocusQueueOpen)return;
+            roomPicker=Plate(view,"Focus rooms",0,0,w,h,Theme.Hex(0x060C19,.54f),0);
+            Ui.Touch(Ui.Fill(Ui.Node(roomPicker,"Dismiss")),()=>CloseFocusRooms());
+            float width=Math.Min(636,w-40), height=364;
+            var card=Plate(roomPicker,"Rooms",(w-width)/2,(h-height)/2,width,height,Theme.Hex(0x151F2D),24);
+            card.GetComponent<Image>().raycastTarget=true;
+            Txt(card,"감상할 공간",26,Theme.Ink,24,12,width-150,64,true);
+            Btn(card,"닫기",width-110,16,88,54,()=>CloseFocusRooms());
+            float cell=(width-68)/3;
+            for(int i=0;i<6;i++)
+            {
+                int room=i==5?-1:BuildOrder[i];
+                bool enabled=room<0 || a.rooms[room]>0;
+                Btn(card,room<0?"사옥 전체":Rooms[room],22+i%3*(cell+12),88+i/3*80,cell,68,enabled?()=>{
+                    CloseFocusRooms();
+                    SetFocusRoom(room,true);
+                }:null,focusPinned && room==focusRoom?2:0);
+            }
+            Btn(card,"45초마다 자동으로 전환",22,264,width-44,74,()=>{
+                CloseFocusRooms();
+                SetFocusRoom(focusRoom,false);
+            },focusPinned?0:2);
+        }
+
+        void QuietFocus(bool quiet)
+        {
+            focusQuiet=quiet;
+            focusHead.alpha=focusPlayer.alpha=quiet?0:1;
+            focusHead.blocksRaycasts=focusPlayer.blocksRaycasts=!quiet;
+            focusHead.interactable=focusPlayer.interactable=!quiet;
+            Ui.Place(scene,0,0,w,quiet?h:h-100);
+            world.Refresh();
+        }
+
         void Idle()
         {
-            Ui.Place(scene,0,0,w,h-100);
-            int initial=focus>=0?focus:a.artists[0].Room;
-            next=Array.IndexOf(a.artists.Select(x=>x.Room).Distinct().ToArray(),initial);
-            nextScene=Time.unscaledTime+45;
-            world.Focus(initial,true);
-            var clock=Plate(view,"Focus time",24,22,208,96,Theme.Hex(0x141B2C,.75f),22);
-            clockLabel=Txt(clock,DateTime.Now.ToString("HH:mm"),41,Theme.Ink,0,2,208,61,true,true);
-            Txt(clock,"집중 모드    /    LOFI",17,Mint,6,57,196,30,true,true);
-            Btn(view,"사옥으로  ›",w-189,29,165,64,()=>Go(Page.Home));
-            player.ShowFocusBar(Ui.Place(Ui.Node(view,"Focus dock"),0,h-100,w,100),
-                ()=>player.ShowFocusQueue(view,w,h));
+            var surface=Ui.Fill(Ui.Node(view,"Focus canvas"));
+            Ui.Touch(surface,()=>QuietFocus(!focusQuiet));
+            var top=Ui.Place(Ui.Node(view,"Focus top"),0,0,w,108);
+            focusHead=top.gameObject.AddComponent<CanvasGroup>();
+            var clock=Plate(top,"Focus time",20,19,174,86,Theme.Hex(0x101728,.87f),22);
+            clockLabel=Txt(clock,DateTime.Now.ToString("HH:mm"),36,Theme.Ink,0,1,174,53,true,true);
+            Txt(clock,"집중 모드   /   LOFI",15,Mint,0,48,174,30,true,true);
+            var select=Btn(top,"공간 선택",(w-226)/2,22,226,64,FocusRooms,2);
+            focusRoomTitle=select.GetComponentInChildren<Text>();
+            Btn(top,"사옥으로  ›",w-185,22,165,64,()=>Go(Page.Home));
+            var dock=Ui.Place(Ui.Node(view,"Focus dock"),0,h-100,w,100);
+            focusPlayer=dock.gameObject.AddComponent<CanvasGroup>();
+            player.ShowFocusBar(dock,()=>player.ShowFocusQueue(view,w,h));
+            SetFocusRoom(focusRoom,focusPinned);
+            QuietFocus(focusQuiet);
         }
 #if UNITY_EDITOR
         internal static void CheckPlaybackPages()
@@ -92,7 +165,20 @@ namespace MusicTycoon.ArtistOn
                 if (!app.player.CloseFocusQueue() || app.player.CloseFocusQueue() || app.RewardsOpen ||
                     app.a.rewards!=ledger || !ledger.focus)
                     throw new InvalidOperationException("Focus back should dismiss the queue once");
-                Tap("사옥으로  ›");
+                Tap("Focus top/공간 선택");
+                Tap("Focus rooms/Rooms/연습실");
+                app.AdvanceFocusRoom();
+                if(!app.focusPinned || app.focusRoom!=2)throw new InvalidOperationException("Pinned room changed");
+                Tap("Focus canvas");
+                if(!app.focusQuiet || app.focusPlayer.blocksRaycasts || app.RewardsOpen)
+                    throw new InvalidOperationException("Quiet focus still captures touches");
+                Tap("Focus canvas");
+                Tap("Focus top/공간 선택");
+                Tap("Focus rooms/Rooms/45초마다 자동으로 전환");
+                app.AdvanceFocusRoom();
+                if(app.focusPinned || app.focusRoom==2 || app.a.rewards!=ledger)
+                    throw new InvalidOperationException("Automatic room transition broke the session");
+                Tap("Focus top/사옥으로  ›");
                 app.Go(Page.Idle);
                 if(app.page!=Page.Home || !app.RewardsOpen || !app.a.music.shuffle ||
                     !app.a.AcknowledgeRewards() || app.a.AcknowledgeRewards())

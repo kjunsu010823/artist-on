@@ -20,7 +20,7 @@ namespace MusicTycoon.ArtistOn
         Canvas canvas;
         Rect previous;
         float w,h,touched,check,toastUntil,nextScene;
-        int artist, focus=-1, selected, bidUnits, lot, next;
+        int artist, focus=-1, selected, bidUnits, lot;
         bool loaded;
         Page page;
         Page puzzleOrigin = Page.PuzzleRoster;
@@ -144,7 +144,8 @@ namespace MusicTycoon.ArtistOn
             {
                 if(DismissRewards())return;
                 if(DismissRecordingWarning())return;
-                if(page==Page.Idle && player.CloseFocusQueue())return;
+                if(page==Page.Idle && (player.CloseFocusQueue() || CloseFocusRooms()))return;
+                if(page==Page.Idle && focusQuiet){QuietFocus(false);return;}
                 if((page==Page.Studio||page==Page.Music) && player.CloseStudioDialog())return;
                 if(Guiding){if(review)Destroy(review.gameObject);else SkipTour();return;}
                 if(page==Page.Puzzle){if(!Puzzles.TryBack(view))Go(puzzleOrigin);return;}
@@ -163,13 +164,7 @@ namespace MusicTycoon.ArtistOn
                 if(page==Page.Idle)
                 {
                     if(clockLabel)clockLabel.text=DateTime.Now.ToString("HH:mm");
-                    if(t>=nextScene)
-                    {
-                        nextScene=t+45;
-                        var rooms=a.artists.Select(x=>x.Room).Distinct().Append(-1).ToArray();
-                        next=(next+1)%rooms.Length;
-                        world.Focus(rooms[next],true);
-                    }
+                    if(t>=nextScene)AdvanceFocusRoom();
                 }
                 else if(page==Page.Home && CanExplore && a.idleDelay>0 && t-touched>=a.idleDelay)Go(Page.Idle);
             }
@@ -195,6 +190,11 @@ namespace MusicTycoon.ArtistOn
         {
             if(Guiding && p!=Page.Home)return;
             if(p==Page.Idle && RewardsOpen)return;
+            if(p==Page.Idle && page!=Page.Idle)
+            {
+                focusRoom=focus>=0?focus:a.artists[0].Room;
+                focusPinned=focusQuiet=false;
+            }
             if(p==Page.Puzzle && page!=Page.Puzzle)
                 puzzleOrigin=page==Page.Room || page==Page.People ? page : Page.PuzzleRoster;
             refreshRoom=null;

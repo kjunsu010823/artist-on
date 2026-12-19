@@ -163,6 +163,7 @@ namespace MusicTycoon.ArtistOn
         public bool Assign(Artist a,int job)
         {
             if(job<0||job>4||(job>0 && rooms[job]==0))return false;
+            if(job==3 && a.job==3)return true;
             if(job==4){if(a.energy>=120||a.rest>0)return false; Rest(a);return true;}
             if(job==2 && a.xp[a.session]>=a.Cap(a.session) && !a.SelectNext()) return false;
             if(a.job==3 || job==3)ResetRecording();

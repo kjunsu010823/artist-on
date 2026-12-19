@@ -240,7 +240,18 @@ namespace MusicTycoon.ArtistOn
 
         internal void PreviewLineup()
         {
-            if(recording && !Previewing && preview!=null && preview.interactable) TogglePreview();
+            if(!recording || Previewing || preview==null)return;
+            if(!preview.interactable)
+            {
+                Arrange(true);
+                Draw();
+                if(!preview.interactable)
+                {
+                    statusText.text="휴식을 마치거나 체력 20 이상인 멤버를 선택하세요.";
+                    return;
+                }
+            }
+            TogglePreview();
         }
 
         void TogglePreview()

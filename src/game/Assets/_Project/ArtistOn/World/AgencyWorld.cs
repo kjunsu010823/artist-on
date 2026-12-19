@@ -20,6 +20,7 @@ namespace MusicTycoon.ArtistOn
         const float Wing = 8.65f;
         static readonly Quaternion Front = Quaternion.Euler(4f, 0, 0);
         static readonly int FrameId = Shader.PropertyToID("_Frame");
+        static readonly int FocusLightId = Shader.PropertyToID("_ArtistOnFocusLight");
         static readonly int RoofId = Shader.PropertyToID("_Roof");
         readonly Transform[] rooms = new Transform[5];
         readonly Transform[] lifts = new Transform[3], supports = new Transform[4];
@@ -298,7 +299,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 bool occupied = right >= left;
                 float narrow = Mathf.InverseLerp(2.2f, .68f, aspect);
-                float width = Mathf.Lerp(13.75f, occupied ? 5.3f : 11f, narrow);
+                float width = Mathf.Lerp(idle?11.8f:13.75f, occupied ? 5.3f : 11f, narrow);
                 if (Interactive && aspect < .95f && follow < 0)
                     width = Mathf.Max(width, 10.2f);
                 if (occupied) width = Mathf.Max(width, right - left + 2.4f);
@@ -501,7 +502,20 @@ namespace MusicTycoon.ArtistOn
             sky.SetVector(FrameId, new Vector4(centre.x, centre.y, lens.aspect * height, height));
             dusk.SetPropertyBlock(sky);
             for (int i = 0; i < people.Length; i++) people[i].Pose(now, Quaternion.identity, idle);
-            using (RenderWorld.Auto()) lens.Render();
+            if(idle && focus>=0)
+            {
+                float intensity=.95f+.05f*Mathf.Sin(now*.7f);
+                var light=focus switch {
+                    2=>new Vector4(.05f,.15f,.14f,intensity),
+                    3=>new Vector4(.17f,.075f,.13f,intensity),
+                    _=>new Vector4(.175f,.091f,.018f,intensity)
+                };
+                light=new Vector4(light.x*intensity,light.y*intensity,light.z*intensity,height);
+                Shader.SetGlobalVector(FocusLightId,light);
+                try { using (RenderWorld.Auto()) lens.Render(); }
+                finally { Shader.SetGlobalVector(FocusLightId,Vector4.zero); }
+            }
+            else using (RenderWorld.Auto()) lens.Render();
             image.enabled = true;
         }
 

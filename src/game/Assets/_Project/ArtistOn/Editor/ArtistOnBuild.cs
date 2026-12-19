@@ -45,16 +45,17 @@ namespace MusicTycoon.ArtistOn.Editor
         {
             bool qa=Environment.GetCommandLineArgs().Contains("-artistQA");
             bool dev=!qa && Environment.GetCommandLineArgs().Contains("-artistDev");
+            bool review=!dev && !qa && Environment.GetCommandLineArgs().Contains("-artistReview");
             string previous=PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
             string product=PlayerSettings.productName;
             bool bundle=EditorUserBuildSettings.buildAppBundle;
-            string path=Path.GetFullPath(Path.Combine(Application.dataPath,"..","Builds",qa?"ArtistOn-QA.apk":dev?"ArtistOn-Dev.apk":"ArtistOn.apk"));
+            string path=Path.GetFullPath(Path.Combine(Application.dataPath,"..","Builds",review?"ArtistOn-Review.apk":qa?"ArtistOn-QA.apk":dev?"ArtistOn-Dev.apk":"ArtistOn.apk"));
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             try
             {
                 building=true;
-                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.musictycoon.game.artiston"+(qa?"qa":""));
-                PlayerSettings.productName=qa?"ARTIST ON QA":"ARTIST ON";
+                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.musictycoon.game.artiston"+(review?"review":qa?"qa":""));
+                PlayerSettings.productName=review?"ARTIST ON Preview":qa?"ARTIST ON QA":"ARTIST ON";
                 EditorUserBuildSettings.buildAppBundle=false;
                 var options=new BuildPlayerOptions{
                     scenes=new[]{"Assets/_Project/Scenes/Hub.unity"}, locationPathName=path, target=BuildTarget.Android,

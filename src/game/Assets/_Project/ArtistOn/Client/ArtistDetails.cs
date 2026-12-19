@@ -142,6 +142,7 @@ namespace MusicTycoon.ArtistOn
                 d.jobs[i]=Btn(sheet,Jobs[i],18+i*(width-30)/5,y+150,(width-30)/5-6,61,()=>{
                     var x=d.member;
                     if(job>0 && a.rooms[job]==0){Construction(job);return;}
+                    if(job==x.job && job!=4)return;
                     if(job==1 && a.Work(x)<=0){artist=x.id;Go(Page.Puzzle);Notify("퍼즐에 외주 조각을 먼저 배치하세요.");return;}
                     WithRecordingWarning(x,job,()=>{
                         if(!a.Assign(x,job)){Notify(job==4?"이미 회복했거나 쉬고 있어요.":"연습 가능한 세션을 확인하세요.");return;}

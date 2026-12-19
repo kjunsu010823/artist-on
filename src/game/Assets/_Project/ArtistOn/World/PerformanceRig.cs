@@ -29,6 +29,18 @@ namespace MusicTycoon.ArtistOn
 
     internal sealed partial class PerformanceRig
     {
+        // 坐姿已计入 body。这些接触点在四张原画上分别量取。
+        static readonly V[] Lips = { new(550,471), new(448,384), new(526,417), new(447,321) };
+        static readonly V[] Cheek = { new(362,497), new(350,421), new(348,454), new(349,363) };
+        float gesture, clock;
+
+        internal static float Pause(float seconds, int id, int activity)
+        {
+            float period = activity == 7 ? 8.7f : activity == 6 ? 8.2f : 7.9f;
+            float t = Repeat(seconds + id*.45f, period);
+            return SmoothStep(0,1,InverseLerp(.6f,1.65f,t)) *
+                   SmoothStep(0,1,InverseLerp(4.0f,2.64f,t));
+        }
         const int Ink = 0x241828, Skin = 0xFFCCB0, Palm = 0xE69676;
         const int Steel = 0xADAFC3, White = 0xFFF1CD, Gold = 0xFFBF51;
         const int Mint = 0x79EDD7, Plum = 0xF179A4, Base = 0x303449;
@@ -42,7 +54,7 @@ namespace MusicTycoon.ArtistOn
         PerformancePhrase phrase;
         int who;
 
-        internal void Sample(int id, int part, float t, V shift, float foot, bool singing, PerformancePhrase timing)
+        internal void Sample(int id, int part, float t, V shift, float foot, bool singing, PerformancePhrase timing, float pause)
         {
             // The two finished vocal drawings already have a microphone and
             // hand. Other parts use the hands-free pose and jointed sleeves.
@@ -53,6 +65,8 @@ namespace MusicTycoon.ArtistOn
             left = LeftShoulder[id] + shift;
             right = RightShoulder[id] + shift;
             phrase = timing;
+            gesture = pause;
+            clock = t;
             beat = part < 6 ? timing.Beat * PI : t * 4.19f + id * 1.71f;
             Jacket();
             switch (part)
@@ -374,9 +388,11 @@ namespace MusicTycoon.ArtistOn
         {
             // Side-on laptop. The keyboard and tapping hand remain visible to
             // the left of the lid, so the work pose reads at building scale.
-            V l = new V(329+Sin(beat)*52,886+14*Sin(beat*3));
-            V r = new V(674+Cos(beat*2)*45,891-11*Sin(beat*3));
-            Arm(false,left+new V(-117,207),l);
+            float tap = Sin(beat*2);
+            V typing = new V(311+Sin(beat)*56,864+26*tap);
+            V l = V.Lerp(typing,body+Cheek[who],gesture) - new V(244*gesture*(1-gesture),0);
+            V r = new V(529+Cos(beat*.72f)*81,870-21*tap*(1-gesture));
+            Arm(false,left+new V(-117-50*gesture,207-86*gesture),l);
             Arm(true,right+new V(84,231),r);
             Box(160,991,52,497,Ink);
             Box(834,991,52,497,Ink);
@@ -387,7 +403,7 @@ namespace MusicTycoon.ArtistOn
             for(int j=0;j<2;j++)
                 for(int i=0;i<10;i++)
                     Box(241+i*46,886+j*21,36,14,Steel);
-            Fingers(l,-1);
+            if (gesture > .7f) Fist(l,-1); else Fingers(l,-1);
             Fingers(r,1);
             Quad(new(502,645),new(954,645),new(880,932),new(446,932),Ink);
             Quad(new(516,658),new(936,658),new(868,918),new(462,918),0x56647E);
@@ -415,10 +431,12 @@ namespace MusicTycoon.ArtistOn
             Box(240,1166,547,148,0x54797D);
             Box(240,1285,547,16,Mint);
             for(int i=0;i<6;i++) Box(281+87*i,1197,31,46,0x8EACAA);
-            V mug=body+new V(500,812+16*Sin(beat));
+            V low = new V(500,812+9*Sin(clock*1.7f));
+            V high = Lips[who]+new V(who==1 || who==3 ? -17 : 4,81);
+            V mug=body+V.Lerp(low,high,gesture);
             V l=mug+new V(-103,23),r=mug+new V(109,23);
-            Arm(false,left+new V(-56,247),l);
-            Arm(true,right+new V(86,211),r);
+            Arm(false,left+new V(-56-49*gesture,247-127*gesture),l);
+            Arm(true,right+new V(86-66*gesture,211-117*gesture),r);
             Oval(mug+new V(110,-1),73,72,Ink);
             Oval(mug+new V(110,-1),56,56,White);
             Oval(mug+new V(110,-1),32,32,Seam[who]);
@@ -431,24 +449,36 @@ namespace MusicTycoon.ArtistOn
             Fist(r,1);
             for(int i=-1;i<=1;i++)
             {
-                V p=mug+new V(i*43,-115);
-                V bend=p+new V(12*Sin(beat+i),-29);
-                Pill(p,bend,10,White);
-                Pill(bend,p+new V(0,-55),10,White);
+                float rise=Repeat(clock*.77f+i*.31f,1);
+                float width=(1-gesture)*Sin(PI*rise);
+                if (width<.09f) continue;
+                V p=mug+new V(i*48+18*Sin(clock*3+i),-93-94*rise);
+                V bend=p+new V(18*Sin(clock*4+i),-32);
+                Pill(p,bend,14*width,White);
+                Pill(bend,p+new V(0,-68),10*width,White);
             }
         }
 
         void Planner()
         {
-            V pad=body+new V(512,818);
+            V pad=body+new V(512+9*Sin(clock),814-118*gesture);
             V grip=pad+new V(162,15);
-            V pen=pad+new V(-129,11+Sin(beat*2)*34);
-            Arm(false,left+new V(-110,225),pen);
+            float line = Repeat(clock*.68f+who*.43f,1);
+            float stroke = SmoothStep(0,1,line/.75f) - SmoothStep(0,1,(line-.75f)/.25f);
+            V writing = pad+new V(-142+133*stroke,-72+Sin(beat*2)*25);
+            V pen=V.Lerp(writing,body+new V(213,552+18*Sin(clock*3)),gesture);
+            Arm(false,left+new V(-110-68*gesture,225-79*gesture),pen);
             Arm(true,right+new V(110,198),grip);
             Box(pad.x-189,pad.y-135,378,278,Ink);
             Box(pad.x-174,pad.y-120,348,248,White);
             Box(pad.x-78,pad.y-153,156,49,Base);
-            for (int i=0;i<4;i++) Box(pad.x-120,pad.y-61+39*i,229,13,0x799EA0);
+            for (int i=0;i<4;i++) Box(pad.x-86,pad.y-61+39*i,189-i*19,13,0x799EA0);
+            for(int i=0;i<3;i++)
+            {
+                V tick = pad + new V(-132,-56+39*i);
+                Bar(tick-new V(13,8),tick+new V(0,6),12,0x168765);
+                Bar(tick+new V(0,6),tick+new V(21,-15),12,0x168765);
+            }
             Bar(pen+new V(-90,-70),pen+new V(60,53),33,Ink);
             Bar(pen+new V(-90,-70),pen+new V(52,48),20,Gold);
             Fist(pen,-1);

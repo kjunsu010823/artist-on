@@ -207,6 +207,7 @@ namespace MusicTycoon.ArtistOn
             float lift = 7 * breath;
             float roll = 0;
             var phrase = new PerformancePhrase(time, identity);
+            float pause = performing ? 0 : PerformanceRig.Pause(time, identity, part);
             if (performing)
             {
                 float pendulum = Mathf.Sin(phrase.Beat * Mathf.PI * .5f + offset);
@@ -220,6 +221,12 @@ namespace MusicTycoon.ArtistOn
                     5 => .078f * pendulum - .054f * phrase.Nod,
                     _ => .041f * pendulum + .07f * phrase.Nod
                 };
+            }
+            else
+            {
+                sway += pause * (part == 7 ? -10 : part == 6 ? -31 : 17);
+                lift += pause * (part == 7 ? -22 : 14);
+                roll = .019f * breath + pause * (part == 7 ? .046f : part == 6 ? .115f : -.088f);
             }
             float sit = room == 4 ? 145 : 0;
             float foot = Floor;
@@ -236,7 +243,7 @@ namespace MusicTycoon.ArtistOn
                 points[i*2+1] = Joint(i*2+1, y, x, h, pivot, sin, cos);
             }
             body.SetVertices(points, 0, points.Length, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
-            rig.Sample(identity, part, time, new Vector2(sway, sit-lift), foot, Singing, phrase);
+            rig.Sample(identity, part, time, new Vector2(sway, sit-lift), foot, Singing, phrase, pause);
             if (tag.gameObject.activeSelf == idle) tag.gameObject.SetActive(!idle);
             if (!idle) tag.localPosition = new Vector3(.44f, 2.81f + .045f * breath, -.065f);
         }

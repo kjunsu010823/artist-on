@@ -49,6 +49,22 @@ namespace MusicTycoon.ArtistOn
                 world.Refresh();
                 world.RenderFrame(30+5*test);
                 world.VerifyFacility(room,a.rooms[room],test==4?0:1<<test,false);
+                world.CaptureRole(test);
+            }
+            // 四人同时入场，中途改派，再次返回。不能在座位上残留第二个人。
+            for(int i=0;i<=35;i++)
+            {
+                if(i is 0 or 6 or 10)
+                {
+                    foreach(var member in a.artists)
+                    {
+                        member.job=i==6?(room==0?1:0):room;
+                        member.rest=member.job==4?30:0;
+                    }
+                    world.Refresh();
+                }
+                world.RenderFrame(50.2f+.1f*i);
+                if(i is 4 or 8 or 14 or 35)world.VerifyFacility(room,a.rooms[room],i==35?15:0,i!=35);
             }
         }
 

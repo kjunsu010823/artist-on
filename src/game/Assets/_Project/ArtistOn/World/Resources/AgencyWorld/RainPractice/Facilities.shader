@@ -29,6 +29,7 @@ Shader "ARTIST ON/Rain facilities"
                 return max(_Blink[id]*box(p,face),_Gesture[id]*box(p,hand));
             }
             #include "Office.cginc"
+            #include "Workshop.cginc"
 
             half4 frag(v2f_img i) : SV_Target
             {
@@ -45,10 +46,17 @@ Shader "ARTIST ON/Rain facilities"
                 half3 band=tex2D(_Band,uv).rgb;
                 half3 beat=tex2D(_Beat,uv).rgb;
                 half3 decor=tex2D(_Decor,uv).rgb;
-                half3 col=office(p,vacant,band,beat,decor);
-                col=walk(col,p,_Walk0,1.,0.);
+                half3 col;
+                float front=0.;
+                if(_View.w==1.)
+                {
+                    col=workshop(p,vacant,band,beat,decor);
+                    if(_Walk0.z!=0. || _Walk2.z!=0.) front=workshopFront(p);
+                }
+                else col=office(p,vacant,band,beat,decor);
+                col=walk(col,p,_Walk0,1.,front);
+                col=walk(col,p,_Walk2,2.,front);
                 col=walk(col,p,_Walk1,0.,0.);
-                col=walk(col,p,_Walk2,2.,0.);
                 col=walk(col,p,_Walk3,3.,0.);
                 return half4(col,1.);
             }

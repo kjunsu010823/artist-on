@@ -26,7 +26,8 @@ namespace MusicTycoon.ArtistOn
         static readonly Layout[] Rooms =
         {
             new("Office",new Vector2(488,741),new Vector2(229,780),new Vector2(1155,741),new Vector2(1428,787)),
-            null, null, null, null
+            new("Workshop",new Vector2(621,521),new Vector2(361,789),new Vector2(1017,520),new Vector2(1328,809)),
+            null, null, null
         };
         internal static bool Supports(int id)=>id>=0 && id<Rooms.Length && Rooms[id]!=null;
         Material material;
@@ -86,6 +87,12 @@ namespace MusicTycoon.ArtistOn
 
         static float Action(int roomId,int id,float now,float beat,float strength,bool playing)
         {
+            if(roomId==1 && playing && id!=3)
+            {
+                float cycle=id==2?2:1;
+                float phase=Repeat(beat+(id==0?.5f:0),cycle);
+                return phase<cycle*Lerp(.30f,.55f,strength)?1:0;
+            }
             float t=Repeat(now*(.66f+id*.074f)+.206f*id,1);
             return t<(id==0?.25f:.43f)?1:0;
         }
@@ -172,6 +179,23 @@ namespace MusicTycoon.ArtistOn
 #if UNITY_EDITOR
     public sealed partial class AgencyWorld
     {
+        internal void CaptureRole(int role)
+        {
+            if(surface.width<=surface.height)return;
+            string root=System.Environment.GetEnvironmentVariable("ARTIST_ON_PREVIEWS");
+            string dir=System.IO.Path.Combine(root,"..","roles");
+            System.IO.Directory.CreateDirectory(dir);
+            var imageCopy=new Texture2D(surface.width,surface.height,TextureFormat.RGB24,false);
+            var previous=RenderTexture.active;
+            try
+            {
+                RenderTexture.active=surface;
+                imageCopy.ReadPixels(new Rect(0,0,surface.width,surface.height),0,0);
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,$"Room{focus}-{role}.png"),imageCopy.EncodeToPNG());
+            }
+            finally {RenderTexture.active=previous;DestroyImmediate(imageCopy);}
+        }
+
         internal void VerifyFacility(int id,int level,int mask,bool moving)
         {
             if(!RainFacility.Supports(id))return;

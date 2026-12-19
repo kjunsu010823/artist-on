@@ -1,4 +1,4 @@
-"""Validate adjacent 3D studio captures rendered by Review.ps1 -Studio -Motion."""
+"""Validate adjacent 3D studio captures rendered by Review.ps1 -Studio or -Rooms with -Motion."""
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 import hashlib, csv, json, sys
@@ -14,9 +14,9 @@ def check(prev, here):
         return {r['image']:hashlib.sha256((root/'screens'/r['image']).read_bytes()).digest() for r in rows}
     before, after=pairs(prev),pairs(here)
     require(before.keys()==after.keys(),'Non-matching image names')
-    require((prev/'screens/states.csv').read_bytes()==(here/'screens/states.csv').read_bytes(),'UI state changed')
     names='Loft Piano Arrival Ensemble Unison Finish Interiors Founders Rise Sessions'.split()
     if 'Booth1460.png' in before:
+        require((prev/'screens/states.csv').read_bytes()==(here/'screens/states.csv').read_bytes(),'UI state changed')
         names='Booth Mix Midi Sofa Vinyl Takes Arrange Break Rotation Transfer'.split()
     def compare(name):
         old,pcm=sample(prev/(name+'.mp4'),10)

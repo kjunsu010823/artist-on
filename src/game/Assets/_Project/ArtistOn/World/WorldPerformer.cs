@@ -3,7 +3,7 @@ using UnityEngine;
 namespace MusicTycoon.ArtistOn
 {
     // Physical room coordinates. Contacts include raised floors, rugs and booth.
-    internal sealed class WorldPerformer
+    internal sealed partial class WorldPerformer
     {
         static readonly Vector3[,] Seats =
         {
@@ -11,7 +11,7 @@ namespace MusicTycoon.ArtistOn
             { new(-1.54f,.063f,-.68f), new(1.42f,.063f,-.52f), new(-3.67f,.063f,-1.81f), new(3.65f,.063f,-1.81f) },
             { new(-1.25f,.028f,-.25f), new(-3.85f,.028f,-2.42f), new(.68f,.028f,-1.45f), new(2.78f,.028f,-1.45f) },
             { new(-3.343f,.196f,1.645f), new(1.656f,.065f,-.572f), new(-1.51f,.028f,-1.93f), new(4.87f,.028f,-2.41f) },
-            { new(-2.02f,.045f,.84f), new(-3.73f,.045f,.84f), new(.47f,.057f,-1.59f), new(2.69f,.057f,-1.12f) }
+            { new(-2.02f,.045f,.84f), new(-3.73f,.045f,.84f), new(.47f,.057f,-1.59f), new(3.94f,.035f,-1.12f) }
         };
         internal static Vector3 Seat(int room, int number) => Seats[room, number];
 
@@ -350,8 +350,9 @@ namespace MusicTycoon.ArtistOn
                 roll = .019f * breath + pause * (part == 7 ? .046f : part == 6 ? .115f : -.088f);
             }
             float elapsed=Mathf.Max(0,time-stationTime);
-            if(Station?.Action==RoomAction.Sofa)Station.Settle(elapsed);
-            float sit = Station?.Sit ?? (room == 4 ? 145 : gear!=null && (part is 1 or 3 or 4) ? 118*grip : 0);
+            var active=Visit(ref elapsed,ref grip,ref step,out float seatWeight);
+            if(active?.Action==RoomAction.Sofa)active.Settle(elapsed,seatWeight);
+            float sit = seatWeight*(active?.Sit ?? (room == 4 ? 145 : gear!=null && (part is 1 or 3 or 4) ? 118*grip : 0));
             float cycle = Mathf.Repeat(time + identity*1.16f + .16f,3.35f + identity*.18f);
             float blink = 1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.074f,.21f,Mathf.Abs(cycle-.12f)));
             float smile = part==7 ? pause : performing ? phrase.Reach*.48f : pause*.54f;
@@ -370,7 +371,7 @@ namespace MusicTycoon.ArtistOn
                 lift *= phrase.Gain;
                 roll = Mathf.Clamp(roll*phrase.Gain,-.29f,.29f);
             }
-            if(Moving)
+            if(Moving || Crossing)
             {
                 sway=Mathf.Lerp(step*30,sway,grip);
                 roll=Mathf.Lerp(step*.053f,roll,grip);
@@ -395,7 +396,16 @@ namespace MusicTycoon.ArtistOn
                 sway+=follow*19;lift-=phrase.Nod*19;
                 roll=.048f*follow+.014f*breath;
             }
-            else if(Station?.Action==RoomAction.Sofa)
+            else if(active?.Action==RoomAction.Vinyl)
+            {
+                float nod=active.VinylListening;
+                sway=Mathf.Lerp(-44,54,Mathf.SmoothStep(0,1,Mathf.Repeat(elapsed,5.8f))*Mathf.SmoothStep(0,1,Mathf.InverseLerp(5.8f,4.7f,Mathf.Repeat(elapsed,5.8f))))+nod*31*breath;
+                roll=.048f*Mathf.Sin(elapsed*3)+nod*.055f*breath;
+                lift=-10*breath-24*phrase.Nod*nod;
+                smile=Mathf.Max(smile,.83f*nod);
+                blink=Mathf.Max(blink,.93f*nod);
+            }
+            else if(active?.Action==RoomAction.Sofa)
             {
                 float tilt=Station.ArmSide*(1-Station.Sip);
                 lift=breath*7+15*Station.Sip;
@@ -406,7 +416,7 @@ namespace MusicTycoon.ArtistOn
             }
             float sing = part==0 ? .5f+.5f*Mathf.Cos(songBeat*2*Mathf.PI+.23f) : 0;
             if (part==0) sing*=Mathf.Min(1f,phrase.Gain);
-            if (part==7 && (Station==null || Station.TeaPhase(elapsed)>=6))
+            if (part==7 && (Station==null || active?.Action==RoomAction.Sofa && Station.TeaPhase(elapsed)>=6))
             {
                 int prop=PerformanceRig.Prop(identity,time);
                 if (prop==4) blink=Mathf.Max(blink,pause);
@@ -434,7 +444,7 @@ namespace MusicTycoon.ArtistOn
                 points[i*2+1] = Joint(i*2+1, y, x, h, pivot, sin, cos);
             }
             body.SetVertices(points, 0, points.Length, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
-            rig.Sample(identity, part, time, new Vector2(sway, sit-lift), foot, Singing, phrase, pause,gear,grip,room==4 && seat.z>0,Station,elapsed);
+            rig.Sample(identity, part, time, new Vector2(sway, sit-lift), foot, Singing, phrase, pause,gear,grip,room==4 && seat.z>0,active,elapsed);
             if (tag.gameObject.activeSelf == idle) tag.gameObject.SetActive(!idle);
             if (!idle) tag.localPosition = new Vector3(.44f, 2.81f + .045f * breath, -.065f);
         }

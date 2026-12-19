@@ -255,13 +255,6 @@ namespace MusicTycoon.ArtistOn
                 records.Disc(x,2.89f,2.52f,.24f,.24f,.028f,i==1 ? Mint : Cream);
             }
             records.Bake(room,"Lounge.VinylShelf");
-            var deck = new Furnishing();
-            deck.Box(1.82f,1.51f,2.12f,1.71f,.22f,.96f,Ink);
-            deck.Disc(1.65f,1.636f,2.12f,.438f,.069f,.438f,Iron);
-            deck.Disc(1.65f,1.686f,2.12f,.155f,.036f,.155f,Peach);
-            deck.Rod(new Vector3(2.42f,1.65f,2.39f),new Vector3(1.94f,1.703f,1.99f),.032f,Brass);
-            deck.Box(2.41f,1.526f,1.63f,.172f,.068f,.054f,Peach);
-            deck.Bake(room,"Lounge.Turntable");
         }
 
         static Vector3 ArchPoint(int i)

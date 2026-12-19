@@ -299,6 +299,7 @@ namespace MusicTycoon.ArtistOn
                 player.ReviewPlayback(startSecond+moment,track);
                 world.ReviewSky = AgencySky.Scenario(label,moment);
                 if (scene.gameObject.activeSelf) world.RenderFrame(10+moment);
+                if(label=="Rotation"){world.PreviewWalk();world.RenderFrame(10+moment);}
                 if(label=="Founders"){if(highlights!=null)PlaceLevels();world.VerifyFounding(0);}
                 Canvas.ForceUpdateCanvases();
                 cam.Render();

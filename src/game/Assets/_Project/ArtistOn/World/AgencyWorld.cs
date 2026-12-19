@@ -326,6 +326,9 @@ namespace MusicTycoon.ArtistOn
                 for(int i=show==null?assigned[r]:0;i<4;i++)stations[r,i]?.Reserve(-1);
 
 
+            bool visit=show==null && assigned[4] is 1 or 2;
+            stations[4,0]?.Offer(visit?stations[4,2]:null);
+
             fit = Fit(slots, aspect, out buildingCentre, out buildingSize);
             sky.SetVector(RoofId, new Vector4(buildingCentre.x, buildingSize.y - .45f, buildingSize.x, 0));
 
@@ -346,6 +349,8 @@ namespace MusicTycoon.ArtistOn
                     left = Mathf.Min(left, x);
                     right = Mathf.Max(right, x);
                 }
+                if(focus==4 && visit && (follow<0 || follow==stations[4,0].Owner))
+                    right=Mathf.Max(right,RoomStation.VinylSeat.x+.22f);
                 bool occupied = right >= left;
                 float narrow = Mathf.InverseLerp(2.2f, .68f, aspect);
                 float width = Mathf.Lerp(idle?11.8f:13.75f, occupied ? 5.3f : 11f, narrow);
@@ -676,7 +681,7 @@ namespace MusicTycoon.ArtistOn
                 if (person.OnStage)
                 {
                     person.Pose(now,Quaternion.identity,idle,songBeat,cues[person.Room],strength);
-                    if(person.Moving)nextFrame=now;
+                    if(person.Moving || person.Crossing)nextFrame=now;
                 }
             bool detail = Built(focus);
             if (detail && atmosphere == null) atmosphere = new RoomAtmosphere(stage);

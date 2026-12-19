@@ -73,30 +73,6 @@ namespace MusicTycoon.ArtistOn
 
     internal sealed partial class PerformanceRig
     {
-        void UseFixture(RoomStation item,float elapsed)
-        {
-            switch(item.Action)
-            {
-                case RoomAction.Vocal: SingIntoMic(item,elapsed);break;
-                case RoomAction.Sofa: SofaBreak(item,elapsed);break;
-                case RoomAction.Midi:
-                    for(int hand=0;hand<2;hand++)
-                    {
-                        var key=item.MidiTip(hand,phrase,elapsed,out bool down);
-                        Reach(null,hand==0?-1:1,key,1,true,down,item);
-                    }
-                    break;
-                case RoomAction.Mix:
-                    item.Mix(phrase,elapsed,out var fade,out var gain);
-                    TouchObject(item,-1,fade,1);
-                    TouchObject(item,1,gain,1);
-                    break;
-            }
-        }
-
-        void TouchObject(RoomStation station,int side,Vector3 position,float grip,bool finger=true)
-            =>Reach(null,side,position,grip,finger,grip>=1,station);
-
         void SingIntoMic(RoomStation item,float elapsed)
         {
             V lip=body+Lips[who];

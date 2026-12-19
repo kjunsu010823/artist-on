@@ -65,10 +65,10 @@ namespace MusicTycoon.ArtistOn
         }
         internal float TeaPhase(float elapsed)=>Repeat(elapsed+(armSide<0?1.35f:0),12);
         static float Blend(float from,float to,float x)=>SmoothStep(0,1,InverseLerp(from,to,x));
-        internal void Settle(float elapsed)
+        internal void Settle(float elapsed,float weight)
         {
             float t=TeaPhase(elapsed);
-            Weight=Blend(0,.46f,elapsed)*(.94f+.06f*Sin(elapsed*3.2f));
+            Weight=weight*Blend(0,.46f,elapsed)*(.94f+.06f*Sin(elapsed*3.2f));
             Sip=Blend(1.25f,2.43f,t)*Blend(3.65f,2.86f,t);
             pad.localScale=new(1,1-.31f*Weight,1);
 #if UNITY_EDITOR
@@ -76,7 +76,10 @@ namespace MusicTycoon.ArtistOn
             HighestSip=Max(HighestSip,Sip);
 #endif
             if(!throwRug.gameObject.activeSelf)throwRug.gameObject.SetActive(true);
-            throwRug.localPosition=new(0,.658f-.103f*Weight,-.24f);
+            throwRug.localScale=new(.52f+.48f*weight,.73f+.27f*weight,1);
+            // Fold the throw onto the cushion as the member rises.
+            throwRug.localPosition=Vector3.Lerp(new Vector3(.48f,.78f,.50f),
+                new Vector3(0,.658f-.103f*Weight,-.24f),weight);
         }
         internal Vector3 Serve(float t,Vector3 mouth,out Vector3 support,out float grip,out float hold)
         {

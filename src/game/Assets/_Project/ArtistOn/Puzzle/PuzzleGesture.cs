@@ -6,14 +6,53 @@ using UnityEngine.UI;
 
 namespace MusicTycoon.ArtistOn
 {
-    public sealed class PuzzleGesture : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
+    public sealed class PuzzleGesture : MonoBehaviour, IPointerClickHandler, IInitializePotentialDragHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         internal Action tap;
         internal Action<PointerEventData> begin,move,end;
+        internal ScrollRect list;
+        internal RectTransform board;
+        bool scrolling;
+        float pressed;
         public void OnPointerClick(PointerEventData e) { if (!e.dragging) tap(); }
-        public void OnBeginDrag(PointerEventData e) { e.eligibleForClick=false; begin(e); }
-        public void OnDrag(PointerEventData e) => move(e);
-        public void OnEndDrag(PointerEventData e) => end(e);
+        public void OnInitializePotentialDrag(PointerEventData e)
+        {
+            pressed=Time.unscaledTime;
+            if(list)list.OnInitializePotentialDrag(e);
+        }
+        public void OnBeginDrag(PointerEventData e)
+        {
+            e.eligibleForClick=false;
+            // A quick vertical swipe inside the inventory scrolls it. Holding
+            // briefly or dragging toward the board directly moves the piece.
+            var delta=e.position-e.pressPosition;
+            scrolling=list && list.content.rect.height>list.viewport.rect.height &&
+                Time.unscaledTime-pressed<.2f && Mathf.Abs(delta.y)>Mathf.Abs(delta.x) &&
+                RectTransformUtility.RectangleContainsScreenPoint(list.viewport,e.position,e.pressEventCamera);
+            if(scrolling)list.OnBeginDrag(e);
+            else begin(e);
+        }
+        public void OnDrag(PointerEventData e)
+        {
+            if(scrolling)
+            {
+                if(!RectTransformUtility.RectangleContainsScreenPoint(board,e.position,e.pressEventCamera))
+                {
+                    list.OnDrag(e);
+                    return;
+                }
+                // Portrait: the board is directly above the list. A swipe can
+                // continue onto it without lifting and grabbing the tile again.
+                list.OnEndDrag(e);list.StopMovement();scrolling=false;
+                begin(e);
+            }
+            move(e);
+        }
+        public void OnEndDrag(PointerEventData e)
+        {
+            if(scrolling){list.OnEndDrag(e);scrolling=false;}
+            else end(e);
+        }
     }
 
     public static partial class Puzzles
@@ -35,6 +74,7 @@ namespace MusicTycoon.ArtistOn
             {
                 tile.GetComponent<Image>().raycastTarget=true;
                 var touch=tile.gameObject.AddComponent<PuzzleGesture>();
+                if(!projected && index==0){touch.list=inventoryScroll;touch.board=playfield;}
                 touch.tap=()=>{
                     if(dragging || projected)return;
                     if(index!=0)Tap(index);

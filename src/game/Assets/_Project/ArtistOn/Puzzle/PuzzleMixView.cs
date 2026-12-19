@@ -19,7 +19,7 @@ namespace MusicTycoon.ArtistOn
             {
                 picked.Clear(); inspected=null;
                 Pick(null);
-                batch=null; automatic=false;
+                batch=null; automatic=false; shapeScroll=null;
                 // Four-star rerolls require deliberate opt-in, even for bulk mixing.
                 manualGrades=(1<<Mathf.Clamp(Manager(agency)+1,0,3))-1;
                 manualExclusions=State.autoExcluded;
@@ -44,9 +44,12 @@ namespace MusicTycoon.ArtistOn
                 return string.Join("   ·   ",parts);
             }
 
+            ScrollRect shapeScroll;
+
             void MixView(RectTransform shade,float width,float height)
             {
-                float w=Mathf.Min(width-40,806),h=Mathf.Min(height-36,792);
+                float w=Mathf.Min(width-36,batch==null?1240:806);
+                float h=Mathf.Min(height-32,batch==null?1100:792);
                 var p=Box(shade,"Mix sheet",(width-w)/2,(height-h)/2,w,h,Deep,21);
                 Edge(p,Line,21);
                 int cap=Capacity(agency), stock=Stock(State), manager=Manager(agency);
@@ -57,80 +60,145 @@ namespace MusicTycoon.ArtistOn
                 Btn(p,"닫기",w-117,10,96,48,()=>{batch=null;dialog=Dialog.None;Message();});
                 if(batch!=null){BatchReview(p,w,h);return;}
 
-                float tab=(w-60)/3;
-                Btn(p,"일괄 조합",22,69,tab,52,()=>{automatic=false;Message();},!automatic);
-                Btn(p,"자동 조합",30+tab,69,tab,52,()=>{automatic=true;Message();},automatic);
-                Btn(p,"보관함 · 직접 선택",38+2*tab,69,tab,52,()=>OpenBag(null));
+                // The controls stay in sight while only the catalogue of shapes scrolls.
+                bool wide=w>=990 && w>=h;
+                float left=wide?Mathf.Clamp(.45f*w,454,550):w-40;
+                float tab=(left-16)/3;
+                Btn(p,"일괄 조합",20,72,tab,54,()=>{automatic=false;Message();},!automatic);
+                Btn(p,"자동 조합",28+tab,72,tab,54,()=>{automatic=true;Message();},automatic);
+                Btn(p,"보관함 · 직접 선택",36+2*tab,72,tab,54,()=>OpenBag(null));
 
-                string prompt=manager<0?"매니저를 채용하면 조합할 수 있어요":
-                    automatic?"다음 외주 수급부터 자동 조합할 최고 별 개수를 정하세요. 4성은 보호돼요.":
-                    "조합할 성급을 선택하세요. 매니저 등급까지 고를 수 있고 잠금·장착 블록은 보호돼요.";
-                Label(p,prompt,24,128,w-48,37,19,Theme.Muted);
-                int exclusions=automatic?autoExclusions:manualExclusions;
-                var all=new MixPlan(agency,15,exclusions);
-                float cell=(w-44)/4;
+                int max=automatic?Math.Min(manager,2):manager;
+                int enabled=(1<<(max+1))-1;
+                int grades=automatic?(1<<(autoLimit+1))-1:manualGrades;
+                int excluded=automatic?autoExclusions:manualExclusions;
+                Label(p,automatic?"자동 조합 범위":"재료 성급",22,138,152,40,22,Theme.Ink,true);
+                string limit=manager<0?"매니저가 필요해요":automatic?"선택한 별까지   ·   4★ 보호":
+                    manager==3?"4★ 선택 시 같은 성급으로 재추첨":Grades[manager]+" 매니저   ·   "+(manager+1)+"★까지 선택";
+                Label(p,limit,176,138,left-156,40,18,Sky,false,TextAnchor.MiddleRight);
+                StarChecklist(p,20,183,left,56,grades,enabled,mask=>{
+                    if(automatic)
+                    {
+                        autoLimit=-1;
+                        while(mask>0){autoLimit++;mask>>=1;}
+                    }
+                    else manualGrades=mask;
+                    Message();
+                },automatic);
+
+                var plan=new MixPlan(agency,grades,excluded);
+                if(wide) GradeSummary(p,left,h-424,grades,enabled,plan);
+                float paneX=wide?left+36:20, paneY=wide?72:258;
+                ShapeFilters(p,paneX,paneY,w-paneX-20,h-paneY-(wide?20:168),grades&enabled,excluded);
+                MixFooter(p,left,h,plan);
+            }
+
+            void GradeSummary(RectTransform p,float width,float height,int grades,int enabled,MixPlan plan)
+            {
+                var table=Box(p,"Mix estimates",20,258,width,height,Theme.Hex(0x102C3C));
+                string[] labels={"성급","사용 가능","조합 재료","승급 확률"};
+                float col=width/4,step=(height-49)/4;
                 for(int i=0;i<4;i++)
                 {
-                    int g=automatic?i-1:i;
-                    bool chosen=automatic?autoLimit==g:(manualGrades&(1<<g))!=0;
-                    string text=automatic?(g<0?"끔":g==0?"1성":"1 ~ "+(1+g)+"성"):
-                        Stars(i)+"  "+(manager>=i?all.Available(i)+"개":Grades[i]+" 필요");
-                    Btn(p,text,22+i*cell,169,cell-6,52,()=>{
-                        if(automatic)autoLimit=g;
-                        else manualGrades^=1<<g;
-                        Message();
-                    },chosen,manager>=g);
+                    Label(table,labels[i],i*col,3,col,42,18,Sky,true,TextAnchor.MiddleCenter);
+                    float y=45+step*i;
+                    bool allowed=(enabled&(1<<i))!=0, active=allowed && (grades&(1<<i))!=0;
+                    var tint=active?Theme.Ink:Theme.Muted;
+                    Box(table,"Divider",14,y,width-28,1,Line,1);
+                    Label(table,(i+1)+"★",0,y,col,step,21,active?Gold:Theme.Muted,true,TextAnchor.MiddleCenter);
+                    if(!allowed)
+                    {
+                        Label(table,automatic && i==3?"자동 조합 제외":Grades[i]+" 매니저 필요",col,y,col*3,step,18,tint,false,TextAnchor.MiddleCenter);
+                        continue;
+                    }
+                    Label(table,active?plan.Available(i)+"개":"미선택",col,y,col,step,18,tint,false,TextAnchor.MiddleCenter);
+                    Label(table,active?plan.count[i]+"개":"—",2*col,y,col,step,20,active?Mint:tint,true,TextAnchor.MiddleCenter);
+                    Label(table,i==3?"재추첨":Odds[i]+"%",3*col,y,col,step,18,tint,false,TextAnchor.MiddleCenter);
                 }
+            }
 
-                Label(p,"제외할 모양   /   선택한 모양은 재료로 쓰지 않아요",24,228,w-218,44,19,Sky,true);
-                Btn(p,"제외 해제",w-183,228,157,44,()=>{
+            void ShapeFilters(RectTransform parent,float x,float y,float w,float h,int grades,int excluded)
+            {
+                var pane=Box(parent,"Shape exclusions",x,y,w,h,Theme.Hex(0x102C3C),16);
+                var counts=new int[ShapesOf.Length];
+                foreach(var b in State.blocks)
+                    if((grades&(1<<b.grade))!=0 && Allowed(b,0))counts[b.shape]++;
+                int blocked=0;
+                foreach(var group in ShapeGroups)
+                    foreach(int id in group)if((excluded&(1<<id))!=0)blocked++;
+                Label(pane,"제외할 모양",18,9,133,47,22,Theme.Ink,true);
+                Label(pane,blocked+" / "+ShapesOf.Length,154,9,115,47,20,blocked>0?Theme.Coral:Sky,true);
+                Btn(pane,"제외 해제",w-148,9,132,47,()=>{
                     if(automatic)autoExclusions=0;
                     else manualExclusions=0;
                     Message();
-                },false,exclusions!=0);
-                int cols=7, rows=(ShapesOf.Length+cols-1)/cols;
-                float cw=(w-44)/cols,ch=(h-428)/rows;
-                int k=0;
-                foreach(var group in ShapeGroups)
-                foreach(int id in group)
-                {
-                    bool blocked=(exclusions&(1<<id))!=0;
-                    var tile=Box(p,"Filter "+id,22+k%cols*cw,282+k/cols*ch,cw-6,ch-6,blocked?Theme.Hex(0x472D3C):Card,10);
-                    var hit=tile.GetComponent<Image>();hit.raycastTarget=true;
-                    var button=tile.gameObject.AddComponent<Button>();button.targetGraphic=hit;
-                    button.onClick.AddListener(()=>{
-                        if(!tile || !tile.gameObject.activeInHierarchy)return;
-                        if(automatic)autoExclusions^=1<<id;
-                        else manualExclusions^=1<<id;
-                        Message();
-                    });
-                    Mini(tile,new PuzzleBlock{shape=id},0,(cw-6)/2,(ch-6)/2,cw-26,ch-18,blocked?Theme.Coral:Sky);
-                    if(blocked)
-                    {
-                        Edge(tile,Theme.Coral,10);
-                        Ui.Icon(tile,"close",15,Theme.Coral,cw-25,4);
-                    }
-                    k++;
-                }
+                },false,blocked>0);
+                Label(pane,"모양을 눌러 제외하세요. 숫자는 선택한 성급의 보유 수량이에요.",18,58,w-36,35,17,Theme.Muted);
 
+                // The smaller groups share a row. All four sections use the same cell pitch.
+                const float tileH=114, step=122, header=46;
+                float inner=w-42;
+                int cols=Mathf.Clamp((int)(inner/106),4,6);
+                int Rows(int i)=>(ShapeGroups[i].Length+cols-1)/cols;
+                float fullH=header*3+step*(1+Rows(2)+Rows(3))+8;
+                var list=ScrollList(pane,"Shape list",14,96,w-28,h-108,fullH,ref shapeScroll);
+                float top=0;
+                for(int i=0;i<ShapeGroups.Length;i++)
+                {
+                    int[] group=ShapeGroups[i];
+                    float pitch=inner/(i<2?3:cols);
+                    float left=i==1?pitch:0;
+                    Label(list,(i+2)+"칸",left+5,top,50,header,20,Mint,true);
+                    Label(list,group.Length+"종",left+60,top,62,header,17,Theme.Muted);
+                    for(int j=0;j<group.Length;j++)
+                    {
+                        int id=group[j];
+                        float u=left+(j%cols)*pitch+3;
+                        float v=top+header+(j/cols)*step;
+                        ShapeFilterTile(list,id,u,v,pitch-7,tileH,counts[id],(excluded&(1<<id))!=0);
+                    }
+                    if(i!=0)top+=header+Rows(i)*step;
+                }
+            }
+
+            void ShapeFilterTile(RectTransform list,int id,float x,float y,float w,float h,int count,bool blocked)
+            {
+                var tile=Box(list,"Filter "+id,x,y,w,h,blocked?Theme.Hex(0x472D3C):Card,12);
+                Edge(tile,blocked?Theme.Coral:Line,12,blocked?2:1);
+                var hit=tile.GetComponent<Image>();hit.raycastTarget=true;
+                var button=tile.gameObject.AddComponent<Button>();button.targetGraphic=hit;
+                button.onClick.AddListener(()=>{
+                    if(!tile || !tile.gameObject.activeInHierarchy)return;
+                    if(automatic)autoExclusions^=1<<id;
+                    else manualExclusions^=1<<id;
+                    Message();
+                });
+                Mini(tile,new PuzzleBlock{shape=id},0,w/2,46,80,80,blocked?Theme.Coral:Sky);
+                if(blocked)Ui.Icon(tile,"close",18,Theme.Coral,w-24,5);
+                Label(tile,(blocked?"제외  ":"")+count+"개",3,h-29,w-6,27,17,
+                    blocked?Theme.Coral:count>0?Gold:Theme.Muted,true,TextAnchor.MiddleCenter);
+            }
+
+            void MixFooter(RectTransform p,float w,float h,MixPlan plan)
+            {
                 if(automatic)
                 {
-                    Label(p,"낮은 별부터 먼저 들어온 순서로, 같은 별 3개씩 조합해요.",24,h-142,w-48,34,19,Mint,true);
-                    Label(p,"승급 확률    1성 75%   ·   2성 50%   ·   3성 20%",24,h-108,w-48,30,18,Theme.Muted);
-                    Btn(p,"자동 조합 설정 저장",22,h-72,w-44,56,()=>{
+                    string summary=autoLimit<0?"자동 조합 꺼짐":"다음 수급부터  "+(autoLimit+1)+"★까지 자동 조합";
+                    Label(p,summary,22,h-150,w-4,35,21,Mint,true);
+                    Label(p,"낮은 별부터 먼저 받은 순으로 3개씩 조합해요.",22,h-114,w-4,32,18,Theme.Muted);
+                    Btn(p,"자동 조합 설정 저장",20,h-76,w,56,()=>{
                         State.autoExcluded=autoExclusions;
                         State.autoMix=autoLimit;
                         dialog=Dialog.Bag;
                         Message(autoLimit<0?"자동 조합을 껐어요":"다음 외주 수급부터 "+(autoLimit+1)+"성까지 자동 조합해요",true);
-                    },false,autoLimit<=manager,true);
+                    },false,autoLimit<=Manager(agency),true);
                 }
                 else
                 {
-                    var plan=new MixPlan(agency,manualGrades,manualExclusions);
-                    string summary=plan.Total>0?MixCounts(plan.count):"같은 별의 재료가 3개 이상 있어야 해요";
-                    Label(p,hint??summary,24,h-142,w-48,34,20,hint==null?Gold:Theme.Coral,true);
-                    Label(p,"같은 별 3개당 결과 1개   ·   다음 화면에서 재료 수를 조절할 수 있어요.",24,h-108,w-48,30,18,Theme.Muted);
-                    Btn(p,"일괄 선택    "+plan.Total+"개",22,h-72,w-44,56,()=>{
+                    string summary=manualGrades==0?"조합할 성급을 선택하세요":plan.Total>0?MixCounts(plan.count):"같은 별의 재료가 3개 이상 있어야 해요";
+                    Label(p,hint??summary,22,h-150,w-4,35,20,hint==null?Gold:Theme.Coral,true);
+                    Label(p,"잠금·장착 블록은 보호돼요. 다음 화면에서 수량을 조절하세요.",22,h-114,w-4,32,18,Theme.Muted);
+                    Btn(p,"일괄 선택    "+plan.Total+"개",20,h-76,w,56,()=>{
                         batch=plan;
                         Message();
                     },false,plan.Total>0,true);
@@ -171,7 +239,7 @@ namespace MusicTycoon.ArtistOn
                     Message("보관함이 바뀌었어요. 재료를 다시 선택해 주세요.");
                     return;
                 }
-                picked.Clear(); inspected=null; offset=0; dialog=Dialog.Bag;
+                picked.Clear(); inspected=null; bagScroll=null; bagGrades=15; dialog=Dialog.Bag;
                 Sfx.Play("unlock");
                 Message("재료 "+plan.Total+"개 소모   /   "+MixCounts(results)+" 획득",true);
             }

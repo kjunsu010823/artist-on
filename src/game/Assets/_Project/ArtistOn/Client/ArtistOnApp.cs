@@ -64,6 +64,14 @@ namespace MusicTycoon.ArtistOn
             Layout();
             scene=Ui.Node(safe,"Diorama");
             store=new AgencyStore(Application.persistentDataPath);
+#if ARTIST_ON_STAGE
+            if (StageProbe.ReadLaunch())
+            {
+                SeedReview("FocusBand");
+                a.music.paused = true;
+            }
+            else
+#endif
             try { a=store.Load(); }
             catch(Exception e)
             {
@@ -86,6 +94,9 @@ namespace MusicTycoon.ArtistOn
             loaded=true;
             Progress(true);
             Go(a.artists.Count==0?Page.Title:Page.Home);
+#if ARTIST_ON_STAGE
+            if (StageProbe.Active) StartCoroutine(RunStageProbe());
+#endif
         }
         void Layout()
         {
@@ -115,6 +126,9 @@ namespace MusicTycoon.ArtistOn
         void Save()
         {
             if(!loaded)return;
+#if ARTIST_ON_STAGE
+            if (StageProbe.Active) return;
+#endif
             try{store.Write(a);}
             catch(Exception e){Debug.LogException(e);Notify("저장에 실패했어요. 기기의 여유 공간을 확인해 주세요.",8);}
         }

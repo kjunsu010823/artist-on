@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+#if UNITY_EDITOR || ARTIST_ON_STAGE
 using System;
 using System.IO;
 using System.Linq;
@@ -12,6 +12,7 @@ namespace MusicTycoon.ArtistOn
     // Runs once in a dedicated batch editor. Never launch the normal app or attach a save store.
     public sealed partial class ArtistOnApp
     {
+#if UNITY_EDITOR
         public static int CaptureReview()
         {
             string output = Environment.GetEnvironmentVariable("ARTIST_ON_PREVIEWS");
@@ -272,6 +273,7 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
+#endif
         void SeedReview(string label)
         {
             a = new Agency { clock = 1000 };

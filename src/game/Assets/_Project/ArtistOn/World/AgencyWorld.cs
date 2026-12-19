@@ -481,7 +481,11 @@ namespace MusicTycoon.ArtistOn
 #endif
 
         // 镜头只影响专注模式的渲染，不改动管理界面或手动触摸的取景参数。
+#if ARTIST_ON_STAGE
+        internal static bool Enhanced => !StageProbe.Legacy;
+#else
         internal static bool Enhanced => true;
+#endif
         bool StageView => Enhanced && idle && !manual && (focus==2 || focus==3) && assigned[focus]>0;
 
         void Compose(float beat, ref Vector2 aim, ref float extent)
@@ -633,6 +637,9 @@ namespace MusicTycoon.ArtistOn
             }
             else using (RenderWorld.Auto()) lens.Render();
             image.enabled = true;
+#if ARTIST_ON_STAGE
+            if (StageProbe.Active) StageProbe.Rendered(songBeat, strength, lens.orthographicSize * 2f, focus, idle);
+#endif
         }
 
 #if UNITY_EDITOR

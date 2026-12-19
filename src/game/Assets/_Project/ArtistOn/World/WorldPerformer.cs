@@ -188,15 +188,39 @@ namespace MusicTycoon.ArtistOn
 
         public void Hide() => root.gameObject.SetActive(false);
 
+        // 肩部和手臂使用同一位移。头部绕颈部转动，原画中手持麦克风的歌手则连同手臂绕腰转动。
+        Vector3 Joint(int v, float y, float x, float h, float pivot, float sin, float cos)
+        {
+            float dx = 1024*source[v].x - 512;
+            float dy = pivot - y;
+            return new Vector3(x + dx*cos - dy*sin, h + dx*sin + dy*(cos-1), 0) * Unit;
+        }
+
         public void Pose(float time, Quaternion facing, bool idle)
         {
             if (!root.gameObject.activeSelf) return;
             root.localRotation = facing;
             bool performing = part < 6;
-            float rhythm = time * (room == 4 ? 1.1f : performing ? 4.19f : 2.03f) + offset;
+            float rhythm = time * (room == 4 ? 1.1f : 2.03f) + offset;
             float breath = Mathf.Sin(1.86f * time + offset);
-            float sway = Mathf.Sin(rhythm) * (performing ? 20 : 9);
-            float lift = 7 * breath + (performing ? 8 * Mathf.Cos(rhythm * 2) : 0);
+            float sway = Mathf.Sin(rhythm) * 9;
+            float lift = 7 * breath;
+            float roll = 0;
+            var phrase = new PerformancePhrase(time, identity);
+            if (performing)
+            {
+                float pendulum = Mathf.Sin(phrase.Beat * Mathf.PI * .5f + offset);
+                float pitch = Mathf.Sin(phrase.Beat * Mathf.PI - .25f);
+                sway = (part == 3 ? 14 : 34) * pendulum + 9 * pitch;
+                lift += (part == 0 ? 20 : 8) * phrase.Reach - (part == 3 ? 35 : 19) * phrase.Nod;
+                roll = part switch {
+                    0 => (identity == 2 ? -.084f : .074f) * (phrase.Reach - .42f) + .037f * pendulum,
+                    2 => -.052f + .043f * pitch,
+                    3 => .065f * pitch + .05f * phrase.Nod,
+                    5 => .078f * pendulum - .054f * phrase.Nod,
+                    _ => .041f * pendulum + .07f * phrase.Nod
+                };
+            }
             float sit = room == 4 ? 145 : 0;
             float foot = Floor;
             for (int i = 0; i <= Rows; i++)
@@ -205,11 +229,14 @@ namespace MusicTycoon.ArtistOn
                 float upper = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1350, 820, y));
                 float x = upper * sway;
                 float h = foot - y + upper*lift - sit*Mathf.InverseLerp(1350, 950, y);
-                points[i*2] = new Vector3(x + 1024*source[i*2].x - 512, h, 0) * Unit;
-                points[i*2+1] = new Vector3(x + 1024*source[i*2+1].x - 512, h, 0) * Unit;
+                float pivot = Singing ? 931 : 510;
+                float turn = roll * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(pivot + 175, pivot - 105, y));
+                float sin = Mathf.Sin(turn), cos = Mathf.Cos(turn);
+                points[i*2] = Joint(i*2, y, x, h, pivot, sin, cos);
+                points[i*2+1] = Joint(i*2+1, y, x, h, pivot, sin, cos);
             }
             body.SetVertices(points, 0, points.Length, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
-            rig.Sample(identity, part, time, new Vector2(sway, sit-lift), foot, Singing);
+            rig.Sample(identity, part, time, new Vector2(sway, sit-lift), foot, Singing, phrase);
             if (tag.gameObject.activeSelf == idle) tag.gameObject.SetActive(!idle);
             if (!idle) tag.localPosition = new Vector3(.44f, 2.81f + .045f * breath, -.065f);
         }

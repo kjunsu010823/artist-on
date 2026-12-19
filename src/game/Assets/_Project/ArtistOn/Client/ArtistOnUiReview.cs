@@ -22,7 +22,8 @@ namespace MusicTycoon.ArtistOn
             var pages = new[] { "Tour", "Home", "Office", "Work", "Practice", "Choose", "Rookie",
                                 "Recording", "Release", "Lounge", "Piece", "Focus", "FocusMusic",
                                 "Warning", "Confirm", "StartWork", "Manage", "Return", "Requirements", "Booked",
-                                "PracticeBeat", "AltBand", "Quiet", "FocusRooms", "FocusBand" };
+                                "PracticeBeat", "AltBand", "Quiet", "FocusRooms", "FocusBand",
+                                "FocusAlt", "FocusOffice", "FocusRecording", "FocusLounge" };
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             int count = 0;
             using var index = new StreamWriter(Path.Combine(output, "states.csv"));
@@ -175,7 +176,8 @@ namespace MusicTycoon.ArtistOn
                         view.GetComponentsInChildren<Button>().First(b=>b.name=="발매 진행").onClick.Invoke();
                         break;
                     case "Release": Go(Page.Studio); break;
-                    case "Quiet": case "FocusRooms": case "FocusBand":
+                    case "Quiet": case "FocusRooms": case "FocusBand": case "FocusAlt":
+                    case "FocusOffice": case "FocusRecording": case "FocusLounge":
                     case "Focus":
                     case "FocusMusic":
                         Go(Page.Idle);
@@ -185,7 +187,16 @@ namespace MusicTycoon.ArtistOn
                             view.Find("Focus dock/Now playing/Music bar/음악 보관함").GetComponent<Button>().onClick.Invoke();
                         if(label=="FocusRooms")FocusRooms();
                         if(label=="Quiet")QuietFocus(true);
-                        if(label=="FocusBand")SetFocusRoom(2,true);
+                        int pin = label switch {
+                            "FocusOffice" => 0, "FocusBand" or "FocusAlt" => 2,
+                            "FocusRecording" => 3, "FocusLounge" => 4, _ => -1
+                        };
+                        if (pin >= 0)
+                        {
+                            if (a.rooms[pin] <= 0 || !a.artists.Any(member => member.Room == pin))
+                                throw new InvalidOperationException("Empty review room " + label);
+                            SetFocusRoom(pin,true);
+                        }
                         break;
                     case "Office": OnRoomTapped(0); break;
                     case "Work": OnRoomTapped(1); break;
@@ -207,14 +218,15 @@ namespace MusicTycoon.ArtistOn
                 tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 tex.Apply();
                 File.WriteAllBytes(file, tex.EncodeToPNG());
-                if(width==1460 && (label=="Practice" || label=="Focus" || label=="AltBand") &&
+                if(width==1460 && (label is "Practice" or "AltBand" or "Focus" or "FocusOffice"
+                    or "FocusBand" or "FocusAlt" or "FocusRecording" or "FocusLounge") &&
                     Environment.GetCommandLineArgs().Contains("-artistMotion"))
                 {
                     // Sample the live 3D scene at its own render cadence. The review never records device audio.
-                    int fps=label=="Focus"?8:20;
+                    int fps=label.StartsWith("Focus",StringComparison.Ordinal)?8:20;
                     string raw=Path.Combine(Path.GetDirectoryName(file),"..",label+".rgb");
                     using var buffer=File.Create(raw);
-                    for(int i=0;i<4*fps;i++)
+                    for(int i=0;i<6*fps;i++)
                     {
                         if(i>0)
                         {
@@ -263,9 +275,10 @@ namespace MusicTycoon.ArtistOn
                 a.artists[3].rest = 10;
                 a.artists[3].energy = 62;
                 a.studioTicks = 6;
-                if (label == "Practice" || label == "PracticeBeat" || label == "AltBand" || label == "Choose" || label == "FocusBand")
+                if (label == "FocusOffice") a.artists[0].job = 0;
+                if (label is "Practice" or "PracticeBeat" or "AltBand" or "Choose" or "FocusBand" or "FocusAlt")
                 {
-                    var sessions = label=="AltBand" ? new[] { 5, 4, 3, 0 } : new[] { 0, 1, 3, 2 };
+                    var sessions = label is "AltBand" or "FocusAlt" ? new[] { 5, 4, 3, 0 } : new[] { 0, 1, 3, 2 };
                     for (int i = 0; i < 4; i++)
                     {
                         a.artists[i].session = sessions[i];

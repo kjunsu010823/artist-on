@@ -55,6 +55,8 @@ try {
         if (!$state.isUpdating -and !$state.isCompiling) { break }
     } while ($true)
     $state | ConvertTo-Json | Set-Content "$run/editor.json" -Encoding utf8
+    $compile = Invoke-ArtistOnBridge @('compile','unity','--timeout','120000')
+    @{ success=$true; data=$compile } | ConvertTo-Json -Depth 5 | Set-Content "$run/compile.json" -Encoding utf8
     $code = "if (!($guard)) return -1; MusicTycoon.ArtistOn.Editor.ArtistOnChecks.Run(); return MusicTycoon.ArtistOn.ArtistOnApp.CaptureReview();"
     $check = Invoke-ArtistOnBridge @('code','execute','--code',$code,'--timeout','180000')
     if ($check.returnValue -eq -1) { throw 'Wrong Unity instance, review skipped.' }
@@ -63,7 +65,7 @@ try {
     if ($errors.logs.Count) { throw "Unity errors detected. Inspect $run/errors.json" }
     $pass = (Select-String -LiteralPath $log -SimpleMatch 'LOCAL_TEST PASS checks=' | Select-Object -Last 1).Line
     $rows = @(Import-Csv -LiteralPath "$shots/states.csv")
-    if (!$pass -or $check.returnValue -ne 75 -or $rows.Count -ne $check.returnValue -or
+    if (!$pass -or $check.returnValue -ne 87 -or $rows.Count -ne $check.returnValue -or
         @($rows.image | Sort-Object -Unique).Count -ne $rows.Count) { throw "Incomplete checks or captures. Inspect $log" }
     foreach ($row in $rows) {
         if ((Get-Item -LiteralPath "$shots/$($row.image)").Length -lt 100) { throw "Invalid capture $($row.image)" }
@@ -92,10 +94,10 @@ finally {
 }
 if ($unity.ExitCode -ne 0) { throw "Batch editor exited with $($unity.ExitCode). Inspect $log" }
 if ($Motion) {
-    foreach ($name in 'Practice','AltBand','Focus') {
-        $fps = if ($name -eq 'Focus') { 8 } else { 20 }
+    foreach ($name in 'Practice','AltBand','Focus','FocusOffice','FocusBand','FocusAlt','FocusRecording','FocusLounge') {
+        $fps = if ($name -like 'Focus*') { 8 } else { 20 }
         $raw = Join-Path $run "$name.rgb"
-        if ((Get-Item -LiteralPath $raw).Length -ne (1460*720*3*4*$fps)) { throw "Incomplete frames for $name" }
+        if ((Get-Item -LiteralPath $raw).Length -ne (1460*720*3*6*$fps)) { throw "Incomplete frames for $name" }
         & $ffmpeg -nostdin -v error -n -f rawvideo -pix_fmt rgb24 -video_size 1460x720 -framerate $fps -i $raw -vf vflip -an -c:v libx264 -preset fast -crf 16 -pix_fmt yuv420p -movflags +faststart "$run/$name.mp4"
         if ($LASTEXITCODE -ne 0) { throw "Could not encode $name.mp4" }
         Remove-Item -LiteralPath $raw

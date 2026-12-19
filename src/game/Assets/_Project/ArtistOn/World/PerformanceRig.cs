@@ -4,6 +4,29 @@ using static UnityEngine.Mathf;
 
 namespace MusicTycoon.ArtistOn
 {
+    // 合奏共用一个练习节拍，和播放器的播放、暂停及存档相互独立。
+    internal readonly struct PerformancePhrase
+    {
+        const float Tempo = 96f / 60f;
+        internal readonly float Beat, Nod, Reach;
+        internal PerformancePhrase(float time, int id)
+        {
+            Beat = time * Tempo;
+            float response = Beat - id * .027f;
+            Nod = Hit(response - .09f, 1) * (.78f + .22f * Cos(PI * response));
+            float bar = Repeat(response, 8);
+            Reach = SmoothStep(0, 1, InverseLerp(1.1f, 3.5f, bar)) *
+                    SmoothStep(0, 1, InverseLerp(7.7f, 5.5f, bar));
+        }
+
+        // 击打前快速落下，击中后较慢地弹回，保证循环首尾连续。
+        internal static float Hit(float beat, float cycle)
+        {
+            float t = Repeat(beat, cycle);
+            return 1 - SmoothStep(0, 1, Min(t / .45f, (cycle-t) / .26f));
+        }
+    }
+
     internal sealed partial class PerformanceRig
     {
         const int Ink = 0x241828, Skin = 0xFFCCB0, Palm = 0xE69676;
@@ -16,9 +39,10 @@ namespace MusicTycoon.ArtistOn
         static readonly V[] RightShoulder = { new(666,663), new(593,557), new(640,599), new(694,539) };
         V left, right, body;
         float beat;
+        PerformancePhrase phrase;
         int who;
 
-        internal void Sample(int id, int part, float t, V shift, float foot, bool singing)
+        internal void Sample(int id, int part, float t, V shift, float foot, bool singing, PerformancePhrase timing)
         {
             // The two finished vocal drawings already have a microphone and
             // hand. Other parts use the hands-free pose and jointed sleeves.
@@ -28,7 +52,8 @@ namespace MusicTycoon.ArtistOn
             body = shift;
             left = LeftShoulder[id] + shift;
             right = RightShoulder[id] + shift;
-            beat = t * 4.19f + id * 1.71f;
+            phrase = timing;
+            beat = part < 6 ? timing.Beat * PI : t * 4.19f + id * 1.71f;
             Jacket();
             switch (part)
             {
@@ -140,10 +165,10 @@ namespace MusicTycoon.ArtistOn
 
         void Vocal()
         {
-            var mic = body + new V(309, who==1 ? 444 : 382);
+            var mic = body + new V(313 + 26*phrase.Reach, (who==1 ? 440 : 391) - 37*phrase.Reach);
             var grip = mic+new V(-106,149);
-            var palm = right+new V(124,150+Sin(beat)*66);
-            Arm(true,right+new V(138,224),palm);
+            var palm = right+new V(143+143*phrase.Reach,195-315*phrase.Reach+Sin(beat)*28);
+            Arm(true,right+new V(144+39*phrase.Reach,220-120*phrase.Reach),palm);
             Fingers(palm,1);
             Arm(false,left+new V(-74,234),grip);
             Pill(grip+new V(-38,61),mic,68,Ink);
@@ -157,8 +182,10 @@ namespace MusicTycoon.ArtistOn
 
         void Keys(bool synth)
         {
-            var l = new V(309+Sin(beat)*78, 874+Sin(beat*2)*13);
-            var r = new V(713+Sin(beat*1.5f)*83, 875-Sin(beat*2)*13);
+            float chord = PerformancePhrase.Hit(phrase.Beat, 1);
+            float answer = PerformancePhrase.Hit(phrase.Beat-.5f, 1);
+            var l = new V((synth ? 192 : 306) + Sin(beat*.5f)*84, 843+56*chord);
+            var r = new V(687+Sin(beat*.75f)*96, 843+56*answer);
             Arm(false, left+new V(-116,211),l);
             Arm(true, right+new V(129,204),r);
             Stand(new(259,971),new(775,1471));
@@ -175,7 +202,7 @@ namespace MusicTycoon.ArtistOn
             {
                 float x=start+i*53;
                 float finger = x<512 ? l.x : r.x;
-                bool down = Abs(finger-(x+25)) < 38;
+                bool down = Abs(finger-(x+25)) < 38 && (x<512 ? chord : answer) > .48f;
                 Box(x,870,49,down ? 86 : 80,down ? accent : White);
                 if (i < count-1 && i%7 != 2 && i%7 != 6) Box(x+43,868,22,52,Ink);
             }
@@ -183,7 +210,7 @@ namespace MusicTycoon.ArtistOn
             {
                 for (int j=0;j<2;j++)
                     for (int i=0;i<5;i++)
-                        Box(66+i*53,868+j*46,41,35,Sin(beat*2+i+j)>0 ? Plum : Mint);
+                        Box(66+i*53,868+j*46,41,35,Abs(l.x-86-i*53)<33 && chord>.48f ? White : j==0 ? Plum : Mint);
             }
             Fingers(l,-1);
             Fingers(r,1);
@@ -202,17 +229,19 @@ namespace MusicTycoon.ArtistOn
 
         void Drums()
         {
-            float l=Pow(.5f+.5f*Sin(beat*2),.65f);
-            float r=Pow(.5f-.5f*Sin(beat*2),.65f);
-            V a=new(246,791-l*76),b=new(793,811-r*85);
+            float l=PerformancePhrase.Hit(phrase.Beat,1);
+            float r=PerformancePhrase.Hit(phrase.Beat-.5f,1);
+            float crash=PerformancePhrase.Hit(phrase.Beat-.5f,4);
+            V a=new(229,704+l*92),b=new(792,686+r*111-crash*84);
             Arm(false,left+new V(-135,218),a);
             Arm(true,right+new V(125,219),b);
             Stand(new(122,863),new(122,1440));
             Stand(new(906,866),new(906,1440));
             Oval(new(123,868),114,23,Ink);
             Oval(new(123,864),102,13,Gold);
-            Oval(new(906,862),118,26,Ink);
-            Oval(new(906,856),104,15,Gold);
+            float ring = 14 * Sin(beat*4) * PerformancePhrase.Hit(phrase.Beat-.68f,4);
+            Oval(new(906,862+ring),118,26,Ink);
+            Oval(new(906,856+ring),104,15,Gold);
             Stand(new(282,1044),new(223,1465));
             Stand(new(740,1044),new(803,1465));
             Drum(new(299,965),168);
@@ -232,8 +261,8 @@ namespace MusicTycoon.ArtistOn
                 Pill(new(513+i*37,1241-h),new(513+i*37,1241+h),21,Gold);
             }
             // Rotate around the palm, retaining length through the stroke.
-            float leftAngle = .93f - l*1.82f;
-            float rightAngle = .79f - r*1.79f;
+            float leftAngle = -.97f + l*1.84f;
+            float rightAngle = -.88f + r*1.74f + crash*1.64f;
             Stick(a,a+new V(Cos(leftAngle),Sin(leftAngle))*210,-1);
             Stick(b,b+new V(-Cos(rightAngle),Sin(rightAngle))*210,1);
         }
@@ -250,11 +279,11 @@ namespace MusicTycoon.ArtistOn
         void Strings()
         {
             // Bow travels along its own axis, crossing the bridge on both strokes.
-            float draw=Sin(beat*.64f);
+            float draw=Sin(beat*.5f+.25f);
             V bridge=body+new V(439,655);
             V neck=bridge+new V(400,110);
             V stop=V.Lerp(bridge,neck,.75f+.065f*Sin(beat*2));
-            V grip=bridge+new V(-95,248)*(1+.35f*draw);
+            V grip=bridge+new V(-95,248)*(1+.54f*draw);
             V tip=grip+new V(161,-420);
             Arm(true,right+new V(66,262),stop);
             Arm(false,left+new V(-139,225),grip);
@@ -298,9 +327,10 @@ namespace MusicTycoon.ArtistOn
         void Bass()
         {
             V pick = body+new V(392,905);
-            V head = body+new V(990,618);
-            V frets = V.Lerp(pick,head,.65f+.11f*Sin(beat*.6f));
-            V strum = pick+new V(-45,53*Sin(beat*2));
+            float angle = -.39f-.14f*phrase.Reach-.042f*Cos(beat);
+            V head = pick + new V(Cos(angle),Sin(angle))*604;
+            V frets = V.Lerp(pick,head,.65f+.14f*Sin(beat*.5f));
+            V strum = pick+new V(-45,-48+122*PerformancePhrase.Hit(phrase.Beat,1));
             Arm(false,left+new V(-136,173),strum);
             Arm(true,right+new V(105,221),frets);
             Bar(left,pick,42,Ink);

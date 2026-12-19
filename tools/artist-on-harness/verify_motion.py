@@ -1,0 +1,68 @@
+"""Check a completed Review.ps1 -Motion run against its immediately preceding run."""
+import argparse
+import csv
+import json
+from pathlib import Path
+import subprocess
+from fractions import Fraction
+from PIL import Image, ImageChops
+
+
+def require(ok, reason):
+    if not ok:
+        raise RuntimeError(reason)
+
+
+def sample(path):
+    cmd = ["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(path)]
+    streams = json.loads(subprocess.check_output(cmd))["streams"]
+    fps = 8 if path.stem.startswith("Focus") else 20
+    require(len(streams) == 1 and streams[0]["codec_name"] == "h264", path)
+    video = streams[0]
+    require((video["width"], video["height"]) == (1460, 720), path)
+    require(Fraction(video["avg_frame_rate"]) == fps, path)
+    require(abs(float(video["duration"]) - 6) < .001, path)
+    # Ignore the focus controls. Decoded luma changes away from compression noise
+    # are evidence of activity, not a device frame rate or an animation score.
+    cmd = ["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", str(path),
+           "-vf", "crop=1460:512:0:104,scale=730:256", "-pix_fmt", "gray", "-f", "rawvideo", "-"]
+    data = subprocess.check_output(cmd)
+    size = 730 * 256
+    require(len(data) == size * 6 * fps, f"Incomplete video {path}")
+    return [Image.frombytes("L", (730, 256), data[k:k+size]) for k in range(0, len(data), size)]
+
+
+def moved(a, b):
+    return sum(ImageChops.difference(a, b).histogram()[14:]) >= 30
+
+
+def verify(before, after):
+    for key in ("states.csv", "transitions.csv"):
+        require((before/"screens"/key).read_bytes() == (after/"screens"/key).read_bytes(), key)
+    results = []
+    for name in ("Practice", "AltBand", "FocusBand", "FocusAlt", "FocusRecording", "Focus",
+                 "FocusOffice", "FocusLounge"):
+        prev, curr = [sample(root / (name + ".mp4")) for root in (before, after)]
+        changes = sum(moved(a, b) for a, b in zip(prev, curr))
+        frames = sum(moved(a, b) for a, b in zip(curr, curr[1:]))
+        require(frames >= len(curr) * .75, f"Check for frozen frames in {name}")
+        for suffix, start in (("1460", (760,0)), ("720", (0,605)), ("Mini720", (0,260))):
+            key = name + suffix + ".png"
+            with Image.open(before/"screens"/key) as a, Image.open(after/"screens"/key) as b:
+                delta = ImageChops.difference(a.convert("RGB"), b.convert("RGB"))
+                x, y = (0, a.height - 100) if name.startswith("Focus") else start
+                require(not delta.crop((x, y, a.width, a.height)).getbbox(), f"Controls changed in {key}")
+        results.append((name, len(curr), frames, changes))
+    with (after/"motion.csv").open("w", newline="") as handle:
+        out = csv.writer(handle)
+        out.writerow(["scene", "frames", "moving_transitions", "different_from_baseline"])
+        out.writerows(results)
+    print("Checked", len(results), "pairs,", sum(row[1] for row in results), "frames per run")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("before", type=Path)
+    parser.add_argument("after", type=Path)
+    args = parser.parse_args()
+    verify(args.before, args.after)

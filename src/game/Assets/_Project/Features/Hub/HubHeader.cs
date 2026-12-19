@@ -19,12 +19,35 @@ namespace MusicTycoon.Features.Hub
         private readonly Image settingsIcon;
         private readonly Sprite preferences, login;
         private float width;
-        private bool wide, atHome;
+        private bool wide, atHome, local;
         private string currentTitle;
         private long? target;
         private long start, shown;
         private double changedAt;
         internal RectTransform Back { get; }
+
+        // The standalone hub has a local roster and ledger, without a server connection.
+        internal void BindLocal(Texture portrait, UnityAction openLedger, bool locked)
+        {
+            local = true;
+            ArrangeWallet();
+            if (portrait != null)
+            {
+                emblem.GetChild(0).gameObject.SetActive(false);
+                var photo = Ui.Node(emblem, "Profile").gameObject.AddComponent<RawImage>();
+                photo.texture = portrait;
+                photo.raycastTarget = false;
+                float size = Mathf.Min(1, (float)portrait.width / portrait.height);
+                photo.uvRect = new Rect(0, 1-size, 1, size);
+                Ui.Fill(photo.rectTransform, 2, 2, 2, 2);
+            }
+            Ui.Touch(money, openLedger);
+            if (!locked) return;
+            var group = root.gameObject.AddComponent<CanvasGroup>();
+            group.interactable = false;
+            group.blocksRaycasts = false;
+            group.alpha = .68f;
+        }
 
         internal HubHeader(RectTransform safe, UnityAction openAgency, UnityAction onBack, UnityAction openMail,
             UnityAction openNotifications, UnityAction openSettings)
@@ -166,7 +189,7 @@ namespace MusicTycoon.Features.Hub
             float left = right - w - 12;
             Ui.Place(title, 96, 10, left - 96, Side);
             if (!string.IsNullOrEmpty(currentTitle)) Fit(title, currentTitle);
-            float cardWidth = Mathf.Min(wide ? 244 : 206, left - Inset);
+            float cardWidth = Mathf.Min(local ? (wide ? 312 : 259) : (wide ? 244 : 206), left - Inset);
             Ui.Place(agency, Inset, 8, cardWidth, 68);
             bool showIcon = cardWidth >= 186;
             emblem.gameObject.SetActive(showIcon);

@@ -12,6 +12,11 @@ namespace MusicTycoon.ArtistOn
     public sealed partial class ArtistOnApp
     {
         HubHeader hud;
+        HubHeader cachedHud;
+        RectTransform cachedHome;
+        Vector2 homeSize;
+        Button fullNotice;
+        bool openMix;
         int constructionRoom;
         RectTransform[] highlights;
         bool CanExplore => (page==Page.Home || page==Page.Build) && !Guiding && !RewardsOpen && !review;
@@ -34,6 +39,7 @@ namespace MusicTycoon.ArtistOn
             var info=new HubHudSnapshot(a.money,UnreadLetters,UnreadAlerts,a.title,a.rank+1,peak,
                 Milestones[a.rank],a.rank==3?(int?)null:Milestones[a.rank+1],a.artists.Count,4);
             hud.Refresh(info,false,false);
+            if(fullNotice)fullNotice.gameObject.SetActive(Puzzles.IsFull(a));
         }
 
         void OnArtistTapped(int id)
@@ -78,16 +84,50 @@ namespace MusicTycoon.ArtistOn
                 Txt(b.transform,"집중 모드",21,Mint,44,0,108,62,true,true);
             }
         }
-        void Home()
+        // Keep one suspended home page during direct artist inspection only.
+        // Navigating elsewhere or rotating the screen drops the old layout.
+        bool SwitchHome(Page destination)
         {
-            DrawHud();
+            if(page==Page.Home && destination==Page.People && view && !Guiding)
+            {
+                cachedHome=view; cachedHud=hud; view=null;
+                cachedHome.gameObject.SetActive(false);
+            }
+            bool reuse=cachedHome && destination==Page.Home && homeSize==new Vector2(w,h);
+            if(cachedHome && !reuse && (destination!=Page.People || homeSize!=new Vector2(w,h)))
+            {
+                Destroy(cachedHome.gameObject);
+                cachedHome=null;cachedHud=null;
+            }
+            hud=reuse?cachedHud:null;
+            return reuse;
+        }
+        void OpenMix()
+        {
+            if(Guiding || RewardsOpen)return;
+            if(a.Find(artist)==null)artist=a.artists[0].id;
+            openMix=true;
+            Go(Page.Puzzle);
+        }
+        const float HomeDockHeight=94;
+        void Home(bool resume)
+        {
+            homeSize=new Vector2(w,h);
+            if(resume)
+            {
+                cachedHome=null;cachedHud=null;
+                view.gameObject.SetActive(true);
+                RefreshHud();
+            }
+            else DrawHud();
             if(Guiding){Tour();return;}
-            const float playerHeight=100, dockHeight=94;
-            float y=h-playerHeight-dockHeight;
+            const float dockHeight=HomeDockHeight;
+            float y=h-dockHeight;
             if(focus>=0 && a.rooms[focus]==0)focus=-1;
             Ui.Place(scene,0,Theme.Hud,w,y-Theme.Hud);
             world.Focus(focus,false);
             world.Refresh();
+            if(resume)return;
             ModeSelector(false);
             var dock=Plate(view,"Shortcuts",0,y,w,dockHeight,Theme.Hex(0x161B29),0);
             string[] names={"기획실","영입 · 경매","외주 퍼즐","앨범 제작","음악 보관함"};
@@ -108,7 +148,8 @@ namespace MusicTycoon.ArtistOn
                 Txt(n,names[i],21,tint,3,49,cell-6,37,true,true);
                 if(i==4)Txt(n,a.music.Count+"/6",17,Mint,cell/2+21,10,43,27,true);
             }
-            player.Bar(Ui.Place(Ui.Node(view,"Player"),0,h-playerHeight,w,playerHeight),false,()=>Go(Page.Music));
+            fullNotice=Btn(view,"보관함 가득 참   ·   조합하기  ›",18,y-71,320,58,OpenMix,1);
+            fullNotice.gameObject.SetActive(Puzzles.IsFull(a));
         }
 
         static string Effect(Agency agency,int r,int lv)

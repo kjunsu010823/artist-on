@@ -44,10 +44,11 @@ namespace MusicTycoon.ArtistOn.Editor
         public static void Run()
         {
             bool qa=Environment.GetCommandLineArgs().Contains("-artistQA");
+            bool dev=!qa && Environment.GetCommandLineArgs().Contains("-artistDev");
             string previous=PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
             string product=PlayerSettings.productName;
             bool bundle=EditorUserBuildSettings.buildAppBundle;
-            string path=Path.GetFullPath(Path.Combine(Application.dataPath,"..","Builds",qa?"ArtistOn-QA.apk":"ArtistOn.apk"));
+            string path=Path.GetFullPath(Path.Combine(Application.dataPath,"..","Builds",qa?"ArtistOn-QA.apk":dev?"ArtistOn-Dev.apk":"ArtistOn.apk"));
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             try
             {
@@ -57,7 +58,8 @@ namespace MusicTycoon.ArtistOn.Editor
                 EditorUserBuildSettings.buildAppBundle=false;
                 var options=new BuildPlayerOptions{
                     scenes=new[]{"Assets/_Project/Scenes/Hub.unity"}, locationPathName=path, target=BuildTarget.Android,
-                    extraScriptingDefines=qa?new[]{"ARTIST_ON_LOCAL","ARTIST_ON_QA"}:new[]{"ARTIST_ON_LOCAL"},
+                    extraScriptingDefines=qa?new[]{"ARTIST_ON_LOCAL","ARTIST_ON_QA"}:
+                        dev?new[]{"ARTIST_ON_LOCAL","ARTIST_ON_DEV"}:new[]{"ARTIST_ON_LOCAL"},
                     options=BuildOptions.None
                 };
                 var result=BuildPipeline.BuildPlayer(options);

@@ -80,17 +80,19 @@ namespace MusicTycoon.ArtistOn
                 Debug.Log("MOMENT PASS stale_offer=blocked");
             }
             if(RoomPages.Contains(label))world.VerifyRoomActions(ShotRoom(label));
-            if(label=="Transfer")
+            if(label is "Transfer" or "Arrange")
             {
+                int room=ShotRoom(label);
                 for(int turn=0;turn<4;turn++)
                 {
-                    foreach(var p in a.artists)p.job=3;
+                    foreach(var p in a.artists)p.job=room;
+                    a.rooms[room]=1+turn%3;
                     var first=a.artists[0];
                     a.artists.RemoveAt(0);
                     a.artists.Add(first);
                     world.Refresh();
                     world.RenderFrame(20+turn);
-                    world.VerifyRoomActions(3);
+                    world.VerifyRoomActions(room);
                 }
             }
             if(label=="Interiors")world.VerifyFurnishings();

@@ -78,6 +78,13 @@ namespace MusicTycoon.ArtistOn
             switch(item.Action)
             {
                 case RoomAction.Vocal: SingIntoMic(item,elapsed);break;
+                case RoomAction.Midi:
+                    for(int hand=0;hand<2;hand++)
+                    {
+                        var key=item.MidiTip(hand,phrase,elapsed,out bool down);
+                        Reach(null,hand==0?-1:1,key,1,true,down,item);
+                    }
+                    break;
                 case RoomAction.Mix:
                     item.Mix(phrase,elapsed,out var fade,out var gain);
                     TouchObject(item,-1,fade,1);

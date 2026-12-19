@@ -388,6 +388,12 @@ namespace MusicTycoon.ArtistOn
                 sway=-25*sweep+phrase.Nod*19;
                 lift+=6*breath-13*phrase.Nod;
             }
+            else if(Station?.Action==RoomAction.Midi)
+            {
+                float follow=Mathf.Sin(phrase.Beat*Mathf.PI*.5f);
+                sway+=follow*19;lift-=phrase.Nod*19;
+                roll=.048f*follow+.014f*breath;
+            }
             float sing = part==0 ? .5f+.5f*Mathf.Cos(songBeat*2*Mathf.PI+.23f) : 0;
             if (part==0) sing*=Mathf.Min(1f,phrase.Gain);
             if (part==7)

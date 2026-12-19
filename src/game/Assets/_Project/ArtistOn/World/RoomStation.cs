@@ -3,7 +3,7 @@ using static UnityEngine.Mathf;
 
 namespace MusicTycoon.ArtistOn
 {
-    internal enum RoomAction { Vocal, Mix }
+    internal enum RoomAction { Vocal, Mix, Midi }
 
     // A fixture belongs to the room, independently of who currently operates it.
     // Its origin is the actor's floor mark, including the height of any riser.
@@ -15,7 +15,7 @@ namespace MusicTycoon.ArtistOn
         internal int Owner {get;private set;}=-1;
         internal Vector3 Seat=>root.localPosition;
         internal int Part=>Action==RoomAction.Vocal?0:6;
-        internal float Sit=>Action==RoomAction.Mix?98:0;
+        internal float Sit=>Action switch { RoomAction.Mix=>98, RoomAction.Midi=>118, _=>0 };
 
         internal RoomStation(Transform room,RoomAction action,Vector3 foot,int level)
         {
@@ -28,6 +28,7 @@ namespace MusicTycoon.ArtistOn
             {
                 case RoomAction.Vocal: BuildBooth(); break;
                 case RoomAction.Mix: BuildConsole(); break;
+                case RoomAction.Midi: BuildMidi(); break;
             }
         }
 
@@ -48,6 +49,7 @@ namespace MusicTycoon.ArtistOn
             {
                 case RoomAction.Vocal: ResetMic(); break;
                 case RoomAction.Mix: ResetConsole(); break;
+                case RoomAction.Midi: ResetMidi(); break;
             }
         }
 
@@ -60,18 +62,21 @@ namespace MusicTycoon.ArtistOn
 #endif
         }
 #if UNITY_EDITOR
-        internal int Contacts;
+        internal int Contacts,Notes;
+        internal float KeyTravel;
         internal float MinFader,MaxFader,MinGain,MaxGain;
         internal float Error;
         internal void BeginCheck()
         {
-            Contacts=0;Error=0;
+            Contacts=0;Error=0;Notes=0;KeyTravel=0;
             MinFader=MinGain=float.PositiveInfinity;
             MaxFader=MaxGain=float.NegativeInfinity;
         }
 
         internal void VerifyTravel()
         {
+            if(Action==RoomAction.Midi && (Notes!=63 || KeyTravel<.025f || Contacts<20))
+                throw new System.InvalidOperationException("MIDI key travel "+Notes+" / "+KeyTravel);
             if(Action==RoomAction.Mix && (MaxFader-MinFader<.19f || MaxGain-MinGain<.15f))
                 throw new System.InvalidOperationException("Console control travel");
         }
@@ -87,6 +92,7 @@ namespace MusicTycoon.ArtistOn
             int lv=interiors[room];
             if(lv<=0)return;
             var home=rooms[room];
+            if(room==1)stations[1,0]=new RoomStation(home,RoomAction.Midi,RoomStation.MidiSeat,lv);
             if(room==3)
             {
                 stations[3,0]=new RoomStation(home,RoomAction.Vocal,WorldPerformer.Seat(3,0),lv);

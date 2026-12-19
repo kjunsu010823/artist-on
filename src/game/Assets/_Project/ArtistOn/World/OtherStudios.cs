@@ -92,13 +92,6 @@ namespace MusicTycoon.ArtistOn
             Table(room,"Workroom.Bench",.27f,5.88f,true);
             Seat(room,"Workroom.Stool",.27f,false);
             Monitor(room,"Workroom.Arrangement",level>=3 ? -.72f : .27f,1.93f,false);
-            var keys = new Furnishing();
-            keys.Box(.22f,1.235f,1.61f,1.97f,.11f,.44f,Iron);
-            keys.Box(.22f,1.30f,1.59f,1.80f,.025f,.31f,0xC7C5BD);
-            for (int i=0; i<10; ++i)
-                if (i!=2 && i!=6 && i!=9) keys.Box(-.56f+i*.17f,1.33f,1.65f,.087f,.04f,.17f,Ink);
-            keys.Bake(room,"Workroom.MidiKeys");
-
             if (level<2) return;
             Speakers(room,"Workroom.Speakers",.27f,2.36f,Mint);
             Mixer(room,"Workroom.Sampler",-1.41f,.95f,4,true);

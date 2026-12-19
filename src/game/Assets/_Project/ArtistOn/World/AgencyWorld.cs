@@ -33,7 +33,7 @@ namespace MusicTycoon.ArtistOn
         readonly int[] assigned = new int[5];
         readonly WorldPerformer[] people = new WorldPerformer[4];
         readonly MemberCue[] cues = new MemberCue[5];
-        readonly PracticeBackline backline = new();
+        readonly int[] interiors=new int[5];
         RoomAtmosphere atmosphere;
         MaterialPropertyBlock sky;
 
@@ -234,7 +234,18 @@ namespace MusicTycoon.ArtistOn
                 int room = Order[i];
                 if (Built(room))
                 {
-                    Place(ref rooms[room], Models[room], Origin(i));
+                    if(room==2)
+                    {
+                        if(rooms[room]==null || interiors[room]!=agency.rooms[room])
+                        {
+                            StudioInterior.Release(rooms[room]);
+                            rooms[room]=StudioInterior.Build(stage,room,agency.rooms[room]);
+                            interiors[room]=agency.rooms[room];
+                        }
+                        rooms[room].localPosition=Origin(i);
+                        rooms[room].gameObject.SetActive(true);
+                    }
+                    else Place(ref rooms[room], Models[room], Origin(i));
                 }
                 else if (rooms[room]) rooms[room].gameObject.SetActive(false);
             }
@@ -280,6 +291,7 @@ namespace MusicTycoon.ArtistOn
                 mask |= 1<<i;
                 slots = i+1;
             }
+            mask|=agency.rooms[2]<<8;
             if (placedRooms != mask) PlaceStructure(mask,slots);
 
             int visible = 0;
@@ -297,7 +309,7 @@ namespace MusicTycoon.ArtistOn
                     people[visible++].Assign(artist,room,seat,part);
                 }
             for (int i = visible; i < people.Length; ++i) people[i].Hide();
-            backline.SetOccupied(rooms[2],assigned[2]>0);
+
 
             fit = Fit(slots, aspect, out buildingCentre, out buildingSize);
             sky.SetVector(RoofId, new Vector4(buildingCentre.x, buildingSize.y - .45f, buildingSize.x, 0));
@@ -655,7 +667,7 @@ namespace MusicTycoon.ArtistOn
                 float intensity=.95f+.05f*Mathf.Sin(now*.7f);
                 var light=focus switch {
                     1=>new Vector4(.024f,.102f,.196f,intensity),
-                    2=>new Vector4(.044f,.122f,.195f,intensity),
+                    2=>new Vector4(.126f,.078f,.045f,intensity),
                     3=>new Vector4(.162f,.06f,.163f,intensity),
                     4=>new Vector4(.187f,.067f,.055f,intensity),
                     _=>new Vector4(.175f,.091f,.018f,intensity)
@@ -692,11 +704,12 @@ namespace MusicTycoon.ArtistOn
 
         internal void VerifyPracticeSet()
         {
-            if (!backline.Active) throw new System.InvalidOperationException("Practice set did not clear");
-            backline.SetOccupied(rooms[2],false);
-            if (!backline.Restored) throw new System.InvalidOperationException("Practice set did not reset");
-            backline.SetOccupied(rooms[2],true);
-            if (!backline.Active) throw new System.InvalidOperationException("Practice set did not resume");
+            Transform room=rooms[2];
+            var floor=room.Find("Oak floor and plaster").GetComponent<MeshFilter>().sharedMesh;
+            if(floor.bounds.size.z<6 || floor.bounds.size.x<12 || room.Find("Combo amp")==null ||
+                room.Find("Seoul at dusk")==null || interiors[2]!=agency.rooms[2])
+                throw new System.InvalidOperationException("Missing 3D practice shell");
+            Debug.Log("STUDIO PASS geometry="+floor.vertexCount+" depth="+floor.bounds.size.z+" level="+interiors[2]);
         }
 #endif
 
@@ -796,7 +809,7 @@ namespace MusicTycoon.ArtistOn
             if (image) image.texture = null;
             FreeTarget(ref spare);
             FreeTarget(ref surface);
-            backline.Dispose();
+            StudioInterior.Release(rooms[2]);
             if (atmosphere != null) atmosphere.Dispose();
             foreach (var p in people) p?.Dispose();
             if (parapet) Destroy(parapet);

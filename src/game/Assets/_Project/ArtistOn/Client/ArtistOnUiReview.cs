@@ -40,6 +40,7 @@ namespace MusicTycoon.ArtistOn
                                 "TakeDuet","TakeLetter","TakeLive","LineupPairs","PairConfirm","PairRecord",
                                 "LetterHaram","LetterSage","LetterPlum","LetterNavy","FanStage","FanReceipt",
                                 "CityMorning", "CityDay", "CityRain", "CitySnow", "CityCycle" };
+            if (Environment.GetCommandLineArgs().Contains("-artistStudio")) pages=StudioPages;
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             int count = 0;
             using var index = new StreamWriter(Path.Combine(output, "states.csv"));
@@ -77,7 +78,7 @@ namespace MusicTycoon.ArtistOn
                     throw new InvalidOperationException("Stale offer was granted");
                 Debug.Log("MOMENT PASS stale_offer=blocked");
             }
-            if (label=="FocusBand") world.VerifyPracticeSet();
+            if (label is "FocusBand" or "Ensemble" or "Finish" or "Loft") world.VerifyPracticeSet();
             if (label is "FocusBand" or "FocusAlt" or "FocusRecording" or "FocusBallad" or "FocusRnb")
             {
                 var expected = label=="FocusBallad" ? StageGenre.Ballad : label=="FocusRnb" ? StageGenre.Rnb : StageGenre.Default;
@@ -182,8 +183,10 @@ namespace MusicTycoon.ArtistOn
                 int track = label switch { "FocusBallad" => 1, "FocusRnb" => 4, _ => 0 };
                 int solo = label switch { "FocusHaram" => 0, "FocusSage" => 1, "FocusPlum" => 2, "FocusNavy" => 3, _ => -1 };
                 variant |= label is "FocusBond" or "FocusDuet" || solo>=0 || track>0;
+                bool studioShot=StudioPages.Contains(label);
                 SeedReview(label=="FocusDuet" ? "FocusAlt" : variant ? "FocusBand" : label);
                 if (Story(label)) StorySeed(label);
+                if(studioShot)SeedStudio(label);
                 if (track>0)
                 {
                     startSecond=170;
@@ -265,6 +268,7 @@ namespace MusicTycoon.ArtistOn
                     case "Lounge": OnRoomTapped(4); break;
                 }
                 if (Story(label)) StoryOpen(label);
+                if(studioShot)OpenStudioShot(label);
                 if (clockLabel) clockLabel.text = "10:30";
                 a.clock = Now;
                 UpdateRoomTimer();
@@ -280,14 +284,14 @@ namespace MusicTycoon.ArtistOn
                 tex.Apply();
                 File.WriteAllBytes(file, tex.EncodeToPNG());
                 bool storyClip=label is "TakeDuet" or "TakeLetter" or "TakeLive";
-                if(width==1460 && (variant || storyClip || label is "Practice" or "AltBand" or "Focus" or "FocusOffice"
+                if(width==1460 && (studioShot || variant || storyClip || label is "Practice" or "AltBand" or "Focus" or "FocusOffice"
                     or "FocusBand" or "FocusAlt" or "FocusRecording" or "FocusLounge"
                     or "CityRain" or "CitySnow" or "CityCycle") &&
                     Environment.GetCommandLineArgs().Contains("-artistMotion"))
                 {
                     // Sample the live 3D scene at its own render cadence. The review never records device audio.
                     int fps=label.StartsWith("Focus",StringComparison.Ordinal)?8:
-                        (storyClip || label.StartsWith("City",StringComparison.Ordinal))?10:20;
+                        (studioShot || storyClip || label.StartsWith("City",StringComparison.Ordinal))?10:20;
                     string raw=Path.Combine(Path.GetDirectoryName(file),"..",label+".rgb");
                     using var buffer=File.Create(raw);
                     for(int i=0;i<6*fps;i++)
@@ -297,6 +301,7 @@ namespace MusicTycoon.ArtistOn
                             player.ReviewPlayback(startSecond+i/(double)fps,track);
                             world.ReviewSky = AgencySky.Scenario(label,i/(float)fps);
                             if(storyClip) StoryFrame(label,i);
+                            if(studioShot)StudioFrame(label,i);
                             if(scene.gameObject.activeSelf) world.RenderFrame(10f+i/(float)fps);
                             Canvas.ForceUpdateCanvases();
                             cam.Render();

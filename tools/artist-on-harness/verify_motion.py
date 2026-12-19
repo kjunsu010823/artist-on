@@ -15,10 +15,11 @@ def require(ok, reason):
         raise RuntimeError(reason)
 
 
-def sample(path):
+def sample(path, fps=None):
     cmd = ["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(path)]
     streams = json.loads(subprocess.check_output(cmd))["streams"]
-    fps = 8 if path.stem.startswith("Focus") else 10 if path.stem.startswith(("City","Take")) else 20
+    if fps is None:
+        fps = 8 if path.stem.startswith("Focus") else 10 if path.stem.startswith(("City","Take")) else 20
     require(len(streams) == 2 and streams[0]["codec_name"] == "h264" and
             streams[1]["codec_name"] == "aac" and abs(float(streams[1]["duration"])-6) < .03, path)
     pcm = subprocess.check_output(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i",

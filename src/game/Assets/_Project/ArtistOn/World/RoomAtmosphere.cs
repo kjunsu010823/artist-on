@@ -58,7 +58,14 @@ namespace MusicTycoon.ArtistOn
             {
                 case 0: Office(time,climate); break;
                 case 1: Desk(time); break;
-                case 2: Live(time, occupied, songBeat,strength,genre); break;
+                case 2:
+                    if(occupied && genre!=StageGenre.Default)Live(time,true,songBeat,strength,genre);
+                    else
+                    {
+                        for(int k=0;k<3;k++) Halo(new V(-4.25f+3.1f*k,4.11f),.78f,.55f,Amber,.21f);
+                        Dust(time,new V(-4,.3f),new V(8,3.6f),Pearl);
+                    }
+                    break;
                 case 3: Booth(time, occupied,genre); break;
                 case 4: Lounge(time); break;
             }

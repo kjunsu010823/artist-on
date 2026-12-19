@@ -4,6 +4,7 @@ param(
     [string]$OutputRoot,
     [string]$Baseline,
     [string]$Python = 'python',
+    [switch]$Studio,
     [switch]$Motion
 )
 $ErrorActionPreference = 'Stop'
@@ -41,6 +42,7 @@ try {
         $ffmpeg = (Get-Command ffmpeg -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
         $launch += '-artistMotion'
     }
+    if ($Studio) { $launch += '-artistStudio' }
     $unity = Start-Process -FilePath $Editor -WindowStyle Hidden -PassThru -WorkingDirectory $game -ArgumentList $launch
     $env:ARTIST_ON_PREVIEWS = $oldPreviews
     $guard = "Application.isBatchMode && !Application.isPlaying && System.Diagnostics.Process.GetCurrentProcess().Id == $($unity.Id)"
@@ -65,7 +67,8 @@ try {
     if ($errors.logs.Count) { throw "Unity errors detected. Inspect $run/errors.json" }
     $pass = (Select-String -LiteralPath $log -SimpleMatch 'LOCAL_TEST PASS checks=' | Select-Object -Last 1).Line
     $rows = @(Import-Csv -LiteralPath "$shots/states.csv")
-    if (!$pass -or $check.returnValue -ne 174 -or $rows.Count -ne $check.returnValue -or
+    $expected = if ($Studio) { 30 } else { 174 }
+    if (!$pass -or $check.returnValue -ne $expected -or $rows.Count -ne $check.returnValue -or
         @($rows.image | Sort-Object -Unique).Count -ne $rows.Count) { throw "Incomplete checks or captures. Inspect $log" }
     foreach ($row in $rows) {
         if ((Get-Item -LiteralPath "$shots/$($row.image)").Length -lt 100) { throw "Invalid capture $($row.image)" }
@@ -95,14 +98,16 @@ finally {
 if ($unity.ExitCode -ne 0) { throw "Batch editor exited with $($unity.ExitCode). Inspect $log" }
 if ($Motion) {
     $audio = "$game/Assets/_Project/Audio/Resources/Audio"
-    foreach ($name in 'Practice','AltBand','Focus','FocusOffice','FocusBand','FocusAlt','FocusRecording','FocusLounge','CityRain','CitySnow','CityCycle','FocusIntro','FocusLift','FocusEnd','FocusTired','FocusBond','FocusDuet','FocusHaram','FocusSage','FocusPlum','FocusNavy','FocusBallad','FocusRnb','TakeDuet','TakeLetter','TakeLive') {
+    $clips = @('Practice','AltBand','Focus','FocusOffice','FocusBand','FocusAlt','FocusRecording','FocusLounge','CityRain','CitySnow','CityCycle','FocusIntro','FocusLift','FocusEnd','FocusTired','FocusBond','FocusDuet','FocusHaram','FocusSage','FocusPlum','FocusNavy','FocusBallad','FocusRnb','TakeDuet','TakeLetter','TakeLive')
+    if ($Studio) { $clips = 'Loft','Piano','Arrival','Ensemble','Unison','Finish','Interiors','Founders','Rise','Sessions' }
+    foreach ($name in $clips) {
         $music = switch ($name) {
             'FocusBallad' { "$audio/mix/ballad/1.wav" }
             'FocusRnb' { "$audio/mix/rnb/1.wav" }
             default { "$audio/bgm_default_theme.ogg" }
         }
         $startSecond = switch($name){ 'FocusIntro' {0} 'FocusLift' {57} 'FocusEnd' {105} 'FocusBallad' {170} 'FocusRnb' {170} default {60} }
-        $fps = if ($name -like 'Focus*') { 8 } elseif ($name -like 'City*' -or $name -like 'Take*') { 10 } else { 20 }
+        $fps = if ($Studio) { 10 } elseif ($name -like 'Focus*') { 8 } elseif ($name -like 'City*' -or $name -like 'Take*') { 10 } else { 20 }
         if ($name -eq 'TakeLive') {
             & $Python "$PSScriptRoot/encore_mix.py" build $run $audio
             if ($LASTEXITCODE -ne 0) { throw "Cannot render concert audio" }

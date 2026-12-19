@@ -52,7 +52,7 @@ namespace MusicTycoon.ArtistOn
                 if (selected==null) {
                     Completion(p,w,0);
                     Label(p,"블록을 누르면 능력치가 보여요",10,88,w-20,34,18,Theme.Ink,true,TextAnchor.MiddleCenter);
-                    Label(p,"0.4초간 꾹 누른 뒤 끌어 보세요",10,122,w-20,34,17,Sky,false,TextAnchor.MiddleCenter);
+                    Label(p,"0.25초간 누른 뒤 끌어 보세요",10,122,w-20,34,17,Sky,false,TextAnchor.MiddleCenter);
                     return;
                 }
                 var b=selected;

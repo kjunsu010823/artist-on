@@ -85,7 +85,7 @@ namespace MusicTycoon.ArtistOn
             int first=song.timeSamples;
             yield return new WaitForSecondsRealtime(7f);
             yield return new WaitForEndOfFrame();
-            if(page!=Page.Idle || !focusPinned || focusRoom!=2 || !song.isPlaying || !song.mute ||
+            if(page!=Page.Idle || !focusPinned || focusRoom!=2 || !world.RainVisible || !song.isPlaying || !song.mute ||
                song.timeSamples-first<song.clip.frequency*5 || !a.artists.TrueForAll(m=>m.Room==2) ||
                a.artists.Count!=4 || guard.Windows<5)throw new InvalidOperationException("ensemble");
             guard.Note("BAND members=4 room=2 pinned=1 playing=1 muted=1");

@@ -96,6 +96,7 @@ namespace MusicTycoon.ArtistOn
         internal int ArtistId { get; private set; }
         internal int Room => room;
         internal int Part => part;
+        internal bool AtMainPart => member!=null && part==member.Main;
         internal bool OnStage => root.gameObject.activeSelf;
         internal Vector3 SeatPosition => seat;
         Vector3 seat, destination;

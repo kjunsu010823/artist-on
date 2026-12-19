@@ -27,18 +27,25 @@ namespace MusicTycoon.ArtistOn
             var band = Resources.Load<Texture2D>(Root + "Ensemble");
             var settle = Resources.Load<Texture2D>(Root + "Settle");
             var steps = Resources.Load<Texture2D>(Root + "Steps");
-            if (!shader || !shader.isSupported || !vacant || !band || !settle || !steps) return;
+            var lift = Resources.Load<Texture2D>(Root + "Lift");
+            var strike = Resources.Load<Texture2D>(Root + "Strike");
+            var finish = Resources.Load<Texture2D>(Root + "Finish");
+            if (!shader || !shader.isSupported || !vacant || !band || !settle || !steps || !lift || !strike || !finish) return;
             paint = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
             paint.SetTexture(BandId, band);
             paint.SetTexture(SettleId, settle);
             paint.SetTexture(StepsId, steps);
+            paint.SetTexture("_Lift", lift);
+            paint.SetTexture("_Strike", strike);
+            paint.SetTexture("_Finish", finish);
         }
 
         // 其它配器由可自由组合的三维舞台处理，不能用错误的乐手代替。
-        internal static bool Supports(Agency agency)
+        internal static bool Supports(WorldPerformer[] people)
         {
-            foreach (var p in agency.artists)
-                if (p.Room == 2 && p.session != p.Main) return false;
+            // 派工先变更，旧乐手仍需走完自己的退场路线。
+            foreach (var actor in people)
+                if (actor.OnStage && actor.Room==2 && !actor.AtMainPart) return false;
             return true;
         }
 
@@ -62,7 +69,8 @@ namespace MusicTycoon.ArtistOn
             return new Vector4(foot.x,foot.y,scale*facing,Mathf.Abs(step)>.68f?0:1);
         }
 
-        internal bool Draw(RenderTexture target, WorldPerformer[] people, int level, float now)
+        internal bool Draw(RenderTexture target, WorldPerformer[] people, int level, float now,
+                           float beat, float strength, bool playing, MemberCue cue)
         {
             if (!paint) return false;
             seats = ready = Vector4.zero;
@@ -79,6 +87,7 @@ namespace MusicTycoon.ArtistOn
             for(int i=0;i<4;i++)paint.SetVector(Routes[i],walkers[i]);
             paint.SetVector(ReadyId, ready);
             paint.SetVector(SeatsId, seats);
+            Perform(now,beat,strength,playing,cue);
             paint.SetVector(ViewId, new Vector4((float)target.width / target.height, now, level, 0));
             var previous = RenderTexture.active;
             try { Graphics.Blit(vacant, target, paint, 0); }

@@ -341,6 +341,7 @@ namespace MusicTycoon.ArtistOn
                         buffer.Write(rgb,0,rgb.Length);
                     }
                     if(label=="Arrival") CaptureEntrances(Path.GetDirectoryName(raw),cam,target,tex);
+                    if(label=="Ensemble") world.CheckRainMusic();
                 }
             }
             finally

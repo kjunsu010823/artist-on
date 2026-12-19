@@ -94,6 +94,14 @@ namespace MusicTycoon.ArtistOn
             world.RenderFrame(27.8f);world.CheckArrival(1,1);
             a.Find(1).job=2;world.Refresh();world.RenderFrame(27.8f);
             world.CheckArrival(1,1);world.RenderFrame(30);world.CheckArrival(1,4);
+            a.Find(1).session=4;world.Refresh();world.RenderFrame(31);
+            if (world.RainVisible) throw new InvalidOperationException("Alternate rehearsal");
+            a.Find(1).job=0;world.Refresh();world.RenderFrame(32);
+            world.RenderFrame(32.8f);
+            if (world.RainVisible) throw new InvalidOperationException("Departing alternate musician");
+            world.RenderFrame(34);
+            if (!world.RainVisible) throw new InvalidOperationException("Return to original rehearsal");
+            Debug.Log("RAIN DEPARTURE PASS alternate to main after exit");
             QuietFocus(false);
         }
     }

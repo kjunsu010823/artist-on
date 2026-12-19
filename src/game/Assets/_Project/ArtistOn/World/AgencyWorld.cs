@@ -39,6 +39,7 @@ namespace MusicTycoon.ArtistOn
         readonly int[] interiors=new int[5];
         readonly PracticeLayout practice=new();
         RainPractice rain;
+        internal bool RainVisible { get; private set; }
         bool rehearsal;
         RoomAtmosphere atmosphere;
         MaterialPropertyBlock sky;
@@ -693,13 +694,14 @@ namespace MusicTycoon.ArtistOn
             if (atmosphere != null)
                 atmosphere.Sample(detail ? rooms[focus] : null, focus, now, detail && assigned[focus] > 0,
                     songBeat, detail ? cues[focus] : default, season,strength,GenreOfSong);
-            bool painted = false;
-            if (rehearsal && focus==2 && detail && show==null && RainPractice.Supports(agency))
+            RainVisible = false;
+            if (rehearsal && focus==2 && detail && show==null && RainPractice.Supports(people))
             {
                 rain ??= new RainPractice();
-                using (RenderWorld.Auto()) painted=rain.Draw(surface,people,agency.rooms[2],now);
+                using (RenderWorld.Auto()) RainVisible=rain.Draw(surface,people,agency.rooms[2],now,
+                    songBeat,strength,playing,cues[2]);
             }
-            if(!painted && idle && focus>=0)
+            if(!RainVisible && idle && focus>=0)
             {
                 float intensity=.95f+.05f*Mathf.Sin(now*.7f);
                 var light=focus switch {
@@ -714,7 +716,7 @@ namespace MusicTycoon.ArtistOn
                 try { using (RenderWorld.Auto()) lens.Render(); }
                 finally { Shader.SetGlobalVector(FocusLightId,Vector4.zero); }
             }
-            else if(!painted) using (RenderWorld.Auto()) lens.Render();
+            else if(!RainVisible) using (RenderWorld.Auto()) lens.Render();
             image.enabled = true;
 #if ARTIST_ON_STAGE
             if (StageProbe.Active) StageProbe.Rendered(songBeat, strength, lens.orthographicSize * 2f, focus, idle);
@@ -788,6 +790,7 @@ namespace MusicTycoon.ArtistOn
             Debug.Log("INTERIOR PASS 4 rooms x 3 levels");
         }
         internal void CheckArrival(int id,int state) => rain.CheckVisit(id,state);
+        internal void CheckRainMusic() => rain.CheckMusic();
 
         internal void VerifyVisit(int frame)
         {
@@ -817,9 +820,9 @@ namespace MusicTycoon.ArtistOn
         internal void VerifyPracticeSet()
         {
             practice.Check(agency);
-            if (rehearsal && RainPractice.Supports(agency))
+            if (rehearsal && RainPractice.Supports(people))
             {
-                if (rain==null) throw new System.InvalidOperationException("Missing rain practice");
+                if (!RainVisible) throw new System.InvalidOperationException("Missing rain practice");
                 rain.Verify(agency);
             }
             Transform room=rooms[2];

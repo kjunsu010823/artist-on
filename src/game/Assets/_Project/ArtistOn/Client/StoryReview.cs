@@ -1,0 +1,87 @@
+#if UNITY_EDITOR
+using System;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace MusicTycoon.ArtistOn
+{
+    public sealed partial class ArtistOnApp
+    {
+        static int LetterLead(string label) => label switch
+        {
+            "TakeLetter" or "LetterHaram" => 0, "LetterSage" => 1,
+            "LetterPlum" => 2, "LetterNavy" => 3, _ => -1
+        };
+        static bool Story(string label) => LetterLead(label)>=0 || label is
+            "TakeDuet" or "TakeLive" or "LineupPairs" or "PairConfirm" or "PairRecord" or "FanStage" or "FanReceipt";
+
+        void StorySeed(string label)
+        {
+            int lead=LetterLead(label);
+            a.studioTicks=0;
+            foreach(var member in a.artists)
+            {
+                member.job=lead<0 && member.id<=1 ? 3 : 0;
+                member.rest=0;member.energy=88;
+            }
+            if(lead<0)a.Together(3,30);
+            else
+            {
+                a.artists[lead].energy=76;
+                if(!a.Release(new[]{lead,-1,-1,-1},out _,out var reason))
+                    throw new InvalidOperationException(reason);
+            }
+        }
+
+        void TapStory(string name)
+        {
+            Button button=view.GetComponentsInChildren<Button>().FirstOrDefault(b=>b.name==name && b.IsInteractable());
+            if(button==null)throw new InvalidOperationException("Missing story action "+name);
+            button.onClick.Invoke();
+            Canvas.ForceUpdateCanvases();
+        }
+
+        void StoryOpen(string label)
+        {
+            GetComponent<AudioSource>().mute=true;
+            if(LetterLead(label)<0) Go(Page.Studio);
+            Canvas.ForceUpdateCanvases();
+            int last=label switch
+            {
+                "LineupPairs"=>5, "PairConfirm"=>24, "PairRecord"=>38,
+                "FanStage"=>26, "FanReceipt"=>56, _=>label.StartsWith("Letter",StringComparison.Ordinal)?24:0
+            };
+            for(int frame=0;frame<=last;frame++)StoryFrame(label,frame);
+        }
+
+        // One 10 Hz timeline per path. The stills run identical button actions up to their own cut.
+        void StoryFrame(string label,int frame)
+        {
+            if(LetterLead(label)>=0)
+            {
+                if(frame==7)Go(Page.Alerts);
+            }
+            else if(label is "FanStage" or "FanReceipt" or "TakeLive")
+            {
+                if(frame==0){ TapStory("발매 진행"); TapStory("제작 및 발매"); }
+                if(frame==8)TapStory("발매 결과 확인");
+            }
+            else
+            {
+                if(frame==4)TapStory("듀엣 녹음");
+                if(frame==14)TapStory("Duo 01");
+                if(frame==22)TapStory("발매 진행");
+                if(frame==38)
+                {
+                    long old=a.money;
+                    long expected=a.EstimateReleaseProfit(a.music.lineup.Take(4).ToArray());
+                    TapStory("제작 및 발매");
+                    if(a.published!=1 || expected!=a.money-old || a.LastDuetBonus<=0 || a.music.Count!=0)
+                        throw new InvalidOperationException("Duet confirmation mismatch");
+                }
+            }
+        }
+    }
+}
+#endif

@@ -23,6 +23,7 @@ namespace MusicTycoon.ArtistOn
             AgencySky.Verify();
             CharacterActing.Verify();
             Agency.VerifyBonds();
+            Agency.VerifyDuet();
             PerformanceRig.VerifyLife();
             FocusBudget.Verify();
             ReviewTransitions(Path.Combine(output, "transitions.csv"));
@@ -33,6 +34,8 @@ namespace MusicTycoon.ArtistOn
                                 "FocusAlt", "FocusOffice", "FocusRecording", "FocusLounge",
                                 "FocusIntro", "FocusLift", "FocusEnd", "FocusTired",
                                 "FocusBond", "FocusDuet", "FocusHaram", "FocusSage", "FocusPlum", "FocusNavy", "FocusBallad", "FocusRnb",
+                                "TakeDuet","TakeLetter","TakeLive","LineupPairs","PairConfirm","PairRecord",
+                                "LetterHaram","LetterSage","LetterPlum","LetterNavy","FanStage","FanReceipt",
                                 "CityMorning", "CityDay", "CityRain", "CitySnow", "CityCycle" };
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             int count = 0;
@@ -166,6 +169,7 @@ namespace MusicTycoon.ArtistOn
                 int solo = label switch { "FocusHaram" => 0, "FocusSage" => 1, "FocusPlum" => 2, "FocusNavy" => 3, _ => -1 };
                 variant |= label is "FocusBond" or "FocusDuet" || solo>=0 || track>0;
                 SeedReview(label=="FocusDuet" ? "FocusAlt" : variant ? "FocusBand" : label);
+                if (Story(label)) StorySeed(label);
                 if (track>0)
                 {
                     startSecond=170;
@@ -246,6 +250,7 @@ namespace MusicTycoon.ArtistOn
                     case "Recording": OnRoomTapped(3); break;
                     case "Lounge": OnRoomTapped(4); break;
                 }
+                if (Story(label)) StoryOpen(label);
                 if (clockLabel) clockLabel.text = "10:30";
                 a.clock = Now;
                 UpdateRoomTimer();
@@ -260,14 +265,15 @@ namespace MusicTycoon.ArtistOn
                 tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 tex.Apply();
                 File.WriteAllBytes(file, tex.EncodeToPNG());
-                if(width==1460 && (variant || label is "Practice" or "AltBand" or "Focus" or "FocusOffice"
+                bool storyClip=label is "TakeDuet" or "TakeLetter" or "TakeLive";
+                if(width==1460 && (variant || storyClip || label is "Practice" or "AltBand" or "Focus" or "FocusOffice"
                     or "FocusBand" or "FocusAlt" or "FocusRecording" or "FocusLounge"
                     or "CityRain" or "CitySnow" or "CityCycle") &&
                     Environment.GetCommandLineArgs().Contains("-artistMotion"))
                 {
                     // Sample the live 3D scene at its own render cadence. The review never records device audio.
                     int fps=label.StartsWith("Focus",StringComparison.Ordinal)?8:
-                        label.StartsWith("City",StringComparison.Ordinal)?10:20;
+                        (storyClip || label.StartsWith("City",StringComparison.Ordinal))?10:20;
                     string raw=Path.Combine(Path.GetDirectoryName(file),"..",label+".rgb");
                     using var buffer=File.Create(raw);
                     for(int i=0;i<6*fps;i++)
@@ -276,7 +282,8 @@ namespace MusicTycoon.ArtistOn
                         {
                             player.ReviewPlayback(startSecond+i/(double)fps,track);
                             world.ReviewSky = AgencySky.Scenario(label,i/(float)fps);
-                            world.RenderFrame(10f+i/(float)fps);
+                            if(storyClip) StoryFrame(label,i);
+                            if(scene.gameObject.activeSelf) world.RenderFrame(10f+i/(float)fps);
                             Canvas.ForceUpdateCanvases();
                             cam.Render();
                             RenderTexture.active=target;

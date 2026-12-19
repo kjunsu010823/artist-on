@@ -226,7 +226,7 @@ namespace MusicTycoon.ArtistOn
         public long EstimateReleaseProfit(int[] ids)
         {
             if(ids==null || ids.Length!=4 || RecordCost(ids)==0)return 0;
-            return Margin(artists.FindAll(x=>Array.IndexOf(ids,x.id)>=0),ids);
+            return ReleaseNet(artists.FindAll(x=>Array.IndexOf(ids,x.id)>=0),ids,out _);
         }
         public bool Release(int[] ids,out long profit,out string reason)
         {
@@ -237,7 +237,10 @@ namespace MusicTycoon.ArtistOn
             var team=artists.FindAll(x=>Array.IndexOf(ids,x.id)>=0);
             if(team.Any(x=>x.energy<20||x.rest>0)){reason="참여 멤버는 휴식을 마치고 체력 20 이상이 필요해요.";return false;}
             if(!Spend(fee)){reason="제작비가 부족해요.";return false;}
-            profit=Margin(team,ids);Give(fee+profit);published++;
+            profit=ReleaseNet(team,ids,out long extra);
+            LastDuetBonus=extra;
+            Give(fee+profit);published++;
+            if(team.Count==2)Together((1<<team[0].id)|(1<<team[1].id),6);
             if(team.Any(x=>x.job==3))ResetRecording();
             foreach(var a in team){a.energy-=20;if(a.energy==0)Rest(a);}
             return true;

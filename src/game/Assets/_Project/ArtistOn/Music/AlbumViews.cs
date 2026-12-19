@@ -219,6 +219,7 @@ namespace MusicTycoon.ArtistOn
             CloseMovie();
             Resume();
             recording=studio;
+            pickingDuet=false;duetTier=0;
             showRequirements=false;
             confirming=false;
             artworkOpen=ending=false;

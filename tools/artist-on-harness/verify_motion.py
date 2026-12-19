@@ -17,7 +17,7 @@ def require(ok, reason):
 def sample(path):
     cmd = ["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(path)]
     streams = json.loads(subprocess.check_output(cmd))["streams"]
-    fps = 8 if path.stem.startswith("Focus") else 10 if path.stem.startswith("City") else 20
+    fps = 8 if path.stem.startswith("Focus") else 10 if path.stem.startswith(("City","Take")) else 20
     require(len(streams) == 2 and streams[0]["codec_name"] == "h264" and
             streams[1]["codec_name"] == "aac" and abs(float(streams[1]["duration"])-6) < .03, path)
     pcm = subprocess.check_output(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i",
@@ -43,24 +43,32 @@ def moved(a, b):
 
 
 def verify(before, after):
-    for key in ("states.csv", "transitions.csv"):
+    def stable(root):
+        with (root/"screens"/"states.csv").open(encoding="utf-8-sig") as f:
+            rows=list(csv.DictReader(f))
+        require(len(rows)==174 and len({r["image"] for r in rows})==174, "Missing scene")
+        return [r for r in rows if not r["image"].startswith(("Take","Pair","Lineup","Letter","Fan","Release","Confirm","Requirements"))]
+    require(stable(before)==stable(after),"Unrelated scene state changed")
+    for key in ("transitions.csv",):
         require((before/"screens"/key).read_bytes() == (after/"screens"/key).read_bytes(), key)
     results = []
     for name in ("Practice", "AltBand", "FocusBand", "FocusAlt", "FocusRecording", "Focus",
                  "FocusOffice", "FocusLounge", "CityCycle", "CityRain", "CitySnow",
                  "FocusIntro", "FocusLift", "FocusEnd", "FocusTired",
-                 "FocusBond", "FocusDuet", "FocusHaram", "FocusSage", "FocusPlum", "FocusNavy", "FocusBallad", "FocusRnb"):
+                 "FocusBond", "FocusDuet", "FocusHaram", "FocusSage", "FocusPlum", "FocusNavy", "FocusBallad", "FocusRnb", "TakeDuet", "TakeLetter", "TakeLive"):
         (prev, old_audio), (curr, audio) = [sample(root / (name + ".mp4")) for root in (before, after)]
         require(old_audio == audio, f"Comparison audio differs in {name}")
         changes = sum(moved(a, b) for a, b in zip(prev, curr))
         frames = sum(moved(a, b) for a, b in zip(curr, curr[1:]))
-        if not name.startswith("City"):
+        if name.startswith("Take"):
+            require(frames>=1, f"Missing page change in {name}")
+        elif not name.startswith("City"):
             require(frames >= len(curr) * .75, f"Check for frozen frames in {name}")
         for suffix, start in (("1460", (760,0)), ("720", (0,605)), ("Mini720", (0,260))):
             key = name + suffix + ".png"
             with Image.open(before/"screens"/key) as a, Image.open(after/"screens"/key) as b:
                 delta = ImageChops.difference(a.convert("RGB"), b.convert("RGB"))
-                if name.startswith("City"):
+                if name.startswith(("City","Take")):
                     continue
                 x, y = (0, a.height - 100) if name.startswith("Focus") else start
                 require(not delta.crop((x, y, a.width, a.height)).getbbox(), f"Controls changed in {key}")

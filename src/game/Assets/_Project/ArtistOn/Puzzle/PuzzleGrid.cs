@@ -61,7 +61,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 return true;
             }
-            // Filter the inventory only. This never selects a location for a piece.
+            // Advisory only. A piece with no valid slot stays in the shared inventory.
             internal bool HasSpace(PuzzleBlock p)
             {
                 if (Count(p) > map.cells.Length-occupied) return false;

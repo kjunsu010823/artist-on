@@ -81,7 +81,12 @@ namespace MusicTycoon.ArtistOn
                     else Select(block==selected?null:block);
                 };
                 touch.begin=e=>{
-                    if(dragging || block==null || block.locked || rank>artist.Rank || !State.blocks.Contains(block))return;
+                    if(dragging || block==null || rank>artist.Rank || !State.blocks.Contains(block))return;
+                    if(PlacementLimit(block)!=Restriction.None)
+                    {
+                        if(statusLabel)statusLabel.text=PlacementHelp(block);
+                        return;
+                    }
                     // The pointer owner must stay enabled until EndDrag. Only hide
                     // its graphics while replacing the previous, uncommitted move.
                     if(placedGhost)
@@ -104,6 +109,10 @@ namespace MusicTycoon.ArtistOn
                 };
                 touch.move=Drag;
                 touch.end=e=>{
+                    // An unavailable piece can still be inspected. Switch only
+                    // on release so the scroll view keeps its pointer owner.
+                    if(!dragging && block!=null && State.blocks.Contains(block) &&
+                        PlacementLimit(block)!=Restriction.None){Select(block);return;}
                     if(!dragging || finger!=e.pointerId)return;
                     Drag(e);
                     dragging=false;vacant=null;

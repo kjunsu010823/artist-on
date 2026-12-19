@@ -28,7 +28,9 @@ namespace MusicTycoon.ArtistOn
                 if(best==null || a.revision>best.revision)best=a;
             }
             if(best==null && found)throw new InvalidDataException("저장 파일을 읽지 못했어요. 기존 기록은 보존했어요.");
-            return best ?? new Agency{seed=Guid.NewGuid().GetHashCode()};
+            if(best==null)return new Agency{seed=Guid.NewGuid().GetHashCode()};
+            best.RestoreProgress();
+            return best;
         }
         public void Write(Agency a)
         {

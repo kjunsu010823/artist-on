@@ -1,7 +1,42 @@
+using System;
+
 namespace MusicTycoon.ArtistOn
 {
     public sealed partial class Agency
     {
+        internal static readonly int[] BuildOrder = {0,2,1,4,3};
+        public bool Touring => artists.Count>0 && guided && lesson<=BuildOrder.Length;
+
+        // The current lesson is the number of facilities already introduced.
+        public void AdvanceTour(long now, bool skip=false)
+        {
+            if(!Touring)return;
+            lesson=Math.Max(1,lesson);
+            var lead=artists[0];
+            do
+            {
+                if(lesson==BuildOrder.Length)
+                {
+                    if(!Automated)Hire(0);
+                    FinishTour(now);
+                    if(Work(lead)>0)Assign(lead,1);
+                    return;
+                }
+                int room=BuildOrder[lesson++];
+                if(rooms[room]==0)ImproveRoom(room);
+                if(!skip && (room==1 || room==2))Assign(lead,room);
+            }while(skip);
+        }
+
+        public void FinishTour(long now)
+        {
+            if(!Touring)return;
+            guided=false;
+            lesson=BuildOrder.Length+1;
+            // First paid interval starts when control returns to the player.
+            clock=Math.Max(now,clock);
+        }
+
         public Artist Find(int id) => artists.Find(x=>x.id==id);
         public bool StartAgency(int id)
         {

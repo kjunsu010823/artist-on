@@ -25,6 +25,9 @@ namespace MusicTycoon.ArtistOn.Editor
         public static void Run()
         {
             checks = 0;
+            checks += RewardChecks.Run();
+            AgencyWorld.Smoke();
+            checks++;
             Puzzles.Smoke();
             checks++;
             AlbumPlayer.Smoke();
@@ -66,6 +69,7 @@ namespace MusicTycoon.ArtistOn.Editor
             long starting = a.money;
             for (int i=1;i<5;i++) Require(a.ImproveRoom(i)=="", "open " + Agency.Rooms[i]);
             Require(a.rooms.All(v=>v==1) && a.money==starting, "five rooms");
+            a.FinishTour(Epoch);
             Require(a.Advance(Epoch)==0 && a.Advance(Epoch+29)==0 && a.Advance(Epoch-1)==0, "time boundary");
             Require(a.Assign(x,1), "manual contract assignment");
             Step(a,10);
@@ -224,6 +228,7 @@ namespace MusicTycoon.ArtistOn.Editor
             var a=new Agency {clock=Epoch,money=0};
             Require(a.Loan() && !a.Loan() && a.money==a.LoanLimit, "one loan");
             Require(a.StartAgency(0), "borrower starter");
+            a.FinishTour(Epoch);
             Step(a,2880);
             Require(a.debt>a.principal && a.Repay()==a.LoanLimit && a.money==0, "interest and partial repayment");
             a.money=a.debt;

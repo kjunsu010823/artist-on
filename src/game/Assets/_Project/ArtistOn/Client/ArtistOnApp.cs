@@ -11,7 +11,7 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp : MonoBehaviour
     {
-        enum Page { Title, Start, Home, Build, People, Office, Scout, Auction, PuzzleRoster, Puzzle, Mail, Alerts, Profile, Studio, Music, Money, Options, Idle, Room, Moment }
+        enum Page { Title, Start, Home, Build, People, Office, Scout, Auction, PuzzleRoster, Puzzle, Mail, Alerts, Profile, Studio, Music, Money, Options, Idle, Room, Moment, Live, Receipt }
         Agency a;
         AgencyStore store;
         AgencyWorld world;
@@ -121,7 +121,7 @@ namespace MusicTycoon.ArtistOn
                 {
                     if(page==Page.People)People();
                     else if(page==Page.Room)refreshRoom?.Invoke();
-                    else if(page==Page.Money || page==Page.Auction || page==Page.Profile)Go(page);
+                    else if(page==Page.Money || page==Page.Auction || page==Page.Profile || page==Page.Moment)Go(page);
                 }
                 if(!returning && settled && page!=Page.Idle)Notify(a.settlement);
             }
@@ -159,6 +159,7 @@ namespace MusicTycoon.ArtistOn
             if(toast&&t>=toastUntil)Destroy(toast.gameObject);
             if(Input.touchCount>0||Input.GetMouseButton(0)||Input.anyKeyDown)touched=t;
             if(page==Page.Idle)RefreshFocusBudget(t);
+            if(page==Page.Live)ShowFrame(player.ShowPosition);
             if(Input.GetKeyDown(KeyCode.Escape))
             {
                 if(DismissRewards())return;
@@ -209,6 +210,7 @@ namespace MusicTycoon.ArtistOn
         void Go(Page p)
         {
             if(Guiding && p!=Page.Home)return;
+            if(page==Page.Live && p!=Page.Live){world.Concert(null);player.EndSong();}
             if(p==Page.Idle && RewardsOpen)return;
             if(p==Page.Idle && page!=Page.Idle)
             {
@@ -237,7 +239,7 @@ namespace MusicTycoon.ArtistOn
             touched=Time.unscaledTime;
             wallet=null;clockLabel=null;nameField=null;review=null;
             view=resumeHome?cachedHome:Ui.Fill(Ui.Node(safe,p.ToString()));
-            scene.gameObject.SetActive(p==Page.Home||p==Page.Build||p==Page.People||p==Page.Idle||p==Page.Room);
+            scene.gameObject.SetActive(p==Page.Home||p==Page.Build||p==Page.People||p==Page.Idle||p==Page.Room||p==Page.Live);
             world.ArtistTapped=p==Page.Home?OnArtistTapped:null;
             world.Interactive=CanExplore;
             world.ReduceStage=false;
@@ -264,6 +266,8 @@ namespace MusicTycoon.ArtistOn
                 case Page.Mail: Inbox(false);break;
                 case Page.Alerts: Inbox(true);break;
                 case Page.Moment: MomentPage();break;
+                case Page.Live: StageScreen();break;
+                case Page.Receipt: ShowReceipt();break;
                 case Page.Profile: Profile();break;
                 case Page.Studio: case Page.Music: player.Show(view,p==Page.Studio,()=>Go(Page.Home));break;
                 case Page.Idle: Idle();break;

@@ -63,7 +63,7 @@ namespace MusicTycoon.ArtistOn
         static StageGenre StyleOf(int track) => track switch {
             >=1 and <=3 => StageGenre.Ballad, >=4 and <=6 => StageGenre.Rnb, _ => StageGenre.Default
         };
-        internal StageGenre NowPlaying => StyleOf(Previewing ? previewId : m?.current ?? 0);
+        internal StageGenre NowPlaying => StyleOf(liveTrack>0 ? liveTrack : Previewing ? previewId : m?.current ?? 0);
 
         internal bool Performing
         {
@@ -72,7 +72,7 @@ namespace MusicTycoon.ArtistOn
 #if UNITY_EDITOR
                 if (reviewCursor >= 0) return true;
 #endif
-                return !appPaused && !AudioListener.pause && (Previewing ||
+                return !appPaused && !AudioListener.pause && (liveTrack>0 || Previewing ||
                     (source != null && Listening && source.isPlaying));
             }
         }
@@ -81,6 +81,7 @@ namespace MusicTycoon.ArtistOn
         internal float? ReadPerformance(out float strength)
         {
             strength=.5f;
+            if(liveTrack>0)return SampleShow(showTime);
             if (Previewing) return (float)stems.PlaybackBeat;
             if (m == null || source == null || source.clip == null) return null;
             int sample = source.timeSamples;
@@ -99,6 +100,7 @@ namespace MusicTycoon.ArtistOn
             if (!Application.isBatchMode || source == null || source.clip == null || m.current != expectedTrack)
                 throw new InvalidOperationException("Unexpected review track");
             reviewCursor = (int)Math.Round(seconds * source.clip.frequency) % source.clip.samples;
+            if(liveTrack>0)return;
             if (Math.Abs(ReadPerformance(out _).Value - (seconds-MixOriginMs[m.current]*.001)*MixTempo[m.current]/60) > .001)
                 throw new InvalidOperationException("Song cursor drift");
         }
@@ -172,7 +174,7 @@ namespace MusicTycoon.ArtistOn
 
         void Update()
         {
-            if (m == null || source == null || appPaused) return;
+            if (m == null || source == null || appPaused || liveTrack>0) return;
             if (panel == null || !panel.gameObject.activeInHierarchy)
             {
                 if (Previewing) StopPreview();

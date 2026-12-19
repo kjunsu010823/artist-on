@@ -200,11 +200,11 @@ namespace MusicTycoon.ArtistOn
         }
 
         Artist member;
-        public void Assign(Artist artistData, int place, Vector3 floor)
+        public void Assign(Artist artistData, int place, Vector3 floor, int performancePart=-1)
         {
             member=artistData;
             string name=member.name;
-            int id=member.id, session=member.session;
+            int id=member.id, session=performancePart>=0?performancePart:member.session;
             ArtistId = id;
             int key = name switch
             {

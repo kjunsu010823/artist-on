@@ -242,7 +242,11 @@ namespace MusicTycoon.ArtistOn
             Give(fee+profit);published++;
             int participants=0;
             foreach(var member in team)participants|=1<<member.id;
-            if(team.Count==2)Together(participants,6);
+            if(team.Count==2)
+            {
+                Invite(ids,Duet(ids,out _,out _),fee);
+                Together(participants,6);
+            }
             OfferMoment(participants);
             if(team.Any(x=>x.job==3))ResetRecording();
             foreach(var a in team){a.energy-=20;if(a.energy==0)Rest(a);}

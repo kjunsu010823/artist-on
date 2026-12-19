@@ -4,6 +4,7 @@ import csv
 import json
 from pathlib import Path
 import subprocess
+import sys
 import hashlib
 from fractions import Fraction
 from PIL import Image, ImageChops
@@ -57,7 +58,14 @@ def verify(before, after):
                  "FocusIntro", "FocusLift", "FocusEnd", "FocusTired",
                  "FocusBond", "FocusDuet", "FocusHaram", "FocusSage", "FocusPlum", "FocusNavy", "FocusBallad", "FocusRnb", "TakeDuet", "TakeLetter", "TakeLive"):
         (prev, old_audio), (curr, audio) = [sample(root / (name + ".mp4")) for root in (before, after)]
-        require(old_audio == audio, f"Comparison audio differs in {name}")
+        if name=="TakeLive" and (after/"screens/encore.csv").exists():
+            subprocess.run([sys.executable,str(Path(__file__).with_name("encore_mix.py")),"verify",str(after)],check=True)
+            if (before/"screens/encore.csv").exists():
+                require(old_audio == audio, "Unexpected change to concert audio")
+            else:
+                require(old_audio != audio, "Missing duet audio")
+        else:
+            require(old_audio == audio, f"Comparison audio differs in {name}")
         changes = sum(moved(a, b) for a, b in zip(prev, curr))
         frames = sum(moved(a, b) for a, b in zip(curr, curr[1:]))
         if name.startswith("Take"):

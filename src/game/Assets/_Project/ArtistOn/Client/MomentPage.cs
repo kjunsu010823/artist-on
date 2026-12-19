@@ -41,6 +41,7 @@ namespace MusicTycoon.ArtistOn
                 string gain=(practice?Agency.Sessions[lead.Main]+" 경험치":guest==null?"체력":"친밀도")+" +"+add;
                 if(add==0){title="인터뷰를 남긴다";gain="출연료 +300원";}
                 var b=Btn(pane,"",x,py,span,step-10,()=>{
+                    if(a.MomentBenefit(practice)!=add){Go(Page.Moment);Notify("상태가 바뀌었어요. 보상을 다시 확인해 주세요.");return;}
                     if(a.DecideMoment(token,practice,out string result))Done(result,Page.Alerts);
                 },practice?2:3);
                 b.name=practice?"개인 활동":"함께하기";

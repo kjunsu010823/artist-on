@@ -426,6 +426,14 @@ namespace MusicTycoon.ArtistOn
             Word(body,ending?"ARTIST ON   /   06":"「"+Titles[releaseId]+"」",34,Theme.Ink,20,h-224,w-40,54,true,TextAnchor.MiddleCenter);
             Word(body,ending?"두 장르의 여섯 곡을 모두 완성했어요. 이후에도 기획사를 운영할 수 있어요.":feedback,21,Theme.Muted,24,h-164,w-48,58,false,TextAnchor.MiddleCenter);
             bool finish=!ending && fresh && m.Count==6;
+            if(duetTier>0 && agency.NextShow!=null)
+            {
+                float span=Mathf.Min(624,w-48);
+                KeyButton(body,"발매 결과 확인","나중에",cx-span/2,h-89,span*.31f,68,()=>Mode(false));
+                KeyButton(body,"공연 시작",agency.invitations.Count>1?"첫 예약 공연 보기":"듀엣 공연 열기  ›",cx-span/2+span*.31f+12,h-89,span*.69f-12,68,
+                    ()=>GetComponent<ArtistOnApp>().BeginShow(),true);
+                return;
+            }
             KeyButton(body,"발매 결과 확인",finish?"엔딩 보기":ending?"음악 보관함으로":"계속",cx-160,h-89,320,68,()=>
             {
                 CloseMovie();Resume();

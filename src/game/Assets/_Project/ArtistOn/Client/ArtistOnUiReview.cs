@@ -25,6 +25,8 @@ namespace MusicTycoon.ArtistOn
             Agency.VerifyBonds();
             Agency.VerifyDuet();
             Agency.VerifyMoments();
+            Agency.VerifyShows();
+            AlbumPlayer.CheckParts();
             PerformanceRig.VerifyLife();
             FocusBudget.Verify();
             ReviewTransitions(Path.Combine(output, "transitions.csv"));
@@ -64,6 +66,17 @@ namespace MusicTycoon.ArtistOn
 
         void VerifyReviewAction(string label)
         {
+            if(label=="LetterNavy")
+            {
+                // Simulate one practice settlement just before a stale offer is tapped.
+                int x=a.MomentLead.id,y=a.MomentGuest.id;
+                a.Together((1<<x)|(1<<y),29);
+                long balance=a.money;
+                TapStory("함께하기");
+                if(!a.HasMoment || a.money!=balance || a.BondPoints(x,y)!=29)
+                    throw new InvalidOperationException("Stale offer was granted");
+                Debug.Log("MOMENT PASS stale_offer=blocked");
+            }
             if (label=="FocusBand") world.VerifyPracticeSet();
             if (label is "FocusBand" or "FocusAlt" or "FocusRecording" or "FocusBallad" or "FocusRnb")
             {

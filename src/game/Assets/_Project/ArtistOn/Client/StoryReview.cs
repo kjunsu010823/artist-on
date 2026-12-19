@@ -79,7 +79,34 @@ namespace MusicTycoon.ArtistOn
             else if(label is "FanStage" or "FanReceipt" or "TakeLive")
             {
                 if(frame==0){ TapStory("발매 진행"); TapStory("제작 및 발매"); }
-                if(frame==8)TapStory("발매 결과 확인");
+                if(frame==8)
+                {
+                    var ticket=a.NextShow;
+                    if(ticket==null)throw new InvalidOperationException("No release ticket");
+                    if(label=="TakeLive")
+                        System.IO.File.WriteAllText(System.IO.Path.Combine(Environment.GetEnvironmentVariable("ARTIST_ON_PREVIEWS"),"encore.csv"),AlbumPlayer.ShowCsv(ticket));
+                    if(label=="FanReceipt")
+                    {
+                        TapStory("발매 결과 확인");Go(Page.Alerts);TapStory("예약 공연");
+                        if(page!=Page.Live || a.fans!=0)throw new InvalidOperationException("Delayed concert");
+                        Go(Page.Home);Go(Page.Alerts);
+                        if(a.NextShow!=ticket || a.fans!=0)throw new InvalidOperationException("Premature payout");
+                        TapStory("예약 공연");
+                    }
+                    else TapStory("공연 시작");
+                    if(page!=Page.Live || !a.music.paused || !player.CheckShowChannels(ticket))
+                        throw new InvalidOperationException("Missing concert channels or lost library pause");
+                }
+                if(frame>=8 && page==Page.Live)
+                {
+                    var ticket=a.NextShow;
+                    long cash=a.money;
+                    ShowFrame((frame-9)/10f);
+                    if(frame==49 && (page!=Page.Receipt || a.money-cash!=ticket.income || a.fans!=ticket.newFans
+                       || a.CompleteShow(ticket.number) || a.NextShow!=null))
+                        throw new InvalidOperationException("Concert settlement");
+                    if(frame==49)Debug.Log($"PLAY PASS ticket={ticket.number} fans={a.fans} reward={ticket.income} cash={a.money} duplicate=blocked");
+                }
             }
             else
             {

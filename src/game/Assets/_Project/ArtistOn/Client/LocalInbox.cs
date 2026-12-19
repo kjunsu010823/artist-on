@@ -28,7 +28,7 @@ namespace MusicTycoon.ArtistOn
             return total;
         }
         int UnreadLetters=>CountBits(LetterMask&~a.openedLetters);
-        int UnreadAlerts=>(a.HasMoment?1:0)+CountBits(AlertMask&~a.seenAlerts)+
+        int UnreadAlerts=>(a.NextShow!=null?1:0)+(a.HasMoment?1:0)+CountBits(AlertMask&~a.seenAlerts)+
             (!string.IsNullOrEmpty(a.settlement)&&a.settlement!=a.seenSettlement?1:0);
 
         void Inbox(bool alerts)
@@ -44,6 +44,7 @@ namespace MusicTycoon.ArtistOn
             if(alerts)
             {
                 if(a.HasMoment)rows.Add(("●  "+a.MomentLead.name+"의 이야기",MomentTitles[a.MomentLead.id],()=>Go(Page.Moment)));
+                if(a.NextShow!=null)rows.Add(("●  공연 초대  ·  "+a.invitations.Count+"건",a.NextShow.PairName+"   /   "+AlbumPlayer.TitleOf(a.NextShow.track),BeginShow));
                 if(!string.IsNullOrEmpty(a.settlement))rows.Add(("경매 종료",a.settlement,()=>Go(Page.Auction)));
                 Item(4,"기획사 승급","상위 랭크 멤버가 있어요. 승급 조건을 확인하세요.",()=>Go(Page.Profile));
                 Item(32,"보관함이 가득 찼어요","블록을 조합해 새 외주를 받을 공간을 만드세요.",OpenMix);
@@ -70,6 +71,7 @@ namespace MusicTycoon.ArtistOn
                 var row=rows[i];
                 var b=Btn(view,"",22,96+i*gap,w-44,gap-9,row.open);
                 if(alerts && i==0 && a.HasMoment)b.name="멤버 이야기";
+                if(alerts && a.NextShow!=null && i==(a.HasMoment?1:0))b.name="예약 공연";
                 Txt(b.transform,row.title,22,Mint,21,4,w-142,(gap-12)/2,true);
                 Txt(b.transform,row.note,20,Theme.Ink,21,(gap-12)/2,w-142,(gap-12)/2);
                 Txt(b.transform,"›",34,Theme.Muted,w-104,0,51,gap-9,false,true);
@@ -85,7 +87,7 @@ namespace MusicTycoon.ArtistOn
             Txt(tile,a.title,32,Theme.Ink,176,16,width-316,58,true);
             Btn(tile,"설정",width-118,18,96,54,()=>Go(Page.Options));
             Txt(tile,"Lv."+(a.rank+1)+"   ·   "+Grades[a.rank]+" 랭크    /    소속 "+a.artists.Count+"명",24,Mint,176,78,width-200,44,true);
-            Txt(tile,"앨범 "+a.music.Count+" / 6    ·    대표 멤버  "+a.artists[0].name,20,Theme.Muted,176,123,width-205,37);
+            Txt(tile,a.encoreCount>0?$"팬 {a.fans:N0}명   ·   공연 {a.encoreCount:N0}회   ·   앨범 {a.music.Count} / 6":"앨범 "+a.music.Count+" / 6    ·    대표 멤버  "+a.artists[0].name,20,Theme.Muted,176,123,width-205,37);
             int peak=a.artists.Max(x=>x.Score);
             string target=a.rank==3?"최고 랭크 달성":Grades[a.rank+1]+" 승급 목표   ·   멤버 최고 종합 "+peak.ToString("N0")+" / "+Milestones[a.rank+1].ToString("N0");
             Txt(view,target,24,Theme.Ink,left,307,width,52,true);

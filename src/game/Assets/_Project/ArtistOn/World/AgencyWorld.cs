@@ -138,6 +138,14 @@ namespace MusicTycoon.ArtistOn
             dirty = true;
         }
 
+        Encore show;
+        internal void Concert(Encore ticket)
+        {
+            show=ticket;
+            if(ticket!=null)Focus(Built(2)?2:3,true);
+            height=0;dirty=true;nextFrame=0;
+        }
+
         public void Focus(int room, bool idle)
         {
             int requested = Mathf.Clamp(room, -1, 4);
@@ -279,10 +287,14 @@ namespace MusicTycoon.ArtistOn
                 foreach (var artist in agency.artists)
                 {
                     if (artist == null || visible >= people.Length) continue;
-                    int room = artist.Room;
+                    int part=show?.Role(artist.id)??-1;
+                    if(show!=null && part<0)continue;
+                    int room = show!=null ? focus : artist.Room;
                     if (!Built(room)) continue;
                     Vector3 seat = rooms[room].localPosition + WorldPerformer.Seat(room, assigned[room]++);
-                    people[visible++].Assign(artist,room,seat);
+                    if(show!=null)seat=rooms[room].localPosition+new Vector3(artist.id==show.a?-1.57f:1.57f,
+                        room==2?.028f:.065f,-1.50f);
+                    people[visible++].Assign(artist,room,seat,part);
                 }
             for (int i = visible; i < people.Length; ++i) people[i].Hide();
             backline.SetOccupied(rooms[2],assigned[2]>0);
@@ -312,6 +324,7 @@ namespace MusicTycoon.ArtistOn
                 float width = Mathf.Lerp(idle?11.8f:13.75f, occupied ? 5.3f : 11f, narrow);
                 if (Interactive && aspect < .95f && follow < 0)
                     width = Mathf.Max(width, 10.2f);
+                if(show!=null)width=7.3f;
                 if (occupied) width = Mathf.Max(width, right - left + 2.4f);
                 float offset = occupied ? (left + right) * .5f : 0;
                 float limit = Mathf.Max(0, 6.24f - width * .5f);
@@ -609,6 +622,14 @@ namespace MusicTycoon.ArtistOn
                 float blend = Mathf.SmoothStep(0,1,1-Vector2.Distance(centre,planned)/1.8f);
                 aim=Vector2.Lerp(centre,aim,blend);
                 extent=Mathf.Lerp(height,extent,blend);
+            }
+            // Keep neighbouring floors outside the concert frame.
+            if(show!=null)
+            {
+                var origin=rooms[focus].localPosition;
+                float sway=Mathf.Sin(songBeat*(GenreOfSong==StageGenre.Rnb?1.57f:.52f));
+                extent=Mathf.Max(5.94f/aspect,4.26f+.10f*sway);
+                aim=new Vector2(origin.x+.08f*sway,origin.y+1.53f);
             }
             nextFrame = now + (StageView && playing ? 0 : idle ? .125f : moving ? 0f : .04f);
             ApplyCamera(aim,extent);

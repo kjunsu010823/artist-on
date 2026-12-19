@@ -103,10 +103,20 @@ if ($Motion) {
         }
         $startSecond = switch($name){ 'FocusIntro' {0} 'FocusLift' {57} 'FocusEnd' {105} 'FocusBallad' {170} 'FocusRnb' {170} default {60} }
         $fps = if ($name -like 'Focus*') { 8 } elseif ($name -like 'City*' -or $name -like 'Take*') { 10 } else { 20 }
+        if ($name -eq 'TakeLive') {
+            & $Python "$PSScriptRoot/encore_mix.py" build $run $audio
+            if ($LASTEXITCODE -ne 0) { throw "Cannot render concert audio" }
+            $music="$run/encore.wav"
+            $startSecond=0
+        }
         $raw = Join-Path $run "$name.rgb"
         if ((Get-Item -LiteralPath $raw).Length -ne (1460*720*3*6*$fps)) { throw "Incomplete frames for $name" }
         & $ffmpeg -nostdin -v error -n -f rawvideo -pix_fmt rgb24 -video_size 1460x720 -framerate $fps -i $raw -ss $startSecond -t 6 -i $music -vf vflip -c:a aac -b:a 192k -c:v libx264 -preset veryfast -crf 16 -pix_fmt yuv420p -movflags +faststart "$run/$name.mp4"
         if ($LASTEXITCODE -ne 0) { throw "Could not encode $name.mp4" }
+        if ($name -eq 'TakeLive') {
+            & $Python "$PSScriptRoot/encore_mix.py" verify $run
+            if ($LASTEXITCODE -ne 0) { throw "Concert audio mismatch" }
+        }
         Remove-Item -LiteralPath $raw
     }
 }

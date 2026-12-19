@@ -125,7 +125,7 @@ float2 mixingDesk(float2 p)
     float rail=largeDesk?911.:865.;
     float slope=largeDesk?.15:.09;
     float x=p.x-rail-(p.y-874.)*slope;
-    float slider=softRect(float2(x,p.y),float4(largeDesk?-23.:-16.,846.,21.,largeDesk?906.:896.),12.);
+    float slider=softRect(float2(x,p.y),float4(largeDesk?-20.:-16.,846.,21.,largeDesk?906.:896.),12.);
     float palm=softRect(float2(x,p.y),float4(-11.,841.,111.,898.),15.);
     float forearm=softRect(float2(x,p.y),float4(40.,850.,160.,897.),19.);
     float wrist=1.-smoothstep(4.,149.,x);

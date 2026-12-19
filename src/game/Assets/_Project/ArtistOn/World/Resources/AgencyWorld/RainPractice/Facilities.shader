@@ -96,5 +96,18 @@ Shader "ARTIST ON/Rain facilities"
             }
             ENDCG
         }
+        // 玻璃窗、门和控制台始终完整入镜。宽屏只延展暗色边缘，不裁掉推子。
+        Pass
+        {
+            Name "VocalBooth"
+            Cull Off ZWrite Off ZTest Always
+            CGPROGRAM
+            #pragma vertex boothVertex
+            #pragma fragment boothFragment
+            #pragma target 3.0
+            #include "UnityCG.cginc"
+            #include "VocalBooth.cginc"
+            ENDCG
+        }
     }
 }

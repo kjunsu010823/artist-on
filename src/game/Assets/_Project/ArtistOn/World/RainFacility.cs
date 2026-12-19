@@ -34,6 +34,20 @@ namespace MusicTycoon.ArtistOn
         internal static bool Supports(int id)=>id>=0 && id<Rooms.Length && Rooms[id]!=null;
         Material material;
         Texture2D vacant;
+        Texture2D booth;
+        int boothLevel, boothPass;
+        bool vocalTake;
+
+        // 录音镜头按派工选择。其他成员仍参与结算，在画外候场。
+        bool SelectBooth(int level)
+        {
+            if(boothLevel==level && booth!=null)return true;
+            boothPass=material.FindPass("VocalBooth");
+            if(boothPass<0)return false;
+            booth=Resources.Load<Texture2D>(Root+"Recording/Booth"+level);
+            boothLevel=level;
+            return booth!=null;
+        }
         readonly float[] arrival=new float[4];
         readonly bool[] wanted=new bool[4];
         readonly Vector4[] walks=new Vector4[4];
@@ -204,7 +218,13 @@ namespace MusicTycoon.ArtistOn
             material.SetVector(Gesture,hands);
             for(int k=0;k<4;k++)material.SetVector(Motion[k],walks[k]);
             var previous=RenderTexture.active;
-            try { Graphics.Blit(vacant,target,material,0); }
+            // 单独的画稿只在主唱在场时使用，切换房间或调走主唱不会留下人影。
+            vocalTake=id==3 && (present&1)!=0 && SelectBooth(Clamp(agency.rooms[id],1,3));
+            try
+            {
+                if(vocalTake)Graphics.Blit(booth,target,material,boothPass);
+                else Graphics.Blit(vacant,target,material,0);
+            }
             finally { RenderTexture.active=previous; }
             return true;
         }
@@ -232,6 +252,9 @@ namespace MusicTycoon.ArtistOn
             if(vacant.format!=TextureFormat.ASTC_4x4)
                 throw new InvalidOperationException("Uncompressed room texture: "+vacant.format);
 #endif
+            if(!moving && (vocalTake!=(id==3 && (mask&1)!=0) ||
+                (vocalTake && (boothLevel!=level || booth==null || booth.width!=2048 || booth.height!=1024))))
+                throw new InvalidOperationException("Incorrect vocal recording take");
             if(id==4)
             {
                 int occupied=0;

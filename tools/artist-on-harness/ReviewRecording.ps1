@@ -23,6 +23,8 @@ try{
     if($state.returnValue -ne $true){throw 'Wrong editor'}
     $compile=Invoke-RecordingBridge @('compile','unity','--timeout','150000')
     @{success=$true; data=$compile} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath "$dir/compile.json"
+    $assetRefresh=Invoke-RecordingBridge @('code','execute','--code',"if (!($guard)) return -1; UnityEditor.AssetDatabase.Refresh(UnityEditor.ImportAssetOptions.ForceSynchronousImport); return 1;",'--timeout','90000')
+    if($assetRefresh.returnValue -ne 1){throw 'Asset database not ready'}
     $destination=$dir.Replace('\','/').Replace('"','""')
     $code="if (!($guard)) return -1; MusicTycoon.ArtistOn.Editor.ArtistOnChecks.Run(); return MusicTycoon.ArtistOn.AgencyWorld.CaptureRecording(@`"$destination`");"
     $run=Invoke-RecordingBridge @('code','execute','--code',$code,'--timeout','180000')

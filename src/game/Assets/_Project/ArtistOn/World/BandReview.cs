@@ -59,6 +59,25 @@ namespace MusicTycoon.ArtistOn
                     Graphics.Blit(vacant,target,paint,0);
                     Save(ch<0?"base":channels[ch]+pose);
                 }
+                if (width!=1460) return;
+                // 逐个空座检查轮廓边界。其余乐手不能从空位一侧露出局部。
+                paint.SetVector(HandsId,Vector4.zero);
+                paint.SetVector(EyesId,Vector4.zero);
+                paint.SetVector(GrooveId,Vector4.zero);
+                for(int i=0;i<16;i++)
+                {
+                    Vector4 active=new Vector4(i&1,(i>>1)&1,(i>>2)&1,(i>>3)&1);
+                    paint.SetVector(SeatsId,active);
+                    paint.SetVector(ReadyId,Vector4.zero);
+                    Graphics.Blit(vacant,target,paint,0);
+                    Save($"seat{i:D2}");
+                    paint.SetVector(SeatsId,Vector4.zero);
+                    paint.SetVector(ReadyId,active);
+                    Graphics.Blit(vacant,target,paint,0);
+                    Save($"ready{i:D2}");
+                }
+                paint.SetVector(ReadyId,Vector4.zero);
+                paint.SetVector(SeatsId,seats);
             }
             finally
             {
@@ -66,6 +85,28 @@ namespace MusicTycoon.ArtistOn
                 RenderTexture.ReleaseTemporary(target);
                 UnityEngine.Object.DestroyImmediate(image);
             }
+        }
+
+        // 冻结脚步，只改变天气时钟。第二次绘制同一帧的空房，作为玻璃区域的对照。
+        void CaptureTravel(string folder,int frame,Texture2D image,RenderTexture target)
+        {
+            string path=Path.Combine(folder,"travel");
+            Directory.CreateDirectory(path);
+            var view=paint.GetVector(ViewId);
+            void Save(string name)
+            {
+                Graphics.Blit(vacant,target,paint,0);
+                RenderTexture.active=target;
+                image.ReadPixels(new Rect(0,0,image.width,image.height),0,0,false);
+                File.WriteAllBytes(Path.Combine(path,$"{frame:D3}-{name}.png"),image.EncodeToPNG());
+            }
+            paint.SetVector(ViewId,view+new Vector4(0,.137f,0,0));
+            Save("weather");
+            for(int i=0;i<4;i++) paint.SetVector(Routes[i],Vector4.zero);
+            Save("emptyWeather");
+            paint.SetVector(ViewId,view);
+            Save("empty");
+            for(int i=0;i<4;i++) paint.SetVector(Routes[i],walkers[i]);
         }
 
         internal void CaptureBand(string folder)
@@ -121,6 +162,9 @@ namespace MusicTycoon.ArtistOn
                     if (f==70) MeasureSolo(folder);
                     var bytes=image.GetRawTextureData();
                     raw.Write(bytes,0,bytes.Length);
+                    if (f==14 || f==17 || f==20 || f==27 || f==28 || f==31 || f==33 ||
+                        f==189 || f==192 || f==198 || f==200 || f==203)
+                        CaptureTravel(folder,f,image,target);
                 }
                 Debug.Log("BAND PASS frames=220 channels=10 resolutions=3");
             }

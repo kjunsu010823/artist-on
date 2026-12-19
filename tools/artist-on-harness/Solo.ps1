@@ -3,7 +3,8 @@ param(
     [string]$Editor = $env:UNITY_EDITOR,
     [switch]$Microphone,
     [switch]$Band,
-    [string]$OutputRoot
+    [string]$OutputRoot,
+    [string]$Python = 'python'
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
@@ -108,6 +109,10 @@ if ($Band) {
     & $ffmpeg -nostdin -v error -n -f rawvideo -pix_fmt rgb24 -video_size 1460x720 -framerate 20 -i "$dir/band.rgb" -ss 60 -t 8 -i $music -vf vflip -start_number 0 -compression_level 1 "$dir/frames/%03d.png" -map 0:v -map 1:a -vf vflip -af 'afade=t=out:st=7.96:d=0.04,apad=whole_dur=11' -c:a aac -b:a 192k -c:v libx264 -preset veryfast -crf 13 -pix_fmt yuv420p -movflags +faststart "$dir/band.mp4"
     if ($LASTEXITCODE -ne 0 -or (Get-ChildItem "$dir/frames/*.png").Count -ne 220) { throw 'Band encoding failed' }
     Remove-Item -LiteralPath "$dir/band.rgb"
+    & $Python -B "$PSScriptRoot/verify_band.py" $dir --out "$dir/verify.json"
+    if ($LASTEXITCODE -ne 0) { throw 'Band pose or sequence verification failed' }
+    & $Python -B "$PSScriptRoot/verify_band_travel.py" $dir
+    if ($LASTEXITCODE -ne 0) { throw 'Band transition verification failed' }
 }
 if ($Microphone) {
     foreach ($level in 1..3) {

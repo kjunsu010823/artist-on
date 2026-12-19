@@ -122,6 +122,21 @@ namespace MusicTycoon.ArtistOn
                     world.VerifyFacility(3,3,mask,false);
                     world.SaveTake(path,"roster"+mask);
                 }
+                // 交接第一帧就不能让旧场景再显示刚才的主唱。
+                foreach(var exit in new[]{(1,0),(1,2),(15,14)})
+                {
+                    foreach(var member in a.artists)member.job=(exit.Item1&(1<<member.id))!=0?3:0;
+                    world.Refresh();
+                    world.RenderFrame(90);
+                    world.VerifyFacility(3,3,exit.Item1,false);
+                    foreach(var member in a.artists)member.job=(exit.Item2&(1<<member.id))!=0?3:0;
+                    world.Refresh();
+                    world.RenderFrame(90.05f);
+                    world.VerifyFacility(3,3,exit.Item1&exit.Item2,exit.Item2==2);
+                    world.SaveTake(path,$"exit{exit.Item1}-{exit.Item2}");
+                    world.RenderFrame(93);
+                }
+                foreach(var member in a.artists)member.job=member.id==0?3:0;
                 foreach(var size in new[]{new Vector2(1460,720),new Vector2(730,360),new Vector2(720,1490)})
                 {
                     rect.sizeDelta=size;
@@ -129,7 +144,7 @@ namespace MusicTycoon.ArtistOn
                     world.Refresh();
                     world.RenderFrame(130);
                     world.VerifyFacility(3,3,1,false);
-                    world.SaveTake(path,$"view{size.x}x{size.y}");
+                    world.SaveTake(path,$"view{size.x}x{size.y}",(int)size.x,(int)size.y);
                 }
                 Debug.Log($"RECORDING REVIEW PASS frames={count} roster=6 views=3");
                 return count;
@@ -145,17 +160,26 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        void SaveTake(string dir,string name)
+        void SaveTake(string dir,string name,int width=0,int height=0)
         {
             var prev=RenderTexture.active;
-            var tex=new Texture2D(surface.width,surface.height,TextureFormat.RGB24,false);
+            // 焦点视图按宽高比分配内部画布，再显示到最终视口。
+            var display=width>0?RenderTexture.GetTemporary(width,height,0,RenderTextureFormat.ARGB32):null;
+            var source=display!=null?display:surface;
+            var tex=new Texture2D(source.width,source.height,TextureFormat.RGB24,false);
             try
             {
-                RenderTexture.active=surface;
+                if(display!=null)Graphics.Blit(surface,display);
+                RenderTexture.active=source;
                 tex.ReadPixels(new Rect(0,0,tex.width,tex.height),0,0,false);
                 File.WriteAllBytes(Path.Combine(dir,name+".png"),tex.EncodeToPNG());
             }
-            finally { RenderTexture.active=prev; DestroyImmediate(tex); }
+            finally
+            {
+                RenderTexture.active=prev;
+                if(display!=null)RenderTexture.ReleaseTemporary(display);
+                DestroyImmediate(tex);
+            }
         }
     }
 }

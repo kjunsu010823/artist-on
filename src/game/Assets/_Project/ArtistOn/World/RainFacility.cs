@@ -56,6 +56,21 @@ namespace MusicTycoon.ArtistOn
             return new Vector4(Clamp01(voice*(.91f+.18f*strength)),Max(blink,feeling),lift,dip);
         }
 
+        static readonly int Engineer=Shader.PropertyToID("_Engineer");
+
+        // 推子先推、停留、微调再回中。监听时的点头略晚于拍点，手腕不跟着每个音节抽动。
+        static Vector4 EngineerPose(float now,float beat,float strength,bool playing)
+        {
+            float clock=playing?beat:now*1.23f;
+            float bar=Repeat(clock,8);
+            float Slide(float a,float b)=>SmoothStep(0,1,InverseLerp(a,b,bar));
+            float fader=-7.5f*Slide(.32f,1.34f)+3.25f*Slide(1.8f,2.32f)
+                       +9.5f*Slide(3.15f,4.21f)-2.75f*Slide(4.62f,5.21f)-2.5f*Slide(6.1f,7.26f);
+            float nod=Sin((clock-.16f)*PI)*(.63f+.37f*strength);
+            float lean=Sin(bar*PI*.25f)+.21f*nod;
+            return new Vector4(fader,nod,lean,bar*.125f);
+        }
+
         Texture2D booth;
         int boothLevel, boothPass;
         bool vocalTake;
@@ -68,6 +83,8 @@ namespace MusicTycoon.ArtistOn
             if(boothPass<0)return false;
             booth=Resources.Load<Texture2D>(Root+"Recording/Booth"+level);
             boothLevel=level;
+            if(level>=2)material.EnableKeyword("BOOTH_MIX");
+            else material.DisableKeyword("BOOTH_MIX");
             return booth!=null;
         }
         readonly float[] arrival=new float[4];
@@ -209,7 +226,8 @@ namespace MusicTycoon.ArtistOn
             {
                 bool here=(present&(1<<k))!=0;
                 // 变更方向时保留同一落脚点。长时间离屏不补播以前的派工。
-                if(reset) arrival[k]=here?1:0;
+                // 切离特写时主唱已经退场，不在旧机位重复播放退场。
+                if(reset || (id==3 && k==0 && !here && vocalTake)) arrival[k]=here?1:0;
                 else if(wanted[k]==here)
                 {
                     float span=Abs(Rooms[id].Feet[k].x-836);
@@ -234,7 +252,7 @@ namespace MusicTycoon.ArtistOn
             staff=new Vector4(manager?1:0,agency.staff[1]>=0?1:0,agency.staff[3]>=0?1:0,0);
             material.SetVector(Staff,staff);
             material.SetVector(View,new Vector4((float)target.width/target.height,now,agency.rooms[id],id));
-            material.SetVector(Clock,new Vector4(beat,strength,playing?1:0,0));
+            var clock=new Vector4(beat,strength,playing?1:0,0);
             material.SetVector(Cast,cast);
             material.SetVector(Blink,eyes);
             material.SetVector(Gesture,hands);
@@ -246,10 +264,18 @@ namespace MusicTycoon.ArtistOn
             {
                 if(vocalTake)
                 {
-                    material.SetVector(Vocal,VocalPose(now,beat,strength,playing));
+                    var vocal=VocalPose(now,beat,strength,playing);
+                    material.SetVector(Vocal,vocal);
+                    clock.w=vocal.x;
+                    material.SetVector(Clock,clock);
+                    if(boothLevel>=2)material.SetVector(Engineer,EngineerPose(now,beat,strength,playing));
                     Graphics.Blit(booth,target,material,boothPass);
                 }
-                else Graphics.Blit(vacant,target,material,0);
+                else
+                {
+                    material.SetVector(Clock,clock);
+                    Graphics.Blit(vacant,target,material,0);
+                }
             }
             finally { RenderTexture.active=previous; }
             return true;

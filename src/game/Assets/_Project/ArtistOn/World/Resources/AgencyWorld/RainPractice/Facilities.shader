@@ -104,6 +104,7 @@ Shader "ARTIST ON/Rain facilities"
             CGPROGRAM
             #pragma vertex boothVertex
             #pragma fragment boothFragment
+            #pragma multi_compile_local _ BOOTH_MIX
             #pragma target 3.0
             #include "UnityCG.cginc"
             #include "VocalBooth.cginc"

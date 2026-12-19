@@ -16,7 +16,7 @@ namespace MusicTycoon.ArtistOn
         public List<PuzzleBlock> blocks = new List<PuzzleBlock>();
         public int nextId = 1, timer, seniorDraws;
         public bool starter;
-        public int autoMix = -1, autoArtist = -1;
+        public int autoMix = -1;
         public int[] encore = new int[16];
         [NonSerialized] internal int revision;
         [NonSerialized] internal Puzzles.Totals[] cache;
@@ -38,6 +38,7 @@ namespace MusicTycoon.ArtistOn
             if (s.encore == null || s.encore.Length != 16) Array.Resize(ref s.encore, 16);
             if (s.cache == null) {
                 s.cache = new Totals[4];
+                for (int i=0;i<s.encore.Length;i++) if ((uint)s.encore[i]>=4) s.encore[i]=0;
                 foreach (var p in s.blocks) s.nextId = Math.Max(s.nextId, p.uid + 1);
             }
         }
@@ -90,10 +91,8 @@ namespace MusicTycoon.ArtistOn
             int session = a.Roll(6);
             if (grade == 3 && Senior(a) && ++a.puzzle.seniorDraws % 4 != 1)
             {
-                var target = Member(a,a.puzzle.autoArtist);
-                if (target != null && TrySession(target, out int best)) session = best;
-                else foreach (var x in a.artists)
-                    if (TrySession(x,out best)) { session = best; break; }
+                foreach (var x in a.artists)
+                    if (TrySession(x,out var best)) { session = best; break; }
             }
             return Issue(a.puzzle,grade,session,shape,a.Roll(5));
         }
@@ -114,7 +113,9 @@ namespace MusicTycoon.ArtistOn
             int job = x.Main;
             for (int i=0; i<6; i++) if (x.Skill(i)>x.Skill(job)) job=i;
             var first = Issue(s,0,job,0,0);
-            Best(s,x,0,first);
+            // Starter contracts ship equipped in a fixed slot. Later offers never alter a board.
+            var (col,row,turn) = x.id switch { 0=>(3,1,0), 3=>(6,2,1), _=>(5,1,1) };
+            Manual(s,x,0,first,turn,Origin+row*Step+col);
             Issue(s,0,job,1,1);
             Issue(s,0,(job+1)%6,0,2);
             Issue(s,0,job,2,3);
@@ -136,13 +137,10 @@ namespace MusicTycoon.ArtistOn
             {
                 if (Stock(s) > cap) { s.timer = 0; return; }
                 available -= period;
-                var next = Draw(a,DrawGrade(Manager(a),a.Roll(100)));
-                var target = s.autoArtist < 0 ? null : Member(a,s.autoArtist);
-                if (target != null) Distribute(a,target,next);
+                Draw(a,DrawGrade(Manager(a),a.Roll(100)));
                 // Descending order prevents cascading promotions in a single offer.
                 for (int g = Math.Min(2,Math.Min(Manager(a),s.autoMix)); g>=0; g--) {
-                    var mixed = Combine(a,g,null);
-                    if (mixed != null && target != null) Distribute(a,target,mixed);
+                    Combine(a,g,null);
                 }
             }
             s.timer = Stock(s) > cap ? 0 : (int)available;
@@ -161,11 +159,15 @@ namespace MusicTycoon.ArtistOn
             }
             return null;
         }
-        static PuzzleBlock Combine(Agency a, int grade, PuzzleBlock chosen)
+        static PuzzleBlock Combine(Agency a, int grade, PuzzleBlock chosen, PuzzleBlock[] picked = null)
         {
-            if (grade<0 || Manager(a) < grade || (grade == 3 && chosen == null)) return null;
-            var parts = Ingredients(a.puzzle,grade,chosen);
-            if (parts == null) return null;
+            if (grade<0 || grade>3 || Manager(a) < grade || (grade == 3 && chosen == null)) return null;
+            var parts = picked ?? Ingredients(a.puzzle,grade,chosen);
+            if (parts == null || parts.Length != 3) return null;
+            if (picked != null)
+                for (int i=0; i<3; i++)
+                    if (!Material(parts[i],grade) || !a.puzzle.blocks.Contains(parts[i]) ||
+                        Array.IndexOf(parts,parts[i]) != i) return null;
             foreach(var p in parts) a.puzzle.blocks.Remove(p);
             return Draw(a,grade + (a.Roll(100) < Odds[grade] ? 1 : 0));
         }
@@ -219,5 +221,15 @@ namespace MusicTycoon.ArtistOn
 
         public static double Base(Agency a, Artist x) => Stats(a,x).pay;
         public static double Bonus(Agency a, Artist x, int index) => Stats(a,x).bonus[index];
+
+        public static (int filled,int cells) Progress(Agency a,Artist x)
+        {
+            if (a == null || x == null || Member(a,x.id) == null) return (0,0);
+            var stats=Stats(a,x);
+            int filled=0, cells=0;
+            foreach (var board in stats.boards)
+                if (board != null) { filled+=board.occupied; cells+=board.map.cells.Length; }
+            return (filled,cells);
+        }
     }
 }

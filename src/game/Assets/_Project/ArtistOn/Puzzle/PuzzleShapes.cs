@@ -8,7 +8,6 @@ namespace MusicTycoon.ArtistOn
         // Border padding makes the four adjacency checks branch free. Offsets are relative
         // to the first occupied square on the top row, including on the reflected shapes.
         const int Step = 24, Origin = Step + 1, Size = Step * 18;
-        static readonly int[] Neighbors = { -1, 1, -Step, Step };
 
         internal sealed class Map
         {

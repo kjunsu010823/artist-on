@@ -297,7 +297,18 @@ namespace MusicTycoon.ArtistOn
             }
             float sing = part==0 ? .5f+.5f*Mathf.Cos(songBeat*2*Mathf.PI+.23f) : 0;
             if (part==0) sing*=Mathf.Min(1f,phrase.Gain);
-            if (part==7) blink = Mathf.Max(blink,pause);
+            if (part==7)
+            {
+                int prop=PerformanceRig.Prop(identity,time);
+                if (prop==4) blink=Mathf.Max(blink,pause);
+                else
+                {
+                    float action = Mathf.Sin(time*(prop==2 ? 7.3f : 2.65f)+identity);
+                    roll += prop==2 ? .095f*action : .034f*action;
+                    lift += prop==2 ? 24*action : -12*pause;
+                    if (prop==1) blink=Mathf.Max(blink,Mathf.InverseLerp(.88f,1,pause));
+                }
+            }
             portrait.SetVector(Expression,new Vector4(blink,part==0 ? 1-sing : 0,smile,1));
             artist.SetPropertyBlock(portrait);
             float foot = Floor;

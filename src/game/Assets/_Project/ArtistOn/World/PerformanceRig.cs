@@ -431,6 +431,7 @@ namespace MusicTycoon.ArtistOn
             Box(240,1166,547,148,0x54797D);
             Box(240,1285,547,16,Mint);
             for(int i=0;i<6;i++) Box(281+87*i,1197,31,46,0x8EACAA);
+            if (PersonalBreak()) return;
             V low = new V(500,812+9*Sin(clock*1.7f));
             V high = Lips[who]+new V(who==1 || who==3 ? -17 : 4,81);
             V mug=body+V.Lerp(low,high,gesture);

@@ -23,6 +23,7 @@ namespace MusicTycoon.ArtistOn
             AgencySky.Verify();
             CharacterActing.Verify();
             Agency.VerifyBonds();
+            PerformanceRig.VerifyLife();
             ReviewTransitions(Path.Combine(output, "transitions.csv"));
             var pages = new[] { "Tour", "Home", "Office", "Work", "Practice", "Choose", "Rookie",
                                 "Recording", "Release", "Lounge", "Piece", "Focus", "FocusMusic",

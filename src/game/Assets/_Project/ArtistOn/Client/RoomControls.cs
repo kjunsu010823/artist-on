@@ -28,7 +28,7 @@ namespace MusicTycoon.ArtistOn
         {
             DetailLayout(out float width,out float height,out var area);
             Ui.Place(scene,0,0,area.x,area.y);
-            world.Focus(roomId,false);
+            world.Focus(roomId,false,roomSheet:true);
             world.Refresh();
             void Close()=>Go(Page.Home);
             Ui.Touch(Ui.Place(Ui.Node(view,"Dismiss room"),0,0,area.x,area.y),Close);

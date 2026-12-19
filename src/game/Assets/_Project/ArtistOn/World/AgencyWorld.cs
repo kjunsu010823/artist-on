@@ -38,6 +38,8 @@ namespace MusicTycoon.ArtistOn
         readonly MemberCue[] cues = new MemberCue[5];
         readonly int[] interiors=new int[5];
         readonly PracticeLayout practice=new();
+        RainPractice rain;
+        bool rehearsal;
         RoomAtmosphere atmosphere;
         MaterialPropertyBlock sky;
 
@@ -80,6 +82,7 @@ namespace MusicTycoon.ArtistOn
 
         public void ResetView()
         {
+            rehearsal = false;
             focus = follow = -1;
             manual = false;
             dirty = true;
@@ -150,10 +153,12 @@ namespace MusicTycoon.ArtistOn
             height=0;dirty=true;nextFrame=0;
         }
 
-        public void Focus(int room, bool idle)
+        public void Focus(int room, bool idle, bool roomSheet = false)
         {
             int requested = Mathf.Clamp(room, -1, 4);
-            if (focus == requested && this.idle == idle) return;
+            bool preview = requested == 2 && (roomSheet || idle);
+            if (focus == requested && this.idle == idle && rehearsal == preview) return;
+            rehearsal = preview;
             this.idle = idle;
             focus = requested;
             follow = -1;
@@ -688,7 +693,13 @@ namespace MusicTycoon.ArtistOn
             if (atmosphere != null)
                 atmosphere.Sample(detail ? rooms[focus] : null, focus, now, detail && assigned[focus] > 0,
                     songBeat, detail ? cues[focus] : default, season,strength,GenreOfSong);
-            if(idle && focus>=0)
+            bool painted = false;
+            if (rehearsal && focus==2 && detail && show==null && RainPractice.Supports(agency))
+            {
+                rain ??= new RainPractice();
+                using (RenderWorld.Auto()) painted=rain.Draw(surface,people,agency.rooms[2],now);
+            }
+            if(!painted && idle && focus>=0)
             {
                 float intensity=.95f+.05f*Mathf.Sin(now*.7f);
                 var light=focus switch {
@@ -703,7 +714,7 @@ namespace MusicTycoon.ArtistOn
                 try { using (RenderWorld.Auto()) lens.Render(); }
                 finally { Shader.SetGlobalVector(FocusLightId,Vector4.zero); }
             }
-            else using (RenderWorld.Auto()) lens.Render();
+            else if(!painted) using (RenderWorld.Auto()) lens.Render();
             image.enabled = true;
 #if ARTIST_ON_STAGE
             if (StageProbe.Active) StageProbe.Rendered(songBeat, strength, lens.orthographicSize * 2f, focus, idle);
@@ -803,6 +814,11 @@ namespace MusicTycoon.ArtistOn
         internal void VerifyPracticeSet()
         {
             practice.Check(agency);
+            if (rehearsal && RainPractice.Supports(agency))
+            {
+                if (rain==null) throw new System.InvalidOperationException("Missing rain practice");
+                rain.Verify(agency);
+            }
             Transform room=rooms[2];
             var floor=room.Find("Oak floor and plaster").GetComponent<MeshFilter>().sharedMesh;
             if(floor.bounds.size.z<6 || floor.bounds.size.x<12 || room.Find("Combo amp")==null ||
@@ -914,6 +930,7 @@ namespace MusicTycoon.ArtistOn
             FreeTarget(ref spare);
             FreeTarget(ref surface);
             practice.Dispose();
+            rain?.Dispose();
             foreach(var room in rooms)StudioInterior.Release(room);
             foreach(var room in vacant)StudioInterior.Release(room);
             if (atmosphere != null) atmosphere.Dispose();

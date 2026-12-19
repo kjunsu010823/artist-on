@@ -78,3 +78,35 @@ python ./tools/artist-on-harness/verify_motion.py $before $after
 `LIFE PASS`는 4명의 512개 행동 구간과 5개 휴게실 소품을 검사한다. `GENRE PASS`는 완성곡 7개의 장르 매핑을, `BUDGET PASS`는 1시간의 목표 프레임 수와 자동 절전 진입 및 입력 직후의 복귀 기준을 확인한다. [Android에서 20분 또는 30분 비교](android/soak/README.md)는 실제 시간으로 진행한다.
 
 `ArtistOnBuild.Run`의 추가 인수 `-artistReview`는 기존 앱과 구분되는 식별자 `com.musictycoon.game.artistonreview`로 미리보기 APK를 만든다. 빌드 시 사운드를 활성화하고 기존 앱의 로컬 저장소와 분리한다. QA 또는 Dev 옵션과 함께 사용하지 않는다.
+
+## 녹음실 C안 검증
+
+하람이 녹음실에 배정된 동안에는 다른 참여자의 진행과 보상을 유지하면서 보컬 테이크를 보여준다. LV1은 혼자 녹음하고 LV2와 LV3의 엔지니어는 시설 연출이다. 직원 고용 상태에는 영향을 주지 않는다. 하람이 빠지면 원래의 빈방 또는 악기 세션으로 전환된다. 사옥 전경과 세이브 형식은 유지한다.
+
+기준 시점은 기존 녹음실, 레벨별 고정 원화, 하람 보컬, 엔지니어 조작 순서다. 같은 브랜치에서 다시 찍을 때는 새 출력 디렉터리를 지정한다. 하네스가 실행한 전용 Unity 에디터만 대상으로 한다. 해당 프로젝트가 다른 곳에서 열려 있으면 별도 체크아웃에서 진행한다.
+
+```powershell
+$game = (Resolve-Path src/game).Path
+$run = Join-Path $game ('Library/Recording-' + (Get-Date -Format yyyyMMdd-HHmmss))
+New-Item -ItemType Directory -Path $run | Out-Null
+$editor = Start-Process -FilePath $env:UNITY_EDITOR -WindowStyle Hidden -PassThru -ArgumentList @(
+    '-batchmode','-projectPath',('"' + $game + '"'),'-buildTarget','Android',
+    '-artistRooms','-artistFacilities','-logFile',('"' + $run + '/unity.log"'))
+# 에디터 초기화 후 AIBridgeCLI.exe가 준비되면 실행한다.
+./tools/artist-on-harness/ReviewRecording.ps1 -EditorPid $editor.Id -OutputRoot $run -Integration
+```
+
+전용 배치 에디터의 프로젝트 로컬 AIBridge에서만 실행한다. 검사가 끝나면 같은 PID인지 확인하고 UnityEditor.EditorApplication.Exit(0)으로 종료한다. 이 캡처는 실제 게임의 AgencyWorld와 AlbumPlayer를 메모리 내 테스트 편성으로 초기화한다. UI를 숨긴 녹음실 표면의 RGB24를 위에서 아래 순서로 저장한다. 레벨당 5초, 24fps, 1280×720이다. 세 레벨은 모두 기본 곡 60~65초를 사용한다. 1회 실행당 원시 프레임에 약 1GB가 필요하다. 비교 영상은 무음이며 실기기 성능 측정에 사용하지 않는다.
+
+```powershell
+$h = 'tools/artist-on-harness'
+# $previous는 바로 앞 단계의 캡처 경로다. NumPy, Pillow, FFmpeg 및 ffprobe가 필요하다.
+python -B "$h/verify_recording.py" $run --part engineer --before $previous
+python -B "$h/verify_booth_poses.py" $run
+python -B "$h/compare_recording.py" $previous $run "$run/compare" --part engineer
+```
+
+- `baseline`은 이전 방 자체의 검사이므로 `--before`를 생략한다. 창문의 비도 마스킹하지 않아 구버전의 검출 결과는 실패로 기록된다. 다음 단계는 `room`, `vocal`, `engineer` 순서다. `compare_recording.py`의 `final`은 처음과 마지막의 종합 비교다.
+- 연속 세 프레임에서 양 끝의 최대 RGB 채널 차이가 3 이하이고 가운데가 양쪽보다 12 이상 달라졌을 때, 11×11 범위에서 4 이상 변한 픽셀이 9개 이하면 고립된 튐으로 센다. 합성 단일 플래시를 대조군으로 사용한다.
+- 얼굴 검사는 원화, 가로, 소형 크기에서 눈과 입을 각각 바꾸고 윤곽과 잔상을 비교한다. 엔지니어 검사는 몸 전체와 분리해 손끝과 페이더의 수직 이동을 추적하고 옆 버튼, 테두리, 인접 페이더의 변화도 검사한다.
+- `-Integration`은 기존 시설 UI 42장과 상태표도 캡처한다. 별도 룸 테스트가 같은 레벨에서 6개 편성, 하람이 빠지는 3번의 첫 프레임, 3개 화면 크기를 확인한다. 정지 이미지와 실제 저장·보상 처리는 별도 검사다.

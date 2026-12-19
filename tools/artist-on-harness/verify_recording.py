@@ -82,6 +82,44 @@ def landmarks(frame, level, failures):
                 headphoneRed=round(float(phones.mean()), 2))
 
 
+def check_fader(frames, level, failures):
+    # Search each patch independently along the rail, allowing one pixel
+    # of horizontal travel for the angled slot. Do not use shader uniforms.
+    def shifts(box):
+        ys, xs = region(box)
+        key = frames[0, ys, xs].astype(np.float32)
+
+        def distance(dx, dy):
+            sample = frames[:, ys.start+dy:ys.stop+dy, xs.start+dx:xs.stop+dx]
+            return np.abs(sample-key).mean(axis=(1, 2, 3))
+
+        costs = [np.minimum.reduce([distance(dx, dy) for dx in (-1, 0, 1)])
+                 for dy in range(-11, 12)]
+        return np.argmin(costs, axis=0)-11
+
+    if level == 2:
+        finger = shifts((869, 857, 888, 878))
+        fader = shifts((856, 857, 865, 877))
+        anchors = [(812, 836, 884, 846), (807, 899, 940, 917), (828, 859, 844, 891)]
+    else:
+        finger = shifts((902, 864, 922, 878))
+        fader = shifts((905, 880, 920, 889))
+        anchors = [(864, 836, 913, 845), (820, 911, 958, 921), (870, 857, 887, 896)]
+    result = {"fingerTravel": int(np.ptp(finger)), "faderTravel": int(np.ptp(fader)),
+              "peakDifference": int(np.abs(finger-fader).max())}
+    if min(result["fingerTravel"], result["faderTravel"]) < 6 or result["peakDifference"] > 1:
+        failures.append("fader contact")
+    # Check the neighboring button, desk rim and idle fader at every time.
+    result["stationaryChanges"] = 0
+    for box in anchors:
+        ys, xs = region(box)
+        area = frames[:, ys, xs]
+        result["stationaryChanges"] += int(np.count_nonzero(np.any(area != area[0], axis=(0, 3))))
+    if result["stationaryChanges"]:
+        failures.append("console geometry moved")
+    return result
+
+
 def check(folder, part, level, before):
     name = f"LV{level}.rgb"
     frames = stream(folder/name)
@@ -142,7 +180,8 @@ def check(folder, part, level, before):
     y, x = np.unravel_index(outside.argmax(), outside.shape)
     if not temporal.any() and part == "baseline":
         failures.append("no baseline motion")
-    return dict(failures=failures, frames=FRAMES, triples=FRAMES-2, landmarks=anchors,
+    contact = check_fader(frames, level, failures) if engineer else None
+    return dict(failures=failures, frames=FRAMES, triples=FRAMES-2, landmarks=anchors, contact=contact,
                 changedFromPrevious=changed,
                 flashes=flashes, flashPixels=sum(v["pixels"] for v in flashes),
                 visiblePixels=int(np.count_nonzero(temporal >= VISIBLE)), activePairs=active,

@@ -10,7 +10,8 @@ namespace MusicTycoon.ArtistOn
     public sealed class PuzzleGesture : MonoBehaviour, IPointerDownHandler, IPointerUpHandler,
         IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
-        internal const float HoldSeconds=.4f;
+        internal const float HoldSeconds=.25f;
+        internal bool dragImmediately;
         internal Action tap,cancel;
         internal Func<PointerEventData,bool> begin;
         internal Action<PointerEventData> move;
@@ -41,7 +42,10 @@ namespace MusicTycoon.ArtistOn
 
         internal void CheckHold(float elapsed)
         {
-            if(press==null || held || scrolling || elapsed<HoldSeconds)return;
+            if(press==null || held || scrolling)return;
+            // Re-grab the selection as soon as the finger moves past the tap
+            // tolerance. A stationary touch still follows the normal tap path.
+            if(elapsed<HoldSeconds && !(dragImmediately && moved))return;
             held=begin?.Invoke(press)==true;
             if(held)press.eligibleForClick=false;
         }
@@ -56,8 +60,9 @@ namespace MusicTycoon.ArtistOn
             if(!moved)
             {
                 if((e.position-e.pressPosition).sqrMagnitude<slop*slop)return;
+                moved=true;
                 CheckHold(Time.unscaledTime-pressedAt);
-                moved=true;e.eligibleForClick=false;
+                e.eligibleForClick=false;
                 // A swipe stays a swipe, even when it reaches the board.
                 scrolling=!held;
                 if(scrolling && list)list.OnBeginDrag(e);
@@ -114,6 +119,7 @@ namespace MusicTycoon.ArtistOn
                     else Select(block==selected?null:block);
                 };
                 if(block==null || block.locked)return;
+                touch.dragImmediately=block==selected;
                 touch.cancel=CancelDrag;
                 touch.begin=e=>{
                     if(dragging || block.locked || rank>artist.Rank || !State.blocks.Contains(block))return false;

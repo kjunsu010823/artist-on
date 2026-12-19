@@ -76,12 +76,23 @@ namespace MusicTycoon.ArtistOn
                     item.OnPointerDown(pointer);
                     return pointer;
                 }
-                void Drag(string source,string destination,bool cancel=false)
+                void TapBlock(string source)
                 {
                     var item=Find<PuzzleGesture>(source);
                     var pointer=Press(item);
-                    item.CheckHold(.4f);
-                    Check(!pointer.eligibleForClick,"hold selects without waiting for movement");
+                    item.OnPointerUp(pointer);
+                    Check(pointer.eligibleForClick,"tap without movement remains a click");
+                    item.OnPointerClick(pointer);
+                }
+                void Drag(string source,string destination,bool cancel=false,bool quick=false)
+                {
+                    var item=Find<PuzzleGesture>(source);
+                    var pointer=Press(item);
+                    if(!quick)
+                    {
+                        item.CheckHold(.25f);
+                        Check(!pointer.eligibleForClick,"hold selects without waiting for movement");
+                    }
                     item.OnBeginDrag(pointer);
                     pointer.dragging=true;
                     pointer.position=Center(Find<RectTransform>(destination));
@@ -121,12 +132,25 @@ namespace MusicTycoon.ArtistOn
                 swipe.OnDrag(pointer);swipe.OnPointerUp(pointer);swipe.OnEndDrag(pointer);
                 Check(!TryBack(frame),"swipe cannot turn into placement after entering the board");
                 pointer=Press(swipe);
-                swipe.CheckHold(.3f);
+                swipe.CheckHold(.24f);
                 Check(pointer.eligibleForClick,"short press is still a tap");
-                swipe.CheckHold(.4f);
+                swipe.CheckHold(.25f);
                 Check(!pointer.eligibleForClick && Find<RectTransform>("Block attributes"),"stationary hold shows block attributes");
                 swipe.OnPointerUp(pointer);
-                Check(Find<Button>("회전") && TryBack(frame),"release without movement keeps selection");
+                Check(Find<Button>("회전"),"release without movement keeps selection");
+                Drag(inventoryBlock,OriginCell,quick:true);
+                Check(Find<Button>("배치 확정").interactable && saves==0,"selected list piece moves immediately");
+                Drag("Ghost","Cell "+(Origin+Step),quick:true);
+                Check(Find<RectTransform>("Placement preview").anchoredPosition.y<0 && saves==0,
+                    "grab a provisional piece again without holding");
+                Click("회전");
+                Drag("Ghost",OriginCell,quick:true);
+                Check(Find<RectTransform>("Placement preview").anchoredPosition==Vector2.zero &&
+                    root.GetComponentsInChildren<Image>().Where(t=>t.name=="Ghost").Select(t=>t.rectTransform.anchoredPosition.x).Distinct().Count()==1 &&
+                    saves==0 && TryBack(frame),"quick drag preserves the unconfirmed rotation");
+                TapBlock(inventoryBlock);
+                TapBlock(inventoryBlock);
+                Check(!TryBack(frame),"stationary tap on selected list tile deselects");
                 Drag("Block "+bar.uid,"Cell "+(Origin+4*Step));
                 Rect Bounds(string key)
                 {
@@ -177,14 +201,15 @@ namespace MusicTycoon.ArtistOn
                 Check(block.anchor==Origin+2*Step && saves==2,"grab offset preserved");
                 var attached=Find<PuzzleGesture>("Cell "+block.anchor);
                 var held=Press(attached);
-                attached.CheckHold(.4f);
+                attached.CheckHold(.25f);
                 attached.OnPointerUp(new PointerEventData(null){pointerId=1});
                 Check(Find<RectTransform>("Recall drop") && saves==2,"second finger cannot release an active hold");
                 attached.OnPointerUp(held);
-                Check(block.owner==x.id && saves==2 && TryBack(frame),"stationary hold selects without recall");
-                Drag("Cell "+block.anchor,"Inventory",true);
+                Check(block.owner==x.id && saves==2,"stationary hold selects without recall");
+                Drag("Cell "+block.anchor,"Inventory",cancel:true,quick:true);
                 Check(block.owner==x.id && saves==2 && !TryBack(frame),"interrupted drop does not recall");
-                Drag("Cell "+block.anchor,"Inventory");
+                TapBlock("Cell "+block.anchor);
+                Drag("Cell "+block.anchor,"Inventory",quick:true);
                 Check(block.owner<0 && saves==3 && Progress(a,x)==(2,25),"drop recalls immediately and saves once");
                 Check(Readout()==baseline && Find<RectTransform>("Confirmed changes").GetComponentsInChildren<Text>().Any(t=>t.text.StartsWith("▼")),"negative feedback after recall");
                 Click("보관함 · 조합");
@@ -209,6 +234,12 @@ namespace MusicTycoon.ArtistOn
                 root.GetComponentInChildren<PuzzlePanel>().refresh();
                 Click("장착 4");
                 Check(InventoryIds().SequenceEqual(byStars),"only this board, highest stars first");
+                var equippedTile="Block "+lines[0].uid;
+                TapBlock(equippedTile);
+                Drag(equippedTile,"Cell "+(Origin+4*Step),quick:true);
+                Check(Find<Button>("배치 확정").interactable && lines[0].anchor==Origin && saves==3,
+                    "selected equipped list tile moves immediately without saving");
+                Click("취소");
                 Click("사용 가능 0");
                 var noSpace=Issue(state,2,x.Main,9,0);
                 PreviewFull(a,x);

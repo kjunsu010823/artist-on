@@ -17,6 +17,8 @@ namespace MusicTycoon.ArtistOn
         public int nextId = 1, timer, seniorDraws;
         public bool starter;
         public int autoMix = -1;
+        // One bit per stable shape id. A mirrored piece has its own id.
+        public int autoExcluded;
         public int[] encore = new int[16];
         [NonSerialized] internal int revision;
         [NonSerialized] internal Puzzles.Totals[] cache;
@@ -37,6 +39,7 @@ namespace MusicTycoon.ArtistOn
             if (s.blocks == null) s.blocks = new List<PuzzleBlock>();
             if (s.encore == null || s.encore.Length != 16) Array.Resize(ref s.encore, 16);
             if (s.cache == null) {
+                MigrateShapes(s);
                 s.cache = new Totals[4];
                 for (int i=0;i<s.encore.Length;i++) if ((uint)s.encore[i]>=4) s.encore[i]=0;
                 foreach (var p in s.blocks) s.nextId = Math.Max(s.nextId, p.uid + 1);
@@ -87,7 +90,7 @@ namespace MusicTycoon.ArtistOn
         }
         static PuzzleBlock Draw(Agency a, int grade)
         {
-            int n = a.Roll(4), shape = Start[n] + a.Roll(Start[n+1] - Start[n]);
+            int shape = DrawShape(a);
             int session = a.Roll(6);
             if (grade == 3 && Senior(a) && ++a.puzzle.seniorDraws % 4 != 1)
             {
@@ -103,6 +106,9 @@ namespace MusicTycoon.ArtistOn
             session = 0;
             return false;
         }
+
+        public static bool IsFull(Agency a) =>
+            a?.puzzle?.blocks!=null && Stock(a.puzzle)>=Capacity(a);
 
         public static void Starter(Agency a)
         {
@@ -135,15 +141,14 @@ namespace MusicTycoon.ArtistOn
             int cap = Capacity(a);
             while (available >= period)
             {
-                if (Stock(s) > cap) { s.timer = 0; return; }
                 available -= period;
-                Draw(a,DrawGrade(Manager(a),a.Roll(100)));
-                // Descending order prevents cascading promotions in a single offer.
-                for (int g = Math.Min(2,Math.Min(Manager(a),s.autoMix)); g>=0; g--) {
-                    Combine(a,g,null);
-                }
+                // One waiting offer stays in the bag even if a save is reopened
+                // at capacity. New automatic settings can still clear that queue.
+                if (Stock(s)<=cap) Draw(a,DrawGrade(Manager(a),a.Roll(100)));
+                if (s.autoMix>=0) AutoCombine(a);
+                if (Stock(s)>cap) { s.timer=(int)(available%period); return; }
             }
-            s.timer = Stock(s) > cap ? 0 : (int)available;
+            s.timer = (int)available;
         }
 
         static bool Material(PuzzleBlock p, int grade) => p != null && p.owner < 0 && !p.locked && p.grade == grade;
@@ -168,8 +173,14 @@ namespace MusicTycoon.ArtistOn
                 for (int i=0; i<3; i++)
                     if (!Material(parts[i],grade) || !a.puzzle.blocks.Contains(parts[i]) ||
                         Array.IndexOf(parts,parts[i]) != i) return null;
-            foreach(var p in parts) a.puzzle.blocks.Remove(p);
-            return Draw(a,grade + (a.Roll(100) < Odds[grade] ? 1 : 0));
+            return ConsumeThree(a,parts[0],parts[1],parts[2]);
+        }
+
+        static PuzzleBlock ConsumeThree(Agency a,PuzzleBlock x,PuzzleBlock y,PuzzleBlock z)
+        {
+            var bag=a.puzzle.blocks;
+            bag.Remove(x); bag.Remove(y); bag.Remove(z);
+            return Draw(a,x.grade + (a.Roll(100) < Odds[x.grade] ? 1 : 0));
         }
         static long Price(PuzzleBlock p) => (long)Count(p) * (100L << (p.grade*2));
         static bool Sell(Agency a, PuzzleBlock p)

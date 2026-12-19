@@ -9,59 +9,88 @@ namespace MusicTycoon.ArtistOn
     {
         sealed partial class Panel
         {
-            class Counter
-            {
-                internal Text value,delta;
-                internal float current,previous,goal,since;
-                internal bool initialized,percent,points;
-                string Format(float v,bool change=false) => percent
-                    ? v.ToString("0.##")+(points || change?"%p":"%")
-                    : v.ToString("#,0.##")+"원";
-                internal void Set(double actual,double target,bool isPercent)
-                {
-                    percent=isPercent;
-                    float next=(float)target;
-                    if (!initialized || !Application.isPlaying) { current=goal=next; initialized=true; }
-                    if (goal!=next) {
-                        previous=current;
-                        goal=next;
-                        since=Time.unscaledTime;
-                    }
-                    value.text=Format(current);
-                    var diff=(float)(target-actual);
-                    delta.color=diff<0?Theme.Coral:Mint;
-                    delta.text=Math.Abs(diff)<.0001?"":(diff>0?"+":"−")+Format(Math.Abs(diff),true);
-                }
-                internal void Tick()
-                {
-                    if (!value || current==goal) return;
-                    float t=Mathf.Clamp01((Time.unscaledTime-since)/.36f);
-                    current=t>=1?goal:Mathf.SmoothStep(previous,goal,t);
-                    value.text=Format(current);
-                }
-            }
-
-            readonly Counter[] counters=new Counter[7];
+            readonly Text[] values=new Text[7];
             Text reward;
-            void AnimateStats() { foreach (var c in counters) c?.Tick(); }
+            RectTransform changes;
+            float changesUntil;
+            const float ChangeDuration=3.4f;
+            readonly Text[] totals=new Text[7];
+            readonly System.Collections.Generic.List<(string label,double first,double last,string suffix,string delta)> diff=new();
+            bool settled;
 
             void Stat(RectTransform p,int index,string title,float y,float w,float h,Color c)
             {
-                var meter=counters[index]??=new Counter();
-                meter.points=index==6;
                 Label(p,title,15,y,w*.4f,h,18,c,true);
-                meter.value=Label(p,"",w*.43f,y,w*.57f-13,h,21,c,true,TextAnchor.MiddleRight);
-                meter.delta=Label(p,"",w*.43f,y+h-6,w*.57f-13,21,16,c,true,TextAnchor.MiddleRight);
+                values[index]=Label(p,"",w*.43f,y,w*.57f-13,h,21,c,true,TextAnchor.MiddleRight);
             }
             double Union(Grid g,int i) => 100*(g.bonus[i]-(i==Reward?g.completion:0));
             void UpdateValues()
             {
-                var g=preview??grid;
-                counters[0].Set(grid.pay,g.pay,false);
-                for (int i=0;i<5;i++) counters[i+1].Set(Union(grid,i),Union(g,i),true);
-                counters[6].Set(100*grid.completion,100*g.completion,true);
-                reward.text=g.Complete?Stars(g.minimum)+"  ·  "+Effects[Reward]+" ×"+(1+g.multiplier).ToString("0.00"):
-                    "미완성    ·    "+(g.map.cells.Length-g.occupied)+"칸 남음";
+                // Until confirmation this column always represents saved placements.
+                values[0].text=grid.pay.ToString("#,0.##")+"원";
+                for(int i=0;i<5;i++)values[i+1].text=Union(grid,i).ToString("0.##")+"%";
+                values[6].text=(100*grid.completion).ToString("0.##")+"%p";
+                reward.text=grid.Complete?Stars(grid.minimum)+"  ·  "+Effects[Reward]+" ×"+(1+grid.multiplier).ToString("0.00"):
+                    "미완성    ·    "+(grid.map.cells.Length-grid.occupied)+"칸 남음";
+            }
+
+            void ClearChanges()
+            {
+                if(changes)changes.gameObject.SetActive(false);
+                diff.Clear();
+                changesUntil=0;
+            }
+
+            void RecordChanges(Grid before,Grid after,long oldPay,long newPay)
+            {
+                diff.Clear();
+                void Add(string label,double first,double last,string suffix,string unit)
+                {
+                    double d=last-first;
+                    if(Math.Abs(d)<.005)return;
+                    diff.Add((label,first,last,suffix,Math.Abs(d).ToString("#,0.##")+unit));
+                }
+                Add("외주 / 분",oldPay,newPay,"원","원");
+                for(int i=0;i<5;i++)Add(i==2?"훈련비 절감":Effects[i],Union(before,i),Union(after,i),"%","%p");
+                Add("완성 보너스",100*before.completion,100*after.completion,"%p","%p");
+                changesUntil=Time.unscaledTime+ChangeDuration;
+                settled=false;
+            }
+
+            void DrawChanges(RectTransform board,float w,float h)
+            {
+                if(diff.Count==0 || Time.unscaledTime>=changesUntil)return;
+                float width=Mathf.Min(500,w-24);
+                const float step=41;
+                float height=step*diff.Count+12;
+                changes=Box(board,"Confirmed changes",(w-width)/2,h-height-47,width,height,Theme.Hex(0x081929,.96f),16);
+                Edge(changes,Line,16);
+                for(int i=0;i<diff.Count;i++)
+                {
+                    var row=diff[i];
+                    float y=6+i*step;
+                    bool positive=row.last>row.first;
+                    var c=positive?Mint:Theme.Coral;
+                    Label(changes,row.label,14,y,width*.31f,step,19,Theme.Ink,true);
+                    totals[i]=Label(changes,row.last.ToString("#,0.##")+row.suffix,width*.32f,y,width*.32f,step,19,Theme.Ink,true,TextAnchor.MiddleRight);
+                    Label(changes,(positive?"▲  +":"▼  −")+row.delta,width*.65f,y,width*.35f-15,step,19,c,true,TextAnchor.MiddleRight);
+                }
+                if(Application.isPlaying) AnimateStats();
+            }
+            void AnimateStats()
+            {
+                if(!changes || !changes.gameObject.activeSelf)return;
+                float remaining=changesUntil-Time.unscaledTime;
+                if(remaining<=0){ClearChanges();return;}
+                if(settled)return;
+                float t=Mathf.Clamp01((ChangeDuration-remaining)/.28f);
+                for(int i=0;i<diff.Count;i++)
+                {
+                    var row=diff[i];
+                    double value=row.last+(row.first-row.last)*(1-t)*(1-t);
+                    totals[i].text=value.ToString(row.suffix=="원"?"#,0":"#,0.##")+row.suffix;
+                }
+                settled=t>=1;
             }
 
             void Readout(RectTransform p,float w,float h)

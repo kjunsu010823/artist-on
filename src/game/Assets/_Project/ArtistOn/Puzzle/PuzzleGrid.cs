@@ -54,6 +54,7 @@ namespace MusicTycoon.ArtistOn
 
             internal bool Fits(PuzzleBlock p,int turn,int anchor)
             {
+                if ((uint)turn>=4 || (uint)anchor>=Size) return false;
                 foreach(int d in Shape(p,turn)) {
                     int i = anchor+d;
                     if ((uint)i >= Size || map.weight[i]==0 || filled[i]!=null) return false;
@@ -64,7 +65,7 @@ namespace MusicTycoon.ArtistOn
             internal bool HasSpace(PuzzleBlock p)
             {
                 if (Count(p) > map.cells.Length-occupied) return false;
-                for (int t=0; t<8; t++)
+                for (int t=0; t<4; t++)
                     foreach (int i in map.cells)
                         if (Fits(p,t,i)) return true;
                 return false;
@@ -120,9 +121,9 @@ namespace MusicTycoon.ArtistOn
                 foreach(int w in map.max) { Check(w>0,"zone"); max+=w; }
                 Check(max==2*(map.cells.Length+4),"stars");
             }
-            for (int i=0;i<20;i++)
-            for (int t=0;t<8;t++) {
-                Check(Mirror(Mirror(t))==t && Rotate(Rotate(Rotate(Rotate(t))))==t,"transform");
+            for (int i=0;i<ShapesOf.Length;i++)
+            for (int t=0;t<4;t++) {
+                Check(Rotate(Rotate(Rotate(Rotate(t))))==t,"transform");
                 Check(ShapesOf[i][t][0]==0 && ShapesOf[i][t].Length==ShapesOf[i][0].Length,"anchor");
             }
             var a = new Agency {artists = new System.Collections.Generic.List<Artist>(),

@@ -6,7 +6,7 @@ namespace MusicTycoon.ArtistOn
     public static partial class Puzzles
     {
         // Border padding makes the four adjacency checks branch free. Offsets are relative
-        // to the first occupied square on the top row, including on the reflected shapes.
+        // to the first occupied square on the top row for every rotation.
         const int Step = 24, Origin = Step + 1, Size = Step * 18;
 
         internal sealed class Map
@@ -56,23 +56,43 @@ namespace MusicTycoon.ArtistOn
             new Map("스타", "......21....../......21....../.....2211...../.....2211...../....222115..../22226211111111/22222211111111/.222233344444./...33333444.../...33334444.../..3373..4484../.3333....4444./.333......444./.33........44."),
         };
         static Map Layout(int id, int rank) => Maps[4 * rank + (id & 3)];
+        // Shape IDs are persisted. Preserve 0..19 and append only the eight
+        // reflections that cannot be obtained by rotating one of those pieces.
+        const int OriginalShapes = 20;
+        static readonly int[] ReflectedSources = { 3, 7, 8, 10, 11, 12, 18, 19 };
+        static readonly int[][] ShapeGroups = {
+            new[] { 0 },
+            new[] { 1, 2 },
+            new[] { 3, 20, 4, 5, 6, 7, 21 },
+            new[] { 8, 22, 9, 10, 23, 11, 24, 12, 25, 13, 14, 15, 16, 17, 18, 26, 19, 27 }
+        };
+
+        static int DrawShape(Agency a)
+        {
+            // Keep equal odds for each cell count, then choose a shape within it.
+            var group = ShapeGroups[a.Roll(ShapeGroups.Length)];
+            return group[a.Roll(group.Length)];
+        }
+
         static int[][][] Variants() {
             string[] templates = {
                 "##", "##/#.", "###", "###/#..", "##/##", "###/.#.", "####", "##./.##",
                 ".##/##./.#.", "#####", "#./#./#./##", "##/##/#.", "##../.###", "###/.#./.#.",
                 "#.#/###", "#../#../###", "#../##./.##", ".#./###/.#.", "####/.#..", "##./.#./.##"
             };
-            var result = new int[templates.Length][][];
-            for (int i = 0; i < templates.Length; i++) {
-                result[i] = new int[8][];
-                var rows = templates[i].Split('/');
-                for (int t = 0; t < 8; t++) {
+            var result = new int[OriginalShapes + ReflectedSources.Length][][];
+            for (int i = 0; i < result.Length; i++) {
+                bool reflected = i >= OriginalShapes;
+                int source = reflected ? ReflectedSources[i - OriginalShapes] : i;
+                result[i] = new int[4][];
+                var rows = templates[source].Split('/');
+                for (int t = 0; t < 4; t++) {
                     var points = new List<int>();
                     for (int y = 0; y < rows.Length; y++)
                     for (int x = 0; x < rows[y].Length; x++) {
                         if (rows[y][x] != '#') continue;
-                        int u = t < 4 ? x : -x, v = y;
-                        for (int r = 0; r < (t & 3); r++) (u,v) = (-v,u);
+                        int u = reflected ? -x : x, v = y;
+                        for (int r = 0; r < t; r++) (u,v) = (-v,u);
                         points.Add(u + Step*v);
                     }
                     points.Sort();
@@ -84,10 +104,23 @@ namespace MusicTycoon.ArtistOn
             return result;
         }
         static readonly int[][][] ShapesOf = Variants();
-        static readonly int[] Start = { 0,1,3,8,20 };
-        static int[] Shape(PuzzleBlock p, int turn) => ShapesOf[p.shape][turn & 7];
+        static int[] Shape(PuzzleBlock p, int turn) => ShapesOf[p.shape][turn & 3];
         static int Count(PuzzleBlock p) => Shape(p,0).Length;
-        static int Mirror(int t) => ((4 - (t & 3)) & 3) | ((t ^ 4) & 4);
-        static int Rotate(int t) => (t & 4) | ((t + 1) & 3);
+        static int Rotate(int t) => (t + 1) & 3;
+
+        // Before separate shape IDs, turns 4..7 meant reflect, then rotate.
+        // Non-chiral pieces 1, 15 and 16 need a quarter turn to retain the
+        // exact set of cells at the same anchor. All others have zero offset.
+        static void MigrateShapes(PuzzleState s)
+        {
+            foreach (var block in s.blocks)
+            {
+                if (block.turn < 4 || block.turn > 7) continue;
+                int pair = Array.IndexOf(ReflectedSources, block.shape);
+                int shift = block.shape switch { 1 => 1, 15 or 16 => 3, _ => 0 };
+                if (pair >= 0) block.shape = OriginalShapes + pair;
+                block.turn = (block.turn + shift) & 3;
+            }
+        }
     }
 }

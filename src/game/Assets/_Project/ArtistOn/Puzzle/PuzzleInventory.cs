@@ -19,37 +19,19 @@ namespace MusicTycoon.ArtistOn
             readonly List<PuzzleBlock> picked=new List<PuzzleBlock>(3);
             PuzzleBlock inspected;
 
-            enum Restriction { None, Locked, Level, Space }
-            readonly bool?[] fits=new bool?[ShapesOf.Length];
-            Restriction PlacementLimit(PuzzleBlock b)
-            {
-                if(b.locked)return Restriction.Locked;
-                // Equipped pieces are movable even on a full board. Their own
-                // cells become vacant during the drag.
-                if(b.owner>=0)return Restriction.None;
-                if(!Eligible(artist,b))return Restriction.Level;
-                return (fits[b.shape]??=grid.HasSpace(b))?Restriction.None:Restriction.Space;
-            }
-            string PlacementHelp(PuzzleBlock b) => PlacementLimit(b) switch
-            {
-                Restriction.Locked => "잠금을 해제하면 옮길 수 있어요",
-                Restriction.Level => Sessions[b.session]+" Lv."+(b.grade+1)+" 이상 필요   ·   현재 Lv."+(artist.Skill(b.session)+1),
-                Restriction.Space => "이 모양을 놓을 공간이 없어요. 장착한 블록을 옮기거나 회수하세요.",
-                _ => null
-            };
-
             void Inventory(RectTransform p,float w,float h)
             {
                 var on=new List<PuzzleBlock>();
                 var bag=new List<PuzzleBlock>();
+                var space=new bool?[ShapesOf.Length];
                 foreach (var b in State.blocks) {
                     if (b.owner==artist.id && b.board==rank) on.Add(b);
-                    else if (b.owner<0) bag.Add(b);
+                    else if (Eligible(artist,b) && (space[b.shape]??=grid.HasSpace(b))) bag.Add(b);
                 }
                 var visible=equipped?on:bag;
                 float half=(w-26)*.5f;
                 void Filter(bool onlyOn) { equipped=onlyOn; inventoryScroll=null; Select(null); }
-                Btn(p,"보관함 "+bag.Count,10,10,half,46,()=>Filter(false),!equipped);
+                Btn(p,"사용 가능 "+bag.Count,10,10,half,46,()=>Filter(false),!equipped);
                 Btn(p,"장착 "+on.Count,16+half,10,half,46,()=>Filter(true),equipped);
                 float y=h-268;
                 BlockGroups(p,visible,10,62,w-20,y-66,false,ref inventoryScroll);
@@ -66,13 +48,13 @@ namespace MusicTycoon.ArtistOn
                     bool onBoard=selected.owner>=0;
                     Btn(p,selected.locked?"잠금 해제":"잠금",10,y+38,half,45,()=>{
                         selected.locked=!selected.locked;State.revision++;
-                        Pick(selected);
+                        Pick(selected.locked && !onBoard?null:selected);
                         Message(null,true);
                     });
                     Btn(p,onBoard?"회수":"조합",16+half,y+38,half,45,()=>{
                         if (!onBoard) {OpenBag(selected);return;}
                         removing=true;target=NoSlot;Message();
-                    },removing,!selected.locked);
+                    },removing,Editable);
                 }
             }
 
@@ -83,36 +65,36 @@ namespace MusicTycoon.ArtistOn
                 if(blocks.Count==0)
                 {
                     string empty=manual?(bagGrades==0?"표시할 성급을 선택하세요":"조건에 맞는 블록이 없어요"):
-                        equipped?"이 판에 장착한 블록이 없어요":"보관 중인 블록이 없어요";
+                        equipped?"이 판에 장착한 블록이 없어요":"이 판에 놓을 수 있는 블록이 없어요";
                     Label(parent,empty,x+4,y,w-8,h,18,Theme.Muted,false,TextAnchor.MiddleCenter);
                     scroll=null;
                     return;
                 }
+                // The board prioritizes stars. Only the mixing catalogue groups by size.
+                int Group(PuzzleBlock b)=>manual?Count(b)-2:3-b.grade;
                 blocks.Sort((a,b)=>{
-                    int order=Count(a).CompareTo(Count(b));
-                    if(order==0)order=a.shape.CompareTo(b.shape);
+                    int order=Group(a).CompareTo(Group(b));
                     if(order==0)order=b.grade.CompareTo(a.grade);
+                    if(order==0)order=a.shape.CompareTo(b.shape);
                     return order==0?a.uid.CompareTo(b.uid):order;
                 });
-                int[] sizes=new int[6];
-                foreach(var block in blocks)sizes[Count(block)]++;
-                const float gap=8,header=36;
-                bool showLimits=!manual && !equipped && blocks.Exists(b=>PlacementLimit(b)!=Restriction.None);
-                float tileH=showLimits?134:112;
+                int[] counts=new int[4];
+                foreach(var block in blocks)counts[Group(block)]++;
+                const float gap=8,header=36,tileH=112;
                 float inner=w-14;
                 int columns=Mathf.Max(3,Mathf.FloorToInt((inner+gap)/(manual?110:96)));
                 float tileW=(inner+gap)/columns-gap;
                 float height=0;
-                foreach(int size in sizes)
+                foreach(int size in counts)
                     if(size>0)height+=header+((size+columns-1)/columns)*(tileH+gap);
                 var list=ScrollList(parent,manual?"Bag blocks":"Inventory blocks",x,y,w,h,height,ref scroll);
                 int index=0;
                 float top=0;
-                for(int size=2;size<=5;size++)
+                for(int group=0;group<counts.Length;group++)
                 {
-                    int count=sizes[size];
+                    int count=counts[group];
                     if(count==0)continue;
-                    Label(list,size+"칸",2,top,52,header,18,Sky,true);
+                    Label(list,manual?(group+2)+"칸":(4-group)+"★",2,top,52,header,18,manual?Sky:Gold,true);
                     Box(list,"Group rule",49,top+header/2,inner-114,2,Line,1);
                     Label(list,count+"개",inner-61,top,59,header,16,Theme.Muted,true,TextAnchor.MiddleRight);
                     top+=header;
@@ -120,7 +102,7 @@ namespace MusicTycoon.ArtistOn
                     {
                         var block=blocks[index++];
                         bool active=manual?picked.Contains(block):block==selected;
-                        var tile=Tile(list,block,(i%columns)*(tileW+gap),top+(i/columns)*(tileH+gap),tileW,tileH,active,showLimits);
+                        var tile=Tile(list,block,(i%columns)*(tileW+gap),top+(i/columns)*(tileH+gap),tileW,tileH,active);
                         if(!manual){Attach(tile,block,0);continue;}
                         if(inspected==block)Edge(tile,Gold,10,2,1);
                         if(active)Ui.Icon(tile,"check",18,Mint,5,5);
@@ -132,22 +114,10 @@ namespace MusicTycoon.ArtistOn
 
             string Details(PuzzleBlock b) => Sessions[b.session]+"  ·  "+Effects[b.trait]+"  ·  +"+
                 grid.BasePay(b).ToString("0.##")+"원/분";
-            RectTransform Tile(Transform p,PuzzleBlock b,float x,float y,float w,float h,bool active,bool showLimits=false)
+            RectTransform Tile(Transform p,PuzzleBlock b,float x,float y,float w,float h,bool active)
             {
                 var tile=Box(p,"Block "+b.uid,x,y,w,h,active?Line:Card,10);
                 if (active) Edge(tile,Mint,10);
-                if(showLimits)
-                {
-                    h-=22;
-                    var reason=PlacementLimit(b);
-                    string note=reason switch {
-                        Restriction.Locked=>"잠금",
-                        Restriction.Level=>Sessions[b.session]+" Lv."+(b.grade+1),
-                        Restriction.Space=>"공간 부족",
-                        _=>"배치 가능"
-                    };
-                    Label(tile,note,2,h-3,w-4,22,15,reason==Restriction.None?Mint:Theme.Muted,true,TextAnchor.MiddleCenter);
-                }
                 float side=Mathf.Min(80,w-2,h-30);
                 Mini(tile,b,b==selected?turn:b.turn,w*.5f,(h-24)*.5f,side,side);
                 Label(tile,Stars(b.grade),3,h-26,w-6,23,17,Gold,true,TextAnchor.MiddleCenter);

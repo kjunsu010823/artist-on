@@ -86,17 +86,27 @@ namespace MusicTycoon.ArtistOn
                     Message();
                 },automatic);
 
+                // Filters change the candidates, never the displayed agency stock.
+                var held=new int[4];
+                foreach(var b in State.blocks)if(b.owner<0)held[b.grade]++;
                 var plan=new MixPlan(agency,grades,excluded);
-                if(wide) GradeSummary(p,left,h-424,grades,enabled,plan);
-                float paneX=wide?left+36:20, paneY=wide?72:258;
+                if(wide) GradeSummary(p,left,h-424,grades,enabled,held,plan);
+                else
+                {
+                    float step=(left+6)/5;
+                    var row=Box(p,"Grade stock",20,245,left,37,Theme.Hex(0x102C3C),10);
+                    for(int i=0;i<=4;i++)
+                        Label(row,i==0?"보유":held[i-1]+"개",i*step,0,step-6,37,18,i==0?Sky:Theme.Ink,true,TextAnchor.MiddleCenter);
+                }
+                float paneX=wide?left+36:20, paneY=wide?72:294;
                 ShapeFilters(p,paneX,paneY,w-paneX-20,h-paneY-(wide?20:168),grades&enabled,excluded);
                 MixFooter(p,left,h,plan);
             }
 
-            void GradeSummary(RectTransform p,float width,float height,int grades,int enabled,MixPlan plan)
+            void GradeSummary(RectTransform p,float width,float height,int grades,int enabled,int[] held,MixPlan plan)
             {
                 var table=Box(p,"Mix estimates",20,258,width,height,Theme.Hex(0x102C3C));
-                string[] labels={"성급","사용 가능","조합 재료","승급 확률"};
+                string[] labels={"성급","보유","조합 재료","승급 확률"};
                 float col=width/4,step=(height-49)/4;
                 for(int i=0;i<4;i++)
                 {
@@ -106,12 +116,12 @@ namespace MusicTycoon.ArtistOn
                     var tint=active?Theme.Ink:Theme.Muted;
                     Box(table,"Divider",14,y,width-28,1,Line,1);
                     Label(table,(i+1)+"★",0,y,col,step,21,active?Gold:Theme.Muted,true,TextAnchor.MiddleCenter);
+                    Label(table,held[i]+"개",col,y,col,step,18,Theme.Ink,true,TextAnchor.MiddleCenter);
                     if(!allowed)
                     {
-                        Label(table,automatic && i==3?"자동 조합 제외":Grades[i]+" 매니저 필요",col,y,col*3,step,18,tint,false,TextAnchor.MiddleCenter);
+                        Label(table,automatic && i==3?"자동 조합 제외":Grades[i]+" 매니저 필요",2*col,y,col*2,step,18,tint,false,TextAnchor.MiddleCenter);
                         continue;
                     }
-                    Label(table,active?plan.Available(i)+"개":"미선택",col,y,col,step,18,tint,false,TextAnchor.MiddleCenter);
                     Label(table,active?plan.count[i]+"개":"—",2*col,y,col,step,20,active?Mint:tint,true,TextAnchor.MiddleCenter);
                     Label(table,i==3?"재추첨":Odds[i]+"%",3*col,y,col,step,18,tint,false,TextAnchor.MiddleCenter);
                 }
@@ -120,9 +130,14 @@ namespace MusicTycoon.ArtistOn
             void ShapeFilters(RectTransform parent,float x,float y,float w,float h,int grades,int excluded)
             {
                 var pane=Box(parent,"Shape exclusions",x,y,w,h,Theme.Hex(0x102C3C),16);
-                var counts=new int[ShapesOf.Length];
+                var held=new int[ShapesOf.Length];
+                var candidates=new int[ShapesOf.Length];
                 foreach(var b in State.blocks)
-                    if((grades&(1<<b.grade))!=0 && Allowed(b,0))counts[b.shape]++;
+                {
+                    if(b.owner>=0)continue;
+                    held[b.shape]++;
+                    if((grades&(1<<b.grade))!=0 && Allowed(b,excluded))candidates[b.shape]++;
+                }
                 int blocked=0;
                 foreach(var group in ShapeGroups)
                     foreach(int id in group)if((excluded&(1<<id))!=0)blocked++;
@@ -133,10 +148,10 @@ namespace MusicTycoon.ArtistOn
                     else manualExclusions=0;
                     Message();
                 },false,blocked>0);
-                Label(pane,"모양을 눌러 제외하세요. 숫자는 선택한 성급의 보유 수량이에요.",18,58,w-36,35,17,Theme.Muted);
+                Label(pane,"보유는 보관함 전체, 대상은 필터에 맞는 잠금 해제 블록이에요.",18,58,w-36,35,17,Theme.Muted);
 
                 // Each size starts a new section, even if the previous row has free slots.
-                const float tileH=114, step=122, header=46;
+                const float tileH=134, step=142, header=46;
                 float inner=w-42;
                 int cols=Mathf.Clamp((int)(inner/106),4,6);
                 float pitch=inner/cols;
@@ -156,13 +171,13 @@ namespace MusicTycoon.ArtistOn
                         int id=group[j];
                         float u=(j%cols)*pitch+3;
                         float v=top+header+(j/cols)*step;
-                        ShapeFilterTile(list,id,u,v,pitch-7,tileH,counts[id],(excluded&(1<<id))!=0);
+                        ShapeFilterTile(list,id,u,v,pitch-7,tileH,held[id],candidates[id],(excluded&(1<<id))!=0);
                     }
                     top+=SectionHeight(group.Length);
                 }
             }
 
-            void ShapeFilterTile(RectTransform list,int id,float x,float y,float w,float h,int count,bool blocked)
+            void ShapeFilterTile(RectTransform list,int id,float x,float y,float w,float h,int held,int candidates,bool blocked)
             {
                 var tile=Box(list,"Filter "+id,x,y,w,h,blocked?Theme.Hex(0x472D3C):Card,12);
                 Edge(tile,blocked?Theme.Coral:Line,12,blocked?2:1);
@@ -176,8 +191,9 @@ namespace MusicTycoon.ArtistOn
                 });
                 Mini(tile,new PuzzleBlock{shape=id},0,w/2,46,80,80,blocked?Theme.Coral:Sky);
                 if(blocked)Ui.Icon(tile,"close",18,Theme.Coral,w-24,5);
-                Label(tile,(blocked?"제외  ":"")+count+"개",3,h-29,w-6,27,17,
-                    blocked?Theme.Coral:count>0?Gold:Theme.Muted,true,TextAnchor.MiddleCenter);
+                Label(tile,"보유 "+held+"개",3,h-50,w-6,24,17,held>0?Gold:Theme.Muted,true,TextAnchor.MiddleCenter);
+                Label(tile,blocked?"제외":"대상 "+candidates+"개",3,h-27,w-6,23,16,
+                    blocked?Theme.Coral:candidates>0?Mint:Theme.Muted,true,TextAnchor.MiddleCenter);
             }
 
             void MixFooter(RectTransform p,float w,float h,MixPlan plan)

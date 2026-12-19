@@ -60,7 +60,12 @@ namespace MusicTycoon.ArtistOn
         void VerifyReviewAction(string label)
         {
             if (label=="FocusBand") world.VerifyPracticeSet();
-            if (label is "FocusBand" or "FocusAlt" or "FocusRecording") world.VerifyDirector();
+            if (label is "FocusBand" or "FocusAlt" or "FocusRecording" or "FocusBallad" or "FocusRnb")
+            {
+                var expected = label=="FocusBallad" ? StageGenre.Ballad : label=="FocusRnb" ? StageGenre.Rnb : StageGenre.Default;
+                if (player.NowPlaying!=expected) throw new InvalidOperationException("Stage genre mismatch");
+                world.VerifyDirector();
+            }
             if (label=="FocusBand" || label=="FocusAlt" || label=="Focus")
                 world.VerifyCues(label!="Focus");
             if(label=="Tour")

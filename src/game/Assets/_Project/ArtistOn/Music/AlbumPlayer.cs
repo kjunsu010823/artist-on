@@ -8,6 +8,8 @@ using UnityEngine.Video;
 
 namespace MusicTycoon.ArtistOn
 {
+    internal enum StageGenre { Default, Ballad, Rnb }
+
     // Keep this component on the app host, not on a temporary panel.
     public sealed partial class AlbumPlayer : MonoBehaviour
     {
@@ -56,6 +58,12 @@ namespace MusicTycoon.ArtistOn
 
         static float MixBeat(int track, int sample, int rate) =>
             (float)(((double)sample/rate - MixOriginMs[track]*.001) * (MixTempo[track]/60));
+
+        // 录音界面的分类不是播放器当前曲目。预听和成曲都按实际播放的曲目取风格。
+        static StageGenre StyleOf(int track) => track switch {
+            >=1 and <=3 => StageGenre.Ballad, >=4 and <=6 => StageGenre.Rnb, _ => StageGenre.Default
+        };
+        internal StageGenre NowPlaying => StyleOf(Previewing ? previewId : m?.current ?? 0);
 
         internal bool Performing
         {
@@ -123,6 +131,10 @@ namespace MusicTycoon.ArtistOn
             if (SongDynamics.Sample(0,60)-SongDynamics.Sample(0,58)<.2f ||
                 SongDynamics.Sample(0,62)-SongDynamics.Sample(0,110)<.35f)
                 throw new InvalidOperationException("Default song phrasing");
+            for(int track=0;track<7;track++)
+                if ((int)StyleOf(track)!=(track==0 ? 0 : 1+(track-1)/3))
+                    throw new InvalidOperationException("Wrong stage palette");
+            Debug.Log("GENRE PASS default=1 ballad=3 rnb=3");
             Debug.Log("SECTION PASS mixes=7 intro=0 rise=57 end=105");
             Debug.Log("MUSIC_GRID PASS mixes=7 reviewSeconds=60..66");
         }

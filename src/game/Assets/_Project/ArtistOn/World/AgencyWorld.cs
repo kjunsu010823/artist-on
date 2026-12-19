@@ -488,12 +488,19 @@ namespace MusicTycoon.ArtistOn
 #endif
         bool StageView => Enhanced && idle && !manual && (focus==2 || focus==3) && assigned[focus]>0;
 
+        StageGenre GenreOfSong => Playback != null ? Playback.NowPlaying : StageGenre.Default;
+
         void Compose(float beat, ref Vector2 aim, ref float extent)
         {
             // 以回应者的四小节为周期。两端都是全景，换搭档时不会横跳。
             float cycle = Mathf.Repeat(beat+6,16);
             float weight = Mathf.SmoothStep(0,1,cycle/4.5f) *
                            Mathf.SmoothStep(0,1,(14-cycle)/5f);
+            var style=GenreOfSong;
+            if (style==StageGenre.Ballad)
+                weight = Mathf.SmoothStep(0,1,cycle/6.4f)*Mathf.SmoothStep(0,1,(16-cycle)/6f);
+            if (style==StageGenre.Rnb)
+                weight *= .78f+.107f*Mathf.Cos((cycle-5)*Mathf.PI*.5f);
             if (weight <= 0) return;
             float signal = beat-cycle+5;
             var pair = MemberCue.At(people,focus,signal,0,true);
@@ -505,8 +512,10 @@ namespace MusicTycoon.ArtistOn
             Vector3 a = lead.SeatPosition;
             Vector3 b = pair.Partner == null ? a : pair.Partner.SeatPosition;
             float drift = Mathf.SmoothStep(.39f,.61f,Mathf.InverseLerp(3,9,cycle));
+            if (style==StageGenre.Ballad) drift=Mathf.SmoothStep(.46f,.54f,cycle/16);
+            if (style==StageGenre.Rnb) drift=.5f+.14f*Mathf.Sin((cycle-3)*Mathf.PI*.25f);
             float span = Mathf.Abs(a.x-b.x);
-            float close = Mathf.Max(4.16f,(span*1.23f+2.3f)/lens.aspect);
+            float close = Mathf.Max(style==StageGenre.Rnb ? 4.55f : 4.16f,(span*1.23f+2.3f)/lens.aspect);
             float target = Mathf.Min(plannedHeight,close);
             // 宽屏保留整队，竖屏保留正在交流的两人。边缘留出乐器和头发。
             float left = Mathf.Min(a.x,b.x), right = Mathf.Max(a.x,b.x);
@@ -619,7 +628,7 @@ namespace MusicTycoon.ArtistOn
             if (detail && atmosphere == null) atmosphere = new RoomAtmosphere(stage);
             if (atmosphere != null)
                 atmosphere.Sample(detail ? rooms[focus] : null, focus, now, detail && assigned[focus] > 0,
-                    songBeat, detail ? cues[focus] : default, season,strength);
+                    songBeat, detail ? cues[focus] : default, season,strength,GenreOfSong);
             if(idle && focus>=0)
             {
                 float intensity=.95f+.05f*Mathf.Sin(now*.7f);

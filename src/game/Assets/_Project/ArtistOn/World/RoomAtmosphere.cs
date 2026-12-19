@@ -46,7 +46,7 @@ namespace MusicTycoon.ArtistOn
             Object.Destroy(blend);
         }
 
-        internal void Sample(Transform room, int id, float time, bool occupied, float songBeat, MemberCue cue, AgencySky climate, float strength)
+        internal void Sample(Transform room, int id, float time, bool occupied, float songBeat, MemberCue cue, AgencySky climate, float strength, StageGenre genre)
         {
             layer.enabled = room != null;
             if (room == null) return;
@@ -58,8 +58,8 @@ namespace MusicTycoon.ArtistOn
             {
                 case 0: Office(time,climate); break;
                 case 1: Desk(time); break;
-                case 2: Live(time, occupied, songBeat,strength); break;
-                case 3: Booth(time, occupied); break;
+                case 2: Live(time, occupied, songBeat,strength,genre); break;
+                case 3: Booth(time, occupied,genre); break;
                 case 4: Lounge(time); break;
             }
             if (cue.Lead != null && (id==2 || id==3)) Exchange(cue,room.localPosition);
@@ -212,33 +212,52 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        void Live(float t, bool playing, float songBeat,float strength)
+        void Live(float t, bool playing, float songBeat,float strength,StageGenre genre)
         {
-            Grade(0x130E40,.5f,.38f);
+            bool ballad=genre==StageGenre.Ballad, rnb=genre==StageGenre.Rnb;
+            Grade(ballad?0x612637:rnb?0x210D48:0x130E40,ballad ? .61f:.5f,.38f);
             float accent = playing ? PerformancePhrase.Hit(songBeat,1) : 0;
             float gain = playing ? .54f+.92f*strength : 1;
             for (int i=0;i<4;i++)
             {
                 int hue = i%2==0 ? 0x56EDFF : 0xD589FF;
+                if (ballad) hue=i%2==0 ? 0xFF9D65 : 0xFFF0B0;
+                if (rnb) hue=i%2==0 ? 0xFA39AD : 0x36FFE6;
                 float x = (i-1.5f)*3.23f;
                 V lamp = new(x,3.74f);
                 V target = new(x*.8f+.69f*Sin(t*.94f+i*1.43f),.04f);
-                Beam(lamp,target,.102f,1.12f,hue,(.54f+.046f*accent)*gain,.24f);
+                if (ballad) target.x=.74f*x+.55f*Sin(songBeat*PI/8+i);
+                if (rnb) target.x=.79f*x+1.34f*Sin(songBeat*PI/4+i*PI);
+                Beam(lamp,target,.102f,ballad?1.68f:rnb ? .79f:1.12f,hue,(.54f+.046f*accent)*gain,.24f);
+                if (rnb) Line(lamp,target,.023f,hue,.21f+.1f*accent,.31f);
                 Halo(lamp,.54f,.31f,hue,.69f);
                 Halo(target,1.36f,.137f,hue,.44f+.11f*accent);
                 Halo(target+V.up*.57f,1.65f,1.2f,hue,.16f,.26f);
+            }
+            if (ballad)
+            {
+                for(int i=0;i<27;i++)
+                {
+                    float k=Repeat(i*.41421f+songBeat*.027f,1);
+                    V p=new(-5.55f+Repeat(i*3.42f,10.9f)+.16f*Sin(t+i),.24f+3.12f*k);
+                    float glow=Sin(PI*k);
+                    Halo(p,.157f,.157f,Amber,glow*.45f,.29f);
+                    Halo(p,.029f,.029f,Pearl,glow*.88f,.28f,true);
+                }
             }
             for (int i=0;i<36;i++)
             {
                 float x = -5.58f+i*.32f;
                 float h = .028f + gain*(.059f+.117f*accent) * (1+Sin(i*1.3f+songBeat*PI*.5f))*.5f;
-                Line(new(x,.17f),new(x,.17f+h),.142f,i%4<2 ? Ice : 0xD599FF,.71f,.31f);
+                int color = ballad ? (i%4<2?Amber:Pearl) : rnb ? (i%4<2?0xFF47B8:0x46F9D7) : i%4<2 ? Ice : 0xD599FF;
+                h *= ballad ? .67f:rnb?1.53f:1;
+                Line(new(x,.17f),new(x,.17f+h),.142f,color,.71f,.31f);
             }
         }
 
-        void Booth(float t, bool occupied)
+        void Booth(float t, bool occupied,StageGenre genre)
         {
-            Grade(0x261345,.43f,1.92f);
+            Grade(genre==StageGenre.Ballad?0x672931:genre==StageGenre.Rnb?0x390D6C:0x261345,.43f,1.92f);
             Halo(new(-3.28f,2.03f),2.08f,2.02f,0xFF8D51,.32f,1.77f);
             Beam(new(-3.27f,3.4f),new(-3.15f,.32f),.26f,1.56f,Amber,.19f,1.55f);
             Halo(new(1.45f,2.18f),2.14f,1.25f,0xA481FF,.21f,-.32f);

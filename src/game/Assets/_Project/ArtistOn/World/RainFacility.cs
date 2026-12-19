@@ -27,7 +27,9 @@ namespace MusicTycoon.ArtistOn
         {
             new("Office",new Vector2(488,741),new Vector2(229,780),new Vector2(1155,741),new Vector2(1428,787)),
             new("Workshop",new Vector2(621,521),new Vector2(361,789),new Vector2(1017,520),new Vector2(1328,809)),
-            null, null, null
+            null,
+            new("Recording",new Vector2(222,706),new Vector2(565,806),new Vector2(1060,695),new Vector2(1384,794)),
+            null
         };
         internal static bool Supports(int id)=>id>=0 && id<Rooms.Length && Rooms[id]!=null;
         Material material;
@@ -49,6 +51,19 @@ namespace MusicTycoon.ArtistOn
                 if(!shader || !shader.isSupported)return false;
                 material=new Material(shader){hideFlags=HideFlags.HideAndDontSave};
                 material.SetTexture("_Steps",Resources.Load<Texture2D>(Root+"Steps"));
+            }
+            if(id==3)
+            {
+                var producer=Resources.Load<Texture2D>(path+"Producer");
+                var alone=Resources.Load<Texture2D>(path+"ProducerAlone");
+                if(!producer || !alone)return false;
+                material.SetTexture("_Producer",producer);
+                material.SetTexture("_ProducerAlone",alone);
+            }
+            else
+            {
+                material.SetTexture("_Producer",null);
+                material.SetTexture("_ProducerAlone",null);
             }
             vacant=Resources.Load<Texture2D>(path+"Vacant");
             var band=Resources.Load<Texture2D>(path+"Band");
@@ -87,6 +102,12 @@ namespace MusicTycoon.ArtistOn
 
         static float Action(int roomId,int id,float now,float beat,float strength,bool playing)
         {
+            if(roomId==3 && playing)
+            {
+                // 麦克风前的换气比翻谱和监听更频繁。
+                float cycle=id switch {0=>.75f,1=>2f,2=>3f,_=>4f};
+                return Repeat(beat+.13f*id,cycle)<cycle*(.32f+.23f*strength)?1:0;
+            }
             if(roomId==1 && playing && id!=3)
             {
                 float cycle=id==2?2:1;

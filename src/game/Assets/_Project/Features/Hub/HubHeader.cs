@@ -30,6 +30,9 @@ namespace MusicTycoon.Features.Hub
         internal void BindLocal(Texture portrait, UnityAction openLedger, bool locked)
         {
             local = true;
+            mail.gameObject.SetActive(false);
+            settings.gameObject.SetActive(false);
+            Ui.Place(alerts, width - Inset - Side, 10, Side, Side);
             ArrangeWallet();
             if (portrait != null)
             {
@@ -180,7 +183,7 @@ namespace MusicTycoon.Features.Hub
         private void ArrangeWallet()
         {
             if (width <= 0) return;
-            float right = width - Inset - 3 * Step;
+            float right = width - Inset - (local ? 1 : 3) * Step;
             int chars = Math.Max(balance.text.Length, Format(target ?? 0).Length);
             float w = Mathf.Min(Mathf.Max(127, 62 + chars * 14), Mathf.Max(100, right - 204));
             Ui.Place(money, right - w, 10, w, Side);

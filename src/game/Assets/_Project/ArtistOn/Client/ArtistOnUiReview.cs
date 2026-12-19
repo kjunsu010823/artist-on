@@ -21,7 +21,7 @@ namespace MusicTycoon.ArtistOn
             ReviewTransitions(Path.Combine(output, "transitions.csv"));
             var pages = new[] { "Tour", "Home", "Office", "Work", "Practice", "Choose", "Rookie",
                                 "Recording", "Release", "Lounge", "Piece", "Focus", "FocusMusic",
-                                "Warning", "Confirm", "StartWork" };
+                                "Warning", "Confirm", "StartWork", "Manage", "Return" };
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             int count = 0;
             using var index = new StreamWriter(Path.Combine(output, "states.csv"));
@@ -48,6 +48,10 @@ namespace MusicTycoon.ArtistOn
 
         void VerifyReviewAction(string label)
         {
+            if(label=="Return" && !Wide && (!overview.gameObject.activeSelf || !world.IsZoomed))
+                throw new InvalidOperationException("Return to focused room needs an overview action");
+            if(label=="Home" && view.GetComponentsInChildren<Button>().Count(b=>b.IsInteractable())>8)
+                throw new InvalidOperationException("Home action count increased");
             if(label=="Warning" && (!DismissRecordingWarning() || a.studioTicks!=6 || a.artists[0].job!=1))
                 throw new InvalidOperationException("Recording warning must preserve progress on cancel");
             if(label=="Confirm" && (!player.CloseStudioDialog() || a.studioTicks!=6 || a.published!=0))
@@ -130,6 +134,8 @@ namespace MusicTycoon.ArtistOn
                 switch (label)
                 {
                     case "Piece": Go(Page.Puzzle); break;
+                    case "Manage": HomeMenu(false); break;
+                    case "Return": OnRoomTapped(2); Go(Page.Home); break;
                     case "StartWork":
                         a.artists[0].job=0;
                         OnRoomTapped(1);

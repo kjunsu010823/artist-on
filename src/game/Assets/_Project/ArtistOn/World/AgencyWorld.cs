@@ -62,6 +62,8 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
+        public bool IsZoomed => manual || focus >= 0;
+
         public void ResetView()
         {
             focus = follow = -1;
@@ -297,6 +299,8 @@ namespace MusicTycoon.ArtistOn
                 bool occupied = right >= left;
                 float narrow = Mathf.InverseLerp(2.2f, .68f, aspect);
                 float width = Mathf.Lerp(13.75f, occupied ? 5.3f : 11f, narrow);
+                if (Interactive && aspect < .95f && follow < 0)
+                    width = Mathf.Max(width, 10.2f);
                 if (occupied) width = Mathf.Max(width, right - left + 2.4f);
                 float offset = occupied ? (left + right) * .5f : 0;
                 float limit = Mathf.Max(0, 6.24f - width * .5f);

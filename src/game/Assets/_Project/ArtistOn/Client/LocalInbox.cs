@@ -80,7 +80,8 @@ namespace MusicTycoon.ArtistOn
             float left=Math.Max(22,(w-900)/2),width=w-left*2;
             var tile=Plate(view,"Profile",left,102,width,184,Theme.Surface);
             Portraits.Draw(Ui.Place(Ui.Node(tile,"Founder"),10,7,143,170),a.artists[0].name);
-            Txt(tile,a.title,32,Theme.Ink,176,16,width-196,58,true);
+            Txt(tile,a.title,32,Theme.Ink,176,16,width-316,58,true);
+            Btn(tile,"설정",width-118,18,96,54,()=>Go(Page.Options));
             Txt(tile,"Lv."+(a.rank+1)+"   ·   "+Grades[a.rank]+" 랭크    /    소속 "+a.artists.Count+"명",24,Mint,176,78,width-200,44,true);
             Txt(tile,"앨범 "+a.music.Count+" / 6    ·    대표 멤버  "+a.artists[0].name,20,Theme.Muted,176,123,width-205,37);
             int peak=a.artists.Max(x=>x.Score);

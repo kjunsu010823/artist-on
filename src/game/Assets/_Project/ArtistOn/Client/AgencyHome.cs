@@ -51,13 +51,16 @@ namespace MusicTycoon.ArtistOn
                     int bars=host.GetComponentsInChildren<RectTransform>().Count(t=>t.name=="Music bar");
                     if(app.page!=target || bars!=(target==Page.Idle?1:0))
                         throw new InvalidOperationException("Music bar visibility on "+target);
-                    if(target==Page.Home && (!app.view.Find("Shortcuts/음악 보관함") ||
+                    if(target==Page.Home && (!app.view.Find("Shortcuts/앨범") || !app.view.Find("Shortcuts/관리") ||
                         !Mathf.Approximately(app.scene.rect.height,height-Theme.Hud-HomeDockHeight)))
                         throw new InvalidOperationException("Home shortcut and available room height");
                     if(target==Page.Music && !app.view.Find("Album player/Album content/Album controls"))
                         throw new InvalidOperationException("Missing library controls");
                 }
                 Visit(Page.Home,1460,720);
+                app.view.Find("Shortcuts/관리").GetComponent<Button>().onClick.Invoke();
+                if(!app.review || !app.review.Find("Menu/외주 퍼즐"))throw new InvalidOperationException("Management shortcuts");
+                app.review.Find("Menu/닫기").GetComponent<Button>().onClick.Invoke();
                 var home=app.view;
                 app.CheckRoomPages();
                 Visit(Page.People,1460,720);
@@ -110,11 +113,16 @@ namespace MusicTycoon.ArtistOn
             for(int i=0;i<4;i++)
             {
                 int k=i,grade=a.staff[i];
+                if(i==1 && a.rank==0)
+                {
+                    StaffUnlock(view,22,94+height,w-44,height*2-10);
+                    break;
+                }
                 var tile=Plate(view,Staff[i],22,94+i*height,w-44,height-10,Theme.Surface);
                 Txt(tile,Staff[i]+"   "+(grade<0?"미채용":Grades[grade].ToString())+"     특성  ?",25,Theme.Ink,22,5,w-325,height*.43f,true);
                 Txt(tile,Role[i]+(i==0&&a.Automated?"   ·   ON":""),20,Mint,22,height*.43f,w-325,height*.39f);
                 long price=i==0&&grade<0?0:StaffCost(grade);
-                Btn(tile,grade==3?"최고 랭크":(grade<0?"채용  ":"승급  ")+(price==0?"무료":Cash(price)),w-283,14,222,height-38,grade==3?null:()=>{
+                Btn(tile,grade>=a.rank?(grade==3?"최고 랭크":Grades[grade+1]+"부터 승급"):(grade<0?"채용  ":"승급  ")+(price==0?"무료":Cash(price)),w-283,14,222,height-38,grade>=a.rank?null:()=>{
                     string error=a.Hire(k);if(error!=""){Notify(error);return;}Done(Staff[k]+"   "+Grades[a.staff[k]]);
                 },grade<0?1:2);
             }

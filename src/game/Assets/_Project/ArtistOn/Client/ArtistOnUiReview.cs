@@ -24,6 +24,7 @@ namespace MusicTycoon.ArtistOn
             CharacterActing.Verify();
             Agency.VerifyBonds();
             Agency.VerifyDuet();
+            Agency.VerifyMoments();
             PerformanceRig.VerifyLife();
             FocusBudget.Verify();
             ReviewTransitions(Path.Combine(output, "transitions.csv"));

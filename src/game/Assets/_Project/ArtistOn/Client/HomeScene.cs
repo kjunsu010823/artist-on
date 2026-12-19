@@ -44,9 +44,9 @@ namespace MusicTycoon.ArtistOn
             hud.Refresh(info,false,false);
             if(fullNotice && nextAction)
             {
-                recommended=Puzzles.IsFull(a)?1:a.published==0 && a.rooms[3]>0?2:0;
+                recommended=Puzzles.IsFull(a)?1:a.HasMoment?3:a.published==0 && a.rooms[3]>0?2:0;
                 fullNotice.gameObject.SetActive(recommended>0);
-                nextAction.text=recommended==1?"보관함 가득 참   ·   조합하기  ›":"첫 앨범   ·   내 파트 들어보기  ›";
+                nextAction.text=recommended==3?a.MomentLead.name+"의 이야기   ›":recommended==1?"보관함 가득 참   ·   조합하기  ›":"첫 앨범   ·   내 파트 들어보기  ›";
             }
         }
 
@@ -205,6 +205,7 @@ namespace MusicTycoon.ArtistOn
             float actionY=inHud?11:y-(h>w*1.6f?190:78);
             fullNotice=Btn(view,"",(w-346)/2,actionY,346,62,()=>{
                 if(recommended==1)OpenMix();
+                else if(recommended==3)Go(Page.Moment);
                 else if(recommended==2){Go(Page.Studio);player.PreviewLineup();}
             },1);
             fullNotice.name="Next action";

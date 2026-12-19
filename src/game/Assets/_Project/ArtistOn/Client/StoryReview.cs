@@ -61,6 +61,20 @@ namespace MusicTycoon.ArtistOn
             if(LetterLead(label)>=0)
             {
                 if(frame==7)Go(Page.Alerts);
+                if(frame==18)
+                {
+                    if(a.MomentLead?.id!=LetterLead(label))throw new InvalidOperationException("Wrong event owner");
+                    TapStory("멤버 이야기");
+                    if(page!=Page.Moment)throw new InvalidOperationException("Event route");
+                }
+                if(frame==46)
+                {
+                    int number=a.momentNumber;
+                    int who=a.MomentLead.id,guest=a.MomentGuest.id,prior=a.BondPoints(who,guest);
+                    TapStory("함께하기");
+                    if(a.HasMoment || a.BondPoints(who,guest)!=prior+5 || a.DecideMoment(number,true,out _))
+                        throw new InvalidOperationException("Event result");
+                }
             }
             else if(label is "FanStage" or "FanReceipt" or "TakeLive")
             {

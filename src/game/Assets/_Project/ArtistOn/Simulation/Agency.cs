@@ -240,7 +240,10 @@ namespace MusicTycoon.ArtistOn
             profit=ReleaseNet(team,ids,out long extra);
             LastDuetBonus=extra;
             Give(fee+profit);published++;
-            if(team.Count==2)Together((1<<team[0].id)|(1<<team[1].id),6);
+            int participants=0;
+            foreach(var member in team)participants|=1<<member.id;
+            if(team.Count==2)Together(participants,6);
+            OfferMoment(participants);
             if(team.Any(x=>x.job==3))ResetRecording();
             foreach(var a in team){a.energy-=20;if(a.energy==0)Rest(a);}
             return true;
@@ -269,7 +272,7 @@ namespace MusicTycoon.ArtistOn
             Supply(30);
             group??=new List<Artist>(4);
             group.Clear();
-            int learners=0;
+            int learners=0,workers=0;
             foreach(var a in artists)
             {
                 if(a.rest>0){if(--a.rest==0){a.energy=120;a.progress=0;} continue;}
@@ -282,6 +285,7 @@ namespace MusicTycoon.ArtistOn
                     if(rate<=0){a.job=0;continue;}
                     long payment=(rate+(a.ticks%2))/2;
                     Give(payment);
+                    workers|=1<<a.id;
                     if(report!=null)report.work+=payment;
                     // Five half-minute ticks consume four points of stamina.
                     a.progress+=4;
@@ -307,6 +311,7 @@ namespace MusicTycoon.ArtistOn
                 if(a.energy==0)Rest(a);
             }
             Together(learners,1);
+            MomentTick(learners|workers);
             if(group.Count>0 && ++studioTicks>=Cycle)
             {
                 studioTicks=0;
@@ -320,6 +325,7 @@ namespace MusicTycoon.ArtistOn
                     int band=0;
                     foreach(var artist in group) band |= 1<<artist.id;
                     Together(band,6);
+                    OfferMoment(band);
                     if(report!=null)
                     {
                         report.studio+=gross;

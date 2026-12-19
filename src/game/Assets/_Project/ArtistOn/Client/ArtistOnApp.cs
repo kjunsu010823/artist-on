@@ -11,7 +11,7 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp : MonoBehaviour
     {
-        enum Page { Title, Start, Home, Build, People, Office, Scout, Auction, PuzzleRoster, Puzzle, Mail, Alerts, Profile, Studio, Music, Money, Options, Idle, Room }
+        enum Page { Title, Start, Home, Build, People, Office, Scout, Auction, PuzzleRoster, Puzzle, Mail, Alerts, Profile, Studio, Music, Money, Options, Idle, Room, Moment }
         Agency a;
         AgencyStore store;
         AgencyWorld world;
@@ -169,7 +169,8 @@ namespace MusicTycoon.ArtistOn
                 if(Guiding){if(review)Destroy(review.gameObject);else SkipTour();return;}
                 if(page==Page.Puzzle){if(!Puzzles.TryBack(view))Go(puzzleOrigin);return;}
                 if(review){Destroy(review.gameObject);return;}
-                if(page==Page.Start)Go(Page.Title);
+                if(page==Page.Moment)Go(Page.Alerts);
+                else if(page==Page.Start)Go(Page.Title);
                 else if(page==Page.Idle)Go(Page.Home);
                 else if(page!=Page.Home&&page!=Page.Title)Go(Page.Home);
                 else {Save(); Application.Quit();}
@@ -262,6 +263,7 @@ namespace MusicTycoon.ArtistOn
                     break;
                 case Page.Mail: Inbox(false);break;
                 case Page.Alerts: Inbox(true);break;
+                case Page.Moment: MomentPage();break;
                 case Page.Profile: Profile();break;
                 case Page.Studio: case Page.Music: player.Show(view,p==Page.Studio,()=>Go(Page.Home));break;
                 case Page.Idle: Idle();break;

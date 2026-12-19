@@ -28,7 +28,7 @@ namespace MusicTycoon.ArtistOn
             return total;
         }
         int UnreadLetters=>CountBits(LetterMask&~a.openedLetters);
-        int UnreadAlerts=>CountBits(AlertMask&~a.seenAlerts)+
+        int UnreadAlerts=>(a.HasMoment?1:0)+CountBits(AlertMask&~a.seenAlerts)+
             (!string.IsNullOrEmpty(a.settlement)&&a.settlement!=a.seenSettlement?1:0);
 
         void Inbox(bool alerts)
@@ -43,6 +43,7 @@ namespace MusicTycoon.ArtistOn
             }
             if(alerts)
             {
+                if(a.HasMoment)rows.Add(("●  "+a.MomentLead.name+"의 이야기",MomentTitles[a.MomentLead.id],()=>Go(Page.Moment)));
                 if(!string.IsNullOrEmpty(a.settlement))rows.Add(("경매 종료",a.settlement,()=>Go(Page.Auction)));
                 Item(4,"기획사 승급","상위 랭크 멤버가 있어요. 승급 조건을 확인하세요.",()=>Go(Page.Profile));
                 Item(32,"보관함이 가득 찼어요","블록을 조합해 새 외주를 받을 공간을 만드세요.",OpenMix);
@@ -68,6 +69,7 @@ namespace MusicTycoon.ArtistOn
             {
                 var row=rows[i];
                 var b=Btn(view,"",22,96+i*gap,w-44,gap-9,row.open);
+                if(alerts && i==0 && a.HasMoment)b.name="멤버 이야기";
                 Txt(b.transform,row.title,22,Mint,21,4,w-142,(gap-12)/2,true);
                 Txt(b.transform,row.note,20,Theme.Ink,21,(gap-12)/2,w-142,(gap-12)/2);
                 Txt(b.transform,"›",34,Theme.Muted,w-104,0,51,gap-9,false,true);

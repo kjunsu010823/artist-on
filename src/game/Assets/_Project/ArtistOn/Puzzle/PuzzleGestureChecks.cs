@@ -229,6 +229,28 @@ namespace MusicTycoon.ArtistOn
                 Check(Math.Abs(raw*1.45-Bonus(a,x,0))<1e-7,"only selected union stat gets a multiplier");
                 Click("강화 선택");
                 Check(TryBack(frame),"encore dialog");
+                Click("?");
+                string TierReadout()=>string.Join("|",Find<RectTransform>("Tier effect").GetComponentsInChildren<Text>().Select(t=>t.text));
+                var applied=TierReadout();
+                Check(Find<Button>("Tier 4").GetComponentsInChildren<Text>().Any(t=>t.text=="적용 중"),"lowest grade marked");
+                Click("Tier 1");
+                Check(TierReadout()!=applied && saves==3 && Math.Abs(raw*1.45-Bonus(a,x,0))<1e-7,"tier preview is read-only");
+                Click("닫기");
+                while(Stock(state)<Capacity(a))Issue(state,0,x.Main,0,1);
+                var protectedPiece=state.blocks.First(b=>b.owner==x.id && b.board==0);
+                protectedPiece.locked=true;
+                root.GetComponentInChildren<PuzzlePanel>().refresh();
+                Click("모두 해제");Click("취소");
+                Check(saves==3 && Stats(a,x).boards[0].Complete && Stock(state)==Capacity(a),"cancel recall at capacity");
+                Click("모두 해제");Click("해제 확정");
+                Check(saves==4 && Stock(state)==Capacity(a)+6 && state.blocks.Count(b=>b.heldForLayout)==6 &&
+                    other.owner==x.id && other.board==1 && protectedPiece.owner==x.id &&
+                    !Find<Button>("모두 해제").interactable && Stats(a,x).boards[0].completion==0,
+                    "recall above capacity preserves locked pieces and other boards in one save");
+                Click("?");
+                Check(!Find<RectTransform>("Board completion stats").GetComponentsInChildren<Text>().Any(t=>t.text=="적용 중"),
+                    "unfinished board has no active tier");
+                Check(TryBack(frame),"close completion stats");
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }

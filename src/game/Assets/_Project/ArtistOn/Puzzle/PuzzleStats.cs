@@ -96,17 +96,128 @@ namespace MusicTycoon.ArtistOn
                 Label(p,"블록   /   분당 기본액",15,50,w-30,33,18,Color.white,true);
                 Stat(p,0,"보수",82,w,30,Color.white);
                 Label(p,"유니온   /   같은 색 ×2",15,134,w-30,33,17,Sky,true);
-                float row=Mathf.Min(68,(h-309)/5);
+                float row=Mathf.Min(68,(h-321)/5);
                 for (int i=0;i<5;i++) {
                     float y=170+i*row;
                     Box(p,"Zone",13,y+10,7,14,Ink[i],3);
                     Stat(p,i+1,"   "+(i==2?"훈련비 절감":Effects[i]),y,w,30,Sky);
                 }
                 float end=170+row*5;
-                Label(p,"완성 보너스",15,end,w-30,35,18,Gold,true);
-                Stat(p,6,Effects[Reward]+" 추가",end+32,w,29,Gold);
-                Btn(p,"전체 효과  ›",12,h-56,w-24,46,()=>{dialog=Dialog.Effects;Draw();});
+                Label(p,"완성 보너스",15,end,w-82,35,18,Gold,true);
+                Btn(p,"?",w-60,end-7,48,46,()=>{
+                    previewGrade=grid.occupied==0?0:grid.minimum;
+                    dialog=Dialog.CompletionInfo;
+                    Draw();
+                },true);
+                Stat(p,6,Effects[Reward]+" 추가",end+45,w,29,Gold);
+                float half=(w-32)/2;
+                Btn(p,"모두 해제",12,h-56,half,46,()=>{dialog=Dialog.RecallAll;Draw();},false,
+                    State.blocks.Exists(b=>OnThisBoard(b) && !b.locked));
+                Btn(p,"전체 효과  ›",20+half,h-56,half,46,()=>{dialog=Dialog.Effects;Draw();});
                 UpdateValues();
+            }
+
+            bool OnThisBoard(PuzzleBlock b) => b.owner==artist.id && b.board==rank;
+
+            void RecallPrompt(RectTransform parent,float width,float height)
+            {
+                float w=Mathf.Min(width-36,626),h=374;
+                var p=Box(parent,"Recall review",(width-w)/2,(height-h)/2,w,h,Deep,20);
+                Edge(p,Line,20);
+                int count=0, locked=0;
+                foreach(var b in State.blocks)
+                {
+                    if(!OnThisBoard(b))continue;
+                    if(b.locked)locked++;else count++;
+                }
+                int stock=Stock(State),cap=Capacity(agency);
+                Label(p,grid.map.name+"  ·  모두 해제",26,14,w-52,48,25,Theme.Ink,true);
+                Label(p,"이 판의 블록 "+count+"개를 보관함으로 옮길까요?",26,70,w-52,43,23,Theme.Ink,true);
+                Label(p,locked>0?"잠긴 블록 "+locked+"개는 이 판에 남아요.":"다른 퍼즐판의 블록은 그대로 유지돼요.",
+                    26,111,w-52,34,18,Sky);
+                var summary=Box(p,"Stock after recall",24,158,w-48,92,Card,12);
+                Label(summary,"공용 보관함",16,6,161,38,19,Theme.Ink,true);
+                Label(summary,stock+"  →  "+(stock+count)+" / "+cap+"개",180,6,w-244,38,22,stock+count>=cap?Gold:Mint,true,TextAnchor.MiddleRight);
+                Label(summary,stock+count>=cap?"빈자리가 생길 때까지 새 외주 수급이 멈춰요.":"회수한 블록을 다시 배치할 수 있어요.",16,45,w-80,34,18,Theme.Ink);
+                Label(p,"회수한 블록은 자동 조합에서 보호돼요.",24,255,w-48,36,18,Sky);
+                float half=(w-58)/2;
+                Btn(p,"취소",24,297,half,56,()=>{dialog=Dialog.None;Draw();});
+                Btn(p,"해제 확정",34+half,297,half,56,RecallBoard,false,count>0,true);
+            }
+
+            void RecallBoard()
+            {
+                if(dialog!=Dialog.RecallAll || rank>artist.Rank)return;
+                var before=grid;
+                long oldPay=agency.Work(artist);
+                int count=0;
+                foreach(var b in State.blocks)
+                    if(OnThisBoard(b) && !b.locked && Recall(agency,b))count++;
+                dialog=Dialog.None;
+                if(count==0){Message("해제할 블록이 없어요");return;}
+                equipped=false;
+                inventoryScroll=null;
+                Pick(null);
+                var after=Stats(agency,artist).boards[rank];
+                RecordChanges(before,after,oldPay,agency.Work(artist));
+                MusicTycoon.Features.Playback.Sfx.Play("button",.74f);
+                Message("블록 "+count+"개를 회수했어요. 자동 조합에서 보호돼요.",true);
+            }
+
+            int previewGrade;
+            void CompletionInfo(RectTransform parent,float width,float height)
+            {
+                float w=Mathf.Min(width-36,824),h=638;
+                var p=Box(parent,"Board completion stats",(width-w)/2,(height-h)/2,w,h,Deep,22);
+                Edge(p,Line,22,2);
+                Label(p,"퍼즐판 완성 능력치",24,12,w-162,52,27,Theme.Ink,true);
+                Btn(p,"닫기",w-115,13,94,48,()=>{dialog=Dialog.None;Draw();});
+                var stats=Box(p,"Base stats",20,76,w-40,164,Card,14);
+                Label(stats,grid.map.name+"   ·   기본 능력치",16,6,w-310,42,20,Sky,true);
+                Label(stats,grid.occupied+" / "+grid.map.cells.Length+"칸",w-270,6,212,42,19,Mint,true,TextAnchor.MiddleRight);
+                Box(stats,"Rule",16,50,w-72,1,Line,1);
+                float col=(w-72)/3;
+                for(int i=0;i<6;i++)
+                {
+                    float x=16+(i%3)*col,y=57+(i/3)*48;
+                    string name=i==0?"분당 보수":i==3?"훈련비 절감":Effects[i-1];
+                    string amount=i==0?grid.pay.ToString("#,0.##")+"원":Union(grid,i-1).ToString("0.##")+"%";
+                    Box(stats,"Key",x,y+15,6,14,i==0?Color.white:Ink[i-1],3);
+                    Label(stats,name,x+12,y,col*.51f-12,44,17,Theme.Ink);
+                    Label(stats,amount,x+col*.51f,y,col*.49f-14,44,19,Theme.Ink,true,TextAnchor.MiddleRight);
+                }
+
+                float left=(w-56)*.46f,right=w-56-left;
+                Label(p,"최저 성급",23,250,left,41,20,Sky,true);
+                for(int i=0;i<4;i++)
+                {
+                    int g=i;
+                    bool active=grid.Complete && grid.minimum==g;
+                    bool chosen=previewGrade==g;
+                    var row=Box(p,"Tier "+(g+1),20,299+66*g,left,58,chosen?Theme.Hex(0x204654):Card,12);
+                    if(chosen)Edge(row,Mint,12,2);
+                    Label(row,Stars(g),14,0,left*.39f,58,22,Gold,true);
+                    Label(row,"+"+Grid.CompletionRate(g).ToString("0%"),left*.44f,0,left*.27f,58,20,chosen?Mint:Theme.Ink,true,TextAnchor.MiddleCenter);
+                    if(active)Label(row,"적용 중",left*.71f,0,left*.29f-10,58,16,Mint,true,TextAnchor.MiddleRight);
+                    BagClick(row,()=>{previewGrade=g;Draw();});
+                }
+                var effect=Box(p,"Tier effect",36+left,299,right,256,Theme.Hex(0x102F40),14);
+                bool applied=grid.Complete && previewGrade==grid.minimum;
+                Label(p,applied?"현재 적용 효과":"완성 효과 미리보기",39+left,250,right,41,20,Sky,true);
+                double raw=Union(grid,Reward), rate=Grid.CompletionRate(previewGrade);
+                string stat=Reward==2?"훈련비 절감":Effects[Reward];
+                void LineValue(string label,string value,float y,Color tint)
+                {
+                    Label(effect,label,18,y,right*.51f-18,46,19,Theme.Ink);
+                    Label(effect,value,right*.51f,y,right*.49f-18,46,21,tint,true,TextAnchor.MiddleRight);
+                }
+                Label(effect,stat+" 유니온 강화",18,8,right-36,48,22,Gold,true);
+                LineValue("기본 효과",raw.ToString("0.##")+"%",63,Theme.Ink);
+                LineValue("추가 효과","+"+(raw*rate).ToString("0.##")+"%p",110,Mint);
+                Box(effect,"Rule",18,168,right-36,1,Line,1);
+                LineValue("강화 후",(raw*(1+rate)).ToString("0.##")+"%",184,Gold);
+                Label(p,"모든 칸을 채우면 가장 낮은 별에 맞춰 선택한 구역이 강화돼요.",20,566,w-40,30,18,Theme.Ink,true,TextAnchor.MiddleCenter);
+                Label(p,"현재 배치 기준이에요. 성급을 눌러도 실제 보상은 바뀌지 않아요.",20,596,w-40,29,17,Theme.Muted,false,TextAnchor.MiddleCenter);
             }
 
             void Completion(RectTransform p,float w,float y)

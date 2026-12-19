@@ -8,7 +8,7 @@ namespace MusicTycoon.ArtistOn
     // The main UI owns the host. This component owns a separate, unlit 3D stage.
     // Its disabled camera only renders to the visible panel, never to the screen.
     [DisallowMultipleComponent]
-    public sealed class AgencyWorld : MonoBehaviour
+    public sealed partial class AgencyWorld : MonoBehaviour
     {
         internal const int Layer = 30;
         internal const string Art = "AgencyWorld/";
@@ -223,6 +223,7 @@ namespace MusicTycoon.ArtistOn
                     StudioInterior.Release(rooms[room]);
                     rooms[room]=StudioInterior.Build(stage,room,agency.rooms[room]);
                     interiors[room]=agency.rooms[room];
+                    Equip(room);
                 }
                 rooms[room].localPosition=Origin(i);
                 rooms[room].gameObject.SetActive(true);
@@ -310,14 +311,19 @@ namespace MusicTycoon.ArtistOn
                     if(show!=null && part<0)continue;
                     int room = show!=null ? focus : artist.Room;
                     if (!Built(room)) continue;
-                    Vector3 seat = rooms[room].localPosition + WorldPerformer.Seat(room, assigned[room]++);
+                    int index=assigned[room]++;
+                    var station=show==null?stations[room,index]:null;
+                    station?.Reserve(artist.id);
+                    Vector3 seat = rooms[room].localPosition + (station?.Seat ?? WorldPerformer.Seat(room,index));
                     if(show!=null)seat=rooms[room].localPosition+new Vector3(artist.id==show.a?-1.57f:1.57f,
                         room==2?.028f:.065f,-1.50f);
                     int slot=room==2 && show==null ? practice.Bay(artist.id) : -1;
                     if(slot>=0)seat=rooms[room].localPosition+PracticeLayout.Foot(slot);
-                    people[visible++].Assign(artist,room,seat,part,practice.Instrument(slot,artist.session),slot,frameTime);
+                    people[visible++].Assign(artist,room,seat,part,practice.Instrument(slot,artist.session),slot,frameTime,station);
                 }
             for (int i = visible; i < people.Length; ++i) people[i].Hide();
+            for(int r=0;r<5;r++)
+                for(int i=show==null?assigned[r]:0;i<4;i++)stations[r,i]?.Reserve(-1);
 
 
             fit = Fit(slots, aspect, out buildingCentre, out buildingSize);

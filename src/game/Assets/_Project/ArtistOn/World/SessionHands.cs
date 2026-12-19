@@ -73,14 +73,20 @@ namespace MusicTycoon.ArtistOn
 
         // 肩点留在画面层，前臂逐渐伸向乐器，手腕与指尖共享同一深度。
         // 键盘用食指末端与键面接触；握持用手心包裹把手。
-        void Reach(SessionGear gear,int side,Vector3 target,float grip,bool fingers,bool touching)
+        void Reach(SessionGear gear,int side,Vector3 target,float grip,bool fingers,bool touching,RoomStation station=null)
         {
             V tip=Locate(target,out float depth);
             V offset=fingers?new V(-side*12,43):V.zero;
             V palm=V.Lerp(Resting(side),tip-offset,grip);
             V shoulder=side<0?left:right;
             int start=points.Count;
-            Arm(side>0,Elbow(side,palm),palm);
+            V elbow=Elbow(side,palm);
+            if(station!=null)
+            {
+                float folded=InverseLerp(330,60,palm.y-shoulder.y);
+                elbow=V.Lerp(shoulder,palm,.49f)+new V(side*Lerp(84,26,folded),Lerp(39,175,folded));
+            }
+            Arm(side>0,elbow,palm);
             V axis=palm-shoulder;
             float length=Max(1,axis.magnitude);
             float plane=Lerp(z-.012f,depth,grip);
@@ -120,7 +126,9 @@ namespace MusicTycoon.ArtistOn
             if(touching && grip>=1)
             {
                 Vector3 anchor=fingers?points[at]:(points[first]+points[first+Sides/2])*.5f;
-                gear.CheckContact(renderer.transform.TransformPoint(anchor),target);
+                var actual=renderer.transform.TransformPoint(anchor);
+                if(station!=null)station.Touch(actual,target);
+                else gear.CheckContact(actual,target);
             }
         }
     }

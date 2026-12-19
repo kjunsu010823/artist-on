@@ -161,16 +161,6 @@ namespace MusicTycoon.ArtistOn
             GlassGleam(booth,-2.21f,2.55f,.17f);
             booth.Bake(room,"Recording.VocalBooth");
 
-            var mic = new Furnishing();
-            mic.Disc(-1.92f,.254f,1.50f,.31f,.058f,.28f,Ink);
-            mic.Rod(new Vector3(-1.92f,.25f,1.50f),new Vector3(-1.92f,2.42f,1.50f),.043f,Iron);
-            mic.Rod(new Vector3(-1.92f,2.31f,1.50f),new Vector3(-2.57f,2.57f,1.41f),.043f,Ink);
-            mic.Rod(new Vector3(-2.57f,2.57f,1.41f),new Vector3(-2.57f,2.32f,1.41f),.084f,Bronze);
-            mic.Disc(-2.57f,2.27f,1.41f,.121f,.19f,.12f,0xF4D4A3);
-            mic.Rod(new Vector3(-2.57f,2.44f,1.41f),new Vector3(-2.80f,2.23f,1.30f),.022f,Iron);
-            mic.Disc(-2.81f,2.18f,1.30f,.069f,.22f,.18f,Ink);
-            mic.Bake(room,"Recording.CondenserMic");
-
             Table(room,"Recording.Desk",1.60f,4.95f,true);
             Monitor(room,"Recording.Takes",.94f,1.69f,true);
             if(level < 2) return;

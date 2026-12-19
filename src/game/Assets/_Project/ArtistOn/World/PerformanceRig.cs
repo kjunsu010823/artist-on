@@ -55,7 +55,7 @@ namespace MusicTycoon.ArtistOn
         int who;
 
         internal void Sample(int id, int part, float t, V shift, float foot, bool singing, PerformancePhrase timing, float pause,
-            SessionGear gear=null, float grip=1f, bool sofa=false)
+            SessionGear gear=null, float grip=1f, bool sofa=false, RoomStation station=null, float elapsed=0)
         {
             // The two finished vocal drawings already have a microphone and
             // hand. Other parts use the hands-free pose and jointed sleeves.
@@ -79,6 +79,13 @@ namespace MusicTycoon.ArtistOn
                     Fist(hand,side);
                 }
                 Submit();
+                return;
+            }
+            if(station!=null)
+            {
+                UseFixture(station,elapsed);
+                Submit();
+                mesh.bounds=new Bounds(new Vector3(0,733,0),new Vector3(1900,2060,2200));
                 return;
             }
             if (gear!=null && gear.Part==part && SessionGear.Supports(part))

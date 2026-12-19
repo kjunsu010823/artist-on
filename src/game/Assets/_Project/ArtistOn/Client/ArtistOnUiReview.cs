@@ -41,6 +41,7 @@ namespace MusicTycoon.ArtistOn
                                 "LetterHaram","LetterSage","LetterPlum","LetterNavy","FanStage","FanReceipt",
                                 "CityMorning", "CityDay", "CityRain", "CitySnow", "CityCycle" };
             if (Environment.GetCommandLineArgs().Contains("-artistStudio")) pages=StudioPages;
+            if (Environment.GetCommandLineArgs().Contains("-artistRooms")) pages=RoomPages;
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             int count = 0;
             using var index = new StreamWriter(Path.Combine(output, "states.csv"));
@@ -77,6 +78,20 @@ namespace MusicTycoon.ArtistOn
                 if(!a.HasMoment || a.money!=balance || a.BondPoints(x,y)!=29)
                     throw new InvalidOperationException("Stale offer was granted");
                 Debug.Log("MOMENT PASS stale_offer=blocked");
+            }
+            if(RoomPages.Contains(label))world.VerifyRoomActions(ShotRoom(label));
+            if(label=="Transfer")
+            {
+                for(int turn=0;turn<4;turn++)
+                {
+                    foreach(var p in a.artists)p.job=3;
+                    var first=a.artists[0];
+                    a.artists.RemoveAt(0);
+                    a.artists.Add(first);
+                    world.Refresh();
+                    world.RenderFrame(20+turn);
+                    world.VerifyRoomActions(3);
+                }
             }
             if(label=="Interiors")world.VerifyFurnishings();
             if(label is "Piano" or "Unison" or "Finish" or "Ensemble" or "Sessions")world.VerifyHands();
@@ -185,10 +200,12 @@ namespace MusicTycoon.ArtistOn
                 int track = label switch { "FocusBallad" => 1, "FocusRnb" => 4, _ => 0 };
                 int solo = label switch { "FocusHaram" => 0, "FocusSage" => 1, "FocusPlum" => 2, "FocusNavy" => 3, _ => -1 };
                 variant |= label is "FocusBond" or "FocusDuet" || solo>=0 || track>0;
-                bool studioShot=StudioPages.Contains(label);
+                bool roomShot=RoomPages.Contains(label);
+                bool studioShot=StudioPages.Contains(label) || roomShot;
                 SeedReview(label=="FocusDuet" ? "FocusAlt" : variant ? "FocusBand" : label);
                 if (Story(label)) StorySeed(label);
-                if(studioShot)SeedStudio(label);
+                if(roomShot)SeedRoomShot(label);
+                else if(studioShot)SeedStudio(label);
                 if (track>0)
                 {
                     startSecond=170;
@@ -270,7 +287,8 @@ namespace MusicTycoon.ArtistOn
                     case "Lounge": OnRoomTapped(4); break;
                 }
                 if (Story(label)) StoryOpen(label);
-                if(studioShot)OpenStudioShot(label);
+                if(roomShot){Go(Page.Idle);SetFocusRoom(ShotRoom(label),true);}
+                else if(studioShot)OpenStudioShot(label);
                 if (clockLabel) clockLabel.text = "10:30";
                 a.clock = Now;
                 UpdateRoomTimer();
@@ -304,8 +322,10 @@ namespace MusicTycoon.ArtistOn
                             player.ReviewPlayback(startSecond+i/(double)fps,label=="Founders"?a.music.current:track);
                             world.ReviewSky = AgencySky.Scenario(label,i/(float)fps);
                             if(storyClip) StoryFrame(label,i);
-                            if(studioShot)StudioFrame(label,i);
+                            if(roomShot)RoomFrame(label,i);
+                            else if(studioShot)StudioFrame(label,i);
                             if(scene.gameObject.activeSelf) world.RenderFrame(10f+i/(float)fps);
+                            if(label=="Transfer" && i%10==0)world.VerifyRoomActions(3);
                             if(label=="Rise" && (i%15==5 || i%15==14))world.VerifyRise(i);
                             if(label=="Founders" && i%4==0){if(highlights!=null)PlaceLevels();world.VerifyFounding(i/4);}
                             if(label=="Arrival" && i is 10 or 30 or 44 or 58)world.VerifyVisit(i);

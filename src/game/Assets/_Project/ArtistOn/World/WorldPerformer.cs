@@ -44,7 +44,7 @@ namespace MusicTycoon.ArtistOn
         readonly PerformanceRig rig;
         readonly Vector2[] source = new Vector2[2 * (Rows+1)];
         int part = -1;
-        bool Singing => gear==null && part == 0 && (identity == 0 || identity == 2);
+        bool Singing => Station==null && gear==null && part == 0 && (identity == 0 || identity == 2);
         float Floor => Singing ? (identity == 0 ? 1522 : 1508) : Feet[identity];
         readonly Transform root, tag;
         readonly Mesh body, disc, icon;
@@ -114,7 +114,11 @@ namespace MusicTycoon.ArtistOn
             if(t>=1)
             {
                 Moving=false;
-                if(leaving)Assign(member,pending,destination);
+                if(leaving)
+                {
+                    Assign(member,pending,destination,station:destinationStation);
+                    stationTime=now;
+                }
                 else root.localPosition=seat;
                 return 1;
             }
@@ -234,8 +238,11 @@ namespace MusicTycoon.ArtistOn
         }
 
         SessionGear gear;
+        internal RoomStation Station {get;private set;}
+        RoomStation destinationStation;
+        float stationTime;
         Artist member;
-        public void Assign(Artist artistData, int place, Vector3 floor, int performancePart=-1, SessionGear instrument=null, int slot=-1, float time=-1)
+        public void Assign(Artist artistData, int place, Vector3 floor, int performancePart=-1, SessionGear instrument=null, int slot=-1, float time=-1, RoomStation station=null)
         {
             bool same=OnStage && member==artistData && time>=0 && performancePart<0;
             if(same && room==2 && place!=2 && bay>=0)
@@ -249,6 +256,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 pending=place;
                 destination=floor;
+                destinationStation=station;
                 return;
             }
             if(same && slot>=0 && (room!=2 || pending>=0))
@@ -261,7 +269,10 @@ namespace MusicTycoon.ArtistOn
             seat=floor;
             pending=-1;
             bay=slot;
-            bool changedGear=(gear==null)!=(instrument==null);
+            bool changedGear=(gear==null)!=(instrument==null) || Station!=station;
+            if(!same || changedGear)stationTime=time;
+            Station=station;
+            destinationStation=null;
             gear=instrument;
             member=artistData;
             string name=member.name;
@@ -272,7 +283,7 @@ namespace MusicTycoon.ArtistOn
                 "윤하람" or "하람" => 0, "세이지" => 1, "플럼" => 2, "네이비" => 3,
                 _ => Mathf.Clamp(id, 0, Cast.Length - 1)
             };
-            int next = place switch { 0 => 8, 1 => 6, 4 => 7, _ => Mathf.Clamp(session, 0, 5) };
+            int next = station?.Part ?? place switch { 0 => 8, 1 => 6, 4 => 7, _ => Mathf.Clamp(session, 0, 5) };
             if (identity != key || part != next || changedGear)
             {
                 identity = key;
@@ -338,7 +349,7 @@ namespace MusicTycoon.ArtistOn
                 lift += pause * (part == 7 ? -22 : 14);
                 roll = .019f * breath + pause * (part == 7 ? .046f : part == 6 ? .115f : -.088f);
             }
-            float sit = room == 4 ? 145 : gear!=null && (part is 1 or 3 or 4) ? 118*grip : 0;
+            float sit = Station?.Sit ?? (room == 4 ? 145 : gear!=null && (part is 1 or 3 or 4) ? 118*grip : 0);
             float cycle = Mathf.Repeat(time + identity*1.16f + .16f,3.35f + identity*.18f);
             float blink = 1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.074f,.21f,Mathf.Abs(cycle-.12f)));
             float smile = part==7 ? pause : performing ? phrase.Reach*.48f : pause*.54f;
@@ -362,6 +373,13 @@ namespace MusicTycoon.ArtistOn
                 sway=Mathf.Lerp(step*30,sway,grip);
                 roll=Mathf.Lerp(step*.053f,roll,grip);
                 lift*=grip;
+            }
+            float elapsed=Mathf.Max(0,time-stationTime);
+            if(Station?.Action==RoomAction.Vocal)
+            {
+                sway=57+phrase.Reach*54+15*breath;
+                lift=.65f*lift+7*Mathf.Sin(elapsed*3.1f);
+                roll=-.028f-.042f*phrase.Reach+.029f*breath;
             }
             float sing = part==0 ? .5f+.5f*Mathf.Cos(songBeat*2*Mathf.PI+.23f) : 0;
             if (part==0) sing*=Mathf.Min(1f,phrase.Gain);
@@ -393,12 +411,23 @@ namespace MusicTycoon.ArtistOn
                 points[i*2+1] = Joint(i*2+1, y, x, h, pivot, sin, cos);
             }
             body.SetVertices(points, 0, points.Length, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
-            rig.Sample(identity, part, time, new Vector2(sway, sit-lift), foot, Singing, phrase, pause,gear,grip,room==4 && seat.z>0);
+            rig.Sample(identity, part, time, new Vector2(sway, sit-lift), foot, Singing, phrase, pause,gear,grip,room==4 && seat.z>0,Station,elapsed);
             if (tag.gameObject.activeSelf == idle) tag.gameObject.SetActive(!idle);
             if (!idle) tag.localPosition = new Vector3(.44f, 2.81f + .045f * breath, -.065f);
         }
 
 #if UNITY_EDITOR
+        internal void VerifyStation()
+        {
+            var item=Station;
+            item.BeginCheck();
+            for(int i=0;i<48;i++)
+                Pose(stationTime+i*.125f,Quaternion.identity,true,i*.25f,default,.76f);
+            if(item.Contacts==0 || !float.IsFinite(item.Error) || item.Error>.0002f)
+                throw new System.InvalidOperationException($"Contact {item.Action} errors={item.Error} contacts={item.Contacts}");
+            Debug.Log($"FIXTURE PASS {item.Action} actor={ArtistId} level={item.Level} contacts={item.Contacts} error={item.Error:F7}");
+        }
+
         internal int CheckHands()
         {
             if(gear==null)return 0;

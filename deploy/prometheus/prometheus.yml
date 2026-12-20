@@ -1,0 +1,18 @@
+# Node-local Prometheus (ADR-018). 15 days, 1 GB cap. Reached only through SSM port forwarding.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 30s
+
+scrape_configs:
+  - job_name: musictycoon
+    metrics_path: /actuator/prometheus
+    authorization:
+      credentials_file: /etc/prometheus/metrics-token
+    static_configs:
+      - targets: ["api-blue:8080", "api-green:8080"]
+        labels: { role: api }
+      - targets: ["worker:8080"]
+        labels: { role: worker }
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter:9100"]

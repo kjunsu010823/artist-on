@@ -1,0 +1,179 @@
+# CI/CD (ADR-015, deploy-cicd 7.1). Every job only calls ci/*.sh, so a person or the automatic runner can run the
+# same step by hand with the same result.
+#
+# Off until it is switched on: pipelines run only when the project CI/CD variable MT_CI is "1". Set it after the
+# runner is registered (deploy-automation A0 item 7); until then no job waits forever on the team's MRs.
+# Runner: the local project runner (Docker executor, tag mt-local, protected branches) unless the shared runners
+# allow Docker. AWS: GitLab OIDC -> IAM role for master only (AWS_ROLE_ARN), or a least-privilege key (Q4).
+
+workflow:
+  rules:
+    - if: $MT_CI != "1"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH   # pushes and the pipeline schedules at 10:00 / 15:00 KST
+
+stages: [lint, test, build, stage, perf, plan, scan, deploy, verify]
+
+variables:
+  SHA: $CI_COMMIT_SHORT_SHA
+  GIT_DEPTH: "50"
+  DOCKER_HOST: unix:///var/run/docker.sock   # the runner shares the host Docker (Testcontainers, compose)
+  TESTCONTAINERS_RYUK_DISABLED: "false"
+
+default:
+  tags: [mt-local]
+  interruptible: true
+
+.on_mr: &on_mr
+  - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+.on_master: &on_master       # merges to master (not the deploy-window schedules)
+  - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE != "schedule"
+.on_deploy: &on_deploy       # merges, and the schedules that retry a deploy that waited for its window
+  - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+.aws:
+  id_tokens:
+    AWS_ID_TOKEN:
+      aud: sts.amazonaws.com
+  before_script:
+    - |
+      if [ -n "${AWS_ROLE_ARN:-}" ]; then
+        creds=$(aws sts assume-role-with-web-identity --role-arn "$AWS_ROLE_ARN" \
+          --role-session-name "gitlab-$CI_PIPELINE_ID" --web-identity-token "$AWS_ID_TOKEN" \
+          --duration-seconds 3600 --query Credentials --output json)
+        export AWS_ACCESS_KEY_ID=$(echo "$creds" | python3 -c 'import json,sys;print(json.load(sys.stdin)["AccessKeyId"])')
+        export AWS_SECRET_ACCESS_KEY=$(echo "$creds" | python3 -c 'import json,sys;print(json.load(sys.stdin)["SecretAccessKey"])')
+        export AWS_SESSION_TOKEN=$(echo "$creds" | python3 -c 'import json,sys;print(json.load(sys.stdin)["SessionToken"])')
+      fi
+
+.not_schedule: &not_schedule
+  - if: $CI_PIPELINE_SOURCE == "schedule"
+    when: never
+  - when: on_success
+
+lint:
+  stage: lint
+  rules: *not_schedule
+  script: [ci/lint.sh]
+
+test:server:
+  stage: test
+  rules: *not_schedule
+  script: [ci/test.sh server]
+  artifacts:
+    when: on_failure
+    paths: [src/server/build/reports/tests/]
+    expire_in: 7 days
+
+test:admin:
+  stage: test
+  rules: *not_schedule
+  script: [ci/test.sh admin]
+
+test:ai:
+  stage: test
+  rules: *not_schedule
+  script: [ci/test.sh ai]
+
+test:gates:
+  stage: test
+  rules: *not_schedule
+  script: [ci/gate.sh A1]
+
+build:
+  stage: build
+  rules: *on_mr
+  script: [ci/build.sh $SHA]
+
+stage:
+  stage: stage
+  rules: *on_mr
+  resource_group: mt-stage   # one staging stack per machine (fixed ports)
+  script: [ci/stage.sh $SHA]
+
+perf-smoke:
+  stage: perf
+  rules: *on_mr
+  resource_group: mt-stage
+  allow_failure: true        # warning + MR note; master holds the deploy instead (perf-smoke:master)
+  script: [ci/perf-smoke.sh $SHA]
+
+infra:plan:
+  stage: plan
+  extends: .aws
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - changes: [infra/terraform/**/*]
+  script:
+    - cd infra/terraform/envs/test
+    - terraform init -input=false
+    - terraform plan -input=false -out plan.bin
+    - terraform show -json plan.bin > plan.json
+    - cd "$CI_PROJECT_DIR"
+    - ci/prices.py
+    - ci/gate.sh policy infra/terraform/envs/test/plan.json   # exit 3 = cost up >10 %: a person approves (H1/H2)
+  artifacts:
+    paths: [ops/gates/policy.json]
+    expire_in: 30 days
+  allow_failure:
+    exit_codes: [3]
+
+build:push:
+  stage: build
+  extends: .aws
+  rules: *on_master
+  script:
+    - export REGISTRY=$(aws ssm get-parameter --name /musictycoon/test/infra/ecr_registry --query Parameter.Value --output text)
+    - PUSH=1 ci/build.sh $SHA
+  artifacts:
+    paths: [ops/build.env]
+
+stage:master:
+  stage: stage
+  rules: *on_master
+  resource_group: mt-stage
+  script:
+    - ci/build.sh $SHA
+    - ci/stage.sh $SHA
+
+perf-smoke:master:
+  stage: perf
+  rules: *on_master
+  resource_group: mt-stage
+  script: [ci/perf-smoke.sh $SHA]
+
+scan:
+  stage: scan
+  rules: *on_master
+  script:
+    # Fixable CRITICAL findings hold the deploy (deploy-cicd 7.1). SBOM kept with the pipeline.
+    - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --quiet
+        --severity CRITICAL --ignore-unfixed --exit-code 1 musictycoon-api:$SHA
+    - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/ops:/out" aquasec/trivy:0.58.1 image
+        --quiet --format cyclonedx --output /out/sbom-api.json musictycoon-api:$SHA
+  artifacts:
+    paths: [ops/sbom-api.json]
+    expire_in: 30 days
+
+deploy:
+  stage: deploy
+  extends: .aws
+  rules: *on_deploy
+  resource_group: production
+  interruptible: false
+  script: [ci/deploy.sh $SHA]  # exit 3 = outside the deploy window: the next scheduled pipeline deploys master
+  allow_failure:
+    exit_codes: [3]
+  artifacts:
+    paths: [ops/deployed]    # only when something was deployed; verify skips otherwise
+
+verify:
+  stage: verify
+  extends: .aws
+  rules: *on_deploy
+  resource_group: production
+  interruptible: false
+  needs: [deploy]
+  script: [ci/verify.sh $SHA]   # failure rolls back to the previous SHA by itself

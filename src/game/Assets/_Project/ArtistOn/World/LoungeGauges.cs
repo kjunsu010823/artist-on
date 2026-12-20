@@ -36,7 +36,7 @@ namespace MusicTycoon.ArtistOn
         void UpdateLoungeGauges(Rect area)
         {
             // Home (including pinch and pan), or the whole building in focus mode.
-            bool building = idle ? focus < 0 : Interactive && ArtistTapped != null;
+            bool building = idle ? focus < 0 : Interactive && ArtistTapped != null && (SelectedRoom<0 || SelectedRoom==4);
             if (!building || roomView || RainVisible || show != null || assigned[4] == 0 ||
                 !TryRoomRect(4, out var bounds))
             {
@@ -50,6 +50,10 @@ namespace MusicTycoon.ArtistOn
 
     internal sealed class LoungeGauges
     {
+        internal static Color EnergyColor(float fraction) =>
+            fraction < .25f ? Theme.Hex(0xFF4F72) : fraction < .50f ? Theme.AmberTop :
+            fraction < .75f ? Theme.Hex(0xCCE588) : Theme.Hex(0x7BE2C3);
+
         readonly RectTransform layer;
         readonly Gauge[] gauges = new Gauge[4];
 
@@ -114,8 +118,7 @@ namespace MusicTycoon.ArtistOn
             {
                 Ui.Place(root, x, y, width, height);
                 value.rectTransform.anchorMax = new Vector2(fraction, 1);
-                value.color = fraction < .25f ? Theme.Hex(0xFF4F72) : fraction < .50f ? Theme.AmberTop :
-                    fraction < .75f ? Theme.Hex(0xCCE588) : Theme.Hex(0x7BE2C3);
+                value.color = EnergyColor(fraction);
             }
         }
     }

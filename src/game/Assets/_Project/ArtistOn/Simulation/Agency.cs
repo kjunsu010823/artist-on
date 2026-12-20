@@ -106,6 +106,12 @@ namespace MusicTycoon.ArtistOn
         internal static readonly int[] PartPoints = {15,18,21,25};
         internal static readonly int[][] Parts = { new[] {0,1,2,3}, new[] {0,4,5,3} };
         public static long StaffCost(int from) => from switch {-1=>100000,0=>200000,1=>2000000,2=>20000000,_=>0};
+        internal long StaffPrice(int id)=>id==0 && staff[id]<0 ? 0 : StaffCost(staff[id]);
+        internal int StaffRankNeeded(int id)=>staff[id]<0 && id!=0 ? 1 : staff[id]+1;
+        // 结算与员工详情页共用增量，等级之间不叠加。
+        internal static double ManagerBonus(int grade)=>.04*Math.Max(0,grade);
+        internal static double TrainerBonus(int grade)=>.05*Math.Max(0,grade);
+        internal static int ProducerPercent(int grade)=>Math.Max(0,grade)*3;
         public long RoomCost(int i)
         {
             if(rooms[i]==0) return 0; // first room of each kind is the onboarding grant
@@ -131,8 +137,8 @@ namespace MusicTycoon.ArtistOn
             }
             if(artists.Count==0)return "첫 아티스트를 먼저 선택해 주세요.";
             if(staff[i]>=rank)return "기획사를 먼저 승급해 주세요.";
-            if(staff[i]<0 && i!=0 && rank<1)return "기획사 B부터 채용할 수 있어요.";
-            if(!Spend(i==0 && staff[0]<0?0:StaffCost(staff[i])))return "채용 또는 승급 비용이 부족해요.";
+            if(rank<StaffRankNeeded(i))return "기획사 B부터 채용할 수 있어요.";
+            if(!Spend(StaffPrice(i)))return "채용 또는 승급 비용이 부족해요.";
             staff[i]++;return "";
         }
         public long Permit => new long[]{120000,13000000,300000000,0}[rank];
@@ -180,9 +186,9 @@ namespace MusicTycoon.ArtistOn
         }
         public long Work(Artist a) => WorkRate(Bonus(a,5),Bonus(a,0));
         internal long WorkRate(double rate,double bonus) =>
-            (long)(rate*(1L<<(rank*2))*(1+bonus+.1*(rooms[1]-1)+.04*Math.Max(0,staff[0]))*(1+.1*rank));
+            (long)(rate*(1L<<(rank*2))*(1+bonus+.1*(rooms[1]-1)+ManagerBonus(staff[0]))*(1+.1*rank));
         public long LessonCost(Artist a) => Touring ? 0 : (long)Math.Ceiling(Tuition[a.Rank]*.5*(1-Bonus(a,2))*(Intensive&&a.intensive?2:1));
-        public double LessonXp(Artist a) => (a.Rank==0?12.5:8.5)*(1+Bonus(a,1)+.1*Math.Max(0,rooms[2]-1)+.05*Math.Max(0,staff[2]))*(Intensive&&a.intensive?2:1);
+        public double LessonXp(Artist a) => (a.Rank==0?12.5:8.5)*(1+Bonus(a,1)+.1*Math.Max(0,rooms[2]-1)+TrainerBonus(staff[2]))*(Intensive&&a.intensive?2:1);
         public int Cycle => rooms[3]>=3 ? 10 : rooms[3]==2 ? 15 : 20;
         long Cut(Artist a) => 1000L*(1L<<(rank*2))*(1L<<a.Rank)/8;
         static double RecordingFee(double cuts,int count) =>
@@ -216,7 +222,7 @@ namespace MusicTycoon.ArtistOn
                 if(formal)part=a.Skill(Parts[music.genre][Array.IndexOf(lineup,a.id)]);
                 else for(int j=0;j<6;j++)part=Math.Max(part,a.Skill(j));
                 baseSum+=Cut(a);
-                gross+=10*SessionPay[part]*Cut(a)*(1+Bonus(a,3)+Math.Max(0,staff[3])*.03);
+                gross+=10*SessionPay[part]*Cut(a)*(1+Bonus(a,3)+ProducerPercent(staff[3])/100d);
             }
             double fee=RecordingFee(baseSum,team.Count);
             double volume=formal?1:StudioScale;

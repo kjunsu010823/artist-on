@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.Rendering;
 using Unity.Profiling;
+using MusicTycoon.Core.UI.Kit;
 
 namespace MusicTycoon.ArtistOn
 {
@@ -17,7 +18,7 @@ namespace MusicTycoon.ArtistOn
         // Construction order doubles as the permanent floor plan. Neither a
         // viewport rotation nor a close-up changes the location of a room.
         static readonly int[] Order = { 0, 2, 1, 4, 3 };
-        const float Wing = 8.65f;
+        const float RoomHalf = 6.25f;
         static readonly Quaternion Front = Quaternion.Euler(4f, 0, 0);
         static readonly int FrameId = Shader.PropertyToID("_Frame");
         static readonly int FocusLightId = Shader.PropertyToID("_ArtistOnFocusLight");
@@ -28,12 +29,11 @@ namespace MusicTycoon.ArtistOn
         internal AgencySky? ReviewSky { get; set; }
 #endif
         readonly Transform[] rooms = new Transform[5];
-        readonly Transform[] lifts = new Transform[6], vacant=new Transform[6];
+        readonly Transform[] vacant=new Transform[6];
         int builtSlots,priorSlots;
         float raisingAt;
         bool raising;
         readonly StudioStaff staff=new();
-        readonly Mesh[] landings = new Mesh[6];
         readonly int[] assigned = new int[5];
         readonly WorldPerformer[] people = new WorldPerformer[4];
         readonly MemberCue[] cues = new MemberCue[5];
@@ -82,6 +82,58 @@ namespace MusicTycoon.ArtistOn
         }
 
         public bool IsZoomed => manual || focus >= 0;
+        internal int SelectedRoom => manual || roomView || follow >= 0 ? -1 : focus;
+
+        // 主界面铺满安全区；只给建筑构图预留浮动按钮的空间，天空和地面仍铺到屏幕边缘。
+        float homeTop, homeSide, homeBottom;
+        RectTransform dimLayer;
+        readonly RectTransform[] outside=new RectTransform[4];
+        Rect lastBoundary;
+
+        // 竖屏会同时露出相邻楼层，只压暗选中房间以外的部分。覆盖层不拦截捏合或滑动。
+        void DrawHomeFocus(Rect area)
+        {
+            if(homeTop<=0 || SelectedRoom<0 || !TryRoomRect(SelectedRoom,out var rect))
+            {
+                if(dimLayer && dimLayer.gameObject.activeSelf)dimLayer.gameObject.SetActive(false);
+                return;
+            }
+            if(!dimLayer)
+            {
+                dimLayer=Ui.Isolate(Ui.Fill(Ui.Node(image.rectTransform,"Room spotlight")));
+                dimLayer.SetAsFirstSibling();
+                for(int i=0;i<outside.Length;i++)
+                    outside[i]=Ui.Shape(dimLayer,"Surround",null,new Color(.02f,.04f,.09f,.56f),Image.Type.Simple).rectTransform;
+            }
+            if(!dimLayer.gameObject.activeSelf)dimLayer.gameObject.SetActive(true);
+            float left=Mathf.Round(Mathf.Clamp01(rect.xMin)*area.width);
+            float right=Mathf.Round(Mathf.Clamp01(rect.xMax)*area.width);
+            float top=Mathf.Round(Mathf.Clamp01(1-rect.yMax)*area.height);
+            float bottom=Mathf.Round(Mathf.Clamp01(1-rect.yMin)*area.height);
+            var box=Rect.MinMaxRect(left,top,right,bottom);
+            if(lastBoundary==box)return;
+            lastBoundary=box;
+            Ui.Place(outside[0],0,0,area.width,top);
+            Ui.Place(outside[1],0,bottom,area.width,area.height-bottom);
+            Ui.Place(outside[2],0,top,left,box.height);
+            Ui.Place(outside[3],right,top,area.width-right,box.height);
+        }
+        internal void HomeInsets(float top=0, float side=0, float bottom=0)
+        {
+            if (homeTop==top && homeSide==side && homeBottom==bottom) return;
+            homeTop=top;
+            homeSide=side;
+            homeBottom=bottom;
+            dirty=true;
+        }
+
+        float FrameHome(Vector2 span,float bottom,ref Vector2 midpoint)
+        {
+            Vector2 area=image.rectTransform.rect.size;
+            float scale=Mathf.Min((area.x-2*homeSide)/span.x, (area.y-homeTop-bottom)/span.y);
+            midpoint.y+=(homeTop-bottom)*.5f/scale;
+            return area.y/scale;
+        }
 
         public void ResetView()
         {
@@ -100,10 +152,19 @@ namespace MusicTycoon.ArtistOn
             if (!lens || height <= 0 || room < 0 || room >= rooms.Length ||
                 (!Built(room) && !agency.Founding) || !rooms[room] || !rooms[room].gameObject.activeInHierarchy) return false;
             var origin = rooms[room].position;
-            Vector2 min = lens.WorldToViewportPoint(origin + new Vector3(-6.25f, -.43f, -3.38f));
-            Vector2 max = lens.WorldToViewportPoint(origin + new Vector3(6.25f, FloorHeight - .43f, -3.38f));
+            Vector2 min = lens.WorldToViewportPoint(origin + new Vector3(-RoomHalf, -.43f, -3.38f));
+            Vector2 max = lens.WorldToViewportPoint(origin + new Vector3(RoomHalf, FloorHeight - .43f, -3.38f));
             bounds = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
             return true;
+        }
+
+        // 点击、拖放与房间遮罩共用同一个实时投影。右边界与上边界归相邻房间。
+        internal int ProjectedRoom(Vector2 uv)
+        {
+            if(uv.x<0 || uv.x>=1 || uv.y<0 || uv.y>=1)return -1;
+            for(int i=0;i<rooms.Length;i++)
+                if(Built(i) && TryRoomRect(i,out var rect) && rect.Contains(uv))return i;
+            return -1;
         }
 
         public void Init(RectTransform parent, Agency a)
@@ -160,7 +221,7 @@ namespace MusicTycoon.ArtistOn
         {
             int requested = Mathf.Clamp(room, -1, 4);
             bool preview = requested>=0 && (roomSheet || idle);
-            if (focus == requested && this.idle == idle && roomView == preview) return;
+            if (focus == requested && this.idle == idle && roomView == preview && !(homeTop>0 && follow>=0)) return;
             roomView = preview;
             this.idle = idle;
             focus = requested;
@@ -174,6 +235,15 @@ namespace MusicTycoon.ArtistOn
 
         // Multiple state changes in the same UI update share a single layout pass.
         public void Refresh() => dirty = true;
+
+        // 拖放成功后让指定艺人直接在新工位重新绑定，跳过练习室的入场和退场队列。
+        // 对其他人保留当前演奏、休息和移动进度。
+        internal void SnapAssignment(int artistId)
+        {
+            foreach(var actor in people)
+                if(actor.OnStage && actor.ArtistId==artistId)actor.Hide();
+            Refresh();
+        }
 
         internal static MeshRenderer Shape(Transform root, string name, Mesh mesh, Material material)
         {
@@ -192,31 +262,13 @@ namespace MusicTycoon.ArtistOn
 
         bool Built(int index) => agency.rooms != null && index >= 0 && index < agency.rooms.Length && agency.rooms[index] > 0;
 
-        static Vector3 Origin(int slot) => new((slot % 2 == 0 ? -Wing : Wing), slot / 2 * FloorHeight, 0);
-
-        void Trim(ref Transform trim, Mesh mesh, Vector3 position, string label)
-        {
-            if (!trim) trim = Shape(stage, label, mesh, Resources.Load<Material>(Art + "Emblem")).transform;
-            trim.localPosition = position;
-            trim.gameObject.SetActive(true);
-        }
+        static Vector3 Origin(int slot) => new(slot % 2 == 0 ? -RoomHalf : RoomHalf, slot / 2 * FloorHeight, 0);
 
         static float Fit(int slots, float aspect, out Vector2 middle, out Vector2 size)
         {
-            size = new Vector2(slots < 2 ? 12.5f : 29.8f, Mathf.Max(1, (slots+1)/2) * FloorHeight);
-            middle = new Vector2(slots < 2 ? -Wing : 0, size.y * .5f - .47f);
+            size = new Vector2(slots < 2 ? 2*RoomHalf : 4*RoomHalf, Mathf.Max(1, (slots+1)/2) * FloorHeight);
+            middle = new Vector2(slots < 2 ? -RoomHalf : 0, size.y * .5f - .47f);
             return Mathf.Max(size.y + 2.65f, (size.x + 2.35f) / aspect);
-        }
-
-        static int RoomAt(Vector2 point)
-        {
-            for (int i = 0; i < Order.Length; i++)
-            {
-                var offset = point - (Vector2)Origin(i);
-                if (Mathf.Abs(offset.x) <= 6.25f && offset.y >= -.65f && offset.y < FloorHeight - .65f)
-                    return Order[i];
-            }
-            return -1;
         }
 
         void PlaceStructure(int mask,int slots)
@@ -256,27 +308,16 @@ namespace MusicTycoon.ArtistOn
                 }
                 else if(vacant[k])vacant[k].gameObject.SetActive(false);
             }
-            int rows = Mathf.Max(1, (slots + 1) / 2);
-            for (int i = 0; i < lifts.Length; ++i)
+            // 每次扩建固定增加两间房，顶层右侧始终保留露台。
+            if (terrace==null)
             {
-                if (slots >= 2 && i < rows)
-                {
-                    if (!landings[i]) landings[i] = WorldTrim.LiftLanding(i + 1);
-                    Trim(ref lifts[i], landings[i], Vector3.up * (i * FloorHeight), "Lift " + (i + 1));
-                    lifts[i].localScale=Vector3.one;
-                }
-                else if (lifts[i]) lifts[i].gameObject.SetActive(false);
+                parapet=WorldTrim.Terrace();
+                terrace=Shape(stage,"Rooftop",parapet,Resources.Load<Material>(Art+"Emblem")).transform;
             }
-            if (slots >= 3 && slots % 2 == 1)
-            {
-                if (!parapet) parapet = WorldTrim.Terrace();
-                Trim(ref terrace, parapet, Origin(slots), "Rooftop");
-            }
-            else if (terrace) terrace.gameObject.SetActive(false);
+            terrace.localPosition=Origin(slots);
         }
 
-        // The existing terrace rises first. Fill its old footprint and the new
-        // landing without moving any of the five playable facility origins.
+        // The terrace rises while the two new rooms fill the old roof footprint and the floor above.
         void RaiseRoof(float now)
         {
             float t=Mathf.Clamp01((now-raisingAt)/1.15f);
@@ -286,9 +327,7 @@ namespace MusicTycoon.ArtistOn
             {
                 float k=(slot-priorSlots)/(float)(builtSlots-priorSlots);
                 float h=Mathf.SmoothStep(.002f,1,Mathf.InverseLerp(.03f+k*.38f,.78f+k*.27f,t));
-                var scale=new Vector3(1,h,1);
-                vacant[slot-Order.Length].localScale=scale;
-                if(slot%2==0)lifts[slot/2].localScale=scale;
+                vacant[slot-Order.Length].localScale=new Vector3(1,h,1);
             }
             raising=t<1;
             if(raising)nextFrame=now;
@@ -367,11 +406,19 @@ namespace MusicTycoon.ArtistOn
 
             fit = Fit(slots, aspect, out buildingCentre, out buildingSize);
             sky.SetVector(RoofId, new Vector4(buildingCentre.x, buildingSize.y - .45f, buildingSize.x, 0));
+            bool home=homeTop>0 && !idle && !roomView && show==null;
+            if(home)fit=FrameHome(buildingSize+new Vector2(.5f,.65f),16,ref buildingCentre);
 
             if (manual)
             {
                 height = plannedHeight = Mathf.Clamp(height, MinHeight, fit);
                 centre = planned = ClampToBounds(centre, height);
+            }
+            else if (home && Built(focus) && follow<0)
+            {
+                // 人员站位不会改变整间房的取景。两边员工和最外侧乐器始终留在画面内。
+                planned=(Vector2)rooms[focus].localPosition+new Vector2(0,2.07f);
+                plannedHeight=FrameHome(new Vector2(12.88f,5.32f),homeBottom,ref planned);
             }
             else if (Built(focus))
             {
@@ -395,7 +442,7 @@ namespace MusicTycoon.ArtistOn
                 if(show!=null)width=show.IsBand?10.5f:7.3f;
                 if (occupied) width = Mathf.Max(width, right - left + (focus==3 && follow<0 ? 2.92f : 2.4f));
                 float offset = occupied ? (left + right) * .5f : 0;
-                float limit = Mathf.Max(0, 6.24f - width * .5f);
+                float limit = Mathf.Max(0, RoomHalf - .01f - width * .5f);
                 planned = new Vector2(roomCentre.x + Mathf.Clamp(offset, -limit, limit), roomCentre.y + 2.02f);
                 plannedHeight = Mathf.Min(fit, Mathf.Max(5.85f, width / aspect));
             }
@@ -440,18 +487,30 @@ namespace MusicTycoon.ArtistOn
             nextFrame = 0;
         }
 
+        // 暗下来的相邻房间仍可切换，但不要从当前焦点直接进去查看别人的资料。
+        float ActorDistance(WorldPerformer actor,Vector2 uv,Vector2 size)
+            => SelectedRoom>=0 && actor.Room!=SelectedRoom?float.PositiveInfinity:actor.TapDistance(lens,uv,size);
+
+        WorldPerformer ArtistAt(Vector2 uv)
+        {
+            float best = float.PositiveInfinity;
+            WorldPerformer found = null;
+            foreach (var p in people)
+            {
+                float score = ActorDistance(p,uv,image.rectTransform.rect.size);
+                if (score < best) { found = p; best = score; }
+            }
+            return found;
+        }
+
         internal void Pick(Vector2 uv)
         {
             if (!Interactive || height <= 0) return;
+            int employee=StaffAt(uv);
+            if(employee>=0){StaffTapped(employee);return;}
             if (ArtistTapped != null)
             {
-                float best = float.PositiveInfinity;
-                WorldPerformer found = null;
-                foreach (var p in people)
-                {
-                    float score = p.TapDistance(lens, uv, image.rectTransform.rect.size);
-                    if (score < best) { found = p; best = score; }
-                }
+                var found=ArtistAt(uv);
                 if (found != null)
                 {
                     Focus(found.Room, false);
@@ -463,9 +522,8 @@ namespace MusicTycoon.ArtistOn
                 }
             }
             if (RoomTapped == null) return;
-            var point = centre + Vector2.Scale(uv - Vector2.one * .5f, Window(height));
-            int room = RoomAt(point);
-            if (Built(room)) RoomTapped(room);
+            int room = ProjectedRoom(uv);
+            if (room>=0) RoomTapped(room);
         }
 
 #if UNITY_EDITOR
@@ -489,6 +547,25 @@ namespace MusicTycoon.ArtistOn
             }
             try
             {
+                ResetView();
+                Snap();
+                // 用实际镜头投影验证两侧房间紧贴，分界线两边各一像素可独立落点。
+                for(int slot=0;slot<Order.Length;slot++)
+                {
+                    int room=Order[slot];
+                    if(!Built(room))continue;
+                    if(!TryRoomRect(room,out var rect) || ProjectedRoom(rect.center)!=room)
+                        throw new System.InvalidOperationException("Missing projected room "+room);
+                    if(slot%2==0 || !Built(Order[slot-1]))continue;
+                    int other=Order[slot-1];
+                    float pixel=1/image.rectTransform.rect.width;
+                    var seam=new Vector2(rect.xMin,rect.center.y);
+                    if(!TryRoomRect(other,out var left) || Mathf.Abs(left.xMax-rect.xMin)>pixel*.1f ||
+                        ProjectedRoom(seam-Vector2.right*pixel)!=other || ProjectedRoom(seam+Vector2.right*pixel)!=room)
+                        throw new System.InvalidOperationException("Room boundary "+slot);
+                }
+                if(ProjectedRoom(lens.WorldToViewportPoint(stage.TransformPoint(Origin(builtSlots)+Vector3.up)))!=-1)
+                    throw new System.InvalidOperationException("Roof selected as a playable room");
                 foreach (var actor in people)
                 {
                     if (!actor.OnStage || actor.Room < 0) continue;
@@ -523,21 +600,8 @@ namespace MusicTycoon.ArtistOn
             var backdrop = Resources.Load<Material>(Art + "Backdrop");
             if (!backdrop || !backdrop.mainTexture || backdrop.mainTexture.name != "AgencyBuilding")
                 throw new System.InvalidOperationException("Original hub skyline is missing.");
-            if (RoomAt(new Vector2(0,1)) != -1 || RoomAt((Vector2)Origin(5) + Vector2.up) != -1)
-                throw new System.InvalidOperationException("The lift and roof must not select a facility.");
-            for (int floor = 1; floor <= 6; floor++)
-            {
-                var landing = WorldTrim.LiftLanding(floor);
-                try
-                {
-                    var box = landing.bounds;
-                    if (!Mathf.Approximately(box.min.x, -Wing + 6.25f) ||
-                        !Mathf.Approximately(box.max.x, Wing - 6.25f) ||
-                        !Mathf.Approximately(box.size.y, FloorHeight) || landing.subMeshCount != 1)
-                        throw new System.InvalidOperationException("Invalid lift bay on floor " + floor);
-                }
-                finally { DestroyImmediate(landing); }
-            }
+            if (Origin(0).x+RoomHalf!=Origin(1).x-RoomHalf)
+                throw new System.InvalidOperationException("Gap between the two room columns.");
             foreach (float aspect in new[]{.5f, 1f, 2.2f, 3.4f})
             for (int slots = 1; slots <= Order.Length; slots++)
             {
@@ -549,7 +613,7 @@ namespace MusicTycoon.ArtistOn
                     int room = Order[i];
                     Vector2 point = Origin(i) + WorldPerformer.Seat(room,0) + Vector3.up;
                     Vector2 uv = (point - middle) / span + Vector2.one * .5f;
-                    if (RoomAt(point) != room || !new Rect(0,0,1,1).Contains(uv))
+                    if (Mathf.Abs(point.x-Origin(i).x)>=RoomHalf || !new Rect(0,0,1,1).Contains(uv))
                         throw new System.InvalidOperationException("Room slot projection failed.");
                     var target = new Vector2(.33f,.4f);
                     Vector2 zoomed = Reframe(middle, uv, target, span, span * .5f);
@@ -669,6 +733,7 @@ namespace MusicTycoon.ArtistOn
             {
                 // Keep gauges smooth while the building view reuses its last frame.
                 UpdateLoungeGauges(rect);
+                UpdateStaffMarkers(rect);
                 return;
             }
             frameTime=now;
@@ -775,7 +840,9 @@ namespace MusicTycoon.ArtistOn
                 finally { Shader.SetGlobalVector(FocusLightId,Vector4.zero); }
             }
             else if(!RainVisible) using (RenderWorld.Auto()) lens.Render();
+            DrawHomeFocus(rect);
             UpdateLoungeGauges(rect);
+            UpdateStaffMarkers(rect);
             image.enabled = true;
 #if ARTIST_ON_STAGE
             if (StageProbe.Active) StageProbe.Rendered(songBeat, strength, lens.orthographicSize * 2f, focus, idle);
@@ -807,11 +874,10 @@ namespace MusicTycoon.ArtistOn
             bool moving=rank>0 && frame%15==5;
             if(agency.rooms.Length!=5 || builtSlots!=count || raising!=moving ||
                !moving && terrace.localPosition!=Origin(count))throw new System.InvalidOperationException("Roof "+frame);
-            for(int i=0;i<6;i++)
+            for(int i=0;i<vacant.Length;i++)
                 if((vacant[i] && vacant[i].gameObject.activeSelf)!=(i<2*rank) ||
-                   (lifts[i] && lifts[i].gameObject.activeSelf)!=(i<3+rank) ||
-                   RoomAt((Vector2)Origin(5+i)+Vector2.up)!=-1)
-                    throw new System.InvalidOperationException("Vacant room or lift "+i);
+                   ProjectedRoom(lens.WorldToViewportPoint(stage.TransformPoint(Origin(Order.Length+i)+Vector3.up)))!=-1)
+                    throw new System.InvalidOperationException("Vacant room "+i);
             Debug.Log($"EXPAND PASS frame={frame} slots={count} moving={moving}");
         }
         internal void VerifyFounding(int step)
@@ -825,7 +891,7 @@ namespace MusicTycoon.ArtistOn
             }
             if(agency.founderStep!=step ||
                step==0 && (count!=1 || staff.Visible()!=1 || agency.artists.Count!=0) ||
-               step==14 && (count!=5 || staff.Visible()!=(agency.rooms[3]>=2?4:3) || agency.artists.Count!=4 || agency.published!=1))
+               step==14 && (count!=5 || staff.Visible()!=4 || agency.artists.Count!=4 || agency.published!=1))
                 throw new System.InvalidOperationException("Founding state "+step);
             Debug.Log($"FOUNDING PASS step={step} rooms={count} staff={staff.Visible()} band={agency.artists.Count} releases={agency.published}");
         }
@@ -1006,7 +1072,6 @@ namespace MusicTycoon.ArtistOn
             if (atmosphere != null) atmosphere.Dispose();
             foreach (var p in people) p?.Dispose();
             if (parapet) Destroy(parapet);
-            foreach (var landing in landings) if (landing) Destroy(landing);
             if (stage) Destroy(stage.gameObject);
             if (image) Destroy(image.gameObject);
         }

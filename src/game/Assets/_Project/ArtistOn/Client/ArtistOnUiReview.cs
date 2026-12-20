@@ -50,6 +50,8 @@ namespace MusicTycoon.ArtistOn
                         "RestQuiet","RestOverview","RestZoom","RestEmpty"};
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             int count = 0;
+            if(pages.Contains("RestFull")) File.WriteAllText(Path.Combine(output,"hair.csv"),
+                "shot,frame,member,barCentre,barBottom,hairTop,gap,offsetX,width,height\n");
             using var index = new StreamWriter(Path.Combine(output, "states.csv"));
             index.WriteLine("image,width,height,page,activeButtons,activeLabels,focusStarted,rewardsPending");
             foreach (var size in sizes)
@@ -91,7 +93,7 @@ namespace MusicTycoon.ArtistOn
                 {
                     var node=scene.GetComponentsInChildren<RectTransform>().FirstOrDefault(r=>r.name=="Recovery "+member.id);
                     if(node==null)throw new InvalidOperationException("Missing recovery gauge "+member.id);
-                    world.VerifyRecoveryBar(member.id,node);
+                    world.VerifyRecoveryBar(member.id,node,file,"Recovery",frame);
                     var fill=(RectTransform)node.Find("Track/Energy");
                     float value=fill.anchorMax.x;
                     if(value<=previous[member.id] || Mathf.Abs(value*120-a.RecoveryEnergy(member))>.001f)
@@ -123,6 +125,59 @@ namespace MusicTycoon.ArtistOn
             CheckView(4,false,true,0,24);
             CheckView(-1,false,false,3,25);
             Debug.Log("LOUNGE GAUGE PASS 4 persons x 120 frames, interrupt hides gauge, transitions 0/3/0/3");
+        }
+
+        void CaptureLoungeWalk(string file,Camera cam,RenderTexture target,Texture2D texture,RectTransform bar)
+        {
+            var folder=Path.Combine(Path.GetDirectoryName(file),"walk");
+            Directory.CreateDirectory(folder);
+            float minX=float.MaxValue, maxX=float.MinValue;
+            var start=a.clock;
+            a.recoveryClock=start;
+            for(int frame=0;frame<216;frame++)
+            {
+                a.Advance(start+frame/12);
+                a.recoveryFraction=frame%12/12f;
+                world.RenderFrame(10+frame/12f);
+                Canvas.ForceUpdateCanvases();
+                world.VerifyRecoveryBar(3,bar,file,"Walk",frame);
+                minX=Mathf.Min(minX,bar.anchoredPosition.x);
+                maxX=Mathf.Max(maxX,bar.anchoredPosition.x);
+                cam.Render();
+                RenderTexture.active=target;
+                texture.ReadPixels(new Rect(0,0,target.width,target.height),0,0,false);
+                File.WriteAllBytes(Path.Combine(folder,frame.ToString("000")+".png"),texture.EncodeToPNG());
+            }
+            if(maxX-minX<100 || bar.anchoredPosition.x>minX+12)
+                throw new InvalidOperationException("Turntable walk or return missing");
+            Debug.Log($"HEAD TRACK PASS 216 walk frames, travel {maxX-minX}px");
+        }
+
+        void CaptureRecoveryZoom(string file,Camera cam,RenderTexture target,Texture2D texture,RectTransform[] bars)
+        {
+            var folder=Path.Combine(Path.GetDirectoryName(file),"zoom");
+            Directory.CreateDirectory(folder);
+            var start=a.clock;
+            a.recoveryClock=start;
+            for(int i=0;i<72;i++)
+            {
+                if(i==6)world.ResetView();
+                if(i==40)world.Focus(4,false);
+                a.Advance(start+i/24);
+                a.recoveryFraction=i%24/24f;
+                world.RenderFrame(10+i/24f);
+                Canvas.ForceUpdateCanvases();
+                foreach(var bar in bars)
+                {
+                    if(!bar.gameObject.activeInHierarchy)throw new InvalidOperationException("Lost gauge during zoom");
+                    world.VerifyRecoveryBar(int.Parse(bar.name.Substring("Recovery ".Length)),bar,file,"Zoom",i);
+                }
+                cam.Render();
+                RenderTexture.active=target;
+                texture.ReadPixels(new Rect(0,0,target.width,target.height),0,0,false);
+                File.WriteAllBytes(Path.Combine(folder,i.ToString("000")+".png"),texture.EncodeToPNG());
+            }
+            Debug.Log("HEAD TRACK PASS 72 zoom frames x 4 members");
         }
 
         void VerifyReviewAction(string label)
@@ -275,7 +330,7 @@ namespace MusicTycoon.ArtistOn
                     {
                         member.rest=0;
                         member.job=2;
-                        member.energy=energy[member.id];
+                        member.energy=label=="RestSingle" && member.id==3 ? 36 : energy[member.id];
                         if(label!="RestEmpty" && (label!="RestSingle" || member.id==3))a.Assign(member,4);
                     }
                 }
@@ -408,10 +463,8 @@ namespace MusicTycoon.ArtistOn
                     for(int i=0;i<bars.Length;i++)
                     {
                         var r=bars[i];
-                        world.VerifyRecoveryBar(int.Parse(r.name.Substring("Recovery ".Length)),r);
+                        world.VerifyRecoveryBar(int.Parse(r.name.Substring("Recovery ".Length)),r,file,Path.GetFileNameWithoutExtension(file),0);
                         var graphics=r.GetComponentsInChildren<Graphic>();
-                        if(i>0 && Mathf.Abs(r.anchoredPosition.y-bars[0].anchoredPosition.y)>.5f)
-                            throw new InvalidOperationException("Uneven overhead gauges "+label);
                         if(graphics.Length!=2 || graphics.Any(g=>g is not Image) || r.GetComponent<Graphic>())
                             throw new InvalidOperationException("Recovery should only have track and fill");
                         if(graphics.Any(g=>g.raycastTarget))
@@ -426,6 +479,8 @@ namespace MusicTycoon.ArtistOn
                     }
                     Debug.Log($"OVERVIEW PASS {label} {width}x{height} bars={bars.Length} overhead, no badge or label");
                     if(label=="RestFull" && width==1460)CaptureRecovery(file,cam,target,tex);
+                    if(label=="RestSingle" && width==1460)CaptureLoungeWalk(file,cam,target,tex,bars[0]);
+                    if(label=="RestZoom" && width==1460)CaptureRecoveryZoom(file,cam,target,tex,bars);
                 }
                 bool storyClip=label is "TakeDuet" or "TakeLetter" or "TakeLive";
                 if(width==1460 && (studioShot || variant || storyClip || label is "Practice" or "AltBand" or "Focus" or "FocusOffice"

@@ -240,19 +240,22 @@ namespace MusicTycoon.ArtistOn
             tea.Bake(room,"Lounge.Teatable");
             if (level < 3) return;
 
-            Plant(room,"Lounge.Fig",-.41f,2.49f);
+            // Keep the tallest leaves between the ottoman and turntable users.
+            Plant(room,"Lounge.Fig",.29f,2.49f);
             var records = new Furnishing();
             records.Box(1.82f,.653f,2.18f,1.99f,1.25f,1.01f,Walnut);
             for(int i=0;i<10;i++)
                 records.Box(1.019f+.177f*i,.666f,1.657f,.118f,1.08f,.051f,Oak);
             records.Box(1.82f,1.33f,2.18f,2.11f,.14f,1.14f,Honey);
-            records.Box(1.68f,2.50f,2.42f,2.33f,.121f,.68f,Oak);
-            records.Box(1.68f,2.403f,2.44f,1.96f,.061f,.39f,Cream);
+            // Leave a strip of plain wall behind the standing listener's stamina bar.
+            const float shelf=3.02f;
+            records.Box(1.68f,shelf,2.42f,2.33f,.121f,.68f,Oak);
+            records.Box(1.68f,shelf-.097f,2.44f,1.96f,.061f,.39f,Cream);
             for(int i=0; i<3; ++i)
             {
                 float x=.93f+i*.75f;
-                records.Box(x,2.92f,2.58f,.695f,.716f,.095f,i==1 ? 0x4C6870 : i==0 ? 0xC26849 : 0xA98260);
-                records.Disc(x,2.89f,2.52f,.24f,.24f,.028f,i==1 ? Mint : Cream);
+                records.Box(x,shelf+.42f,2.58f,.695f,.716f,.095f,i==1 ? 0x4C6870 : i==0 ? 0xC26849 : 0xA98260);
+                records.Disc(x,shelf+.39f,2.52f,.24f,.24f,.028f,i==1 ? Mint : Cream);
             }
             records.Bake(room,"Lounge.VinylShelf");
         }

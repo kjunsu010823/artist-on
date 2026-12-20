@@ -17,7 +17,16 @@ namespace MusicTycoon.ArtistOn
         public int Room => rest > 0 ? 4 : job;
         public int Main => id == 2 ? 3 : id == 3 ? 2 : id;
         public int Score => (int)xp.Sum() + (int)(Math.Min(480, xp[Main]) / 4);
-        public int Rank => Score >= 108000 ? 3 : Score >= 15800 ? 2 : Score >= 750 ? 1 : 0;
+        public int Rank
+        {
+            get
+            {
+                int score=Score;
+                for(int i=Agency.Milestones.Length-1;i>0;--i)
+                    if(score>=Agency.Milestones[i])return i;
+                return 0;
+            }
+        }
         public int Skill(int s) => xp[s] >= 51562 ? 3 : xp[s] >= 13162 ? 2 : xp[s] >= 120 ? 1 : 0;
         // A re-contract can only open additional caps. Sessions stay in the same order.
         static readonly int[][] Order = {
@@ -43,6 +52,8 @@ namespace MusicTycoon.ArtistOn
     public sealed partial class Agency
     {
         public const string Grades = "CBAS";
+        // Debut at 120 main XP. 20 lessons to B, then 84 to A before bonuses.
+        internal static readonly int[] Milestones = {0,460,1200,108000};
         public static readonly string[] Names = {"윤하람","세이지","플럼","네이비"};
         public static readonly string[] Sessions = {"보컬","피아노","스트링","드럼","신스패드","베이스"};
         public static readonly string[] Skills = {"입문","실무","숙련","전문"};

@@ -16,7 +16,7 @@ namespace MusicTycoon.ArtistOn
             var x=a.Find(0);
             x.energy=1;
             x.progress=4;
-            if(practiceFixture=="PracticeUpper")x.xp[x.Main]=15680;
+            if(practiceFixture=="PracticeUpper")x.xp[x.Main]=Agency.Milestones[2]-120;
             if(practiceFixture=="PracticeLimit")
             {
                 x.session=2;

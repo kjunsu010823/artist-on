@@ -80,6 +80,12 @@ namespace MusicTycoon.ArtistOn.Editor
             Require(a.Assign(x,1), "manual contract assignment");
             Step(a,10);
             Require(x.job==0 && a.money>starting && x.energy<120, "manual work payout and stop");
+            // Legacy one-member saves lack the debut payout. Earn the higher B tuition before the full stamina test.
+            for(int i=0;i<4;i++)
+            {
+                Require(a.Assign(x,1), "renew manual contract");
+                Step(a,10);
+            }
             Require(a.Assign(x,4) && x.rest>0, "manual rest");
             Step(a,x.rest);
             Require(x.energy==120 && x.rest==0, "rest restores energy");

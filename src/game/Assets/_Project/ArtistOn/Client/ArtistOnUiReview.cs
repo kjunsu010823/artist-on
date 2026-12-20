@@ -48,6 +48,8 @@ namespace MusicTycoon.ArtistOn
             if(Environment.GetCommandLineArgs().Contains("-artistRecovery"))
                 pages=new[]{"RestFull","RestSingle","RestColor","RestControl","RestMove","RestIdle",
                         "RestQuiet","RestOverview","RestZoom","RestEmpty"};
+            bool readability=Environment.GetCommandLineArgs().Contains("-artistReadability");
+            if(readability) pages=ReadabilityShots;
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             int count = 0;
             if(pages.Contains("RestFull")) File.WriteAllText(Path.Combine(output,"hair.csv"),
@@ -429,6 +431,7 @@ namespace MusicTycoon.ArtistOn
                         if(label=="RestQuiet")QuietFocus(true);
                     }
                 }
+                ReviewMenu(label);
                 if (Story(label)) StoryOpen(label);
                 if(BandShot(label))track=a.music.current;
                 if(roomShot){Go(Page.Idle);SetFocusRoom(ShotRoom(label),true);if(FacilityShot(label))QuietFocus(true);}
@@ -449,6 +452,7 @@ namespace MusicTycoon.ArtistOn
                 tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 tex.Apply();
                 File.WriteAllBytes(file, tex.EncodeToPNG());
+                if(Environment.GetCommandLineArgs().Contains("-artistReadability")) ReviewType(file);
                 if(recovering)
                 {
                     int expected=label switch {

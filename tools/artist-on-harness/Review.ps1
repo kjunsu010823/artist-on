@@ -9,6 +9,7 @@ param(
     [switch]$Facilities,
     [switch]$BandRewards,
     [switch]$Recovery,
+    [switch]$Readability,
     [switch]$Motion,
     [ValidateSet("all","Recording","Workshop","Office","Lounge")][string]$RoomPixels
 )
@@ -56,6 +57,7 @@ try {
         $launch += '-artistMotion'
     }
     if ($BandRewards) { $launch += "-artistBandRewards" }
+    if ($Readability) { $launch += "-artistReadability" }
     if ($Recovery) { $launch += "-artistRecovery" }
     if ($Rooms) { $launch += '-artistRooms' }
     elseif ($Studio) { $launch += '-artistStudio' }
@@ -102,7 +104,7 @@ try {
     if ($errors.logs.Count) { throw "Unity errors detected. Inspect $run/errors.json" }
     $pass = (Select-String -LiteralPath $log -SimpleMatch 'LOCAL_TEST PASS checks=' | Select-Object -Last 1).Line
     $rows = @(Import-Csv -LiteralPath "$shots/states.csv")
-    $expected = if ($Recovery) { 30 } elseif ($BandRewards) { 18 } elseif ($Facilities) { 42 } elseif ($Studio -or $Rooms) { 30 } else { 174 }
+    $expected = if ($Readability) { 96 } elseif ($Recovery) { 30 } elseif ($BandRewards) { 18 } elseif ($Facilities) { 42 } elseif ($Studio -or $Rooms) { 30 } else { 174 }
     if (!$pass -or $check.returnValue -ne $expected -or $rows.Count -ne $check.returnValue -or
         @($rows.image | Sort-Object -Unique).Count -ne $rows.Count) { throw "Incomplete checks or captures. Inspect $log" }
     foreach ($row in $rows) {

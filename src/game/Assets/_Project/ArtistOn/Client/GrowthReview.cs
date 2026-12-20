@@ -1,0 +1,117 @@
+#if UNITY_EDITOR
+using System;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace MusicTycoon.ArtistOn
+{
+    public sealed partial class ArtistOnApp
+    {
+        void SeedGrowth(string label)
+        {
+            a.studioTicks=0;
+            a.staff[0]=label is "HQGrowthPieces" or "HQGrowthSummary" or "HQGrowthDetail"?3:1;
+            a.clock=a.recoveryClock=10000;
+            a.rewards=new RewardLedger();
+            int members=label switch {"HQGrowthSolo"=>1,"HQGrowthPair"=>2,"HQGrowthTrio"=>3,_=>4};
+            a.artists.RemoveRange(members,4-members);
+            foreach(var x in a.artists)
+            {
+                x.energy=120;x.progress=0;x.rest=0;
+                x.job=x.id==0?1:2;
+                x.session=x.Main;
+                if(label=="HQGrowthDepleted"){x.energy=1;x.progress=4;}
+                if(label=="HQGrowthPractice")x.job=2;
+                if(label is "HQGrowthPieces" or "HQGrowthSummary" or "HQGrowthDetail")x.job=x.id>1?3:x.job;
+                if(label=="HQGrowthRoster")x.job=x.id==3?0:x.job;
+            }
+        }
+
+        void ReviewGrowth(string label)
+        {
+            if(label=="HQGrowthRoster")
+            {
+                OnRoomTapped(4);
+                Canvas.ForceUpdateCanvases();
+                world.RenderFrame(11);
+                // 네 명의 원화로 긴 후보 목록만 재현한다. 실제 저장 데이터에는 추가하지 않는다.
+                for(int i=4;i<20;i++)a.artists.Add(new Artist{id=i,name=Agency.Names[i%4],energy=120});
+                TapSeat("Room slot 0");
+                var sc=seatPanel.body.GetComponentInChildren<ScrollRect>();
+                Canvas.ForceUpdateCanvases();
+                if(!sc || sc.content.rect.height<=sc.viewport.rect.height)throw new Exception("Not scrolling");
+                sc.verticalNormalizedPosition=0;
+                Canvas.ForceUpdateCanvases();
+                TapSeat("Candidate 19");
+                if(seatPanel.selected.id!=19 || seatPanel.scrollContent.anchoredPosition.y<80)throw new Exception("Lost scroll");
+                return;
+            }
+            bool offline=label is "HQGrowthSummary" or "HQGrowthDetail" or "HQGrowthSolo" or "HQGrowthPieces" or "HQGrowthPair" or "HQGrowthTrio";
+            if(offline)
+            {
+                long before=a.money;
+                var saved=a.artists.Select(x=>x.xp.Sum()).ToArray();
+                int start=a.puzzle.nextId;
+                a.Accrue(a.clock+3600,true,out _,liveGains);
+                var r=a.rewards;
+                if(!r.pending || a.money-before!=r.Net || r.Gross!=r.workByArtist.Sum()+r.studioByArtist.Sum() ||
+                   r.firstBlockId!=start || liveGains.work.Sum()!=0 || liveGains.xp.Sum()!=0 ||
+                   a.artists.Any(x=>Math.Abs(x.xp.Sum()-saved[x.id]-r.xp[x.id])>.0001))
+                    throw new Exception("Receipt delta");
+                if((label=="HQGrowthSummary" || label=="HQGrowthDetail") && (r.studioByArtist[2]<=0 || r.studioByArtist[3]<=0 || r.xp[1]<=0 || r.workByArtist[0]<=0))
+                    throw new Exception("Missing individual receipt");
+                DrawRewards();
+                if(label=="HQGrowthPieces")rewardShield.GetComponentsInChildren<Button>().Single(b=>b.name=="Inspect pieces").onClick.Invoke();
+                if(label=="HQGrowthDetail")rewardShield.GetComponentsInChildren<Button>().Single(b=>b.name=="Toggle reward detail").onClick.Invoke();
+                if(label=="HQGrowthPieces" && (!rewardPieces || rewardShield.GetComponentsInChildren<RectTransform>()
+                    .Count(t=>t.name.StartsWith("Award ",StringComparison.Ordinal))!=r.pieces.Count))throw new Exception("Missing pieces");
+                if(label=="HQGrowthDetail" && !rewardDetails)throw new Exception("Missing breakdown");
+                return;
+            }
+            if(label=="HQGrowthPractice" || label=="HQGrowthWork")
+            {
+                OnRoomTapped(label=="HQGrowthWork"?1:2);
+                Canvas.ForceUpdateCanvases();
+                world.RenderFrame(11);
+            }
+            var beforeXp=a.Find(1).xp.Sum();
+            long earned=a.earned;
+            if(a.Accrue(a.clock+29,false,out _,liveGains)!=0 || liveGains.work.Sum()!=0 || liveGains.xp.Sum()!=0)
+                throw new Exception("Too early");
+            a.Accrue(a.clock+30,false,out _,liveGains);
+            if(Math.Abs(a.Find(1).xp.Sum()-beforeXp-liveGains.xp[1])>.0001 || a.earned-earned!=liveGains.work.Sum())
+                throw new Exception("Incorrect gain");
+            world.ShowGains(liveGains,12);
+            world.Refresh();
+            world.RenderFrame(12.6f);
+            var labels=scene.GetComponentsInChildren<Text>().Where(x=>x.transform.parent.name.StartsWith("Gain ",StringComparison.Ordinal)).ToArray();
+            int shown=labels.Length;
+            if(shown!=(label=="HQGrowthWork"?1:4))throw new Exception("Gain count "+shown);
+            Rect Bounds(Text x)
+            {
+                var rect=(RectTransform)x.transform.parent;
+                return new Rect(rect.anchoredPosition.x,-rect.anchoredPosition.y,rect.rect.width,rect.rect.height);
+            }
+            for(int i=0;i<shown;i++)for(int j=0;j<i;j++)
+                if(Bounds(labels[i]).Overlaps(Bounds(labels[j])))throw new Exception("Overlapping gains");
+        }
+
+        void CheckGrowth(string label)
+        {
+            if(RewardsOpen)
+            {
+                long before=a.money;
+                if((rewardDetails || rewardPieces) && (!DismissRewards() || !RewardsOpen))throw new Exception("Details consumed reward");
+                if(!DismissRewards() || RewardsOpen || DismissRewards() || before!=a.money)throw new Exception("Payment replay");
+            }
+            else if(label!="HQGrowthRoster")
+            {
+                world.RenderFrame(14.1f);
+                if(scene.GetComponentsInChildren<Text>().Any(x=>x.transform.parent.name.StartsWith("Gain ",StringComparison.Ordinal)))
+                    throw new Exception("Stale gain effect");
+            }
+        }
+    }
+}
+#endif

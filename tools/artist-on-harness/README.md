@@ -53,6 +53,15 @@ Windows의 이 저장소 루트에서 실행한다. Unity 6000.6.11f1과 Android
 
 배경과 다른 인물을 제외하고 같은 카메라와 자세로 멤버를 한 명씩 다시 그린다. `screens/hair.csv`에 실루엣의 첫 픽셀과 막대 아래쪽 사이의 거리, 중심의 좌우 차이를 UI 픽셀로 기록한다. 각 멤버의 머리와 막대가 겹치거나 7픽셀 넘게 떨어지면 검사가 실패한다. `screens/walk`는 소파에서 턴테이블로 다녀오는 18초 구간이고 `screens/zoom`은 사옥 확대와 축소를 반복하는 3초 구간이다. 네 명의 막대가 서로 구분되는지, 배경의 스탠드와 LP에 묻히지 않는지는 캡처를 직접 확인한다.
 
+## 멤버 성장과 복귀 보상
+
+별도 배치 에디터에서 AIBridge로 `MusicTycoon.ArtistOn`의 아래 메서드를 실행한다. `dir`은 캡처용 새 경로다. 크기는 1460×720, 720×1490, 720×900, 1000×720, 820×720, 720×720을 사용한다.
+
+- `ArtistOnApp.CaptureHomeZoom(dir,w,h,pages)`에서 `pages`에 `HQGrowthSummary,HQGrowthDetail,HQGrowthSolo,HQGrowthRoster,HQGrowthGains,HQGrowthPractice,HQGrowthWork,HQGrowthPieces,HQGrowthPair,HQGrowthTrio,HQGrowthDepleted,HQLoungeChoice,HQLoungeFull,HQLoungeRest`를 넘긴다. 20명 목록은 네 원화를 반복한 화면 검사다. 1~4명 복귀, 개인별 지급 합계, 자동 조합 후 조각, 정산 직전과 직후, 2초 뒤 표시 제거 및 중복 수령 방지를 검사한다.
+- `ArtistOnApp.CapturePuzzleGrades(dir,w,h)`로 등급별 진행, 잠금, A판, S판과 확대를 확인한다. `ArtistOnApp.CapturePracticePlan(dir,w,h)`로 체력 1의 휴식, 자동 전환, 파트 한도와 취소 후 상태를 확인한다. `Agency.VerifyPracticeForecast()`는 승급 예상 시각 1초 전과 도달 시점의 실제 정산을 대조한다.
+- `C2WalkReview.Capture(dir)`는 소파에서 턴테이블까지 왕복하는 네 사람을 같은 시점에서 관찰한다. 결과는 RGB24, 1280×460, 아래에서 위로 기록한 144프레임이다. 24fps와 수직 반전으로 재생한다. 실제 방에서는 `-Recovery`의 `screens/walk`로 체력바와 발 위치를 확인한다.
+- 빌드에는 저장소의 네 캐릭터 시트와 머리 위치 데이터가 들어간다. 원화 작업본에서 다시 구울 때만 `node tools/artist-on-harness/bake-c2-walk.cjs <artist-on-hq-web/Tools 경로> <출력 폴더>`를 사용한다. 스크립트는 아트 작업본의 기존 의존성을 사용한다.
+
 ## 풀 세션 정산과 공연 검사
 
 `./tools/artist-on-harness/Review.ps1 -BandRewards`로 발매 전 예상 금액, 신곡 해금, 발라드와 R&B의 4인 공연, 공연 정산, 추가 해금이 없는 발매를 세 가지 크기로 확인한다. `unity.log`의 `BAND COMPARISON PASS`에서 체력 80을 쓴 듀오 두 팀과 비교하고 `BAND UI PASS`에서 네 파트의 재생과 팬 증가를 확인한다.

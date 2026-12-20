@@ -37,14 +37,15 @@ namespace MusicTycoon.ArtistOn
     internal sealed partial class WorldPerformer
     {
         internal bool Crossing {get;private set;}
-        const float WalkStart=6.08f,Arrive=8.34f,Leave=14.14f,Home=16.40f;
+        // 给步行留出约三秒，保留唱机原有的 5.8 秒触点周期。
+        const float WalkStart=5.26f,Arrive=8.32f,Leave=14.12f,Home=17.18f;
         RoomStation Visit(ref float elapsed,ref float grip,ref float step,out float seatWeight)
         {
             Crossing=false;
             seatWeight=1;
             if(Station?.Deck==null || Station.Deck.Owner>=0)return Station;
             float phase=Repeat(elapsed,24);
-            if(phase<5.60f || phase>=Home)
+            if(phase<WalkStart-.48f || phase>=Home)
             {
                 Station.EndWalk();
                 root.localPosition=seat;
@@ -59,7 +60,7 @@ namespace MusicTycoon.ArtistOn
             if(phase<WalkStart)
             {
                 elapsed=phase;
-                seatWeight=SmoothStep(1,0,InverseLerp(5.6f,WalkStart,phase));
+                seatWeight=SmoothStep(1,0,InverseLerp(WalkStart-.48f,WalkStart,phase));
                 root.localPosition=seat;
                 return Station;
             }
@@ -78,9 +79,11 @@ namespace MusicTycoon.ArtistOn
             Crossing=true;
             grip=0;
             float p=phase<Arrive?InverseLerp(WalkStart,Arrive,phase):InverseLerp(Home,Leave,phase);
-            Vector3 a=seat+new Vector3(.25f,.019f,-2.73f);
-            Vector3 b=new(deck.x-1.24f,a.y,a.z);
-            Vector3 c=new(b.x,deck.y,deck.z);
+            // 向过道迈出时同时朝目标前进，减少在正交镜头中原地踏步的时间。
+            float run=deck.x-seat.x;
+            Vector3 a=new(seat.x+run*.29f,seat.y+.019f,-1.9f);
+            Vector3 b=new(deck.x-run*.23f,a.y,a.z);
+            Vector3 c=new(deck.x-run*.095f,deck.y,Lerp(a.z,deck.z,.45f));
             step = C2Travel(p, seat, a, b, c, deck, phase>=Leave);
             return null;
         }

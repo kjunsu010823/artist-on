@@ -239,6 +239,13 @@ namespace MusicTycoon.ArtistOn
         public static double Base(Agency a, Artist x) => Stats(a,x).pay;
         public static double Bonus(Agency a, Artist x, int index) => Stats(a,x).bonus[index];
 
+        internal static (int filled,int cells) BoardProgress(Agency a,Artist x,int grade)
+        {
+            if (x==null || grade<0 || grade>x.Rank) return (0,0);
+            var board=Stats(a,x).boards[grade];
+            return (board.occupied,board.map.cells.Length);
+        }
+
         public static (int filled,int cells) Progress(Agency a,Artist x)
         {
             if (a == null || x == null || Member(a,x.id) == null) return (0,0);

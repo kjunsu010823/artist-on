@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Generic;
+using System.Linq;
 using MusicTycoon.Core.UI.Kit;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -10,6 +10,8 @@ namespace MusicTycoon.ArtistOn
     public sealed partial class ArtistOnApp
     {
         RectTransform rewardShield;
+        readonly TickGains liveGains=new();
+        bool rewardDetails, rewardPieces;
         bool RewardsOpen => a != null && a.rewards.pending;
 
         int RewardProgress(long now, bool returning, out bool settled)
@@ -17,7 +19,11 @@ namespace MusicTycoon.ArtistOn
             // A process killed while focused reopens at Home. Keep the saved
             // portion and append only the ticks since the last save.
             if (returning && page != Page.Idle) a.EndFocus();
-            return a.Accrue(now, returning, out settled);
+            int steps=a.Accrue(now,returning,out settled,liveGains);
+            if(returning)world?.ClearGains();
+            else if(steps>0 && !RewardsOpen && !review && (page==Page.Home || page==Page.Room || page==Page.Idle))
+                world?.ShowGains(liveGains,Time.unscaledTime);
+            return steps;
         }
 
         void RewardTransition(Page destination)
@@ -38,12 +44,9 @@ namespace MusicTycoon.ArtistOn
 
         bool DismissRewards()
         {
+            if(RewardsOpen && (rewardDetails || rewardPieces)){DrawRewards();return true;}
             if (!a.AcknowledgeRewards()) return false;
-            if (rewardShield)
-            {
-                rewardShield.gameObject.SetActive(false);
-                Destroy(rewardShield.gameObject);
-            }
+            RemoveRewardSheet();
             touched = Time.unscaledTime;
             world.Interactive = CanExplore;
             RefreshAfterSettlement();
@@ -61,64 +64,155 @@ namespace MusicTycoon.ArtistOn
             return (days + hours + mins + (ticks % 2 == 1 ? "30초" : "")).TrimEnd() + " 정산";
         }
 
-        void DrawRewards()
+        void RemoveRewardSheet()
         {
-            if (!RewardsOpen || !view) return;
-            var r = a.rewards;
-            var rows = new List<(string label, string amount, Color color)>();
-            string MoneyDelta(long amount) => amount.ToString("+#,0;-#,0;0") + "원";
-            void CashLine(string label, long value)
-            {
-                if (value != 0)
-                    rows.Add((label, MoneyDelta(value), value > 0 ? Mint : Theme.Coral));
-            }
-            CashLine("외주 수익", r.work);
-            CashLine($"정기 녹음   {r.recordings:N0}회", r.studio);
-            CashLine("녹음 제작비", -r.production);
-            CashLine("연습비", -r.tuition);
-            CashLine("급여 · 임대료 · 유지비", -r.fixedCosts);
-            CashLine("경매 예치금 반환", r.refund);
-            if (!string.IsNullOrEmpty(r.auction)) rows.Add(("경매 결과", r.auction, Theme.Amber));
-            if (r.interest > 0) rows.Add(("대출 잔액에 추가된 이자", MoneyDelta(r.interest), Theme.Coral));
-            for (int i = 0; i < r.xp.Length; i++)
-                if (r.xp[i] > 0)
-                    rows.Add((Agency.Names[i] + "   연습", "+" + r.xp[i].ToString("#,0.##") + " EXP", Lilac));
+            if(!rewardShield)return;
+            rewardShield.gameObject.SetActive(false);
+            if(Application.isPlaying)Destroy(rewardShield.gameObject);
+            else DestroyImmediate(rewardShield.gameObject);
+            rewardShield=null;
+        }
 
-            var stock = new List<string>();
-            for (int i = 0; i < r.blocks.Length; i++)
-                if (r.blocks[i] != 0)
-                    stock.Add((i + 1) + "성 " + r.blocks[i].ToString("+#,0;-#,0") + "개");
-            if (stock.Count > 0) rows.Add(("외주 블록", string.Join("   ", stock), Theme.Amber));
+        static string Received(double amount)=>amount.ToString("+#,0.##;-#,0.##;0");
+        static string Won(long amount)=>amount.ToString("+#,0;-#,0;0")+"원";
 
-            world.Interactive = false;
-            if (EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
-            if (rewardShield) Destroy(rewardShield.gameObject);
-            rewardShield = Plate(safe, "Reward shield", 0, 0, w, h, Theme.Hex(0x040B17,.8f), 0);
-            rewardShield.GetComponent<Image>().raycastTarget = true;
-            float width = Mathf.Min(w - 44, 700);
-            float line = Mathf.Min(54, (h - 314) / Mathf.Max(1, rows.Count));
-            float height = 274 + (rows.Count == 0 ? 80 : line * rows.Count);
-            var card = Plate(rewardShield, "Reward sheet", (w-width)/2, (h-height)/2, width, height, Night, 26);
-            Txt(card, r.focus ? "집중하는 동안" : "자리를 비운 동안", 29, Theme.Ink, 28, 17, width - 288, 49, true);
-            Txt(card, ReportTime(r.ticks), 19, Theme.Muted, width - 260, 17, 232, 49).alignment = TextAnchor.MiddleRight;
-            var net = Plate(card, "Net", 20, 80, width - 40, 70, Theme.Hex(0x212F3B), 14);
-            Txt(net, "잔액 변화", 21, Theme.Ink, 18, 0, 146, 70, true);
-            Txt(net, MoneyDelta(r.Net), 29, r.Net < 0 ? Theme.Coral : Mint, 164, 0, width - 222, 70, true)
-                .alignment = TextAnchor.MiddleRight;
-            if (rows.Count == 0)
-                Txt(card, r.ticks == 0 ? "30초마다 업무 결과를 정산해요." : "정산된 수익이나 비용이 없어요.",
-                    21, Theme.Muted, 20, 163, width - 40, 80, false, true);
-            for (int i = 0; i < rows.Count; i++)
+        void DrawRewards(bool details=false,bool inventory=false)
+        {
+            if(!RewardsOpen || !view)return;
+            var r=a.rewards;
+            rewardDetails=details;
+            rewardPieces=inventory;
+            world.Interactive=false;
+            world.ClearGains();
+            if(EventSystem.current)EventSystem.current.SetSelectedGameObject(null);
+            RemoveRewardSheet();
+            rewardShield=Plate(safe,"Reward shield",0,0,w,h,Theme.Hex(0x060C18,.84f),0);
+            rewardShield.GetComponent<Image>().raycastTarget=true;
+            float width=Mathf.Min(w-40,1024), height=Mathf.Min(h-36,width<790?811:698);
+            var card=Plate(rewardShield,"Reward sheet",(w-width)/2,(h-height)/2,width,height,Theme.Hex(0x151E30),26);
+            float inner=width-48;
+            var panel=Ui.Place(Ui.Node(card,"Results"),24,0,inner,height);
+            Ui.Icon(panel,details?"briefcase":"music",28,Theme.AmberTop,0,23);
+            Txt(panel,inventory?"획득 퍼즐 조각":details?"멤버별 정산":r.focus?"집중 모드 결과":"자리를 비운 동안",29,Theme.Ink,42,10,inner-314,54,true);
+            Txt(panel,ReportTime(r.ticks),19,Theme.Muted,inner-266,10,266,54,true).alignment=TextAnchor.MiddleRight;
+            if(inventory)RewardInventory(panel,inner,height-94,r);
+            else if(details)RewardBreakdown(panel,inner,height-94,r);
+            else RewardOverview(panel,inner,height-94,r);
+            float split=(inner-14)*.42f;
+            Btn(panel,details||inventory?"요약으로":"자세히 보기",0,height-82,split,62,()=>DrawRewards(!details&&!inventory)).name="Toggle reward detail";
+            Btn(panel,"확인   ·   자동 정산 완료",split+14,height-82,inner-split-14,62,()=>{
+                rewardDetails=rewardPieces=false;DismissRewards();
+            },1).name="Acknowledge rewards";
+        }
+
+        void RewardOverview(RectTransform panel,float width,float bottom,RewardLedger r)
+        {
+            bool narrow=width<760;
+            float box=(width-20)/3;
+            void Metric(int index,string title,string value,Color color)
             {
-                var row = rows[i];
-                float y = 163 + i * line;
-                float split = width * .4f;
-                Txt(card, row.label, 20, Theme.Muted, 30, y, split-36, line);
-                Txt(card, row.amount, 21, row.color, split, y, width - split - 30, line, true)
-                    .alignment = TextAnchor.MiddleRight;
+                var tile=Plate(panel,title,index*(box+10),75,box,102,Theme.Hex(0x233149),16);
+                Txt(tile,title,19,Theme.Muted,14,7,box-28,34,true);
+                Txt(tile,value,narrow?24:30,color,14,39,box-28,52,true);
             }
-            Btn(card, rows.Count > 0 ? "확인   ·   자동 정산 완료" : "확인", 20, height - 88,
-                width - 40, 66, () => DismissRewards(), 1);
+            Metric(0,"획득 경험치",Received(r.xp.Sum())+" EXP",Lilac);
+            Metric(1,"총수익",Won(r.Gross),Theme.AmberTop);
+            Metric(2,"잔액 변화",Won(r.Net),r.Net>=0?Mint:Theme.Coral);
+            Txt(panel,"멤버 성장",22,Theme.Ink,1,185,width-1,40,true);
+            float cardHeight=bottom-225-154;
+            RewardArtists(panel,width,228,cardHeight,r,false);
+            var pieces=r.pieces;
+            float header=bottom-145;
+            Txt(panel,"획득 퍼즐 조각",22,Theme.Ink,0,header,220,40,true);
+            bool mixed=r.blocks.Any(n=>n<0)||r.blocks.Sum()!=pieces.Count;
+            var tip=r.firstBlockId<0?"보유 수량 변화":pieces.Count>0?
+                (mixed?"자동 조합 후  ·  ":"")+pieces.Count+"개  전체 보기  ›":r.ticks==0?"첫 정산은 30초 후예요.":"새로 보관한 조각이 없어요.";
+            Txt(panel,tip,19,pieces.Count>0?Mint:Theme.Muted,185,header,width-185,40,true).alignment=TextAnchor.MiddleRight;
+            float slot=(width-30)/4;
+            for(int i=0;i<4;i++)
+            {
+                int count=pieces.Count(b=>b.grade==i);
+                var sample=pieces.FirstOrDefault(b=>b.grade==i);
+                var tile=Plate(panel,"Block tier "+i,i*(slot+10),bottom-98,slot,92,Theme.Hex(0x1F2B41),13);
+                var color=sample==null?Theme.Muted:Theme.AmberTop;
+                float art=narrow?54:72;
+                if(sample!=null)Puzzles.RewardPiece(tile,sample,9,46-art/2,art);
+                else Ui.Icon(tile,"gift",30,Theme.Muted,art/2-6,31);
+                float left=art+14;
+                Txt(tile,new string('★',i+1),18,color,left,11,slot-left-5,30,true);
+                string amount=r.firstBlockId>0?count.ToString("N0"):Received(r.blocks[i]);
+                Txt(tile,amount+"개",23,count>0?Theme.Ink:Theme.Muted,left,42,slot-left-5,38,true);
+            }
+            if(pieces.Count>0)Ui.Touch(Ui.Place(Ui.Node(panel,"Inspect pieces"),0,header,width,139),()=>DrawRewards(false,true));
+        }
+
+        void RewardInventory(RectTransform panel,float width,float bottom,RewardLedger r)
+        {
+            int columns=width>=870?4:3;
+            const int step=142;
+            var blocks=r.pieces.OrderByDescending(b=>b.grade).ThenBy(b=>b.session).ToArray();
+            int rows=(blocks.Length+columns-1)/columns;
+            Txt(panel,"보관함에 추가된 조각  ·  "+blocks.Length+"개",21,Mint,0,66,width,40,true);
+            var grid=MemberScroll(null,panel,116,width,bottom-124,rows*step-10);
+            float cell=(width-14-(columns-1)*10)/columns;
+            for(int i=0;i<blocks.Length;i++)
+            {
+                var b=blocks[i];
+                var tile=Plate(grid,"Award "+b.uid,(i%columns)*(cell+10),i/columns*step,cell,step-10,Theme.Hex(0x233149),14);
+                Puzzles.RewardPiece(tile,b,6,22,86);
+                Txt(tile,new string('★',b.grade+1),18,Theme.AmberTop,95,13,cell-103,30,true);
+                Txt(tile,Agency.Sessions[b.session],22,Theme.Ink,95,46,cell-103,36,true);
+                Txt(tile,Puzzles.PieceEffect(b),19,Mint,95,86,cell-103,30);
+            }
+        }
+
+        void RewardArtists(RectTransform parent,float width,float y,float height,RewardLedger r,bool details)
+        {
+            int n=Mathf.Min(4,a.artists.Count);
+            if(n==0)return;
+            float gap=10, cardWidth=Mathf.Min((width-gap*(n-1))/n,266);
+            float left=(width-cardWidth*n-gap*(n-1))/2;
+            for(int i=0;i<n;i++)
+            {
+                var x=a.artists[i];
+                int id=x.id;
+                float art=height-(details?112:78);
+                var frame=Plate(parent,"Reward artist "+id,left+i*(cardWidth+gap),y,cardWidth,height,Theme.Hex(0x233149),15);
+                LoungePortrait(frame,x,3,3,cardWidth-6,art-3);
+                Txt(frame,x.name,22,Theme.Ink,6,art+3,cardWidth-12,33,true,true);
+                Txt(frame,Received(r.xp[id])+" EXP",20,r.xp[id]>0?Lilac:Theme.Muted,4,art+36,cardWidth-8,33,true,true);
+                if(!details)continue;
+                long amount=r.workByArtist[id]+r.studioByArtist[id];
+                string paid=cardWidth<190 && amount>=10000000?"+"+Cash(amount)+"원":Won(amount);
+                Txt(frame,paid,21,amount>0?Theme.AmberTop:Theme.Muted,4,art+68,cardWidth-8,34,true,true);
+            }
+        }
+
+        void RewardBreakdown(RectTransform panel,float width,float bottom,RewardLedger r)
+        {
+            float cardHeight=bottom-330;
+            RewardArtists(panel,width,76,cardHeight,r,true);
+            float y=76+cardHeight;
+            bool legacy=r.workByArtist.Sum()+r.studioByArtist.Sum()!=r.Gross;
+            string help=legacy?"이전 기록에 없는 개인별 수익은 합계에만 포함돼요.":r.studio>0?
+                "개인 수익은 외주비와 참여자 수로 나눈 녹음 매출을 합한 금액이에요.":"개인 수익은 실제 외주로 받은 금액이에요.";
+            Txt(panel,help,18,Theme.Muted,0,y+1,width,43);
+            float col=(width-14)*.5f;
+            void Line(int i,string title,long amount)
+            {
+                var line=Plate(panel,title,(i%2)*(col+14),y+47+i/2*42,col,39,Theme.Hex(0x1D283C),9);
+                Txt(line,title,18,Theme.Muted,10,2,col*.49f-10,34);
+                Txt(line,Won(amount),19,amount==0?Theme.Muted:amount<0||i==6?Theme.Coral:Mint,col*.49f,2,col*.51f-10,34,true).alignment=TextAnchor.MiddleRight;
+            }
+            Line(0,"외주 수익",r.work);
+            Line(1,"녹음 "+r.recordings.ToString("N0")+"회",r.studio);
+            Line(2,"연습비",-r.tuition);
+            Line(3,"녹음 제작비",-r.production);
+            Line(4,"급여 · 임대료 등",-r.fixedCosts);
+            Line(5,"경매 반환금",r.refund);
+            Line(6,"대출 이자 누적",r.interest);
+            Line(7,"잔액 변화",r.Net);
+            Txt(panel,string.IsNullOrEmpty(r.auction)?"이자는 대출 잔액에 더해져요.":r.auction,18,Theme.Muted,0,y+216,width,36);
         }
     }
 }

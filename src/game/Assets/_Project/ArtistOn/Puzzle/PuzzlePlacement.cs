@@ -12,6 +12,25 @@ namespace MusicTycoon.ArtistOn
             RectTransform tray,originMask;
             Text statusLabel;
             Rect pieceBounds;
+            bool zoomed;
+            ScrollRect boardPan;
+            Vector2 boardCenter;
+
+            void RememberBoardView()
+            {
+                if(!zoomed || !boardPan || !playfield)return;
+                // 以格为单位记录视口中心，让旋转、放置和刷新后仍能看到同一区域。
+                var offset=boardPan.content.anchoredPosition+playfield.anchoredPosition;
+                boardCenter=(boardPan.viewport.rect.size*.5f+new Vector2(-offset.x,offset.y))/unit;
+            }
+
+            void ToggleBoardZoom()
+            {
+                zoomed=!zoomed;
+                boardCenter=new Vector2(grid.map.w,grid.map.h)*.5f;
+                if(Editable && target!=NoSlot)boardCenter=RotationBounds(target).center;
+                Draw();
+            }
 
             // Offset x ranges from -4 to +4. For an anchor reached with a grab
             // offset the padded board also admits negative rows and columns.
@@ -46,9 +65,30 @@ namespace MusicTycoon.ArtistOn
                     range=Rect.MinMaxRect(Mathf.Min(0,pieceBounds.xMin),Mathf.Min(0,pieceBounds.yMin),
                         Mathf.Max(map.w,pieceBounds.xMax),Mathf.Max(map.h,pieceBounds.yMax));
                 }
-                unit=Mathf.Min((w-44)/range.width,(h-174)/range.height);
+                float height=h-(Editable?114:44);
+                unit=Mathf.Min((w-32)/range.width,(height-32)/range.height);
+                boardPan=null;
+                if(zoomed)
+                {
+                    // 缩放后滑动可平移地图，长按仍走原来的拼图拖拽流程。
+                    unit=Mathf.Max(unit*1.6f,57/page.localScale.x);
+                    var mask=Box(p,"Board viewport",0,0,w,height,Deep,13);
+                    mask.GetComponent<Image>().raycastTarget=true;
+                    mask.gameObject.AddComponent<RectMask2D>();
+                    boardPan=mask.gameObject.AddComponent<ScrollRect>();
+                    boardPan.viewport=mask;
+                    boardPan.inertia=false;
+                    boardPan.movementType=ScrollRect.MovementType.Clamped;
+                    boardPan.scrollSensitivity=52;
+                    float fullW=Mathf.Max(w,range.width*unit+32),fullH=Mathf.Max(height,range.height*unit+32);
+                    float panX=16+(boardCenter.x-range.xMin)*unit-w/2;
+                    float panY=16+(boardCenter.y-range.yMin)*unit-height/2;
+                    p=Ui.Place(Ui.Node(mask,"Zoom surface"),-Mathf.Clamp(panX,0,fullW-w),-Mathf.Clamp(panY,0,fullH-height),fullW,fullH);
+                    boardPan.content=p;
+                    w=fullW;height=fullH;
+                }
                 float x=(w-range.width*unit)/2-range.xMin*unit;
-                float y=57+(h-174-range.height*unit)/2-range.yMin*unit;
+                float y=(height-range.height*unit)/2-range.yMin*unit;
                 playfield=Ui.Place(Ui.Node(p,"Canvas"),x,y,map.w*unit,map.h*unit);
                 if(hasTarget)pieceBounds=new Rect(x+pieceBounds.x*unit,y+pieceBounds.y*unit,
                     pieceBounds.width*unit,pieceBounds.height*unit);
@@ -56,7 +96,7 @@ namespace MusicTycoon.ArtistOn
 
             void ActionTray(RectTransform p,float w,float h)
             {
-                bool attached=selected.owner>=0, onGrid=target!=NoSlot || removing;
+                bool attached=selected.owner>=0, onGrid=!zoomed && (target!=NoSlot || removing);
                 int buttons=removing?2:attached?3:2;
                 float size=56,step=64,width=step*buttons+6;
                 float cx=onGrid?pieceBounds.center.x:w/2;

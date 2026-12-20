@@ -112,7 +112,7 @@ namespace MusicTycoon.ArtistOn
             {
                 tile.GetComponent<Image>().raycastTarget=true;
                 var touch=tile.gameObject.AddComponent<PuzzleGesture>();
-                if(!projected && index==0)touch.list=inventoryScroll;
+                touch.list=!projected && index==0?inventoryScroll:boardPan;
                 touch.tap=()=>{
                     if(dragging || projected)return;
                     if(index!=0)Tap(index);
@@ -223,7 +223,8 @@ namespace MusicTycoon.ArtistOn
                 Local(playfield,e,out var point);
                 Local(page,e,out var cursor);
                 int x=Mathf.FloorToInt(point.x/unit),y=Mathf.FloorToInt(point.y/unit);
-                bool inside=x>=0 && y>=0 && x<grid.map.w && y<grid.map.h;
+                bool inView=!boardPan || RectTransformUtility.RectangleContainsScreenPoint(boardPan.viewport,e.position,e.pressEventCamera);
+                bool inside=inView && x>=0 && y>=0 && x<grid.map.w && y<grid.map.h;
                 bool bag=!inside && RectTransformUtility.RectangleContainsScreenPoint(inventory,e.position,e.pressEventCamera);
                 // An equipped list tile must first leave the inventory. A tiny
                 // movement on the tile itself should never recall a block.
@@ -235,7 +236,7 @@ namespace MusicTycoon.ArtistOn
                 if(!bag && selected.owner>=0 && !recallPrompt)ShowRecallTarget();
                 bool release=bag && recallPrompt;
                 // Keep dropped off-board previews within one cell of the edge.
-                int destination=bag?NoSlot:Origin+Mathf.Clamp(y,-1,grid.map.h)*Step+Mathf.Clamp(x,-1,grid.map.w)-grip;
+                int destination=bag || !inView?NoSlot:Origin+Mathf.Clamp(y,-1,grid.map.h)*Step+Mathf.Clamp(x,-1,grid.map.w)-grip;
                 float px=inside?cursor.x-point.x+x*unit:cursor.x-unit*.5f;
                 float py=inside?cursor.y-point.y+y*unit:cursor.y-unit*.5f;
                 ghost.anchoredPosition=new Vector2(px-Col(grip)*unit,-py+Row(grip)*unit);

@@ -138,6 +138,7 @@ namespace MusicTycoon.ArtistOn
             air*=air;
             Vector3 floor=route.At(p);
             root.localPosition=floor;
+            StepFacing(p,route,reverse);
             Vector3 Anchor(int k)=>route.At(k<=0 ? 0 : k>=count-1 ? 1 : (k+.5f)/count);
             Vector3 plant=Anchor(n);
             Vector3 pass=Vector3.Lerp(Anchor(n-1),Anchor(n+1),SmoothStep(0,1,InverseLerp(.05f,.95f,u)));

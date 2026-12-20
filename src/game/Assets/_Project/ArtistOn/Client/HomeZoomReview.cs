@@ -59,6 +59,7 @@ namespace MusicTycoon.ArtistOn
             }
             if(label=="HQEmpty")a.staff=new[]{0,-1,0,0};
             if(label=="HQOffice")foreach(var x in a.artists){x.job=0;x.rest=0;}
+            if(label.StartsWith("HQGrowth",StringComparison.Ordinal))SeedGrowth(label);
             if(label.StartsWith("HQLounge",StringComparison.Ordinal))
             {
                 a.studioTicks=0;
@@ -103,6 +104,7 @@ namespace MusicTycoon.ArtistOn
                 CheckDrag(label);
                 return;
             }
+            if(label.StartsWith("HQGrowth",StringComparison.Ordinal)){ReviewGrowth(label);return;}
             if(label is "HQHome" or "HQHigh" or "HQFirst" or "HQLevel1")
             {
                 for(int i=0;i<4;i++)
@@ -198,7 +200,12 @@ namespace MusicTycoon.ArtistOn
             }
             if(page!=Page.Home && page!=Page.Room && page!=Page.Office)return;
             foreach(var b in view.GetComponentsInChildren<Button>())
-                if(b.IsInteractable())Record(b.name,(RectTransform)b.transform);
+                if(b.IsInteractable())
+                {
+                    var list=b.GetComponentInParent<ScrollRect>();
+                    if(list && list.name=="Member list")Record(list.name,list.viewport);
+                    else Record(b.name,(RectTransform)b.transform);
+                }
             if(page!=Page.Home || review)return;
             for(int i=0;i<Agency.Rooms.Length;i++)
                 if(world.TryRoomRect(i,out var r) && !world.IsZoomed)
@@ -222,6 +229,7 @@ namespace MusicTycoon.ArtistOn
 
         void CheckHomeControls(string label)
         {
+            if(label.StartsWith("HQGrowth",StringComparison.Ordinal)){CheckGrowth(label);return;}
             if(label is "HQHome" or "HQHigh" or "HQLevel1")
             {
                 for(int i=0;i<4;i++)

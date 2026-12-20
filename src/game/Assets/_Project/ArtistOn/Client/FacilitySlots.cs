@@ -27,6 +27,8 @@ namespace MusicTycoon.ArtistOn
             public string key;
             public Action updateValues;
             public float noticeY;
+            public RectTransform scrollContent;
+            public float scrollY;
         }
         sealed class SeatChange
         {
@@ -86,6 +88,7 @@ namespace MusicTycoon.ArtistOn
             s.key=key;
             if(s.body!=null)
             {
+                s.scrollY=s.pos>=0 && s.scrollContent ? s.scrollContent.anchoredPosition.y : 0;
                 var go=s.body.gameObject;
                 go.SetActive(false);
                 if(Application.isPlaying)Destroy(go);else DestroyImmediate(go);
@@ -253,8 +256,8 @@ namespace MusicTycoon.ArtistOn
             Plate(node,"Card",0,0,width,height,selected?Theme.AmberTop:Theme.Hex(0x39455B));
             float inset=selected?4:2, artHeight=height-foot;
             Plate(node,"Face",inset,inset,width-2*inset,height-2*inset,Theme.Hex(0x273044),14);
-            Plate(node,"Tint",inset,inset,width-2*inset,artHeight-inset,Theme.Hex(CardTints[x.id]),14);
-            var portrait=Ui.Place(Ui.Portrait(node,Resources.Load<Texture2D>(CardArt[x.id]),12),inset,inset,width-2*inset,artHeight-inset);
+            Plate(node,"Tint",inset,inset,width-2*inset,artHeight-inset,Theme.Hex((uint)x.id<CardTints.Length?CardTints[x.id]:0x283448),14);
+            var portrait=Ui.Place(Ui.Portrait(node,(uint)x.id<CardArt.Length?Resources.Load<Texture2D>(CardArt[x.id]):MusicTycoon.Core.UI.Portraits.Find(x.name),12),inset,inset,width-2*inset,artHeight-inset);
             var picture=portrait.GetComponentInChildren<Picture>();
             picture.FocusY=1;
             if(dim)picture.color=new Color(1,1,1,.46f);
@@ -278,14 +281,18 @@ namespace MusicTycoon.ArtistOn
             Txt(parent,"멤버 선택",24,Theme.Ink,76,0,width-207,56,true);
             string target=roomId==3?Sessions[RecordingPart(s.pos)]+(s.previous==null?" 추천":" 담당"):(s.pos+1)+"번 자리";
             Txt(parent,target,20,Theme.Muted,width-156,0,156,56,true).alignment=TextAnchor.MiddleRight;
-            float cw=(width-36)/4, y=height<455?61:70;
+            float y=height<455?61:70;
+            bool more=a.artists.Count>Capacity;
+            float cw=(width-36-(more?12:0))/4;
             float ch=Math.Min(cw+76,height-y-184);
+            var roster=more?MemberScroll(s,parent,y,width,height-y-184,((a.artists.Count+3)/4)*(ch+12)-12):parent;
             var suggested=RecommendSeat(s.pos);
             int i=0;
             foreach(var x in a.artists)
             {
                 bool current=x==s.previous,blocked=InRoom(x) && !current;
-                var node=CardButton(parent,"Candidate "+x.id,i++*(cw+12),y,cw,ch,blocked?null:()=>{s.selected=x;RefreshSeats();});
+                var node=CardButton(roster,"Candidate "+x.id,(i%4)*(cw+12),more?(i/4)*(ch+12):y,cw,ch,blocked?null:()=>{s.selected=x;RefreshSeats();});
+                i++;
                 DrawMember(node,x,cw,ch,78,x==s.selected,blocked);
                 if(x==suggested)
                 {
@@ -327,11 +334,11 @@ namespace MusicTycoon.ArtistOn
                 caption="체력 부족";
                 reason="체력이 1 이상이어야 해요.";
             }
-            if(!same && roomId==2 && (!HasLesson(chosen) || a.money<a.LessonCost(chosen)))
+            if(!same && roomId==2 && !HasLesson(chosen))
             {
                 enabled=false;
-                caption=!HasLesson(chosen)?"숙련도 최대":"잔액 부족";
-                reason=!HasLesson(chosen)?"모든 파트의 숙련도가 최대예요.":"연습비 "+Cash(a.LessonCost(chosen))+"원이 필요해요.";
+                caption="숙련도 최대";
+                reason="모든 파트의 숙련도가 최대예요.";
             }
             if(enabled && (!puzzle || same))
             {

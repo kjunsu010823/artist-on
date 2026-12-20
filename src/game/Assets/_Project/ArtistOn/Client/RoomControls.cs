@@ -82,17 +82,8 @@ namespace MusicTycoon.ArtistOn
                 refreshRoom();
                 return;
             }
-            float pitch=(height-268)/4;
-            var list=Ui.Place(Ui.Node(sheet,"Roster"),pad,176,inner,4*pitch);
-            int rows=a.rank==0?1:4;
-            Plate(list,"Members",0,0,inner,pitch*rows,Theme.Hex(0x1C2332),18);
-            for(int i=0;i<rows;i++)
-            {
-                if(i>0)Plate(list,"Divider",14,i*pitch-1,inner-28,1,Theme.Hex(0x343D4D),0);
-                var row=Ui.Place(Ui.Node(list,"Room slot "+i),0,i*pitch,inner,pitch);
-                StaffSlot(row,i);
-            }
-            if(a.rank==0)StaffUnlock(list,0,pitch+12,inner,Math.Min(pitch*1.4f,174));
+            var list=Ui.Place(Ui.Node(sheet,"Roster"),pad,176,inner,height-268);
+            StaffCards(list,inner,height-268);
             RoomShortcut(sheet,inner,height);
             refreshRoom();
         }
@@ -133,34 +124,6 @@ namespace MusicTycoon.ArtistOn
             }
             if(seconds==0){roomTimer.text="";return;}
             roomTimer.text=(roomId==4?"다음 회복까지 ":roomId==3?"완료까지 ":"정산 ")+RemainingTime(seconds);
-        }
-
-        void StaffUnlock(RectTransform parent,float x,float y,float width,float height)
-        {
-            var tile=Plate(parent,"Staff requirement",x,y,width,height,Theme.Hex(0x1C2332),14);
-            float mid=height/2;
-            Ui.Icon(tile,"lock",34,Theme.Muted,24,mid-17);
-            Txt(tile,"B 랭크에서 세 직무가 열려요",23,Theme.Ink,78,mid-46,width-265,44,true);
-            Txt(tile,"스카우터  ·  트레이너  ·  프로듀서",19,Theme.Muted,78,mid,width-265,42);
-            Btn(tile,"승급 조건  ›",width-168,mid-30,150,60,()=>Go(Page.Profile),2);
-        }
-
-        void StaffSlot(RectTransform row,int i)
-        {
-            float width=row.rect.width,mid=row.rect.height/2;
-            int grade=a.staff[i];
-            string action=grade==3?"최고 등급":grade<0?"채용":"승급";
-            string cost=grade==3?"":i==0 && grade<0?"무료":Cash(StaffCost(grade))+"원";
-            Txt(row,Staff[i],23,Theme.Ink,17,mid-29,120,33,true);
-            Txt(row,grade<0?"미채용":Grades[grade]+" 랭크",19,grade<0?Theme.Muted:Mint,17,mid+1,120,29,true);
-            Txt(row,Role[i],20,Theme.Ink,143,mid-29,width-294,32,true);
-            Txt(row,grade>=a.rank && grade<3?"기획사 "+Grades[grade+1]+"부터 승급":cost,18,grade>=a.rank?Theme.Muted:Theme.Amber,143,mid+2,width-294,29);
-            if(grade>=a.rank)return;
-            Btn(row,action,width-130,mid-27,118,54,()=>{
-                var error=a.Hire(i);
-                if(error!=""){Notify(error);return;}
-                Done(Staff[i]+"   ·   "+Grades[a.staff[i]]+" 랭크");
-            },grade<0?1:2);
         }
 
         static string SessionProgress(Artist x,int session,out float ratio)
@@ -303,7 +266,7 @@ namespace MusicTycoon.ArtistOn
             {
                 OnRoomTapped(r);
                 Check(page==Page.Room && roomId==r && scene.gameObject.activeSelf &&
-                    view.GetComponentsInChildren<RectTransform>().Count(t=>t.name.StartsWith("Room slot "))==(r==0?1:4) &&
+                    view.GetComponentsInChildren<RectTransform>().Count(t=>t.name.StartsWith("Room slot "))==4 &&
                     view.GetComponentsInChildren<Button>().Count(b=>b.name=="영입하기")==(r==0?0:1),
                     "open "+r);
                 Click("Close room");

@@ -124,7 +124,7 @@ namespace MusicTycoon.ArtistOn
                 if(view && !review && !RewardsOpen)
                 {
                     if(page==Page.People)People();
-                    else if(page==Page.Room)refreshRoom?.Invoke();
+                    else if(page==Page.Room || page==Page.Office)refreshRoom?.Invoke();
                     else if(page==Page.Money || page==Page.Auction || page==Page.Profile || page==Page.Moment)Go(page);
                 }
                 if(!returning && settled && page!=Page.Idle)Notify(a.settlement);

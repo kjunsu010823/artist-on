@@ -127,6 +127,33 @@ namespace MusicTycoon.ArtistOn
                 Debug.Log("SEAT PICK PASS "+label+" width="+w);
                 return;
             }
+            if(label is "Office" or "OfficeFull" or "StaffFull")
+            {
+                var cards=view.GetComponentsInChildren<Button>().Where(b=>b.name.StartsWith("Staff card ")).ToArray();
+                if(cards.Length!=4 || view.GetComponentsInChildren<RawImage>().Any(i=>i.name=="Staff portrait" && i.texture==null))
+                    throw new InvalidOperationException("Staff portraits or cards");
+                if(label=="OfficeFull" || label=="StaffFull")
+                {
+                    if(view.GetComponentsInChildren<RectTransform>().Count(n=>n.name=="Staff recommendation")!=1)
+                        throw new InvalidOperationException("Staff suggestion");
+                    TapSeat("Staff card 2");
+                    if(view.GetComponentsInChildren<Button>().Single(b=>b.name=="Staff action 2").interactable)
+                        throw new InvalidOperationException("Promotion without funds");
+                    int id=label=="OfficeFull"?0:1;
+                    TapSeat("Staff card "+id);
+                    TapSeat("Staff action "+id);
+                    if(a.staff[id]!=id || a.money!=(id==0?900000:700000))
+                        throw new InvalidOperationException("Hire or promotion");
+                }
+                else
+                {
+                    TapSeat("Staff card 1");
+                    TapSeat("Staff action 1");
+                    if(page!=Page.Profile)throw new InvalidOperationException("Staff rank route");
+                }
+                Debug.Log("STAFF CARDS PASS "+label+" width="+w);
+                return;
+            }
             long balance=a.money;
             if(label=="Manage")
             {

@@ -206,22 +206,12 @@ namespace MusicTycoon.ArtistOn
         {
             Header("관리직");
             float width=Math.Min(w-44,900),left=(w-width)/2;
-            float pitch=Math.Min((h-256)/4,128);
             Txt(view,"근무 중  "+a.staff.Count(v=>v>=0)+" / 4명",24,Mint,left,92,width-280,46,true);
             Txt(view,a.Automated?"자동 운영 중":"수동 운영",21,Theme.Ink,left+width-272,92,272,46,true).alignment=TextAnchor.MiddleRight;
-            int count=a.rank==0?1:4;
-            var list=Plate(view,"Staff",left,152,width,pitch*count,Theme.Hex(0x1C2332));
-            for(int i=0;i<count;i++)
-            {
-                if(i>0)Plate(list,"Divider",16,i*pitch,width-32,1,Theme.Line,0);
-                StaffSlot(Ui.Place(Ui.Node(list,Staff[i]),0,i*pitch,width,pitch),i);
-            }
-            float y=152+pitch*count+16;
-            if(count==1)
-            {
-                StaffUnlock(view,left,y,width,161);
-                y+=177;
-            }
+            float area=Mathf.Min(h-250,480);
+            var list=Ui.Place(Ui.Node(view,"Staff"),left,152,width,area);
+            StaffCards(list,width,area);
+            float y=152+area+16;
             Btn(view,"아티스트 영입  ›",left,y,width/2-7,70,()=>Go(Page.Scout),2);
             Btn(view,"건설 모드  ›",w/2+7,y,width/2-7,70,()=>Construction());
         }

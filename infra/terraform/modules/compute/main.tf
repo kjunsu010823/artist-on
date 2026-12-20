@@ -14,6 +14,11 @@ variable "instance_types" {
   type    = list(string)
   default = ["t4g.medium", "m6g.medium", "m7g.medium"]
 }
+variable "spot" {
+  description = "true = spot (ADR-003). false = on-demand, e.g. t4g.small inside its free trial (P-11)."
+  type        = bool
+  default     = true
+}
 variable "desired" {
   type    = number
   default = 1
@@ -174,11 +179,11 @@ resource "aws_autoscaling_group" "app" {
   desired_capacity    = var.desired
   vpc_zone_identifier = var.subnet_ids
   health_check_type   = "EC2"
-  capacity_rebalance  = true # replace a spot node on the rebalance signal, before the 2-minute notice
+  capacity_rebalance  = var.spot # replace a spot node on the rebalance signal, before the 2-minute notice
   mixed_instances_policy {
     instances_distribution {
-      on_demand_base_capacity                  = 0
-      on_demand_percentage_above_base_capacity = 0
+      on_demand_base_capacity                  = var.spot ? 0 : 1
+      on_demand_percentage_above_base_capacity = var.spot ? 0 : 100
       spot_allocation_strategy                 = "price-capacity-optimized"
     }
     launch_template {

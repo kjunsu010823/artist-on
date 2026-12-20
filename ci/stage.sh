@@ -36,6 +36,10 @@ for _ in 1 2 3 4 5 6; do
   seq_codes+="$(code -X POST -H 'Content-Type: application/json' -d '{}' https://localhost:28443/api/v1/ai/artiston/session) "
 done
 check "AI session limit 5/min (6th call)" 429 "$(awk '{print $6}' <<< "$seq_codes")"
+limits=$(dc run --rm --no-deps -T dbtool 'MYSQL_PWD="$MUSIC_TYCOON_DB_PASSWORD" mysql -h "$MUSIC_TYCOON_DB_HOST" \
+  -P "${MUSIC_TYCOON_DB_PORT:-3306}" -u "$MUSIC_TYCOON_DB_USER" -N -e "SELECT GROUP_CONCAT(\`key\`, \"=\", \`value\` ORDER BY \`key\`)
+  FROM game_config WHERE \`key\` IN (\"ai.daily.cost.usd\", \"ai.artiston.daily.questions\")" "$MUSIC_TYCOON_DB_NAME"' 2>/dev/null | tr -d '\r')
+check "operating limits (Q2, P-4)" "ai.artiston.daily.questions=10,ai.daily.cost.usd=1.00" "$limits"
 # The admin host's IP allow list is checked in the cloud (T-C2-3): locally every request comes from the Docker gateway.
 
 echo; (( fail == 0 )) && echo "stage: ok" || echo "stage: failed"

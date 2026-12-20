@@ -27,8 +27,8 @@ namespace MusicTycoon.ArtistOn
         }
 
         Artist Assigned(int slot) => Find(m.lineup[Style*4+slot]);
-        static bool Ready(Artist a) => a!=null && a.Room!=4 && a.energy>=20;
-        static int Tier(Artist a,int session) => Mathf.Clamp(a.Skill(session),0,3);
+        static bool Ready(Artist a) => Agency.CanRecord(a);
+        static int Tier(Artist a,int session) => Agency.PartTier(a,session);
 
         // The roster has four fixed identities. Enumerating the assignment also handles
         // incomplete line-ups and avoids assigning a multi-instrumentalist twice.
@@ -39,29 +39,9 @@ namespace MusicTycoon.ArtistOn
             foreach(var a in agency.artists)
                 if(a!=null && a.Room==3)studio|=1<<a.id;
             if (!force && m.arrangedFor[Style]==agency.artists.Count && m.studioRoster[Style]==studio) return;
-            var best=new[] {-1,-1,-1,-1};
-            var row=new[] {-1,-1,-1,-1};
-            int bestValue=-1;
-            void Search(int slot,int value)
-            {
-                if(slot==4)
-                {
-                    if(value>bestValue) {bestValue=value;Array.Copy(row,best,4);}
-                    return;
-                }
-                foreach(var a in agency.artists)
-                {
-                    // On entry use the room's lineup. An explicit recommendation
-                    // can also fill open parts from the rest of the agency.
-                    if (!Ready(a) || (mask & (1<<a.id))==0 || (!force && studio!=0 && a.Room!=3) || Array.IndexOf(row,a.id,0,slot)>=0) continue;
-                    row[slot]=a.id;
-                    int part=Parts[Style][slot];
-                    Search(slot+1,value+1000+10*Points[Tier(a,part)]+(a.Main==part?1:0));
-                }
-                row[slot]=-1;
-                Search(slot+1,value);
-            }
-            Search(0,0);
+            // On entry use the room's lineup. An explicit recommendation
+            // can also fill open parts from the rest of the agency.
+            var best=agency.BestLineup(Style,a=>(mask & (1<<a.id))!=0 && (force || studio==0 || a.Room==3));
             Array.Copy(best,0,m.lineup,start,4);
             m.arrangedFor[Style]=agency.artists.Count;
             m.studioRoster[Style]=studio;

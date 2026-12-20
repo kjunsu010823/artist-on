@@ -1,0 +1,226 @@
+time="2026-12-20T13:23:45Z" level=info msg="STEP warm 1797773025506" source=console
+time="2026-12-20T13:24:50Z" level=info msg="STEP measure 1797773090501" source=console
+time="2026-12-20T13:25:35Z" level=info msg="STEP r40 1797773135499" source=console
+time="2026-12-20T13:26:10Z" level=info msg="STEP r80 1797773170497" source=console
+time="2026-12-20T13:26:45Z" level=info msg="STEP r160 1797773205496" source=console
+time="2026-12-20T13:27:20Z" level=info msg="STEP r240 1797773240492" source=console
+time="2026-12-20T13:27:55Z" level=info msg="STEP r320 1797773275489" source=console
+time="2026-12-20T13:28:30Z" level=info msg="STEP r400 1797773310489" source=console
+time="2026-12-20T13:29:05Z" level=info msg="STEP r480 1797773345488" source=console
+time="2026-12-20T13:29:40Z" level=info msg="STEP r560 1797773380485" source=console
+
+
+  █ THRESHOLDS 
+
+    dropped_iterations{scenario:measure}
+    ✓ 'count>=0' count=0
+
+    dropped_iterations{scenario:r160}
+    ✓ 'count>=0' count=0
+    ✓ 'count<97' count=0
+
+    dropped_iterations{scenario:r240}
+    ✓ 'count>=0' count=0
+    ✓ 'count<145' count=0
+
+    dropped_iterations{scenario:r320}
+    ✓ 'count>=0' count=0
+    ✓ 'count<193' count=0
+
+    dropped_iterations{scenario:r40}
+    ✓ 'count>=0' count=0
+    ✓ 'count<25' count=0
+
+    dropped_iterations{scenario:r400}
+    ✓ 'count>=0' count=0
+    ✓ 'count<241' count=0
+
+    dropped_iterations{scenario:r480}
+    ✓ 'count>=0' count=0
+    ✓ 'count<289' count=0
+
+    dropped_iterations{scenario:r560}
+    ✓ 'count>=0' count=0
+    ✓ 'count<337' count=0
+
+    dropped_iterations{scenario:r80}
+    ✓ 'count>=0' count=0
+    ✓ 'count<49' count=0
+
+    dropped_iterations{scenario:warm}
+    ✓ 'count>=0' count=0
+
+    http_req_duration{step:measure}
+    ✓ 'p(95)<1000000' p(95)=11.19ms
+
+    http_req_duration{step:r160}
+    ✓ 'p(95)<1000000' p(95)=10.7ms
+    ✓ 'p(95)<200' p(95)=10.7ms
+
+    http_req_duration{step:r240}
+    ✓ 'p(95)<1000000' p(95)=13.93ms
+    ✓ 'p(95)<200' p(95)=13.93ms
+
+    http_req_duration{step:r320}
+    ✓ 'p(95)<1000000' p(95)=22.59ms
+    ✓ 'p(95)<200' p(95)=22.59ms
+
+    http_req_duration{step:r40}
+    ✓ 'p(95)<1000000' p(95)=10.8ms
+    ✓ 'p(95)<200' p(95)=10.8ms
+
+    http_req_duration{step:r400}
+    ✓ 'p(95)<1000000' p(95)=26.93ms
+    ✓ 'p(95)<200' p(95)=26.93ms
+
+    http_req_duration{step:r480}
+    ✓ 'p(95)<1000000' p(95)=26.72ms
+    ✓ 'p(95)<200' p(95)=26.72ms
+
+    http_req_duration{step:r560}
+    ✓ 'p(95)<1000000' p(95)=50.43ms
+    ✓ 'p(95)<200' p(95)=50.43ms
+
+    http_req_duration{step:r80}
+    ✓ 'p(95)<1000000' p(95)=10.32ms
+    ✓ 'p(95)<200' p(95)=10.32ms
+
+    http_req_duration{step:warm}
+    ✓ 'p(95)<1000000' p(95)=16.14ms
+
+    http_req_failed{step:measure}
+    ✓ 'rate<=1' rate=0.00%
+
+    http_req_failed{step:r160}
+    ✓ 'rate<=1' rate=0.00%
+    ✓ 'rate<0.005' rate=0.00%
+
+    http_req_failed{step:r240}
+    ✓ 'rate<=1' rate=0.00%
+    ✓ 'rate<0.005' rate=0.00%
+
+    http_req_failed{step:r320}
+    ✓ 'rate<=1' rate=0.00%
+    ✓ 'rate<0.005' rate=0.00%
+
+    http_req_failed{step:r40}
+    ✓ 'rate<=1' rate=0.00%
+    ✓ 'rate<0.005' rate=0.00%
+
+    http_req_failed{step:r400}
+    ✓ 'rate<=1' rate=0.00%
+    ✓ 'rate<0.005' rate=0.00%
+
+    http_req_failed{step:r480}
+    ✓ 'rate<=1' rate=0.00%
+    ✓ 'rate<0.005' rate=0.00%
+
+    http_req_failed{step:r560}
+    ✓ 'rate<=1' rate=0.00%
+    ✓ 'rate<0.005' rate=0.00%
+
+    http_req_failed{step:r80}
+    ✓ 'rate<=1' rate=0.00%
+    ✓ 'rate<0.005' rate=0.00%
+
+    http_req_failed{step:warm}
+    ✓ 'rate<=1' rate=0.00%
+
+    http_reqs{step:measure}
+    ✓ 'count>=0' count=2401
+
+    http_reqs{step:r160}
+    ✓ 'count>=0' count=4801
+
+    http_reqs{step:r240}
+    ✓ 'count>=0' count=7201
+
+    http_reqs{step:r320}
+    ✓ 'count>=0' count=9600
+
+    http_reqs{step:r40}
+    ✓ 'count>=0' count=1200
+
+    http_reqs{step:r400}
+    ✓ 'count>=0' count=12001
+
+    http_reqs{step:r480}
+    ✓ 'count>=0' count=14401
+
+    http_reqs{step:r560}
+    ✓ 'count>=0' count=16801
+
+    http_reqs{step:r80}
+    ✓ 'count>=0' count=2401
+
+    http_reqs{step:warm}
+    ✓ 'count>=0' count=3600
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 74407   191.304801/s
+    checks_succeeded...: 100.00% 74407 out of 74407
+    checks_failed......: 0.00%   0 out of 74407
+
+    ✓ ok
+
+    HTTP
+    http_req_duration..............: p(50)=5.87ms p(95)=28.12ms p(99)=62.4ms   max=454.47ms
+      { expected_response:true }...: p(50)=5.87ms p(95)=28.12ms p(99)=62.4ms   max=454.47ms
+      { step:measure }.............: p(50)=5.83ms p(95)=11.19ms p(99)=18.72ms  max=48.32ms 
+      { step:r160 }................: p(50)=4.65ms p(95)=10.7ms  p(99)=21.04ms  max=49.37ms 
+      { step:r240 }................: p(50)=5.1ms  p(95)=13.93ms p(99)=28.12ms  max=47.87ms 
+      { step:r320 }................: p(50)=5.23ms p(95)=22.59ms p(99)=42.02ms  max=103.49ms
+      { step:r40 }.................: p(50)=5.86ms p(95)=10.8ms  p(99)=16.96ms  max=42.13ms 
+      { step:r400 }................: p(50)=5.94ms p(95)=26.93ms p(99)=52.56ms  max=135.74ms
+      { step:r480 }................: p(50)=6.43ms p(95)=26.72ms p(99)=46.12ms  max=91.09ms 
+      { step:r560 }................: p(50)=7.88ms p(95)=50.43ms p(99)=138.05ms max=454.47ms
+      { step:r80 }.................: p(50)=5.01ms p(95)=10.32ms p(99)=18.81ms  max=37.06ms 
+      { step:warm }................: p(50)=6.65ms p(95)=16.14ms p(99)=31.84ms  max=99.8ms  
+    http_req_failed................: 0.00% 0 out of 74607
+      { step:measure }.............: 0.00% 0 out of 2401
+      { step:r160 }................: 0.00% 0 out of 4801
+      { step:r240 }................: 0.00% 0 out of 7201
+      { step:r320 }................: 0.00% 0 out of 9600
+      { step:r40 }.................: 0.00% 0 out of 1200
+      { step:r400 }................: 0.00% 0 out of 12001
+      { step:r480 }................: 0.00% 0 out of 14401
+      { step:r560 }................: 0.00% 0 out of 16801
+      { step:r80 }.................: 0.00% 0 out of 2401
+      { step:warm }................: 0.00% 0 out of 3600
+    http_reqs......................: 74607 191.819013/s
+      { step:measure }.............: 2401  6.173113/s
+      { step:r160 }................: 4801  12.343655/s
+      { step:r240 }................: 7201  18.514197/s
+      { step:r320 }................: 9600  24.682168/s
+      { step:r40 }.................: 1200  3.085271/s
+      { step:r400 }................: 12001 30.855281/s
+      { step:r480 }................: 14401 37.025823/s
+      { step:r560 }................: 16801 43.196365/s
+      { step:r80 }.................: 2401  6.173113/s
+      { step:warm }................: 3600  9.255813/s
+
+    EXECUTION
+    dropped_iterations.............: 0     0/s
+      { scenario:measure }.........: 0     0/s
+      { scenario:r160 }............: 0     0/s
+      { scenario:r240 }............: 0     0/s
+      { scenario:r320 }............: 0     0/s
+      { scenario:r40 }.............: 0     0/s
+      { scenario:r400 }............: 0     0/s
+      { scenario:r480 }............: 0     0/s
+      { scenario:r560 }............: 0     0/s
+      { scenario:r80 }.............: 0     0/s
+      { scenario:warm }............: 0     0/s
+    iteration_duration.............: p(50)=6.08ms p(95)=28.29ms p(99)=62.64ms  max=454.75ms
+    iterations.....................: 74407 191.304801/s
+    vus............................: 23    min=0          max=36 
+    vus_max........................: 260   min=260        max=260
+
+    NETWORK
+    data_received..................: 48 MB 122 kB/s
+    data_sent......................: 19 MB 49 kB/s
+
+
+

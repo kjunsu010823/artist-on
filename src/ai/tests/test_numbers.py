@@ -93,3 +93,13 @@ def test_duration_fields_allow_larger_units():
     # Only duration fields get the extra forms, and only from real values.
     assert unsupported("7시간", allowed) == [7.0]
     assert 9.0 not in source_numbers({"cashRunsOutSeconds": -1, "fee": 33600})
+
+
+def test_small_numbers_with_units_need_a_source():
+    # Bare counts stay free; a small value with a unit is a game value (found by artiston_eval.py --free).
+    allowed = source_numbers({"members": [{"restMinutes": 2}]}, "이자는 원금의 하루 2%이고")
+    assert unsupported("플럼은 2분 뒤 다시 일해요. 파트 4개, Lv.3 휴게실", allowed) == []
+    assert unsupported("플럼은 3분 뒤 다시 일해요", allowed) == [3.0]
+    assert unsupported("이자는 하루 3%예요", allowed) == [3.0]
+    assert unsupported("4명이 5배로 받아요", allowed) == [5.0]
+    assert unsupported("5초", allowed) == [5.0] and unsupported("6점", allowed) == [6.0]

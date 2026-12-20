@@ -1,0 +1,18 @@
+{
+  "_comment": "Target node and assumptions for predict.py (deploy-test-plan v4 3.6). Prices are estimates; ci/prices.py replaces them.",
+  "k": {"prior": 0.5, "low": 0.4, "high": 0.65,
+        "_why": "one Graviton2 vCPU vs one core of this PC for this server; replaced by the cloud calibration (T-C3-2)"},
+  "app": {"name": "t4g.small", "vcpu": 2, "baseline_vcpu": 0.4, "credits_max": 576, "overhead_vcpu": 0.1,
+          "surplus_usd_per_vcpu_hour": 0.04,
+          "_why": "api, worker and caddy share the node; overhead = worker + caddy at idle"},
+  "db": {"name": "db.t4g.micro", "vcpu": 2, "baseline_vcpu": 0.2, "credits_max": 288,
+         "surplus_usd_per_vcpu_hour": 0.075},
+  "rps_per_player": 0.433,
+  "headroom": 0.6,
+  "slo": {"p95_ms": 200, "error_rate": 0.005, "throughput": 0.98},
+  "scenarios": [
+    {"name": "3일 운영 (기본)", "peak_ccu": 30, "peak_hours_per_day": 3, "days": 3},
+    {"name": "연장 10일", "peak_ccu": 30, "peak_hours_per_day": 3, "days": 10},
+    {"name": "몰림 가정", "peak_ccu": 100, "peak_hours_per_day": 2, "days": 3}
+  ]
+}

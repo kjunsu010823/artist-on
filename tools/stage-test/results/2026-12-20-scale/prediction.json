@@ -1,0 +1,575 @@
+{
+  "levels": [
+    {
+      "cpus": 0.5,
+      "mst": 280,
+      "mst_reached": false,
+      "steps": [
+        {
+          "rate": 20,
+          "actual": 20.0,
+          "p95": 10.8,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 40,
+          "actual": 40.0,
+          "p95": 11.6,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 80,
+          "actual": 80.0,
+          "p95": 57.1,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 120,
+          "actual": 120.0,
+          "p95": 57.6,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 160,
+          "actual": 160.0,
+          "p95": 72.1,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 200,
+          "actual": 200.0,
+          "p95": 85.7,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 240,
+          "actual": 240.0,
+          "p95": 67.0,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 280,
+          "actual": 279.6,
+          "p95": 95.3,
+          "error_rate": 0,
+          "ok": true
+        }
+      ],
+      "api_mem_peak_mb": 329.1,
+      "db_mem_peak_mb": 507.9,
+      "api_heavy_steps": 5,
+      "api_idle_cores": 0.0514,
+      "api_ms_per_req": 3.176,
+      "api_r2": 1.0,
+      "api_points": [
+        [
+          20.0,
+          0.1149
+        ],
+        [
+          40.0,
+          0.1785
+        ],
+        [
+          80.0,
+          0.3385
+        ],
+        [
+          120.0,
+          0.3635
+        ],
+        [
+          160.0,
+          0.4262
+        ],
+        [
+          200.0,
+          0.4462
+        ],
+        [
+          240.0,
+          0.4681
+        ]
+      ],
+      "db_heavy_steps": 4,
+      "db_idle_cores": 0.0519,
+      "db_ms_per_req": 1.936,
+      "db_r2": 0.993,
+      "db_points": [
+        [
+          20.0,
+          0.0868
+        ],
+        [
+          40.0,
+          0.1351
+        ],
+        [
+          80.0,
+          0.2049
+        ],
+        [
+          120.0,
+          0.2643
+        ],
+        [
+          160.0,
+          0.3096
+        ],
+        [
+          200.0,
+          0.3571
+        ],
+        [
+          240.0,
+          0.4099
+        ]
+      ]
+    },
+    {
+      "cpus": 1.0,
+      "mst": 560,
+      "mst_reached": false,
+      "steps": [
+        {
+          "rate": 40,
+          "actual": 40.0,
+          "p95": 10.8,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 80,
+          "actual": 80.0,
+          "p95": 10.3,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 160,
+          "actual": 160.0,
+          "p95": 10.7,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 240,
+          "actual": 240.0,
+          "p95": 13.9,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 320,
+          "actual": 320.0,
+          "p95": 22.6,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 400,
+          "actual": 400.0,
+          "p95": 26.9,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 480,
+          "actual": 480.0,
+          "p95": 26.7,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 560,
+          "actual": 560.0,
+          "p95": 50.4,
+          "error_rate": 0,
+          "ok": true
+        }
+      ],
+      "api_mem_peak_mb": 334.0,
+      "db_mem_peak_mb": 511.3,
+      "api_heavy_steps": 4,
+      "api_idle_cores": 0.088,
+      "api_ms_per_req": 2.208,
+      "api_r2": 1.0,
+      "api_points": [
+        [
+          40.0,
+          0.1774
+        ],
+        [
+          80.0,
+          0.2633
+        ],
+        [
+          160.0,
+          0.4419
+        ],
+        [
+          240.0,
+          0.5748
+        ],
+        [
+          320.0,
+          0.695
+        ],
+        [
+          400.0,
+          0.7679
+        ],
+        [
+          480.0,
+          0.8014
+        ]
+      ],
+      "db_heavy_steps": 3,
+      "db_idle_cores": 0.0805,
+      "db_ms_per_req": 1.564,
+      "db_r2": 0.998,
+      "db_points": [
+        [
+          40.0,
+          0.138
+        ],
+        [
+          80.0,
+          0.2089
+        ],
+        [
+          160.0,
+          0.3368
+        ],
+        [
+          240.0,
+          0.4516
+        ],
+        [
+          320.0,
+          0.5468
+        ],
+        [
+          400.0,
+          0.6378
+        ],
+        [
+          480.0,
+          0.6989
+        ]
+      ]
+    },
+    {
+      "cpus": 2.0,
+      "mst": 960,
+      "mst_reached": true,
+      "steps": [
+        {
+          "rate": 80,
+          "actual": 80.0,
+          "p95": 8.6,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 160,
+          "actual": 160.0,
+          "p95": 9.2,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 320,
+          "actual": 320.0,
+          "p95": 11.2,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 480,
+          "actual": 480.0,
+          "p95": 15.2,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 640,
+          "actual": 640.0,
+          "p95": 17.6,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 800,
+          "actual": 800.0,
+          "p95": 24.0,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 960,
+          "actual": 960.0,
+          "p95": 76.0,
+          "error_rate": 0,
+          "ok": true
+        },
+        {
+          "rate": 1120,
+          "actual": 281.6,
+          "p95": 235.9,
+          "error_rate": 0,
+          "ok": false
+        }
+      ],
+      "api_mem_peak_mb": 392.0,
+      "db_mem_peak_mb": 510.9,
+      "api_heavy_steps": 4,
+      "api_idle_cores": 0.097,
+      "api_ms_per_req": 2.459,
+      "api_r2": 1.0,
+      "api_points": [
+        [
+          80.0,
+          0.2946
+        ],
+        [
+          160.0,
+          0.4893
+        ],
+        [
+          320.0,
+          0.8844
+        ],
+        [
+          480.0,
+          1.2402
+        ],
+        [
+          640.0,
+          1.4152
+        ],
+        [
+          800.0,
+          1.5725
+        ],
+        [
+          960.0,
+          1.7011
+        ]
+      ],
+      "db_heavy_steps": 4,
+      "db_idle_cores": 0.0745,
+      "db_ms_per_req": 2.113,
+      "db_r2": 1.0,
+      "db_points": [
+        [
+          80.0,
+          0.2439
+        ],
+        [
+          160.0,
+          0.4119
+        ],
+        [
+          320.0,
+          0.7508
+        ],
+        [
+          480.0,
+          1.0376
+        ],
+        [
+          640.0,
+          1.2671
+        ],
+        [
+          800.0,
+          1.4169
+        ],
+        [
+          960.0,
+          1.5408
+        ]
+      ]
+    }
+  ],
+  "validity": {
+    "valid": true,
+    "problems": [],
+    "notes": [
+      "1.0 CPU passed every step: MST >= 560 rps (limit not reached)"
+    ],
+    "mst_checked": false
+  },
+  "k": {
+    "used": 0.5,
+    "low": 0.4,
+    "high": 0.65,
+    "measured": false
+  },
+  "cloud": {
+    "used": {
+      "burst": {
+        "app_rps": 187.9,
+        "db_rps": 271.4,
+        "rps": 187.9,
+        "bottleneck": "app",
+        "players": 433
+      },
+      "sustained": {
+        "app_rps": 25.2,
+        "db_rps": 13.2,
+        "rps": 13.2,
+        "bottleneck": "db",
+        "players": 30
+      }
+    },
+    "low": {
+      "burst": {
+        "app_rps": 143.1,
+        "db_rps": 209.5,
+        "rps": 143.1,
+        "bottleneck": "app",
+        "players": 330
+      },
+      "sustained": {
+        "app_rps": 13.0,
+        "db_rps": 2.8,
+        "rps": 2.8,
+        "bottleneck": "db",
+        "players": 6
+      }
+    },
+    "high": {
+      "burst": {
+        "app_rps": 255.0,
+        "db_rps": 364.4,
+        "rps": 255.0,
+        "bottleneck": "app",
+        "players": 588
+      },
+      "sustained": {
+        "app_rps": 43.5,
+        "db_rps": 28.7,
+        "rps": 28.7,
+        "bottleneck": "db",
+        "players": 66
+      }
+    }
+  },
+  "local": {
+    "app": {
+      "ms": 2.459,
+      "idle": 0.088
+    },
+    "db": {
+      "ms": 1.936,
+      "idle": 0.0745
+    }
+  },
+  "worst": {
+    "local": {
+      "app": {
+        "ms": 3.176,
+        "idle": 0.097
+      },
+      "db": {
+        "ms": 2.113,
+        "idle": 0.0805
+      }
+    },
+    "cloud": {
+      "burst": {
+        "app_rps": 108.0,
+        "db_rps": 189.1,
+        "rps": 108.0,
+        "bottleneck": "app",
+        "players": 249
+      },
+      "sustained": {
+        "app_rps": 7.2,
+        "db_rps": 0.0,
+        "rps": 0.0,
+        "bottleneck": "db",
+        "players": 0
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "name": "3일 운영 (기본)",
+      "peak_ccu": 30,
+      "peak_hours_per_day": 3,
+      "days": 3,
+      "rps": 13.0,
+      "app_vcpu": 0.34,
+      "db_vcpu": 0.2,
+      "fits": true,
+      "surplus_usd_worst": 0.0
+    },
+    {
+      "name": "연장 10일",
+      "peak_ccu": 30,
+      "peak_hours_per_day": 3,
+      "days": 10,
+      "rps": 13.0,
+      "app_vcpu": 0.34,
+      "db_vcpu": 0.2,
+      "fits": true,
+      "surplus_usd_worst": 0.0
+    },
+    {
+      "name": "몰림 가정",
+      "peak_ccu": 100,
+      "peak_hours_per_day": 2,
+      "days": 3,
+      "rps": 43.3,
+      "app_vcpu": 0.49,
+      "db_vcpu": 0.32,
+      "fits": true,
+      "surplus_usd_worst": 0.074
+    }
+  ],
+  "scenarios_worst": [
+    {
+      "name": "3일 운영 (기본)",
+      "peak_ccu": 30,
+      "peak_hours_per_day": 3,
+      "days": 3,
+      "rps": 13.0,
+      "app_vcpu": 0.45,
+      "db_vcpu": 0.27,
+      "fits": true,
+      "surplus_usd_worst": 0.064
+    },
+    {
+      "name": "연장 10일",
+      "peak_ccu": 30,
+      "peak_hours_per_day": 3,
+      "days": 10,
+      "rps": 13.0,
+      "app_vcpu": 0.45,
+      "db_vcpu": 0.27,
+      "fits": true,
+      "surplus_usd_worst": 0.212
+    },
+    {
+      "name": "몰림 가정",
+      "peak_ccu": 100,
+      "peak_hours_per_day": 2,
+      "days": 3,
+      "rps": 43.3,
+      "app_vcpu": 0.69,
+      "db_vcpu": 0.43,
+      "fits": true,
+      "surplus_usd_worst": 0.172
+    }
+  ]
+}

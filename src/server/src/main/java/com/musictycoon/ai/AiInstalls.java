@@ -80,6 +80,11 @@ class AiInstalls {
                         """).params(input, output, cacheRead, costMicros, installId, day).update();
     }
 
+    boolean feedback(long installId, String traceId, int score, String reason) {
+        return jdbc.sql("INSERT IGNORE INTO ai_install_feedback (install_id, trace_id, score, reason) VALUES (?, ?, ?, ?)")
+                .params(installId, traceId, score, reason).update() == 1;
+    }
+
     int questions(long installId, LocalDate day) {
         return jdbc.sql("SELECT questions FROM ai_install_usage WHERE install_id = ? AND day = ?").params(installId, day)
                 .query(Integer.class).optional().orElse(0);

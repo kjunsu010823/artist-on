@@ -22,22 +22,30 @@ namespace MusicTycoon.ArtistOn.Editor
             foreach(var go in scene.GetRootGameObjects())
                 if(go.name=="Hub UI")UnityEngine.Object.DestroyImmediate(go);
         }
+        // 기본 빌드는 AI 매니저(ARTIST_ON_AI)를 넣고 인터넷 권한을 남긴다. 게임 진행은 여전히 기기 안에서만 계산한다.
+        // -artistOffline 빌드만 예전처럼 네트워크 권한을 지운다.
         const string Manifest=@"<manifest xmlns:android=""http://schemas.android.com/apk/res/android"" xmlns:tools=""http://schemas.android.com/tools"">
+    <!-- ARTIST ON standalone -->
+    <application android:allowBackup=""false"" tools:replace=""android:allowBackup"" />
+</manifest>";
+        const string OfflineManifest=@"<manifest xmlns:android=""http://schemas.android.com/apk/res/android"" xmlns:tools=""http://schemas.android.com/tools"">
     <!-- ARTIST ON standalone -->
     <uses-permission android:name=""android.permission.INTERNET"" tools:node=""remove"" />
     <uses-permission android:name=""android.permission.ACCESS_NETWORK_STATE"" tools:node=""remove"" />
     <application android:allowBackup=""false"" tools:replace=""android:allowBackup"" />
 </manifest>";
+        static string manifest=Manifest;
+        static bool Ours(string file)=>File.Exists(file)&&(File.ReadAllText(file)==Manifest||File.ReadAllText(file)==OfflineManifest);
         public void OnPostGenerateGradleAndroidProject(string path)
         {
             var folder=Path.GetFullPath(Path.Combine(path,"..","launcher","src"));
             var target=Path.Combine(folder,"release","AndroidManifest.xml");
-            bool own=File.Exists(target)&&File.ReadAllText(target)==Manifest;
+            bool own=Ours(target);
             if(!building){ if(own) File.Delete(target); return; }
             if(!File.Exists(Path.Combine(folder,"main","AndroidManifest.xml"))||File.Exists(target)&&!own)
                 throw new BuildFailedException("Unexpected Android launcher configuration");
             Directory.CreateDirectory(Path.GetDirectoryName(target));
-            File.WriteAllText(target,Manifest);
+            File.WriteAllText(target,manifest);
             overlay=target;
         }
         [MenuItem("Music Tycoon/Build ARTIST ON local")]
@@ -49,6 +57,7 @@ namespace MusicTycoon.ArtistOn.Editor
             bool studio=Environment.GetCommandLineArgs().Contains("-artistStudio");
             bool encore=Environment.GetCommandLineArgs().Contains("-artistEncore");
             bool stage=Environment.GetCommandLineArgs().Contains("-artistStage");
+            bool offline=Environment.GetCommandLineArgs().Contains("-artistOffline");
             if(studio && (encore || stage || qa || dev || review))throw new BuildFailedException("Use -artistStudio alone");
             if(encore && (stage || qa || dev || review))throw new BuildFailedException("Use -artistEncore alone");
             if(stage && (qa || dev || review)) throw new BuildFailedException("Use -artistStage alone");
@@ -57,6 +66,9 @@ namespace MusicTycoon.ArtistOn.Editor
             bool bundle=EditorUserBuildSettings.buildAppBundle;
             string path=Path.GetFullPath(Path.Combine(Application.dataPath,"..","Builds",studio?"ArtistOn-Studio.apk":encore?"ArtistOn-Encore.apk":stage?"ArtistOn-Moments.apk":review?"ArtistOn-Review.apk":qa?"ArtistOn-QA.apk":dev?"ArtistOn-Dev.apk":"ArtistOn.apk"));
             Directory.CreateDirectory(Path.GetDirectoryName(path));
+            manifest=offline?OfflineManifest:Manifest;
+            // -apiServer https://host/ 를 주면 AI 매니저가 그 서버로 묻는다 (본 게임 빌드와 같은 방식).
+            using var address=offline?null:global::MusicTycoon.Editor.BuildServerAddress.FromCommandLine();
             try
             {
                 building=true;
@@ -65,9 +77,9 @@ namespace MusicTycoon.ArtistOn.Editor
                 EditorUserBuildSettings.buildAppBundle=false;
                 var options=new BuildPlayerOptions{
                     scenes=new[]{"Assets/_Project/Scenes/Hub.unity"}, locationPathName=path, target=BuildTarget.Android,
-                    extraScriptingDefines=(stage || studio)?new[]{"ARTIST_ON_LOCAL","ARTIST_ON_STAGE"}:
+                    extraScriptingDefines=Defines(((stage || studio)?new[]{"ARTIST_ON_LOCAL","ARTIST_ON_STAGE"}:
                         qa?new[]{"ARTIST_ON_LOCAL","ARTIST_ON_QA"}:
-                        dev?new[]{"ARTIST_ON_LOCAL","ARTIST_ON_DEV"}:new[]{"ARTIST_ON_LOCAL"},
+                        dev?new[]{"ARTIST_ON_LOCAL","ARTIST_ON_DEV"}:new[]{"ARTIST_ON_LOCAL"}),offline),
                     options=BuildOptions.None
                 };
                 var result=BuildPipeline.BuildPlayer(options);
@@ -77,12 +89,14 @@ namespace MusicTycoon.ArtistOn.Editor
             finally
             {
                 building=false;
-                if(overlay!=null&&File.Exists(overlay)&&File.ReadAllText(overlay)==Manifest)File.Delete(overlay);
+                if(overlay!=null&&Ours(overlay))File.Delete(overlay);
+                manifest=Manifest;
                 PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,previous);
                 PlayerSettings.productName=product;
                 EditorUserBuildSettings.buildAppBundle=bundle;
             }
         }
+        static string[] Defines(string[] defines,bool offline)=>offline?defines:defines.Append("ARTIST_ON_AI").ToArray();
     }
 }
 #endif

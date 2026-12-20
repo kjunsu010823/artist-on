@@ -51,6 +51,9 @@ namespace MusicTycoon.ArtistOn
             bool readability=Environment.GetCommandLineArgs().Contains("-artistReadability");
             if(readability) pages=ReadabilityShots;
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
+            if(readability)sizes=sizes.Concat(new[] {
+                new Vector2Int(1000,720),new Vector2Int(820,720),new Vector2Int(1412,652),new Vector2Int(652,1412)
+            }).ToArray();
             int count = 0;
             if(pages.Contains("RestFull")) File.WriteAllText(Path.Combine(output,"hair.csv"),
                 "shot,frame,member,barCentre,barBottom,hairTop,gap,offsetX,width,height\n");
@@ -59,6 +62,12 @@ namespace MusicTycoon.ArtistOn
             foreach (var size in sizes)
             foreach (string label in pages)
             {
+                // 线上版本的 CanvasScaler 根据宽高共同缩放。离线版本的短边至少为 720。
+                if(readability)
+                {
+                    bool online=label.StartsWith("Online",StringComparison.Ordinal);
+                    if(online ? size.x==820 : Math.Min(size.x,size.y)<720)continue;
+                }
                 var root = new GameObject("Review " + label, typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
                 var app = root.AddComponent<ArtistOnApp>();
                 app.enabled = false;
@@ -68,6 +77,7 @@ namespace MusicTycoon.ArtistOn
                 int labels = root.GetComponentsInChildren<Text>().Count(t => t.isActiveAndEnabled && !string.IsNullOrWhiteSpace(t.text));
                 index.WriteLine($"{name},{size.x},{size.y},{app.page},{buttons},{labels},{app.a.rewards.focus},{app.RewardsOpen}");
                 app.VerifyReviewAction(label);
+                if(readability)app.CheckMenuInteraction(label);
                 // Each app owns a stage outside its canvas. Isolate the next frame, then exit the editor.
                 root.SetActive(false);
                 GameObject.Find("ARTIST ON • Diorama")?.SetActive(false);
@@ -452,7 +462,7 @@ namespace MusicTycoon.ArtistOn
                 tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 tex.Apply();
                 File.WriteAllBytes(file, tex.EncodeToPNG());
-                if(Environment.GetCommandLineArgs().Contains("-artistReadability")) ReviewType(file);
+                if(Environment.GetCommandLineArgs().Contains("-artistReadability")) ReviewType(file,label);
                 if(recovering)
                 {
                     int expected=label switch {

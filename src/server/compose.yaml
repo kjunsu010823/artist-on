@@ -3,6 +3,8 @@
 #   docker compose --profile api up -d --build --wait  MySQL 8.4 + the API in a container (no Java needed)
 #   docker compose --profile console up -d --build --wait                     + the operations console (port 8081)
 #   docker compose --profile console --profile metrics up -d --build --wait   + Prometheus (19090) and Grafana (13000)
+#   docker compose --profile api --profile ai up -d --build --wait   + AI manager (src/ai): AI service, MCP server, Qdrant
+#     Claude key: put ANTHROPIC_API_KEY in src/ai/.env (see src/ai/.env.example). First start downloads ~4.5 GB of models.
 name: musictycoon
 
 services:
@@ -39,6 +41,8 @@ services:
       MUSIC_TYCOON_API_DOCS: ${MUSIC_TYCOON_API_DOCS:-true}
       MUSIC_TYCOON_METRICS_TOKEN: ${MUSIC_TYCOON_METRICS_TOKEN:-local-metrics-token}
       MUSIC_TYCOON_ALERT_WEBHOOK_URL: ${MUSIC_TYCOON_ALERT_WEBHOOK_URL:-}
+      MUSIC_TYCOON_AI_URL: ${MUSIC_TYCOON_AI_URL:-http://ai:8765}
+      MUSIC_TYCOON_AI_INTERNAL_TOKEN: ${MUSIC_TYCOON_AI_INTERNAL_TOKEN:-local-ai-internal-token-change-me}
     ports:
       - "127.0.0.1:${MUSIC_TYCOON_API_PORT:-8080}:8080"
     depends_on:
@@ -88,6 +92,52 @@ services:
     depends_on:
       - prometheus
 
+  ai:
+    profiles: ["ai"]
+    build: ../ai
+    env_file:
+      - path: ../ai/.env
+        required: false
+    environment:
+      INTERNAL_TOKEN: ${MUSIC_TYCOON_AI_INTERNAL_TOKEN:-local-ai-internal-token-change-me}
+      GAME_API_BASE: http://api:8080
+      MCP_URL: http://ai-mcp:8766/mcp
+      QDRANT_URL: http://qdrant:6333
+      CORPUS_DIR: /corpus
+    volumes:
+      - ../../docs/ai-corpus:/corpus:ro
+      - hf_cache:/models
+    ports:
+      - "127.0.0.1:${MUSIC_TYCOON_AI_PORT:-18765}:8765"
+    depends_on:
+      qdrant:
+        condition: service_started
+      ai-mcp:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if b'UP' in urllib.request.urlopen('http://127.0.0.1:8765/health').read() else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+
+  ai-mcp:
+    profiles: ["ai"]
+    build: ../ai
+    command: ["python", "-m", "aimanager.tools.mcp_server"]
+    environment:
+      GAME_API_BASE: http://api:8080
+    expose:
+      - "8766"
+
+  qdrant:
+    profiles: ["ai"]
+    image: qdrant/qdrant:v1.20.4
+    volumes:
+      - qdrant_data:/qdrant/storage
+    expose:
+      - "6333"
+
 configs:
   prometheus:
     content: |
@@ -103,5 +153,7 @@ configs:
 
 volumes:
   mysql_data:
+  qdrant_data:
+  hf_cache:
   prometheus_data:
   grafana_data:

@@ -1,0 +1,129 @@
+# Production node (deploy-cicd 2.1 · 5.2, ADR-001/003/014/028). One node: Caddy, api blue/green, worker, admin,
+# Prometheus, node_exporter. Run only through bin/deploy.sh, which picks the color and the image tags:
+#   docker compose -f compose.prod.yaml --env-file state/images.env ...
+# Secrets come from .env, written by deploy.sh from SSM (ADR-016) and never committed.
+name: musictycoon-prod
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
+x-hardening: &hardening
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging: *logging
+
+# GIT_SHA is not set here on purpose: /actuator/info shows the SHA baked into the image at build time, so the
+# deploy smoke catches a tag that points at the wrong build.
+x-app: &app
+  <<: *hardening
+  user: "10001"
+  tmpfs: ["/tmp:size=64m"]
+  env_file: [.env]
+  sysctls:
+    net.core.somaxconn: 4096 # ADR-028
+  healthcheck:
+    # Readiness includes the database (application-prod.yml). No curl in the image: plain bash TCP.
+    test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+    interval: 5s
+    timeout: 3s
+    retries: 36
+    start_period: 30s
+
+services:
+  api-blue:
+    <<: *app
+    profiles: ["blue"]
+    image: ${API_IMAGE:?}:${BLUE_SHA:-none}
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      MUSIC_TYCOON_ROLE: api
+    mem_limit: 640m
+    ports: ["127.0.0.1:18081:8080"] # deploy.sh checks a color before Caddy sends players to it
+
+  api-green:
+    <<: *app
+    profiles: ["green"]
+    image: ${API_IMAGE:?}:${GREEN_SHA:-none}
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      MUSIC_TYCOON_ROLE: api
+    mem_limit: 640m
+    ports: ["127.0.0.1:18082:8080"]
+
+  worker:
+    <<: *app
+    profiles: ["worker"]
+    image: ${API_IMAGE:?}:${WORKER_SHA:-none}
+    environment:
+      SPRING_PROFILES_ACTIVE: prod,worker
+      MUSIC_TYCOON_ROLE: worker
+      MUSIC_TYCOON_DB_POOL: "4"
+      JAVA_OPTS: "-XX:MaxRAMPercentage=55"
+    mem_limit: 400m
+    ports: ["127.0.0.1:18083:8080"]
+
+  caddy:
+    <<: *hardening
+    build: ./caddy # Caddy + rate_limit plugin (ADR-027)
+    image: ${CADDY_IMAGE:-musictycoon-caddy:local} # CI pushes it to ECR in production (ci/build.sh)
+    environment:
+      DOMAIN: ${DOMAIN:?}
+      ADMIN_ALLOW: ${ADMIN_ALLOW:-127.0.0.1/32}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./state/upstream.caddy:/etc/caddy/upstream.caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    tmpfs: ["/tmp:size=16m"]
+    sysctls:
+      net.core.somaxconn: 4096
+    mem_limit: 64m
+
+  admin:
+    <<: *hardening
+    image: ${ADMIN_IMAGE:?}:${ADMIN_SHA:-none}
+    environment:
+      API_URL: http://caddy:8088 # Caddy's internal listener follows the live color
+    read_only: false # nginx writes its rendered config at start
+    mem_limit: 32m
+
+  prometheus:
+    <<: *hardening
+    image: prom/prometheus:v3.15.0
+    user: "65534"
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=15d",
+              "--storage.tsdb.retention.size=1GB"]
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./state/metrics-token:/etc/prometheus/metrics-token:ro
+      - prometheus_data:/prometheus
+    ports: ["127.0.0.1:19090:9090"] # SSM port forwarding only (no public port)
+    mem_limit: 256m
+
+  node-exporter:
+    <<: *hardening
+    image: prom/node-exporter:v1.10.2
+    command: ["--path.procfs=/host/proc", "--path.sysfs=/host/sys", "--path.rootfs=/host/root",
+              "--collector.netstat.fields=^(.*_(InErrors|InErrs)|Ip_Forwarding|Ip(6|Ext)_(InOctets|OutOctets)|Icmp6?_(InMsgs|OutMsgs)|TcpExt_(Listen.*|Syncookies.*|TCPSynRetrans|TCPTimeouts|TCPOFOQueue)|Tcp_(ActiveOpens|InSegs|OutSegs|OutRsts|PassiveOpens|RetransSegs|CurrEstab)|Udp6?_(InDatagrams|OutDatagrams|NoPorts|RcvbufErrors|SndbufErrors))$"]
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro,rslave
+    pid: host
+    mem_limit: 32m
+
+  # One-off database work from deploy.sh (ANALYZE TABLE after migrations, ADR-025) and backups.
+  dbtool:
+    profiles: ["tools"]
+    image: mysql:8.4
+    env_file: [.env]
+    entrypoint: ["bash", "-c"]
+    logging: *logging
+
+volumes:
+  caddy_data:
+  caddy_config:
+  prometheus_data:

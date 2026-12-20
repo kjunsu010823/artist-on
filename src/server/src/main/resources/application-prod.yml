@@ -1,0 +1,47 @@
+# Production profile (deploy-cicd 6.2 I2, ADR-014/028). Only adds to application.yml; nothing there changes.
+# SPRING_PROFILES_ACTIVE=prod        -> api role: serves requests, no scheduled jobs
+# SPRING_PROFILES_ACTIVE=prod,worker -> worker role: scheduled jobs on (application-worker.yml), not routed by Caddy
+server:
+  # Blue/green: finish in-flight requests before the old color stops (deploy.sh waits 20 s).
+  shutdown: graceful
+  # Behind Caddy. Caddy overwrites X-Forwarded-For with the real client, and the api ports are not published,
+  # so the per-address limit of the ARTIST ON AI session sees the player's address (ADR-027).
+  forward-headers-strategy: framework
+  tomcat:
+    # TS-050 values (ADR-028). The code default belongs to the server owner; production injects these.
+    accept-count: ${MUSIC_TYCOON_ACCEPT_COUNT:1024}
+    threads:
+      max: ${MUSIC_TYCOON_HTTP_THREADS:24}
+
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    hikari:
+      # RDS db.t4g.micro allows about 60-80 connections: two colors x 10 + worker + admin tools (ADR-028).
+      maximum-pool-size: ${MUSIC_TYCOON_DB_POOL:10}
+
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        # Caddy and deploy.sh route only to a color whose database is reachable.
+        readiness:
+          include: readinessState,db
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    sha: ${GIT_SHA:dev}
+    role: ${MUSIC_TYCOON_ROLE:api}
+
+musictycoon:
+  jobs:
+    # ADR-001: exactly one process runs the scheduled jobs. The api colors never do, so a blue/green switch cannot
+    # run a job twice. Uses the switch SchedulingConfig already has; no code change.
+    enabled: false

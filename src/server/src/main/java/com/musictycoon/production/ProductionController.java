@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -28,14 +29,18 @@ class ProductionController {
 
     record Started(long productionId, ProductionReads.Current current) {}
 
+    record Releases(List<ProductionAdvice.Release> items) {}
+
     private final CurrentAgency currentAgency;
     private final ProductionService productions;
     private final ProductionReads reads;
     private final TrainingCompletion training;
     private final GigCompletion gigs;
+    private final ProductionAdvice advice;
 
     ProductionController(CurrentAgency currentAgency, ProductionService productions, ProductionReads reads,
-                         TrainingCompletion training, GigCompletion gigs) {
+                         TrainingCompletion training, GigCompletion gigs, ProductionAdvice advice) {
+        this.advice = advice;
         this.currentAgency = currentAgency;
         this.productions = productions;
         this.reads = reads;
@@ -51,6 +56,21 @@ class ProductionController {
         training.completeDue(agencyId);
         gigs.completeDue(agencyId);
         return noStore(reads.board(agencyId));
+    }
+
+    /** FR-021: best lineup for one genre now and when every member is free, with expected score and revenue. */
+    @GetMapping("/advice")
+    ResponseEntity<ProductionAdvice.Advice> advice(@RequestParam long genreId) {
+        long agencyId = currentAgency.id();
+        training.completeDue(agencyId);
+        gigs.completeDue(agencyId);
+        return noStore(advice.advise(agencyId, genreId));
+    }
+
+    /** FR-021: latest releases with the streak penalty that applied. limit 1..10. */
+    @GetMapping("/releases")
+    ResponseEntity<Releases> releases(@RequestParam(defaultValue = "5") int limit) {
+        return noStore(new Releases(advice.recent(currentAgency.id(), limit)));
     }
 
     @GetMapping("/current")

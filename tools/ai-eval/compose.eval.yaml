@@ -1,0 +1,12 @@
+# AI 매니저 평가용 게임 서버 (시험 설계 3.1). 개인 플레이 DB와 섞이지 않게 프로젝트와 포트를 나눈다.
+# src/server에서 (PowerShell):
+#   $env:MUSIC_TYCOON_API_PORT = "18190"; $env:MUSIC_TYCOON_DB_PORT = "13490"
+#   docker compose -p aieval -f compose.yaml -f ../../tools/ai-eval/compose.eval.yaml --profile api up -d --build --wait
+# 끝나면: docker compose -p aieval -f compose.yaml -f ../../tools/ai-eval/compose.eval.yaml --profile api down -v
+services:
+  api:
+    environment:
+      # 시계를 멈춘다: 제작 · 훈련 · 경매 남은 시간이 평가 도중에 바뀌지 않는다 (ClockConfig.fixedClock)
+      MUSICTYCOON_CLOCK_FIXED: "2026-12-21T03:00:00Z"
+      # 평가는 그래프를 평가 도구 안에서 돌리므로 게임 서버가 AI 서비스를 부르지 않는다
+      MUSIC_TYCOON_AI_URL: ""

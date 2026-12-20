@@ -1,0 +1,24 @@
+{
+  "source": "estimate",
+  "note": "deploy-cicd 4.2 estimates (Seoul). ci/prices.py replaces these with AWS Price List values in ci/prices.json before any apply.",
+  "region": "ap-northeast-2",
+  "at": "2026-12-20",
+  "usd_krw": 1450,
+  "vat": 0.10,
+  "ec2": {
+    "t4g.small":  {"ondemand": 0.0208, "spot": 0.0070},
+    "t4g.medium": {"ondemand": 0.0416, "spot": 0.0140},
+    "t4g.large":  {"ondemand": 0.0832, "spot": 0.0280},
+    "m6g.medium": {"ondemand": 0.0470, "spot": 0.0160},
+    "m7g.medium": {"ondemand": 0.0499, "spot": 0.0170},
+    "m7g.large":  {"ondemand": 0.0998, "spot": 0.0340},
+    "c7g.large":  {"ondemand": 0.0880, "spot": 0.0300}
+  },
+  "rds": {
+    "db.t4g.micro": 0.025,
+    "db.t4g.small": 0.051
+  },
+  "ebs_gp3_gb_month": 0.0912,
+  "rds_gp3_gb_month": 0.131,
+  "ipv4_hour": 0.005
+}

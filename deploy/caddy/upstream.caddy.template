@@ -1,0 +1,8 @@
+# Written by bin/deploy.sh from upstream.caddy.template (the live api color).
+reverse_proxy api-COLOR:8080 {
+	health_uri /actuator/health/readiness
+	health_interval 5s
+	health_timeout 2s
+	lb_try_duration 5s
+	lb_try_interval 250ms
+}

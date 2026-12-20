@@ -97,6 +97,8 @@
 | ENT-47 | play_session | 앱을 켜서 끌 때까지의 플레이 한 번 | FR-015 | ✅ |
 | ENT-48 | play_event | 세션 안의 화면 · 버튼 · 실패 · 예외 · fps (30일 보관) | FR-015 | ✅ |
 | ENT-49 | ops_traffic | 기능 · 앱 버전 · 응답 코드별 1분 요청 기록 (60일 보관) | FR-015 | ✅ |
+| ENT-50 | ai_usage | AI 매니저의 기획사 · 날짜별 질문 수와 비용 | FR-021 | ✅ |
+| ENT-51 | ai_feedback | AI 매니저 답변 평가 (좋아요 · 아쉬워요) | FR-021 | ✅ |
 
 ## 4. 엔티티 상세
 
@@ -308,6 +310,7 @@
 | filled_sessions | INT | NOT NULL, 0~4 | |
 | score | INT | NOT NULL | 평점 = 채운 파트마다 기본 점수 + 담당자 랭크 보정 (D-12) |
 | revenue | BIGINT | NOT NULL | 매출 = 평점 × 기획사 레벨 배율 × 연속 발매 감소 (D-13). 이 발매 1건의 값 |
+| streak_penalty_percent | TINYINT UNSIGNED | NOT NULL, 기본 0 | 발매 당시 적용된 연속 발매 감소율 (0 · 10 · 20 · 30). AI 매니저가 "왜 매출이 적어?"를 다시 계산하지 않고 이 값으로 설명한다 (FR-021) |
 | unlock_passed | BOOLEAN | NOT NULL | 4세션 충족 + 평점 기준 + 매출 기준을 모두 통과했는지 |
 | released_at | TIMESTAMP | NOT NULL | 차트 주간 집계 기준 |
 
@@ -615,6 +618,15 @@
 | ops_traffic | (dim, minute_at, instance, name) PK, requests, client_errors, server_errors, p95_ms, bytes_in, bytes_out | `dim`은 `CHANNEL`, `CLIENT`, `STATUS`. 같은 요청을 세 방향으로 한 번씩 센다 |
 
 재화 지급 · 회수는 지금도 ENT-28 `admin_audit_log`에 전 · 후 잔액을 남기고, 같은 트랜잭션에서 `ops_audit`에도 한 줄을 쓴다. 시간 범위 조회를 위해 `currency_ledger(created_at)`, `release(released_at)`, `production(status, ends_at)` 인덱스를 더했다.
+
+### ENT-50 ai_usage, ENT-51 ai_feedback (AI 매니저)
+
+설계는 [AI 매니저 기획](../07-tech/ai-manager.md). 질문 글자는 게임 DB에 두지 않는다.
+
+| 테이블 | 주요 컬럼 | 설명 |
+| --- | --- | --- |
+| ai_usage | (agency_id, day) PK, questions, input_tokens, output_tokens, cache_read_tokens, cost_micros | 하루 한도(`ai.daily.questions`)는 `questions < 한도` 조건의 갱신으로 막는다. AI가 실패한 질문은 돌려준다. 하루 전체 `cost_micros` 합이 `ai.daily.cost.usd`를 넘으면 AI 채널을 잠근다 |
+| ai_feedback | id PK, (agency_id, trace_id) UNIQUE, score (-1 · 1), reason | 같은 답에 두 번째 평가는 무시한다 |
 
 ## 5. 핵심 처리별 데이터 변화
 
@@ -1598,6 +1610,7 @@ CREATE TABLE `release` (
     `filled_sessions` INT NOT NULL,
     `score` INT NOT NULL,
     `revenue` BIGINT NOT NULL COMMENT '최근 같은 장르 발매에 따른 감소 (D-13) 적용 뒤 값',
+    `streak_penalty_percent` TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '발매 당시 같은 장르 연속 발매 감소율(%)',
     `unlock_passed` BOOLEAN NOT NULL,
     `released_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -2139,6 +2152,35 @@ CREATE TABLE `ops_traffic` (
     PRIMARY KEY (`dim`, `minute_at`, `instance`, `name`),
     KEY `idx_ops_traffic_minute` (`minute_at`),
     CONSTRAINT `ck_ops_traffic_dim` CHECK (`dim` IN ('CHANNEL', 'CLIENT', 'STATUS'))
+) ENGINE=InnoDB;
+
+-- AI 매니저 (FR-021). 기획사 · 한국 날짜별 질문 수와 토큰 · 비용. 질문을 AI에 보내기 전에 1을 예약하고, AI가 실패하면 돌려준다.
+CREATE TABLE `ai_usage` (
+    `agency_id` BIGINT NOT NULL,
+    `day` DATE NOT NULL,
+    `questions` INT NOT NULL DEFAULT 0,
+    `input_tokens` BIGINT NOT NULL DEFAULT 0,
+    `output_tokens` BIGINT NOT NULL DEFAULT 0,
+    `cache_read_tokens` BIGINT NOT NULL DEFAULT 0,
+    `cost_micros` BIGINT NOT NULL DEFAULT 0 COMMENT 'USD × 1,000,000',
+    PRIMARY KEY (`agency_id`, `day`),
+    KEY `idx_ai_usage_day` (`day`),
+    CONSTRAINT `fk_ai_usage_agency` FOREIGN KEY (`agency_id`) REFERENCES `agency` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- AI 답변 평가 (좋아요 1 · 아쉬워요 -1). 질문 글자는 AI 서비스의 추적 저장소에만 30일 둔다.
+CREATE TABLE `ai_feedback` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `agency_id` BIGINT NOT NULL,
+    `trace_id` VARCHAR(64) NOT NULL,
+    `score` TINYINT NOT NULL,
+    `reason` VARCHAR(200) DEFAULT NULL,
+    `created_at` TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_ai_feedback_trace` (`agency_id`, `trace_id`),
+    KEY `idx_ai_feedback_created` (`created_at`),
+    CONSTRAINT `fk_ai_feedback_agency` FOREIGN KEY (`agency_id`) REFERENCES `agency` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `ck_ai_feedback_score` CHECK (`score` IN (-1, 1))
 ) ENGINE=InnoDB;
 
 -- 여러 행에 걸친 게임 규칙

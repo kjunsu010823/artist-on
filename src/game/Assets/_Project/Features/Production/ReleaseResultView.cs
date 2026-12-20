@@ -255,7 +255,11 @@ namespace MusicTycoon.Features.Production
             }
 
             float y = page.FooterTop, sideWidth = 200;
-            float mainWidth = page.Tall ? page.Width - 40 - sideWidth - 12 : 320;
+            float mainWidth = page.Tall ? page.Width - 40 - sideWidth - 12 - 84 : 320;
+            // SCR-030: the manager explains this result from the rules and the latest release.
+            var ask = Ui.Button(body, "Ask manager", ButtonKind.Secondary, null, "info", null,
+                () => AiManager.AiManagerScreen.Open("Release", "방금 발매 평점과 매출이 왜 이렇게 나왔어?"), 72, 72);
+            Ui.Place(ask, page.Width - 20 - mainWidth - 12 - sideWidth - 12 - 72, y, 72, 72);
             Ui.Place(Ui.Button(body, side, ButtonKind.Secondary, side, sideIcon, null, () => sideGo()),
                 page.Width - 20 - mainWidth - 12 - sideWidth, y, sideWidth, 72);
             Ui.Place(Ui.Button(body, main, ButtonKind.Primary, main, icon, null, () => go()), page.Width - 20 - mainWidth, y, mainWidth, 72);

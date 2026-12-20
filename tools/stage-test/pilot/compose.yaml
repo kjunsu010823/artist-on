@@ -1,0 +1,38 @@
+name: mtbench
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: music_tycoon
+      MYSQL_USER: music_tycoon
+      MYSQL_PASSWORD: bench_pw
+      MYSQL_ROOT_PASSWORD: bench_root
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--innodb-buffer-pool-size=512M"]
+    ports: ["127.0.0.1:13491:3306"]
+    cpus: 2
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -pbench_root --silent"]
+      interval: 3s
+      retries: 40
+  api:
+    build: ../../../src/server
+    image: mtbench-api:pilot
+    environment:
+      MUSIC_TYCOON_DB_URL: jdbc:mysql://db:3306/music_tycoon?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true${DB_FLAGS:-}
+      MUSIC_TYCOON_DB_USER: music_tycoon
+      MUSIC_TYCOON_DB_PASSWORD: bench_pw
+      MUSIC_TYCOON_JWT_SECRET: bench-secret-bench-secret-bench-secret-0001
+      MUSIC_TYCOON_DEV_FIXTURES: "true"
+      MUSIC_TYCOON_ADMIN_BOOTSTRAP_PASSWORD: bench-admin-1234
+      MUSIC_TYCOON_METRICS_TOKEN: bench-metrics
+      MUSIC_TYCOON_AI_URL: ""
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65"
+    ports: ["127.0.0.1:18490:8080"]
+    cpus: 2
+    mem_limit: 768m
+    depends_on: { db: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /actuator/health HTTP/1.0\r\n\r\n\" >&3 && grep -q UP <&3'"]
+      interval: 5s
+      retries: 40

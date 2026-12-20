@@ -47,6 +47,10 @@ namespace MusicTycoon.Core.Net
         public static IEnumerator Post<T>(string path, object body, Action<T> ok, Action<ApiError> fail)
             where T : class, new() => Send("POST", path, body, ok, fail);
 
+        /// <summary>A call the server may take longer to answer (the AI manager waits up to 25 seconds).</summary>
+        public static IEnumerator Post<T>(string path, object body, Action<T> ok, Action<ApiError> fail, int timeoutSeconds)
+            where T : class, new() => Send("POST", path, body, ok, fail, timeoutSeconds: timeoutSeconds);
+
         /// <summary>Login calls: never send the (maybe expired) bearer, or the server refuses before logging in.</summary>
         public static IEnumerator PostAnonymous<T>(string path, object body, Action<T> ok, Action<ApiError> fail)
             where T : class, new() => Send("POST", path, body, ok, fail, withToken: false);
@@ -55,11 +59,12 @@ namespace MusicTycoon.Core.Net
             where T : class, new() => Send("PUT", path, body, ok, fail);
 
         private static IEnumerator Send<T>(string method, string path, object body, Action<T> ok, Action<ApiError> fail,
-            bool withToken = true) where T : class, new()
+            bool withToken = true, int timeoutSeconds = TimeoutSeconds) where T : class, new()
         {
             int version = GameSession.Version;
             string token = withToken ? GameSession.AccessToken : null;
             using var request = Request(method, path, body, token);
+            request.timeout = Mathf.Max(1, timeoutSeconds);
             double sentAt = Time.realtimeSinceStartupAsDouble;
             yield return request.SendWebRequest();
             double waited = (Time.realtimeSinceStartupAsDouble - sentAt) * 1000;

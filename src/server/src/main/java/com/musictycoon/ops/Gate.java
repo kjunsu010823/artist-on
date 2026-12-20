@@ -87,7 +87,8 @@ class Gate implements OpsTasks.Source {
         }
     }
 
-    void save(String key, Object value, long adminId) {
+    /** @param adminId null for an automatic change (AiSwitch) */
+    void save(String key, Object value, Long adminId) {
         jdbc.sql("""
                         INSERT INTO ops_setting (`key`, `value`, updated_by, updated_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP(3))
                         ON DUPLICATE KEY UPDATE `value` = VALUES(`value`), updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)

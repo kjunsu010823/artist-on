@@ -195,6 +195,10 @@ namespace MusicTycoon.Features.Production
             Ui.Place(Ui.Button(body, "미리듣기", ButtonKind.Sound, null, screen.Listening ? "pause" : "headphones", null,
                 screen.ToggleListen, 72), 20, y, 72, 72);
             Ui.Place(Ui.Button(body, "추천 배치", ButtonKind.Secondary, "추천 배치", "star", null, screen.Recommend), 104, y, 180, 72);
+            // SCR-030: the manager explains the lineup for the next song (the advice endpoint); placing stays manual.
+            Ui.Place(Ui.Button(body, "Ask manager", ButtonKind.Secondary, null, "info", null,
+                () => AiManager.AiManagerScreen.Open("Production",
+                    $"지금 {screen.Genre?.name ?? "이 장르"} 누구를 어디에 넣어?"), 72), 296, y, 72, 72);
 
             float width = page.Tall ? 250 : 280;
             Button main;
@@ -222,7 +226,7 @@ namespace MusicTycoon.Features.Production
                     20, y - 50, page.Width - 40, 34, true, TextAnchor.MiddleCenter);
                 return;
             }
-            float x = 300, w = page.Width - 20 - width - 12 - x;
+            float x = 380, w = page.Width - 20 - width - 12 - x;
             Ui.Line(body, note, Theme.Body, color, x, detail == "" ? y + 18 : y + 4, w, 34, true, TextAnchor.MiddleRight);
             if (detail != "") Ui.Line(body, detail, Theme.Caption, Theme.Muted, x, y + 38, w, 28, false, TextAnchor.MiddleRight);
         }

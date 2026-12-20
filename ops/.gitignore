@@ -1,0 +1,3 @@
+# Runner output (ci/gate.sh): kept on the runner, summarised in reports.
+gates/
+actions.jsonl

@@ -1,0 +1,7 @@
+# Worker role (ADR-001): the only process with scheduled jobs. Use with prod: SPRING_PROFILES_ACTIVE=prod,worker
+musictycoon:
+  jobs:
+    enabled: true
+info:
+  app:
+    role: worker

@@ -400,6 +400,8 @@ MonoBehaviour:
     prefab: {fileID: 100000, guid: 7d72e9eb17404826b0995df6510abd2f, type: 3}
   - id: ProductionPreview
     prefab: {fileID: 100000, guid: d42f1e611d5243608e99823add24609e, type: 3}
+  - id: AiManager
+    prefab: {fileID: 100000, guid: f3f39f8155234b2a91ab615ba0a3b2a6, type: 3}
 --- !u!114 &1881834631
 MonoBehaviour:
   m_ObjectHideFlags: 0

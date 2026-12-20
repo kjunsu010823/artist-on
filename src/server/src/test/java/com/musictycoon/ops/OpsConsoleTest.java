@@ -59,7 +59,7 @@ class OpsConsoleTest extends IntegrationTest {
 
         JsonNode snapshot = get(OPS + "/snapshot", viewer).body();
         assertThat(snapshot.get("onlineNow").asLong()).isGreaterThanOrEqualTo(1);
-        assertThat(snapshot.get("channels").size()).isEqualTo(9);
+        assertThat(snapshot.get("channels").size()).isEqualTo(10); // nine game channels + AI (FR-021)
         assertThat(snapshot.get("server").get("dbMax").asInt()).isGreaterThan(0);
         assertThat(snapshot.get("game").get("supply").asLong()).isGreaterThanOrEqualTo(1000);
 
@@ -89,7 +89,7 @@ class OpsConsoleTest extends IntegrationTest {
         assertThat(line.get("at").size()).isEqualTo(59);
         assertThat(line.get("latency").size()).isEqualTo(59);
         assertThat(line.get("latency").get(0).size()).isEqualTo(line.get("latencyEdges").size() + 1);
-        assertThat(line.get("channels").size()).isEqualTo(9);
+        assertThat(line.get("channels").size()).isEqualTo(10); // nine game channels + AI (FR-021)
         assertThat(line.get("channels").get(0).get("p95").size()).isEqualTo(59);
     }
 

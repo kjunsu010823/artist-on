@@ -1,0 +1,13 @@
+# Human answers for the automatic runner (deploy-automation 12). Copy to ops/decisions.yaml and edit.
+# ci/gate.sh A0 waits until ops/decisions.yaml exists: the copy itself is the "I read these" step.
+# The values below are the defaults the design assumes.
+q1_aws_account: personal-no-credit      # personal-no-credit | credits | ssafy
+q2_claude_cost: separate-1usd-per-day   # separate-1usd-per-day | inside-30000
+q3_operation:
+  start: after-A7                       # after-A7 | YYYY-MM-DD
+  days: 14
+q4_runner: local-runner-access-key      # local-runner-access-key | shared-runner-oidc
+q5_deploy_windows: ["10:00-11:00", "15:00-16:00"]   # Asia/Seoul
+q6_self_hosted_db_when_short: false
+# P-11 (decisions-pending): the recommended t4g.medium is about 27,300 KRW for 14 days, 300 over the 27,000 line.
+p11_app_node: undecided                 # t4g.small-memory-rule | t4g.medium-accept-27300 | undecided

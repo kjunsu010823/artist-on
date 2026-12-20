@@ -37,6 +37,7 @@ namespace MusicTycoon.ArtistOn
             float inner=width-2*pad;
             var close=Btn(sheet,"",width-82,9,64,64,Close);
             close.name="Close room";
+            if(roomId==4)UiMotion.Attach(close);
             Ui.Icon(close.transform,"close",28,Theme.Ink,18,18);
             Txt(sheet,Rooms[roomId],32,Theme.Ink,pad,8,110,62,true);
             Txt(sheet,"Lv."+a.rooms[roomId],22,Mint,135,9,80,62,true);

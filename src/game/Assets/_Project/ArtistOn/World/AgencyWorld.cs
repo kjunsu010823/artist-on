@@ -20,6 +20,9 @@ namespace MusicTycoon.ArtistOn
         static readonly int[] Order = { 0, 2, 1, 4, 3 };
         const float RoomHalf = 6.25f;
         static readonly Quaternion Front = Quaternion.Euler(4f, 0, 0);
+        const float SlabBottom=-.43f,SlabFront=-3.38f;
+        const float ManualBottom=98f,FloorMargin=.16f;
+        static float SlabY(float y)=>(Quaternion.Inverse(Front)*new Vector3(0,y+SlabBottom,SlabFront)).y;
         static readonly int FrameId = Shader.PropertyToID("_Frame");
         static readonly int FocusLightId = Shader.PropertyToID("_ArtistOnFocusLight");
         static readonly int RoofId = Shader.PropertyToID("_Roof");
@@ -152,8 +155,8 @@ namespace MusicTycoon.ArtistOn
             if (!lens || height <= 0 || room < 0 || room >= rooms.Length ||
                 (!Built(room) && !agency.Founding) || !rooms[room] || !rooms[room].gameObject.activeInHierarchy) return false;
             var origin = rooms[room].position;
-            Vector2 min = lens.WorldToViewportPoint(origin + new Vector3(-RoomHalf, -.43f, -3.38f));
-            Vector2 max = lens.WorldToViewportPoint(origin + new Vector3(RoomHalf, FloorHeight - .43f, -3.38f));
+            Vector2 min = lens.WorldToViewportPoint(origin + new Vector3(-RoomHalf, SlabBottom, SlabFront));
+            Vector2 max = lens.WorldToViewportPoint(origin + new Vector3(RoomHalf, FloorHeight+SlabBottom, SlabFront));
             bounds = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
             return true;
         }
@@ -406,7 +409,7 @@ namespace MusicTycoon.ArtistOn
 
             fit = Fit(slots, aspect, out buildingCentre, out buildingSize);
             sky.SetVector(RoofId, new Vector4(buildingCentre.x, buildingSize.y - .45f, buildingSize.x, 0));
-            bool home=homeTop>0 && !idle && !roomView && show==null;
+            bool home=HomeCamera;
             if(home)fit=FrameHome(buildingSize+new Vector2(.5f,.65f),16,ref buildingCentre);
 
             if (manual)
@@ -417,8 +420,9 @@ namespace MusicTycoon.ArtistOn
             else if (home && Built(focus) && follow<0)
             {
                 // 人员站位不会改变整间房的取景。两边员工和最外侧乐器始终留在画面内。
-                planned=(Vector2)rooms[focus].localPosition+new Vector2(0,2.07f);
-                plannedHeight=FrameHome(new Vector2(12.88f,5.32f),homeBottom,ref planned);
+                var origin=rooms[focus].localPosition;
+                planned=new Vector2(origin.x,SlabY(origin.y+FloorHeight*.5f));
+                plannedHeight=FrameHome(new Vector2(12.88f,FloorHeight+2*FloorMargin),homeBottom,ref planned);
             }
             else if (Built(focus))
             {
@@ -458,7 +462,17 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        float MinHeight => Mathf.Max(4.15f, 3.35f / lens.aspect);
+        bool HomeCamera=>homeTop>0 && !idle && !roomView && show==null;
+        float MinHeight
+        {
+            get
+            {
+                if(!HomeCamera)return Mathf.Max(4.15f,3.35f/lens.aspect);
+                float pixels=image.rectTransform.rect.height;
+                float oneFloor=(FloorHeight+2*FloorMargin)*pixels/Mathf.Max(1,pixels-homeTop-ManualBottom);
+                return Mathf.Min(fit,Mathf.Max(oneFloor,3.35f/lens.aspect));
+            }
+        }
         Vector2 Window(float h) => new(lens.aspect * h, h);
 
         static Vector2 Reframe(Vector2 point, Vector2 previous, Vector2 current, Vector2 before, Vector2 after)
@@ -471,7 +485,19 @@ namespace MusicTycoon.ArtistOn
         {
             var limit = (buildingSize - Window(h)) * .5f + new Vector2(.95f, .95f);
             limit = Vector2.Max(Vector2.zero, limit);
-            return Vector2.Max(buildingCentre - limit, Vector2.Min(p, buildingCentre + limit));
+            var bounded=Vector2.Max(buildingCentre-limit,Vector2.Min(p,buildingCentre+limit));
+            if(!HomeCamera)return bounded;
+            if(h>=fit-.001f)return buildingCentre;
+            // The overview centre includes a HUD offset at the overview scale.
+            // Derive pan limits from the projected slabs at the current scale instead.
+            float unit=h/image.rectTransform.rect.height;
+            float side=Mathf.Max(.95f,homeSide*unit+FloorMargin);
+            float reach=Mathf.Max(0,(buildingSize.x-h*lens.aspect)*.5f+side);
+            bounded.x=Mathf.Clamp(p.x,buildingCentre.x-reach,buildingCentre.x+reach);
+            float bottom=SlabY(0)-FloorMargin+h*.5f-ManualBottom*unit;
+            float top=SlabY(buildingSize.y)+FloorMargin-h*.5f+homeTop*unit;
+            bounded.y=bottom<top?Mathf.Clamp(p.y,bottom,top):(bottom+top)*.5f;
+            return bounded;
         }
 
         internal void Move(Vector2 previous, Vector2 current, float ratio)

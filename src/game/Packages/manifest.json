@@ -1,6 +1,8 @@
 {
   "dependencies": {
     "cn.lys.aibridge": "https://github.com/liyingsong99/AIBridge.git#c2ca7820d1bb0dcdeda899d7c55240f81b9a5f95",
+    "com.annulusgames.lit-motion": "https://github.com/annulusgames/LitMotion.git?path=src/LitMotion/Assets/LitMotion#0b4c588ee75a07198841d92aab653e6b39445089",
+    "com.coffee.ui-effect": "https://github.com/mob-sakai/UIEffect.git?path=Packages/src#c71b012cdf072cb91ee23302faaffc6194b33b6f",
     "com.unity.ugui": "2.6.0",
     "com.unity.modules.androidjni": "1.0.0",
     "com.unity.modules.audio": "1.0.0",

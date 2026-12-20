@@ -20,7 +20,10 @@ namespace MusicTycoon.ArtistOn
         }
         public int RestSecondsLeft(Artist x)
         {
-            if(x.rest<=0)return 0;
+            return x.rest<=0 ? 0 : RestDuration(x);
+        }
+        internal int RestDuration(Artist x)
+        {
             int rate=RecoveryUnits;
             return Math.Max(0,(2*(120-x.energy)-x.halfEnergy+rate-1)/rate);
         }

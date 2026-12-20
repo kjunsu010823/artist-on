@@ -19,6 +19,7 @@ namespace MusicTycoon.ArtistOn.Ai
         Rect lastSafe;
         float lastScale;
         int lastWidth;
+        bool lastManualZoom;
         InputField input;
         Text answer, remaining;
         Button open, send, go, up, down;
@@ -66,12 +67,14 @@ namespace MusicTycoon.ArtistOn.Ai
             // 가로 사옥에서는 오른쪽 바로가기 아래의 안전 영역에 맞춘다.
             var safe = Screen.safeArea;
             float scale = Mathf.Max(.01f, root.lossyScale.x);
-            if (lastSafe == safe && lastWidth == Screen.width && Mathf.Approximately(lastScale, scale)) return;
+            bool manualZoom=app.AiManualZoom;
+            if (lastSafe == safe && lastWidth == Screen.width && Mathf.Approximately(lastScale, scale) && lastManualZoom==manualZoom) return;
+            lastManualZoom=manualZoom;
             lastSafe = safe;
             lastScale = scale;
             lastWidth = Screen.width;
             float right = (Screen.width - safe.xMax) / scale + 32;
-            float bottom = safe.yMin / scale + (Screen.width > Screen.height ? 24 : 220);
+            float bottom = safe.yMin / scale + (manualZoom || Screen.width > Screen.height ? 24 : 220);
             ((RectTransform)open.transform).anchoredPosition = new Vector2(-right, bottom);
             float panelBottom = bottom + 140;
             panel.offsetMin = new Vector2(safe.xMin / scale + 24, panelBottom);

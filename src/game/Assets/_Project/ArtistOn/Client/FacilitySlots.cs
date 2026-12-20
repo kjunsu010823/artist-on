@@ -29,6 +29,7 @@ namespace MusicTycoon.ArtistOn
             public float noticeY;
             public RectTransform scrollContent;
             public float scrollY;
+            public bool openPicker, revealChoice;
         }
         sealed class SeatChange
         {
@@ -98,6 +99,7 @@ namespace MusicTycoon.ArtistOn
             if(s.pos<0)DrawSeats(s.body,width,hgt);
             else DrawPicker(s,width,hgt);
             s.updateValues?.Invoke();
+            s.revealChoice=false;
         }
         bool HasLesson(Artist x)
         {
@@ -161,6 +163,7 @@ namespace MusicTycoon.ArtistOn
             if(toast!=null && toast.name=="Transfer notice")ClearToast();
             var s=seatPanel;
             s.pos=pos;
+            s.openPicker=s.revealChoice=roomId==4;
             s.previous=roomSeats[roomId,pos];
             s.booked=roomId==3 && s.previous!=null && s.previous.joinNextRecording;
             s.selected=s.previous??RecommendSeat(pos);
@@ -203,6 +206,7 @@ namespace MusicTycoon.ArtistOn
                 int pos=i;
                 var x=roomSeats[roomId,i];
                 var node=CardButton(parent,"Room slot "+i,i*(cw+12),y,cw,ch,()=>SelectSeat(pos));
+                if(roomId==4)UiMotion.Attach(node.GetComponent<Button>());
                 if(x==null)
                 {
                     EmptySeat(node,i,cw,ch);
@@ -228,11 +232,20 @@ namespace MusicTycoon.ArtistOn
                 }
             }
             RoomShortcut(parent,width,height,0);
+            if(roomId==4)UiMotion.Reveal(parent);
         }
         void EmptySeat(RectTransform node,int pos,float width,float height)
         {
             Plate(node,"Edge",0,0,width,height,Theme.Hex(0x46516A));
             Plate(node,"Empty",2,2,width-4,height-4,Theme.Hex(0x1C2435),14);
+            if(roomId==4)
+            {
+                float mid=height*.5f;
+                var add=Plate(node,"Add",width/2-24,mid-41,48,48,Theme.Hex(0x293D4A),24);
+                Ui.Icon(add,"plus",26,Mint,11,11);
+                Txt(node,(pos+1)+"번 자리",Theme.Label,Theme.Muted,1,mid+13,width-2,32,true,true);
+                return;
+            }
             if(roomId==3)
             {
                 int part=RecordingPart(pos);

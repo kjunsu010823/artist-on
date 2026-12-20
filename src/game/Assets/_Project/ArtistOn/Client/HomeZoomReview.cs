@@ -51,7 +51,7 @@ namespace MusicTycoon.ArtistOn
             }
             if(label=="HQFirst")a.staff=new[]{0,-1,-1,-1};
             if(label=="HQLevel1")for(int r=0;r<5;r++)a.rooms[r]=1;
-            if(label=="HQHigh")a.rank=3;
+            if(label=="HQHigh" || label.StartsWith("HQFloorHigh",StringComparison.Ordinal))a.rank=3;
             if(label.StartsWith("HQStaffMax",StringComparison.Ordinal))
             {
                 a.staff=new[]{3,3,3,3};
@@ -105,6 +105,27 @@ namespace MusicTycoon.ArtistOn
                 return;
             }
             if(label.StartsWith("HQGrowth",StringComparison.Ordinal)){ReviewGrowth(label);return;}
+            if(label.StartsWith("HQFloor",StringComparison.Ordinal))
+            {
+                int room=label[^1]-'0';
+                Require(world.TryRoomRect(room,out var start),"first floor");
+                var pivot=Rect.NormalizedToPoint(start,new Vector2(room==2?.18f:.50f,.5f));
+                world.Move(pivot,pivot,50);
+                SyncHomeZoom();
+                world.RenderFrame(12);
+                world.Move(Vector2.zero,new Vector2(room==2?-10:10,4),1);
+                world.RenderFrame(14);
+                Require(world.TryRoomRect(room,out var edge),"pan to street");
+                float lower=edge.yMin*h,upper=(1-edge.yMax)*h;
+                Debug.Log($"FIRST FLOOR {label} {w}x{h} bottom={lower:F1} top={upper:F1}");
+                Require(lower>=98 && upper>=(SideShortcuts?93:166),$"floor clipped bottom={lower:F1} top={upper:F1}");
+                float side=(room==2?1-edge.xMax:edge.xMin)*w;
+                Require(side>=(SideShortcuts?110:16),$"side clipped {side:F1}");
+                world.Move(new Vector2(edge.center.x,.5f),new Vector2(.5f,.5f),1);
+                world.RenderFrame(15);
+                Require(world.TryRoomRect(room,out var centered) && centered.yMin*h>=98,"pan along floor");
+                return;
+            }
             if(label is "HQHome" or "HQHigh" or "HQFirst" or "HQLevel1")
             {
                 for(int i=0;i<4;i++)
@@ -229,6 +250,35 @@ namespace MusicTycoon.ArtistOn
 
         void CheckHomeControls(string label)
         {
+            if(label=="HQLoungeChoice")
+            {
+                var effects=seatPanel.body.GetComponentsInChildren<Coffee.UIEffects.UIEffect>();
+                if(effects.Count(e=>e.transitionFilter==Coffee.UIEffects.TransitionFilter.Shiny && e.transitionTexture)!=1 ||
+                    effects.Count(e=>e.toneFilter==Coffee.UIEffects.ToneFilter.Grayscale)!=1 ||
+                    effects.Count(e=>e.gradationMode==Coffee.UIEffects.GradationMode.Vertical)!=2)
+                    throw new InvalidOperationException("Lounge selection effects missing");
+                var member=seatPanel.selected;
+                int expected=a.RestDuration(member);
+                TapSeat("Seat back");
+                if(seatPanel.pos!=-1 || member.Room==4)throw new InvalidOperationException("Back assigned a seat");
+                TapSeat("Room slot 1");
+                TapSeat("Candidate 2");
+                TapSeat("Apply seat");
+                if(member.Room!=4 || a.RestSecondsLeft(member)!=expected || SeatOf(member)!=1)
+                    throw new InvalidOperationException("Lounge forecast or assignment mismatch");
+                TapSeat("Room slot 1");
+                TapSeat("Apply seat");
+                if(member.Room==4)throw new InvalidOperationException("Lounge release failed");
+                return;
+            }
+            if(label.StartsWith("HQFloor",StringComparison.Ordinal))
+            {
+                overview.onClick.Invoke();
+                world.RenderFrame(17);
+                if(world.IsZoomed || !world.TryRoomRect(0,out var room) || room.yMin<0)
+                    throw new InvalidOperationException("First floor reset");
+                return;
+            }
             if(label.StartsWith("HQGrowth",StringComparison.Ordinal)){CheckGrowth(label);return;}
             if(label is "HQHome" or "HQHigh" or "HQLevel1")
             {

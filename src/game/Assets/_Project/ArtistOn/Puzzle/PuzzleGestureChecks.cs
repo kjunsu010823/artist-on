@@ -84,9 +84,9 @@ namespace MusicTycoon.ArtistOn
                     Check(pointer.eligibleForClick,"tap without movement remains a click");
                     item.OnPointerClick(pointer);
                 }
-                void Drag(string source,string destination,bool cancel=false,bool quick=false)
+                void Drag(string source,string destination,bool cancel=false,bool quick=false,int gripCell=0)
                 {
-                    var item=Find<PuzzleGesture>(source);
+                    var item=root.GetComponentsInChildren<PuzzleGesture>().Where(t=>t.name==source).ElementAt(gripCell);
                     var pointer=Press(item);
                     if(!quick)
                     {
@@ -184,8 +184,20 @@ namespace MusicTycoon.ArtistOn
                     root.GetComponentsInChildren<Image>().Count(t=>t.name=="Ghost")==2,"rotated outside cell remains visible");
                 Drag("Block "+state.blocks[1].uid,OriginCell);
                 Check(Find<Button>("배치 확정").interactable && block.owner<0 && saves==0,"switch from invalid drop");
-                Drag(inventoryBlock,"Cell "+state.blocks[0].anchor);
-                Check(!Find<Button>("배치 확정").interactable && saves==0,"collision preview");
+                var resident=state.blocks[0];
+                int occupied=resident.anchor;
+                Drag(inventoryBlock,"Cell "+occupied);
+                var overlap=Find<RectTransform>("Placement preview").GetComponentsInChildren<PuzzleGesture>();
+                Check(!Find<Button>("배치 확정").interactable && overlap.Length==2 &&
+                    overlap.All(t=>t.dragImmediately && t.GetComponent<Image>().raycastTarget) && saves==0,
+                    "full overlap keeps both cells of selected piece draggable without enabling confirmation");
+                Drag("Ghost","Cell "+occupied,quick:true,gripCell:1);
+                Check(!Find<Button>("배치 확정").interactable && block.owner<0 && resident.anchor==occupied && saves==0,
+                    "partial overlap remains provisional");
+                Drag("Ghost","Cell "+(Origin+1),quick:true,gripCell:1);
+                Check(Find<Button>("배치 확정").interactable && Bounds("Placement preview").position==Vector2.zero &&
+                    resident.anchor==occupied && block.owner<0 && Progress(a,x)==(2,25) && saves==0,
+                    "re-grabbing covered second cell preserves grip and does not displace resident");
                 Check(TryBack(frame),"cancel collision");
                 Drag(inventoryBlock,OriginCell);
                 Check(block.owner==-1 && Progress(a,x)==(2,25) && saves==0,"position is provisional");
@@ -196,6 +208,17 @@ namespace MusicTycoon.ArtistOn
                 Check(quote.Contains("→ "+a.Work(x).ToString("N0")+"원"),"quoted and confirmed rates match");
                 Check(block.owner==x.id && block.turn==1 && block.anchor==Origin && saves==1,"confirmed rotation");
                 Check(Find<RectTransform>("Confirmed changes")!=null,"confirmation feedback");
+                TapBlock(OriginCell);
+                Click("회전");
+                Drag("Ghost","Cell "+occupied,quick:true);
+                Check(!Find<Button>("배치 확정").interactable && saves==1,"rotated equipped piece fully overlaps resident");
+                Drag("Ghost","Cell "+(Origin+2*Step+1),quick:true,gripCell:1);
+                Check(Find<Button>("배치 확정").interactable &&
+                    root.GetComponentsInChildren<Image>().Where(t=>t.name=="Ghost").Select(t=>t.rectTransform.anchoredPosition.y).Distinct().Count()==1,
+                    "moving away preserves provisional rotation");
+                Click("취소");
+                Check(block.anchor==Origin && block.turn==1 && resident.anchor==occupied && saves==1,
+                    "cancel after overlap restores both equipped blocks");
                 Drag("Cell "+(Origin+Step),"Cell "+(Origin+3*Step));
                 Click("회전");
                 Click("취소");

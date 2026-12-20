@@ -204,8 +204,8 @@ namespace MusicTycoon.ArtistOn
                     bool occupied=!outside && grid.filled[slot]!=null && grid.filled[slot]!=selected;
                     if(outside || occupied)
                         Ui.Icon(cell,"close",unit*.47f,Color.white,unit*.25f,unit*.25f);
-                    // A blocked cell must still allow the resident block to be grabbed.
-                    if(!occupied)Attach(cell,selected,slot,true);
+                    // 重叠时仍由选中块接收拖动，保留手指按住的格子。能否确认由预览另行判断。
+                    Attach(cell,selected,slot,true);
                 }
                 return group;
             }

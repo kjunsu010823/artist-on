@@ -227,7 +227,7 @@ namespace MusicTycoon.ArtistOn
                 1=>"외주 수익 +"+(lv-1)*10+"%",
                 2=>"경험치 +"+(lv-1)*10+"%",
                 3=>"녹음 "+(lv==1?10:lv==2?7.5:5)+"분",
-                _=>"회복 "+(lv==1?30:lv==2?20:15)+"분"
+                _=>"완전 회복 "+Agency.FullRestSeconds(lv)/60+"분"
             };
         }
         void Facilities()

@@ -142,7 +142,7 @@ namespace MusicTycoon.ArtistOn
                 d.jobs[i]=Btn(sheet,Jobs[i],18+i*(width-30)/5,y+150,(width-30)/5-6,61,()=>{
                     var x=d.member;
                     if(job>0 && a.rooms[job]==0){Construction(job);return;}
-                    if(job==x.job && job!=4)return;
+                    if(job==x.Room)return;
                     if(job==1 && a.Work(x)<=0){artist=x.id;Go(Page.Puzzle);Notify("퍼즐에 외주 조각을 먼저 배치하세요.");return;}
                     WithRecordingWarning(x,job,()=>{
                         if(!a.Assign(x,job)){Notify(job==4?"이미 회복했거나 쉬고 있어요.":"연습 가능한 세션을 확인하세요.");return;}
@@ -167,6 +167,15 @@ namespace MusicTycoon.ArtistOn
             caption.text=label;
         }
 
+        void BindStamina(MemberSheet d)
+        {
+            var x=d.member;
+            int energy=a.CurrentEnergy(x);
+            string action=x.rest>0?"회복 "+RemainingTime(a.RestSecondsLeft(x)):Jobs[x.job];
+            d.energy.text=$"{action}    체력 {energy}/120";
+            d.stamina.anchorMax=new Vector2(energy/120f,1);
+        }
+
         void BindMember()
         {
             using var marker=BindSheet.Auto();
@@ -174,10 +183,8 @@ namespace MusicTycoon.ArtistOn
             var x=d.member;
             d.name.text=x.name;
             d.grade.text=Grades[x.Rank]+" 랭크   ·   잠재 "+Grades[x.potential]+"   ·   특성 ?";
-            string action=x.rest>0?"회복 중 "+Math.Ceiling(.5*x.rest)+"분":Jobs[x.job];
-            d.energy.text=$"{action}    체력 {x.energy}/120";
+            BindStamina(d);
             d.score.text="종합 "+x.Score.ToString("N0")+"   ·   "+Rooms[x.Room];
-            d.stamina.anchorMax=new Vector2(x.energy/120f,1);
             for(int i=0;i<6;i++)
             {
                 var line=d.lines[i];
@@ -199,8 +206,8 @@ namespace MusicTycoon.ArtistOn
             d.intensive.interactable=a.Intensive;
             SetOption(d.intensive,!a.Intensive?"집중 훈련 잠김":x.intensive?"집중 2배":"일반 1배",x.intensive);
             d.puzzle.GetComponentInChildren<Text>(true).text="퍼즐  +"+Cash(a.Work(x))+"/분";
-            d.tip.text=x.rest>0?"회복 후 돌아갈 업무를 선택하세요.":"업무 배정    ·    세션을 선택한 뒤 연습을 누르세요.";
-            for(int i=0;i<5;i++)SetOption(d.jobs[i],Jobs[i],x.job==i);
+            d.tip.text=x.rest>0?"다른 업무를 누르면 휴식을 멈추고 바로 이동해요.":"업무 배정    ·    세션을 선택한 뒤 연습을 누르세요.";
+            for(int i=0;i<5;i++)SetOption(d.jobs[i],Jobs[i],x.Room==i);
         }
 
         void PuzzleRoster()

@@ -43,6 +43,7 @@ namespace MusicTycoon.ArtistOn.Editor
                 var store = new AgencyStore(path);
                 var a = store.Load();
                 a.seed = 20261219;
+                LoungeRecovery();
                 Onboarding(a);
                 Roster(a);
                 Recording(a);
@@ -95,6 +96,67 @@ namespace MusicTycoon.ArtistOn.Editor
             Step(a,1);
             Require(x.xp[x.Main]>paused && a.Assign(x,0), "training resumes");
             Require(a.puzzle.blocks.Count>4, "manager supply");
+        }
+
+        static void LoungeRecovery()
+        {
+            Agency Setup(int level, int energy, bool auto=true)
+            {
+                var a=new Agency { guided=false,clock=Epoch,money=10000000,rooms=new[]{1,1,1,1,level} };
+                Puzzles.Init(a);
+                if(auto)a.staff[0]=0;
+                a.artists.Add(new Artist { id=0,name="윤하람",job=2,energy=energy });
+                Require(a.Assign(a.Find(0),4),"begin rest");
+                return a;
+            }
+            for(int level=1;level<=3;level++)
+            {
+                int duration=level==1 ? 240 : level==2 ? 120 : 60;
+                var a=Setup(level,0);
+                var x=a.Find(0);
+                Require(a.RestSecondsLeft(x)==duration && x.Room==4,"correct full duration");
+                Require(!a.Assign(x,2) && x.Room==4,"no job on empty tank");
+                for(int t=1;t<duration;t++)
+                {
+                    a.Advance(Epoch+t);
+                    if(x.Room!=4 || a.RestSecondsLeft(x)!=duration-t ||
+                       Math.Abs(a.RecoveryEnergy(x)-120f*t/duration)>.001f || x.xp[0]!=0)
+                        throw new InvalidOperationException("recovery mismatch LV"+level+" at "+t);
+                }
+                a.Advance(Epoch+duration);
+                Require(x.Room==2 && x.energy==120 && x.xp[0]==0,"auto return at full");
+                a.Advance(Epoch+duration+30);
+                Require(x.xp[0]>0,"work restarts once");
+
+                var b=Setup(level,60,false);
+                b.Advance(Epoch+duration/2);
+                Require(b.Find(0).Room==0 && b.Find(0).energy==120,"manual rest half duration to idle");
+                var c=Setup(level,0);
+                c.Advance(Epoch+duration/4);
+                var member=c.Find(0);
+                Require(c.Assign(member,3) && member.Room==3 && member.energy==30,"interrupt at quarter");
+                c.Advance(Epoch+duration);
+                Require(member.Room==3 && member.energy==30 && !member.joinNextRecording,"no delayed job after interrupt");
+
+                var online=Setup(level,3);
+                var offline=Setup(level,3);
+                for(int elapsed=1;elapsed<=3600;elapsed++)online.Advance(Epoch+elapsed);
+                offline.Advance(Epoch+3600);
+                Require(online.money==offline.money && online.Find(0).xp.SequenceEqual(offline.Find(0).xp) &&
+                    online.Find(0).energy==offline.Find(0).energy && online.Find(0).rest==offline.Find(0).rest,"online vs offline rest");
+            }
+            var half=Setup(1,0);
+            half.Advance(Epoch+17);
+            var copy=JsonUtility.FromJson<Agency>(JsonUtility.ToJson(half));
+            copy.Advance(Epoch+17);
+            Require(copy.RecoveryEnergy(copy.Find(0))==8.5f,"save fractional point");
+            copy.Advance(Epoch+18);
+            Require(copy.Find(0).energy==9,"no lost or duplicated second");
+            var late=Setup(1,0);
+            late.Advance(Epoch+29);
+            Require(late.Assign(late.Find(0),0) && late.Assign(late.Find(0),4),"start off boundary");
+            late.Advance(Epoch+30);
+            Require(late.RecoveryEnergy(late.Find(0))==14.5f,"no advance payment for previous 29 seconds");
         }
 
         static void Roster(Agency a)

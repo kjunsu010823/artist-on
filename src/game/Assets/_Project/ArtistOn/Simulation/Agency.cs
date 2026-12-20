@@ -12,6 +12,7 @@ namespace MusicTycoon.ArtistOn
         public bool intensive, follow = true;
         // Absent (false) on existing format-1 saves. Consumed at the next settlement.
         public bool joinNextRecording;
+        public int halfEnergy; // Half a point carried between level 1 recovery seconds.
         public double[] xp = new double[6];
         public int Room => rest > 0 ? 4 : job;
         public int Main => id == 2 ? 3 : id == 3 ? 2 : id;
@@ -170,18 +171,20 @@ namespace MusicTycoon.ArtistOn
         public bool Assign(Artist a,int job)
         {
             if(job<0||job>4||(job>0 && rooms[job]==0))return false;
-            if(job==3 && a.job==3)return true;
+            if(job==3 && a.Room==3)return true;
+            if(a.rest>0 && job>0 && job<4 && a.energy<=0)return false;
             if(job==4){if(a.energy>=120||a.rest>0)return false; Rest(a);return true;}
             if(job==2 && a.xp[a.session]>=a.Cap(a.session) && !a.SelectNext()) return false;
-            if(a.job==3 || job==3)ResetRecording();
+            if(a.Room==3 || job==3)ResetRecording();
+            a.rest=a.halfEnergy=0;
             a.joinNextRecording=false;
             a.job=job;a.ticks=0;return true;
         }
         void Rest(Artist a)
         {
             if(a.rest>0)return;
-            int n=rooms[4]<=1?60:rooms[4]==2?40:30;
-            a.rest=Math.Max(1, (n*(120-a.energy)+119)/120);
+            recoveryClock=Math.Max(clock,recoveryClock);
+            UpdateRestTicks(a);
             a.joinNextRecording=false;
             if(a.job==3 && studioTicks>0)ResetRecording();
             if(!Automated) a.job=0;
@@ -267,22 +270,27 @@ namespace MusicTycoon.ArtistOn
         public int Advance(long now) => Advance(now,null);
         int Advance(long now, RewardLedger report)
         {
-            if(clock==0){clock=now;return 0;}
-            if(now<=clock)return 0;
-            // Tutorial is a guided preview. No charge, debt accrual or unattended farming.
-            if(Touring){clock=now;return 0;}
+            restCompleted=false;
+            if(clock==0){clock=recoveryClock=now;return 0;}
+            if(now<=Math.Max(clock,recoveryClock))return 0;
+            if(Touring){clock=recoveryClock=now;return 0;}
             int steps=(int)Math.Min(2880L*30,(now-clock)/30);
-            if(steps==0)return 0;
-            clock=now-(now-clock)%30;
-            if(artists.Count>0)
+            int partial=(int)((now-clock)%30);
+            int consumed=(int)Math.Clamp(recoveryClock-clock,0L,29L);
+            if(steps>0 && artists.Count>0)
             {
                 report?.Stock(puzzle,-1);
-                for(int i=0;i<steps;i++) Tick(report);
+                for(int i=0;i<steps;i++) Tick(report,i==0 ? 30-consumed : 30);
                 report?.Stock(puzzle,1);
             }
+            int remaining=partial-(steps==0 ? consumed : 0);
+            if(remaining>0)
+                foreach(var member in artists)if(member.rest>0)Recover(member,remaining);
+            clock=now-partial;
+            recoveryClock=now;
             return steps;
         }
-        void Tick(RewardLedger report)
+        void Tick(RewardLedger report,int restSeconds)
         {
             Supply(30);
             group??=new List<Artist>(4);
@@ -290,7 +298,7 @@ namespace MusicTycoon.ArtistOn
             int learners=0,workers=0;
             foreach(var a in artists)
             {
-                if(a.rest>0){if(--a.rest==0){a.energy=120;a.progress=0;} continue;}
+                if(a.rest>0 && Recover(a,restSeconds))continue;
                 if(a.job==0)continue;
                 if(a.energy<=0){Rest(a);continue;}
                 if(a.job==3){group.Add(a);continue;}

@@ -86,7 +86,7 @@ namespace MusicTycoon.ArtistOn
                 bool resized=root.rect.size!=bounds;
                 if (resized || (!dragging && (version!=State.revision ||
                     (artist!=null && (oldRank!=artist.Rank || oldQualifications!=Qualifications() ||
-                        lastJob!=artist.job || lastAvailable!=(artist.rest==0 && artist.energy>0))))))
+                        lastJob!=artist.Room || lastAvailable!=(agency.CurrentEnergy(artist)>0))))))
                 {
                     dragging=false;
                     Draw();
@@ -198,8 +198,8 @@ namespace MusicTycoon.ArtistOn
                     return;
                 }
                 oldRank=artist.Rank;
-                lastJob=artist.job;
-                lastAvailable=artist.rest==0 && artist.energy>0;
+                lastJob=artist.Room;
+                lastAvailable=agency.CurrentEnergy(artist)>0;
                 oldQualifications=Qualifications();
                 if (selected!=null && (!State.blocks.Contains(selected) || (selected.owner>=0 &&
                     (selected.owner!=artist.id || selected.board!=rank)))) Pick(null);
@@ -280,13 +280,13 @@ namespace MusicTycoon.ArtistOn
                 if(selected==null && work!=null)
                 {
                     long rate=agency.Work(artist);
-                    bool active=artist.job==1 && lastAvailable && rate>0;
+                    bool active=artist.Room==1 && lastAvailable && rate>0;
                     bool ready=rate>0 && lastAvailable && !active;
                     var bar=Box(p,"Work rate",10,h-109,w-20,64,Card,14);
-                    string caption=active?"외주 진행 중":!lastAvailable?"회복 후 예상 보수":"근무 시 예상 보수";
+                    string caption=active?"외주 진행 중":"근무 시 예상 보수";
                     Label(bar,caption,16,5,152,54,19,Theme.Ink,true);
                     Label(bar,rate.ToString("N0")+"원 / 분",174,5,w-396,54,26,Mint,true);
-                    string verb=active?"돌아가기":rate<=0?"먼저 블록 배치":!lastAvailable?"휴식 중":artist.name+" 외주 시작";
+                    string verb=active?"돌아가기":rate<=0?"먼저 블록 배치":!lastAvailable?"체력 1 필요":artist.name+" 외주 시작";
                     Btn(bar,verb,w-210,5,184,54,active?back:work,false,active||ready,ready);
                 }
                 string status=hint ?? (selected==null && grid.Complete?"강화 선택을 눌러 한 구역의 효과를 높이세요":

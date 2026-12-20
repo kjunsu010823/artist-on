@@ -115,7 +115,7 @@ namespace MusicTycoon.ArtistOn
 #endif
             long now=Now;
             int count=RewardProgress(now,returning,out bool settled);
-            if(count>0||settled)
+            if(count>0||settled||a.restCompleted)
             {
                 Save();world.Refresh();
                 if(wallet)wallet.text=Cash(a.money)+" 원";
@@ -180,11 +180,13 @@ namespace MusicTycoon.ArtistOn
                 else {Save(); Application.Quit();}
                 return;
             }
-            if(t>=check)
+            var utc=DateTimeOffset.UtcNow;
+            a.recoveryFraction=utc.Millisecond*.001f;
+            if(t>=check || (utc.ToUnixTimeSeconds()>a.recoveryClock && a.artists.Exists(m=>m.rest>0)))
             {
                 check=t+1;
                 Progress(false);
-                if(page==Page.Room)UpdateRoomTimer();
+                RefreshRestStatus();
                 if(page==Page.Idle)
                 {
                     if(clockLabel)clockLabel.text=DateTime.Now.ToString("HH:mm");
@@ -196,13 +198,13 @@ namespace MusicTycoon.ArtistOn
         void BeginContractFromPuzzle()
         {
             var x = a.Find(artist);
-            if (x == null || a.Work(x) <= 0 || x.rest > 0 || x.energy <= 0) {
-                Notify("블록을 배치하고 휴식을 마친 뒤 시작해 주세요.");
+            if (x == null || a.Work(x) <= 0 || a.CurrentEnergy(x) <= 0) {
+                Notify("블록을 배치하고 체력이 1 이상일 때 시작하세요.");
                 return;
             }
-            if(x.job==1){Go(puzzleOrigin);return;}
+            if(x.Room==1){Go(puzzleOrigin);return;}
             WithRecordingWarning(x,1,()=>{
-                if (page != Page.Puzzle || x.rest > 0 || x.energy <= 0 || a.Work(x) <= 0 || !a.Assign(x,1)) return;
+                if (page != Page.Puzzle || a.CurrentEnergy(x) <= 0 || a.Work(x) <= 0 || !a.Assign(x,1)) return;
                 Save();
                 world.Refresh();
                 Go(puzzleOrigin);

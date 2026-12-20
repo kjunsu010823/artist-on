@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+#if UNITY_EDITOR || (ARTIST_ON_STAGE && UNITY_ANDROID)
 using System;
 using System.Linq;
 using UnityEngine;
@@ -38,6 +38,10 @@ namespace MusicTycoon.ArtistOn
             }
             for(int i=0;i<10;i++)Issue(s,i%4,2,i%8,i%5);
         }
+    }
+#if UNITY_EDITOR
+    public static partial class Puzzles
+    {
         internal const int SageTopRight=Origin+4;
         internal static void SeedMix(Agency a,string label)
         {
@@ -305,5 +309,6 @@ namespace MusicTycoon.ArtistOn
             Debug.Log("PUZZLE EXCHANGE PASS width="+w);
         }
     }
+#endif
 }
 #endif

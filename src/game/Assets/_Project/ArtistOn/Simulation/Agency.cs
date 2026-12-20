@@ -176,7 +176,7 @@ namespace MusicTycoon.ArtistOn
             if(job==4){if(a.energy>=120||a.rest>0)return false; Rest(a);return true;}
             if(job==2 && a.xp[a.session]>=a.Cap(a.session) && !a.SelectNext()) return false;
             if(a.Room==3 || job==3)ResetRecording();
-            a.rest=a.halfEnergy=0;
+            a.rest=0; // Keep any half point already earned before a manual move.
             a.joinNextRecording=false;
             a.job=job;a.ticks=0;return true;
         }

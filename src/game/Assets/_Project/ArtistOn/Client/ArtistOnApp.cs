@@ -182,7 +182,7 @@ namespace MusicTycoon.ArtistOn
             }
             var utc=DateTimeOffset.UtcNow;
             a.recoveryFraction=utc.Millisecond*.001f;
-            if(t>=check || (utc.ToUnixTimeSeconds()>a.recoveryClock && a.artists.Exists(m=>m.rest>0)))
+            if(t>=check || (utc.ToUnixTimeSeconds()>a.recoveryClock))
             {
                 check=t+1;
                 Progress(false);

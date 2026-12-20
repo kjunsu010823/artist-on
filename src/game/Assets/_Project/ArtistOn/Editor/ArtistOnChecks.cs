@@ -156,7 +156,19 @@ namespace MusicTycoon.ArtistOn.Editor
             late.Advance(Epoch+29);
             Require(late.Assign(late.Find(0),0) && late.Assign(late.Find(0),4),"start off boundary");
             late.Advance(Epoch+30);
-            Require(late.RecoveryEnergy(late.Find(0))==14.5f,"no advance payment for previous 29 seconds");
+            Require(late.RecoveryEnergy(late.Find(0))==15f,"interrupted rest keeps half points without counting previous seconds twice");
+            var old=Setup(1,0);
+            var prior=old.Find(0);
+            old.recoveryClock=0;
+            prior.rest=30;
+            prior.joinNextRecording=true;
+            old.RestoreProgress();
+            Require(prior.energy==60 && !prior.joinNextRecording && old.RestSecondsLeft(prior)==120,"legacy halfway rest");
+            old.Advance(Epoch+60);
+            old.rooms[4]=3;
+            Require(old.RestSecondsLeft(prior)==15,"upgrade uses new rate for remaining points");
+            old.Advance(Epoch+75);
+            Require(prior.energy==120 && prior.Room==2,"return after mid-rest upgrade");
         }
 
         static void Roster(Agency a)

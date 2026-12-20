@@ -8,6 +8,10 @@ Windows의 이 저장소 루트에서 실행한다. Unity 6000.6.11f1과 Android
 
 다른 설치 위치에서는 `-Editor 'C:/경로/Editor/Unity.exe'` 또는 환경 변수 `UNITY_EDITOR`를 사용한다. 기본 출력은 `src/game/Library/ArtistOnReview/<시각>`이다. `Library`를 정리해도 남길 결과는 `-OutputRoot`로 외부 경로를 지정한다.
 
+## 휴게실 회복 검사
+
+`./tools/artist-on-harness/Review.ps1 -Recovery`로 세 화면 크기에서 휴게실과 수동 이동을 확인한다. `screens/slide`에 LV3의 10초 구간을 초당 12장씩 저장한다. 네 명의 실제 체력과 게이지 길이를 매 프레임 대조하고, 휴식을 중단한 멤버의 체력바가 사라지는지 검사한다.
+
 ## 연결과 역할
 
 1. [AIBridge 1.6.1](https://github.com/liyingsong99/AIBridge/tree/c2ca7820d1bb0dcdeda899d7c55240f81b9a5f95)은 Unity 패키지로 설치했다. Unity에서 처음 로드하면 `src/game/.aibridge`에 CLI와 스킬이 생성된다. 현재 Windows의 에디터에서 로컬 C# 실행을 사용한다. 신뢰할 수 있는 코드만 실행한다. 플레이어 자동 삽입, 런타임 브리지, HTTP, LAN 탐색과 Code Index는 꺼져 있다. 설정은 `src/game/ProjectSettings/AIBridgeSettings.asset`에 있다.

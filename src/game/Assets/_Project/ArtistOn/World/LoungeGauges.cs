@@ -6,7 +6,7 @@ namespace MusicTycoon.ArtistOn
 {
     internal sealed partial class RainFacility
     {
-        // 沿用本帧的实际座位和走路坐标，避免换座或去唱机时进度条留在沙发上。
+        // Follow the current seat or walk, including trips to the turntable.
         internal bool LoungePoint(int id, out Vector2 point)
         {
             if (walks[id].z != 0)
@@ -43,7 +43,7 @@ namespace MusicTycoon.ArtistOn
 
     internal sealed class LoungeGauges
     {
-        // Facilities.shader 的画布与宽屏裁切高度，含竖屏留白。
+        // Match the canvas and widescreen crop in Facilities.shader.
         const float CanvasWidth = 1672, CanvasHeight = 941, CropHeight = 847;
         const float RowHeight = 50, Gutter = 8;
         readonly RectTransform layer;
@@ -88,7 +88,7 @@ namespace MusicTycoon.ArtistOn
             if (count == 0) { Hide(); return; }
             if (!layer.gameObject.activeSelf) layer.gameObject.SetActive(true);
 
-            // 先从右往左为相邻座位留空，再把同时从左侧进门的成员推回安全区。
+            // Reserve room on the right, then separate members entering at the left edge.
             float limit = area.width - width * .5f - Gutter;
             for (int i = count - 1; i >= 0; i--)
             {

@@ -646,7 +646,12 @@ namespace MusicTycoon.ArtistOn
             var rect = image.rectTransform.rect;
             if (rect.width < 2 || rect.height < 2) return;
             if (!stage.gameObject.activeSelf) { stage.gameObject.SetActive(true); dirty = true; nextFrame = 0; }
-            if (!dirty && now < nextFrame) return;
+            if (!dirty && now < nextFrame)
+            {
+                // Keep gauges smooth while the idle room is rendered at 8 fps.
+                if (idle && focus == 4) UpdateLoungeGauges(rect);
+                return;
+            }
             frameTime=now;
             float aspect = rect.width / rect.height;
             EnsureSurface(aspect);

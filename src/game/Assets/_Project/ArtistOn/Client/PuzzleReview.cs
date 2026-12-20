@@ -108,12 +108,24 @@ namespace MusicTycoon.ArtistOn
                 if(!ok)throw new InvalidOperationException($"{label} {w}×{h} {reason}");
             }
             bool full=label=="BoardGradeFull";
+            var test=Agency.TestBand(0);
+            test.rank=1;
+            test.money=20000000;
+            test.Find(0).xp[0]=1200;
+            test.Find(1).potential=3;
+            var before=test.artists.Select(member=>Puzzles.BoardProgress(test,member,2)).ToArray();
+            Check(test.Promote()=="" && test.rank==2 && before.Count(pair=>pair.cells>0)==1 &&
+                before.SequenceEqual(test.artists.Select(member=>Puzzles.BoardProgress(test,member,2))),"agency promotion");
             Puzzles.SeedBoardGrades(a,full);
+            foreach(var member in a.artists)member.potential=member.id;
+            a.Find(3).pendingPotential=3;
             string original=JsonUtility.ToJson(a.puzzle);
             Go(Page.PuzzleRoster);
             foreach(var x in a.artists)
             {
                 var tile=view.Find("Puzzle "+x.name);
+                Check(x.pendingPotential==0 && tile.Find("Portrait/Potential rim") &&
+                    (tile.Find("Portrait/S filigree")!=null)==(x.id==3),"potential");
                 int used=0,area=0;
                 for(int i=0;i<4;i++)
                 {

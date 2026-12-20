@@ -271,6 +271,7 @@ namespace MusicTycoon.ArtistOn
             Plate(node,"Face",inset,inset,width-2*inset,height-2*inset,Theme.Hex(0x273044),14);
             Plate(node,"Tint",inset,inset,width-2*inset,artHeight-inset,Theme.Hex((uint)x.id<CardTints.Length?CardTints[x.id]:0x283448),14);
             var portrait=Ui.Place(Ui.Portrait(node,(uint)x.id<CardArt.Length?Resources.Load<Texture2D>(CardArt[x.id]):MusicTycoon.Core.UI.Portraits.Find(x.name),12),inset,inset,width-2*inset,artHeight-inset);
+            PotentialRim(portrait,x.potential);
             var picture=portrait.GetComponentInChildren<Picture>();
             picture.FocusY=1;
             if(dim)picture.color=new Color(1,1,1,.46f);

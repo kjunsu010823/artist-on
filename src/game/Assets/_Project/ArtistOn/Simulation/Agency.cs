@@ -8,6 +8,7 @@ namespace MusicTycoon.ArtistOn
     public sealed class Artist
     {
         public int id, potential, job, session, energy = 120, rest, progress, ticks;
+        public int pendingPotential;
         public string name;
         public bool intensive, follow = true;
         // Absent (false) on existing format-1 saves. Consumed at the next settlement.

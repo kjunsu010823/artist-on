@@ -230,6 +230,7 @@ namespace MusicTycoon.ArtistOn
         void PuzzleRoster()
         {
             Header("외주 퍼즐");
+            bool revealed=false;
             var (count,capacity)=Puzzles.Storage(a);
             bool full=count>=capacity;
             var stock=Plate(view,"Puzzle stock",20,94,201,56,Theme.Alpha(full?Theme.Amber:Mint,.12f),14);
@@ -256,7 +257,18 @@ namespace MusicTycoon.ArtistOn
                 Ui.Touch(tile,()=>{artist=x.id;Go(Page.Puzzle);});
                 float artWidth=compact?Mathf.Min(width*.4f,width-195):width-20;
                 float artHeight=compact?height-20:height-272;
-                Ui.Place(Ui.Portrait(tile,Portraits.Find(Names[x.id]),13),10,10,artWidth,artHeight);
+                var portrait=Ui.Place(Ui.Portrait(tile,Portraits.Find(Names[x.id]),13),10,10,artWidth,artHeight);
+                PotentialRim(portrait,x.potential);
+                bool promoted=x.pendingPotential>0;
+                float tagWidth=Mathf.Min(artWidth-20,promoted?124:76);
+                var tag=Plate(portrait,"Potential",10,artHeight-43,tagWidth,33,Theme.Hex(0x121A2B,.92f),10);
+                Txt(tag,"잠재 "+Grades[x.potential]+(promoted?" 승급":""),18,Puzzles.BoardColor(x.potential),0,0,tagWidth,33,true,true);
+                if(promoted)
+                {
+                    LoungeGleam(portrait.GetComponentInChildren<Picture>());
+                    x.pendingPotential=0;
+                    revealed=true;
+                }
                 for(int rank=0;rank<=x.Rank;rank++)
                 {
                     if(!Puzzles.HasUpgrade(a,x,rank))continue;
@@ -286,6 +298,7 @@ namespace MusicTycoon.ArtistOn
                     }
                 }
             }
+            if(revealed)Save();
         }
     }
 }

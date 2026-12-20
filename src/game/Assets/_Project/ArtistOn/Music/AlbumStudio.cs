@@ -147,7 +147,7 @@ namespace MusicTycoon.ArtistOn
             ending=false;
             artworkOpen=true;
             feedback=r.parts+"인 발매   ·   평점 "+r.score+"   ·   발매 지수 "+r.index+"   ·   순수익 "+(profit>=0?"+":"")+Cash(profit);
-            if(duetTier>0)feedback=$"순수익 {profit:N0}원   ·   듀엣 보너스 +{duetBonus:N0}원 포함";
+            if(duetTier>0)feedback=$"순수익 {profit:N0}원   ·   듀오 보너스 +{duetBonus:N0}원 포함";
             if (fresh)
             {
                 Sfx.Play("unlock");
@@ -201,7 +201,7 @@ namespace MusicTycoon.ArtistOn
 
             float sx=wide?tw+40:20,sy=wide?86:overview+96,rw=w-sx-20;
             Word(body,"파트 배정",24,Theme.Ink,sx+4,sy,rw-424,54,true);
-            KeyButton(body,"듀엣 녹음","듀엣",sx+rw-410,sy+1,114,52,()=>{pickingDuet=true;Draw();});
+            KeyButton(body,"듀오 녹음","듀오",sx+rw-410,sy+1,114,52,()=>{pickingDuet=true;Draw();});
             KeyButton(body,"배정 초기화","모두 비우기",sx+rw-286,sy+1,138,52,()=>
             {
                 StopPreview();
@@ -284,9 +284,9 @@ namespace MusicTycoon.ArtistOn
             }
             statusText.text=r.block ?? NetIncome(r.profit);
             statusText.color=r.block!=null || r.profit<0?Theme.Coral:Mint;
-            energyText.text=r.block!=null?"":r.duet>0?"듀엣 +"+10*r.duet+"% 포함":"참여자 1인당 체력 −20";
+            energyText.text=r.block!=null?"":r.duet>0?"듀오 +"+10*r.duet+"% 포함":"참여자 1인당 체력 −20";
             energyText.color=r.duet>0?Theme.Amber:Theme.Muted;
-            releaseText.text=r.parts>0?(r.duet>0?"듀엣 발매":r.parts+"인 발매")+"   ·   제작비 "+r.cost.ToString("N0")+"원":"멤버 선택 후 발매";
+            releaseText.text=r.parts>0?(r.duet>0?"듀오 발매":r.parts+"인 발매")+"   ·   제작비 "+r.cost.ToString("N0")+"원":"멤버 선택 후 발매";
             release.interactable=r.block==null;
             preview.interactable=Previewing || r.parts>0;
             preview.image.color=Previewing?Theme.Hex(0x483522):Theme.Raised;
@@ -320,7 +320,7 @@ namespace MusicTycoon.ArtistOn
 
         string ReleaseHint(Assessment r)
         {
-            if(r.duet>0)return "듀엣 보너스 +"+10*r.duet+"% 포함   ·   새 음원 해금에는 네 파트가 필요해요.";
+            if(r.duet>0)return "듀오 보너스 +"+10*r.duet+"% 포함   ·   새 음원 해금에는 네 파트가 필요해요.";
             if(m.Available(Target))return "이 장르의 모든 음원을 모았어요. 발매 수익을 받아요.";
             if(r.parts<4)return "수익을 얻을 수 있어요. 새 음원 해금에는 네 파트가 필요해요.";
             return r.pass?"이대로 발매하면 새 음원을 받아요.":"수익을 얻을 수 있어요. 평점과 발매 지수를 더 높여 보세요.";
@@ -383,7 +383,7 @@ namespace MusicTycoon.ArtistOn
             bool reset=a.studioTicks>0;
             float ww=Mathf.Min(646,w-40),hh=reset?438:358;
             var box=Overlay(w,h,ww,hh,()=>{confirming=false;Draw();});
-            Word(box,Titles[Target]+"   ·   "+(a.duet>0?"듀엣 발매":a.parts+"인 발매"),28,Theme.Ink,24,18,ww-48,48,true);
+            Word(box,Titles[Target]+"   ·   "+(a.duet>0?"듀오 발매":a.parts+"인 발매"),28,Theme.Ink,24,18,ww-48,48,true);
             Word(box,NetIncome(a.profit),25,a.profit<0?Theme.Coral:Mint,24,76,ww-48,44,true);
             Word(box,"제작비 "+a.cost.ToString("N0")+"원   ·   참여자 1인당 체력 −20",20,Theme.Muted,24,122,ww-48,39);
             Word(box,ReleaseHint(a),20,a.pass?Mint:Theme.Ink,24,172,ww-48,62,true);
@@ -401,7 +401,7 @@ namespace MusicTycoon.ArtistOn
         void Reward(float w,float h)
         {
             float cx=w*.5f;
-            string heading=ending?"모든 음원을 모았어요":fresh?"새 음악 해금  ·  "+m.Count+" / 6":video!=null?"뮤직비디오":duetTier>0?"듀엣 발매 완료":"발매 기록";
+            string heading=ending?"모든 음원을 모았어요":fresh?"새 음악 해금  ·  "+m.Count+" / 6":video!=null?"뮤직비디오":duetTier>0?"듀오 발매 완료":"발매 기록";
             Word(body,heading,29,Mint,20,18,w-40,58,true,TextAnchor.MiddleCenter);
             float area=h-322;
             if (videoImage!=null)
@@ -430,7 +430,7 @@ namespace MusicTycoon.ArtistOn
             {
                 float span=Mathf.Min(624,w-48);
                 KeyButton(body,"발매 결과 확인","나중에",cx-span/2,h-89,span*.31f,68,()=>Mode(false));
-                KeyButton(body,"공연 시작",agency.invitations.Count>1?"첫 예약 공연 보기":"듀엣 공연 열기  ›",cx-span/2+span*.31f+12,h-89,span*.69f-12,68,
+                KeyButton(body,"공연 시작",agency.invitations.Count>1?"첫 예약 공연 보기":"듀오 공연 열기  ›",cx-span/2+span*.31f+12,h-89,span*.69f-12,68,
                     ()=>GetComponent<ArtistOnApp>().BeginShow(),true);
                 return;
             }

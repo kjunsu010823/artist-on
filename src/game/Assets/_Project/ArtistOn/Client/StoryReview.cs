@@ -110,7 +110,7 @@ namespace MusicTycoon.ArtistOn
             }
             else
             {
-                if(frame==4)TapStory("듀엣 녹음");
+                if(frame==4)TapStory("듀오 녹음");
                 if(frame==14)TapStory("Duo 01");
                 if(frame==22)TapStory("발매 진행");
                 if(frame==38)

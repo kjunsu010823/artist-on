@@ -132,6 +132,11 @@ namespace MusicTycoon.ArtistOn
             }
 
             internal bool LabelHit(Vector2 p)=>root.gameObject.activeSelf && label.Contains(p);
+            // Place restores the name next frame. Keep the figure hit area during short gains.
+            internal void YieldName(Rect box)
+            {
+                if(root.gameObject.activeSelf && label.Overlaps(box))root.gameObject.SetActive(false);
+            }
             internal float Avoid(Rect box)=>root.gameObject.activeInHierarchy && label.Overlaps(box)?label.yMin-box.height-3:box.y;
             internal float Distance(Vector2 p)=>figure.Contains(p)?(figure.center-p).sqrMagnitude:float.PositiveInfinity;
         }

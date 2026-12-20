@@ -207,11 +207,13 @@ namespace MusicTycoon.ArtistOn
                 g.star.gameObject.SetActive(false);
                 var area=image.rectTransform.rect;
                 g.side=RainVisible && area.width-area.height*(1672f/941f)>=300;
-                g.label.text=practice?"+"+live.xp[i].ToString("0.##")+" EXP":"+"+live.work[i].ToString("N0")+"원";
+                bool small=!RainVisible && focus<0 && area.width<1000;
+                g.label.fontSize=small?18:20;
+                g.label.text=practice?"+"+live.xp[i].ToString("0.##")+(small?"":" EXP"):"+"+live.work[i].ToString("N0")+(small?"":"원");
                 if(g.side)g.label.text=agency.Find(i).name+"\n"+g.label.text;
-                g.upgrade=g.up?(g.side?member.name+"\n":"")+"Lv."+member.Level+" UP":"";
+                g.upgrade=g.up?(g.side?member.name+"\n":"")+"Lv."+member.Level+(small?"":" UP"):"";
                 g.label.color=practice?Theme.Hex(0xEBD9FF):Theme.Hex(0xFFE389);
-                g.width=Mathf.Max(g.up?125:84,g.label.preferredWidth+28);
+                g.width=Mathf.Max(g.up?(small?83:110):72,g.label.preferredWidth+25);
             }
         }
 
@@ -269,15 +271,43 @@ namespace MusicTycoon.ArtistOn
                     if(v.z<=0 || v.x<0 || v.x>1 || v.y<0 || v.y>1)continue;
                     p=new Vector2(v.x*area.width,(1-v.y)*area.height);
                 }
-                if(!g.side)p.y-=11;
+                Rect roomRect=default;
+                bool building=!RainVisible && focus<0 && TryRoomRect(g.room,out roomRect);
+                float left=building?Mathf.Max(2,roomRect.xMin*area.width+4):2;
+                float right=building?Mathf.Min(area.width-2,roomRect.xMax*area.width-4):area.width-2;
+                float ceiling=building?Mathf.Max(2,(1-roomRect.yMax)*area.height+6):2;
+                if(building)
+                {
+                    height=24;
+                    rise*=.45f;
+                }
+                if(!g.side)p.y-=building?7:11;
                 Rect box=new(Mathf.Clamp(p.x-width/2,2,area.width-width-2),Mathf.Max(2,p.y-height-6),width,height);
+                if(building && right-left>=width)box.x=Mathf.Clamp(box.x,left,right-width);
                 // 떠오를 경로까지 비워 두어 상승 도중 명찰 위로 뛰어오르지 않도록 한다.
-                if(!RainVisible)foreach(var tag in staffMarkers)if(tag!=null)
+                if(!RainVisible && !building)foreach(var tag in staffMarkers)if(tag!=null)
                 {
                     Rect path=new(box.x,box.y-22,width,height+22);
                     box.y=tag.Avoid(path)+22;
                 }
-                box.y=Mathf.Max(2,box.y-(g.side?rise*.3f:rise));
+                box.y=Mathf.Max(ceiling,box.y-(g.side?rise*.3f:rise));
+                // Keep neighbours on the same floor. Prefer a horizontal nudge over stacking.
+                if(building)
+                {
+                    staffMarkers[2]?.YieldName(box);
+                    for(int shift=0;shift<=220;shift+=4)
+                    {
+                        Rect trial=box;
+                        trial.x+=shift%8==0?shift/2:-(shift+4)/2;
+                        if(trial.x<left || trial.xMax>right)continue;
+                        bool free=true;
+                        foreach(var tag in staffMarkers)if(tag!=null && tag.Avoid(trial)<trial.y)free=false;
+                        for(int k=0;k<id;k++)if((visible&(1<<k))!=0 && trial.Overlaps(gains[k].bounds))free=false;
+                        if(!free)continue;
+                        box.x=trial.x;
+                        break;
+                    }
+                }
                 // 좁은 화면에서 인접한 숫자가 부딪히면 한 줄씩 올린다.
                 for(int pass=0;pass<4;pass++)
                 {

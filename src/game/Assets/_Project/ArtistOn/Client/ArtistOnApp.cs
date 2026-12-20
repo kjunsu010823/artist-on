@@ -174,7 +174,13 @@ namespace MusicTycoon.ArtistOn
                 if((page==Page.Studio||page==Page.Music) && player.CloseStudioDialog())return;
                 if(Guiding){if(review)Destroy(review.gameObject);else SkipTour();return;}
                 if(page==Page.Puzzle){if(!Puzzles.TryBack(view))Go(puzzleOrigin);return;}
-                if(review){Destroy(review.gameObject);return;}
+                if(review)
+                {
+                    Destroy(review.gameObject);
+                    review=null;
+                    if(page==Page.Room)refreshRoom?.Invoke();
+                    return;
+                }
                 if(page==Page.Room && CancelSeatSelection())return;
                 if(page==Page.Auction)Go(auctionOrigin);
                 else if(page==Page.Moment)Go(Page.Alerts);

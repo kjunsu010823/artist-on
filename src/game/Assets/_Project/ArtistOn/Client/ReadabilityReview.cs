@@ -92,6 +92,89 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
+        void CheckLiveSeats(string label)
+        {
+            void Expect(bool ok,string message)
+            {
+                if(!ok)throw new InvalidOperationException("Seat "+label+": "+message);
+            }
+            bool Allowed(string name)=>view.GetComponentsInChildren<Button>().Any(b=>b.name==name && b.IsInteractable());
+            var singer=a.Find(0);
+            var navy=a.Find(3);
+            if(label=="SeatChange")
+            {
+                TapSeat("Candidate 3");
+                a.studioTicks=4;refreshRoom();
+                TapSeat("Apply seat");
+                Expect(recordingWarning!=null && !Allowed("다음 녹음에 합류 예약"),"swap cannot queue a duplicate");
+                TapSeat("취소");
+                Expect(singer.Room==3 && navy.Room==0 && a.studioTicks==4,"cancel swap");
+                TapSeat("Apply seat");TapSeat("초기화하고 변경");
+                Expect(singer.Room==0 && navy.Room==3 && SeatOf(navy)==0 && a.studioTicks==0,"confirmed swap");
+                TapSeat("Room slot 3");
+                Expect(seatPanel.selected==singer,"recommendation after swap");
+                TapSeat("Apply seat");
+                Expect(SeatOf(singer)==3 && SeatOf(navy)==0,"non-contiguous additions");
+                TapSeat("Room slot 0");TapSeat("Apply seat");
+                Expect(SeatOf(singer)==3 && navy.Room==0,"preserve remaining seat");
+            }
+            else if(label=="Lounge")
+            {
+                int slot=SeatOf(navy);
+                Expect(slot>=0,"resting member");
+                TapSeat("Room slot "+slot);
+                var target=seatPanel.body;
+                navy.energy+=1;refreshRoom();
+                Expect(target!=null && target==seatPanel.body && Allowed("Apply seat"),"timer replaced hit target");
+                TapSeat("Apply seat");
+                Expect(navy.Room==0 && navy.energy==63,"stop rest");
+                navy.energy=120;refreshRoom();
+                TapSeat("Room slot "+slot);TapSeat("Candidate 3");
+                Expect(!Allowed("Apply seat"),"full stamina");
+            }
+            else if(label=="Practice")
+            {
+                TapSeat("Room slot "+SeatOf(singer));TapSeat("Edit member");
+                a.Assign(singer,3);
+                TapSeat("취소");
+                Expect(SeatOf(singer)<0 && seatPanel.pos<0 && singer.Room==3,"dismissal after job changed");
+                TapSeat("Room slot "+SeatOf(navy));TapSeat("Candidate 0");
+                TapSeat("Apply seat");TapSeat("취소");
+                Expect(navy.Room==2 && singer.Room==3,"cancel practice replacement");
+            }
+            else if(label=="Work")
+            {
+                TapSeat("Room slot "+SeatOf(singer));TapSeat("Candidate 3");
+                TapSeat("Apply seat");
+                Expect(page==Page.Puzzle && puzzleSeat!=null && singer.Room==1,"pending puzzle");
+                Go(puzzleOrigin);
+                Expect(singer.Room==1 && puzzleSeat==null && navy.Room==4,"puzzle exit");
+            }
+            else if(label=="Single")
+            {
+                a.music.genre=1;
+                Go(Page.Room);
+                Expect(RecordingPart(1)==4 && RecordingPart(2)==5 && RecordingPart(3)==3,"genre parts");
+                a.Assign(a.Find(1),0);
+                a.Find(1).xp[5]=120;
+                refreshRoom();
+                TapSeat("Room slot 2");
+                Expect(seatPanel.selected==a.Find(1),"session proficiency before energy");
+                TapSeat("Candidate 3");TapSeat("Apply seat");
+                Expect(SeatOf(navy)==2 && navy.Room==3,"suggestions do not lock parts");
+            }
+            else if(label=="Office")
+            {
+                a.rank=0;
+                for(int i=0;i<4;i++)a.staff[i]=0;
+                Go(Page.Room);
+                Expect(view.GetComponentsInChildren<RawImage>().Count(t=>t.name=="Staff portrait" && t.texture!=null)==5,
+                    "four founding employees plus preview");
+            }
+            else return;
+            Debug.Log("LIVE SEATS PASS "+label+" width="+w);
+        }
+
         void CheckMenuInteraction(string label)
         {
             void Tap(string key)
@@ -111,6 +194,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 if(label=="Booked" && !view.GetComponentsInChildren<Text>().Any(t=>t.text=="다음 합류"))
                     throw new InvalidOperationException("Missing booking indicator");
+                CheckLiveSeats(label);
                 Debug.Log("RECORDING SEATS PASS "+label+" width="+w);
                 return;
             }
@@ -150,10 +234,12 @@ namespace MusicTycoon.ArtistOn
                     TapSeat("Staff card 1");
                     TapSeat("Staff action 1");
                     if(page!=Page.Profile)throw new InvalidOperationException("Staff rank route");
+                    CheckLiveSeats(label);
                 }
                 Debug.Log("STAFF CARDS PASS "+label+" width="+w);
                 return;
             }
+            CheckLiveSeats(label);
             long balance=a.money;
             if(label=="Manage")
             {

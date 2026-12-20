@@ -25,6 +25,7 @@ namespace MusicTycoon.ArtistOn
             public Artist previous,selected;
             public bool booked;
             public string key;
+            public Action updateValues;
         }
         sealed class SeatChange
         {
@@ -70,16 +71,17 @@ namespace MusicTycoon.ArtistOn
                 s.pos=-1;
             if(s.pos>=0 && s.selected!=null && s.selected!=s.previous && InRoom(s.selected))s.selected=null;
             // 计时器每秒更新；只有卡片数据变化才重建按钮，保留手指下的点击目标。
-            string key=s.pos+"/"+s.selected?.id;
+            string key=s.pos+"/"+s.selected?.id+"/"+(s.pos<0?null:RecommendSeat(s.pos)?.id);
             for(int i=0;i<Capacity;i++)key+=":"+roomSeats[roomId,i]?.id;
             foreach(var x in a.artists)
             {
                 if(s.pos<0 && !InRoom(x))continue;
                 key+=$"|{x.id}/{x.Room}/{x.joinNextRecording}/{x.session}/{x.job}";
-                if(s.pos>=0 || roomId==4)key+=$"/{x.energy}/{a.RestSecondsLeft(x)}";
+                if(s.pos>=0 && x==s.selected)key+=$"/{x.energy>0}/{x.energy==120}";
                 if(s.pos>=0 && roomId==2)key+=$"/{a.money>=a.LessonCost(x)}/{x.xp.Sum()}";
             }
-            if(s.key==key)return;
+            if(s.key==key){s.updateValues?.Invoke();return;}
+            s.updateValues=null;
             s.key=key;
             if(s.body!=null)
             {
@@ -91,6 +93,7 @@ namespace MusicTycoon.ArtistOn
             s.body=Ui.Place(Ui.Node(s.host,"Seat content"),0,0,width,hgt);
             if(s.pos<0)DrawSeats(s.body,width,hgt);
             else DrawPicker(s,width,hgt);
+            s.updateValues?.Invoke();
         }
         bool HasLesson(Artist x)
         {
@@ -186,7 +189,7 @@ namespace MusicTycoon.ArtistOn
         {
             float cw=(width-36)/4, ch=Math.Min(cw+60,height-162);
             float y=Math.Max(52,(height-92-ch)*.40f);
-            Txt(parent,"참여 멤버",22,Theme.Ink,0,y-48,width-155,40,true);
+            Txt(parent,roomId==4?"휴식 멤버":"참여 멤버",22,Theme.Ink,0,y-48,width-155,40,true);
             if(a.artists.Count<Capacity)
                 Btn(parent,"영입하기",width-138,Math.Max(0,y-62),138,54,()=>Go(Page.Scout),2);
             for(int i=0;i<Capacity;i++)
@@ -209,7 +212,11 @@ namespace MusicTycoon.ArtistOn
                         var badge=Plate(node,"Reserved",7,ch-110,87,28,Theme.AmberTop,8);
                         Txt(badge,"다음 합류",18,Theme.AmberInk,0,0,87,28,true,true);
                     }
-                    if(roomId==4)Caption(node,a.CurrentEnergy(x)+" / 120","",cw,ch-36,Mint);
+                    if(roomId==4)
+                    {
+                        var energy=Txt(node,"",19,Mint,0,ch-36,cw,29,true,true);
+                        seatPanel.updateValues+=()=>energy.text=a.CurrentEnergy(x)+" / 120";
+                    }
                     else
                     {
                         int part=roomId==3?x.Main:x.session;
@@ -308,7 +315,7 @@ namespace MusicTycoon.ArtistOn
             string reason=same ? s.booked?"취소해도 원래 업무는 유지돼요.":roomId switch {
                 1=>"분당 수입  "+Cash(a.Work(chosen))+"원",
                 2=>Sessions[chosen.session]+"   Lv."+(chosen.Skill(chosen.session)+1)+"   ·   "+SessionProgress(chosen,chosen.session,out _),
-                4=>RemainingTime(a.RestSecondsLeft(chosen))+" 후 "+(a.Automated && chosen.job>0?ShortJobs[chosen.job]+" 복귀":"대기"),
+                4=>"",
                 _=>"해제하면 대기 상태가 돼요."
             } : PickReason(chosen,chosen==suggested);
             string caption=same?(s.booked?"예약 취소":"배정 해제"):puzzle?"퍼즐 배치":roomId==2?"세션 선택":swapping?"멤버 교체":chosen.name+" 배정";
@@ -327,16 +334,28 @@ namespace MusicTycoon.ArtistOn
             }
             bool edit=same && (roomId==1 || roomId==2);
             float right=edit?280:180;
-            Txt(parent,name+"   ·   체력 "+chosen.energy,21,Theme.Ink,0,top,width-right-8,35,true);
-            Txt(parent,reason,19,Theme.Muted,0,top+34,width-right-8,40);
+            if(enabled && s.previous!=null && s.previous.joinNextRecording && (!same || !s.booked))
+                reason=s.previous.name+" 녹음 예약도 취소돼요.";
+            var title=Txt(parent,"",21,Theme.Ink,0,top,width-right-8,35,true);
+            var detail=Txt(parent,reason,19,Theme.Muted,0,top+34,width-right-8,40);
+            s.updateValues+=()=>{
+                title.text=name+"   ·   체력 "+chosen.energy;
+                if(same && roomId==4)detail.text=RemainingTime(a.RestSecondsLeft(chosen))+" 후 "+
+                    (a.Automated && chosen.job>0?ShortJobs[chosen.job]+" 복귀":"대기");
+            };
             if(edit)Btn(parent,roomId==2?"세션 변경":"퍼즐 편집",width-139,top+5,139,65,()=>{if(roomId==2)ChoosePractice(chosen);else OpenPuzzle(chosen);},2).name="Edit member";
             Btn(parent,caption,width-right,top+5,edit?130:180,65,enabled?()=>SubmitSeat(s,chosen):null,same?0:1).name="Apply seat";
         }
 
         void SubmitSeat(SeatPanel s,Artist x)
         {
-            var c=new SeatChange{room=roomId,pos=s.pos,previous=s.previous,member=x,source=x.Room,booked=x.joinNextRecording,wasReserved=s.booked};
+            var c=new SeatChange{
+                room=roomId,pos=s.pos,previous=s.previous,member=x,source=x.Room,
+                booked=x.joinNextRecording,wasReserved=s.booked
+            };
             bool remove=x==s.previous;
+            if(remove!=InRoom(x))
+            {refreshRoom();return;}
             if(!remove && roomId==2){ChoosePractice(x,c);return;}
             if(!remove && roomId==1 && a.Work(x)<=0){puzzleSeat=c;OpenPuzzle(x);return;}
             void Confirm()
@@ -362,7 +381,7 @@ namespace MusicTycoon.ArtistOn
             if(roomId==3 && remove && c.booked)x.joinNextRecording=false;
             else
             {
-                if(!remove && (roomId<4 && x.energy<=0 || roomId==1 && a.Work(x)<=0))
+                if(!remove && (InRoom(x) || roomId<4 && x.energy<=0 || roomId==1 && a.Work(x)<=0))
                 {Notify("현재 배정할 수 없어요.");return false;}
                 if(!a.Assign(x,remove?0:roomId)){Notify("현재 배정할 수 없어요.");return false;}
                 // 新成员成功入场后才解除旧成员；取消选择或条件不满足时保留原任务。

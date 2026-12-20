@@ -191,7 +191,7 @@ namespace MusicTycoon.ArtistOn
             }
             else Txt(card,x.name+"  ·  "+action+"\n"+reset,20,Theme.Ink,24,120,width-48,74);
             float side=(width-60)/2;
-            Btn(card,"취소",24,height-97,side,70,()=>DismissRecordingWarning(),canBook?0:2);
+            Btn(card,"취소",24,height-97,side,70,()=>{DismissRecordingWarning();if(page==Page.Room && !review)refreshRoom();},canBook?0:2);
             Btn(card,"초기화하고 변경",36+side,height-97,side,70,()=>{
                 if(!DismissRecordingWarning())return;
                 // If the simulation advanced, show the new amount at risk.

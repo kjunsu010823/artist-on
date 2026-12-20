@@ -50,7 +50,9 @@ namespace MusicTycoon.ArtistOn
                         "RestQuiet","RestOverview","RestZoom","RestEmpty"};
             bool readability=Environment.GetCommandLineArgs().Contains("-artistReadability");
             bool slots=Environment.GetCommandLineArgs().Contains("-artistSlots");
-            if(slots){readability=true;pages=SlotShots;}
+            bool income=Environment.GetCommandLineArgs().Contains("-artistIncome");
+            if(income){readability=true;pages=IncomeShots;}
+            else if(slots){readability=true;pages=SlotShots;}
             else if(readability)pages=ReadabilityShots;
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             if(readability)sizes=sizes.Concat(new[] {
@@ -79,7 +81,8 @@ namespace MusicTycoon.ArtistOn
                 int labels = root.GetComponentsInChildren<Text>().Count(t => t.isActiveAndEnabled && !string.IsNullOrWhiteSpace(t.text));
                 index.WriteLine($"{name},{size.x},{size.y},{app.page},{buttons},{labels},{app.a.rewards.focus},{app.RewardsOpen}");
                 app.VerifyReviewAction(label);
-                if(readability)app.CheckMenuInteraction(label);
+                if(income)app.CheckIncomeView(label);
+                else if(readability)app.CheckMenuInteraction(label);
                 // Each app owns a stage outside its canvas. Isolate the next frame, then exit the editor.
                 root.SetActive(false);
                 GameObject.Find("ARTIST ON • Diorama")?.SetActive(false);
@@ -444,6 +447,7 @@ namespace MusicTycoon.ArtistOn
                     }
                 }
                 ReviewMenu(label);
+                if(IncomeShots.Contains(label))IncomeMenu(label);
                 if (Story(label)) StoryOpen(label);
                 if(BandShot(label))track=a.music.current;
                 if(roomShot){Go(Page.Idle);SetFocusRoom(ShotRoom(label),true);if(FacilityShot(label))QuietFocus(true);}
@@ -464,7 +468,7 @@ namespace MusicTycoon.ArtistOn
                 tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 tex.Apply();
                 File.WriteAllBytes(file, tex.EncodeToPNG());
-                if(Environment.GetCommandLineArgs().Any(k=>k=="-artistReadability" || k=="-artistSlots")) ReviewType(file,label);
+                if(Environment.GetCommandLineArgs().Any(k=>k=="-artistReadability" || k=="-artistSlots" || k=="-artistIncome")) ReviewType(file,label);
                 if(recovering)
                 {
                     int expected=label switch {

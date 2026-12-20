@@ -29,3 +29,9 @@ LitMotion 2.0.2를 커밋으로 고정했다. 기존 Press와 같은 버튼에 �
 ## 검증
 
 Unity 검토용 HQLoungeChoice에서 선택 취소, 재진입, 배정 전후 회복 시간 일치, 해제를 검사한다. HQGrowthRoster는 20명 테스트 목록의 마지막 카드 선택과 위치 유지를 검사한다. 실기기에서는 빠른 연속 선택, 스크롤 중 손 떼기, 시스템 뒤로 가기를 확인한다.
+
+## P2 · 휴게실 상태 표시
+
+UIEffect 5.15.2를 휴게실에 적용한다. 선택한 카드의 테두리와 활성 배정 버튼은 금색 그라데이션으로 강조한다. 휴식 가능한 멤버를 선택하면 상세 원화에 대각선 광택이 0.62초간 한 번 지나간다. 다른 자리에 배정된 멤버의 원화는 채도를 낮추고 배정됨 표시를 유지한다. 체력 수치와 게이지에는 필터를 적용하지 않는다.
+
+Android 빌드용 UIEffectProjectSettings에는 GRADATION_COLOR2, TONE_GRAYSCALE, TRANSITION_SHINY를 등록한다. HQLoungeChoice 검토 화면은 광택 진행률 36%를 보여준다.

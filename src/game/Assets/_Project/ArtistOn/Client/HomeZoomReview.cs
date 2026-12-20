@@ -252,6 +252,11 @@ namespace MusicTycoon.ArtistOn
         {
             if(label=="HQLoungeChoice")
             {
+                var effects=seatPanel.body.GetComponentsInChildren<Coffee.UIEffects.UIEffect>();
+                if(effects.Count(e=>e.transitionFilter==Coffee.UIEffects.TransitionFilter.Shiny && e.transitionTexture)!=1 ||
+                    effects.Count(e=>e.toneFilter==Coffee.UIEffects.ToneFilter.Grayscale)!=1 ||
+                    effects.Count(e=>e.gradationMode==Coffee.UIEffects.GradationMode.Vertical)!=2)
+                    throw new InvalidOperationException("Lounge selection effects missing");
                 var member=seatPanel.selected;
                 int expected=a.RestDuration(member);
                 TapSeat("Seat back");

@@ -1,3 +1,4 @@
+using Coffee.UIEffects;
 using LitMotion;
 using MusicTycoon.Core.UI;
 using MusicTycoon.Core.UI.Kit;
@@ -9,6 +10,51 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp
     {
+        static void LoungeGold(Graphic surface, bool accent)
+        {
+            surface.color=Color.white;
+            var fx=surface.gameObject.AddComponent<UIEffect>();
+            fx.gradationMode=GradationMode.Vertical;
+            fx.gradationColor1=accent?Theme.Hex(0xFFF0B1):Theme.AmberTop;
+            fx.gradationColor2=accent?Theme.AmberBottom:Theme.Hex(0xF5A632);
+        }
+
+        static Texture2D loungeRamp;
+
+        static void LoungeGleam(Picture portrait)
+        {
+            var fx=portrait.gameObject.AddComponent<UIEffect>();
+            // Shiny 按纹理透明度移动光带，纯白纹理会让整张卡片同时闪烁。
+            if(!loungeRamp)
+            {
+                loungeRamp=new Texture2D(128,1,TextureFormat.RGBA32,false){
+                    name="Lounge shine ramp",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear,
+                    hideFlags=HideFlags.HideAndDontSave
+                };
+                for(int i=0;i<128;i++)loungeRamp.SetPixel(i,0,new Color(1,1,1,i/127f));
+                loungeRamp.Apply(false,true);
+            }
+            fx.transitionTexture=loungeRamp;
+            fx.transitionFilter=TransitionFilter.Shiny;
+            fx.transitionColorFilter=ColorFilter.Additive;
+            fx.transitionColor=Theme.Hex(0xFFE4AA,.24f);
+            fx.transitionRotation=24;
+            fx.transitionWidth=.26f;
+            fx.transitionSoftness=1;
+            fx.transitionKeepAspectRatio=false;
+            if(!Application.isPlaying)
+            {
+                fx.transitionRate=.36f;
+                return;
+            }
+            // 只在选择时扫光一次。完成后释放特效材质，恢复头像的普通绘制。
+            LMotion.Create(0f,1f,.62f).WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
+                .Bind(fx,(v,e)=>{
+                    e.transitionRate=v;
+                    if(v>=1)e.enabled=false;
+                }).AddTo(portrait.gameObject,LinkBehavior.CancelOnDisable);
+        }
+
         static void LoungePortrait(RectTransform parent,Artist member,float x,float y,float width,float height)
         {
             var art=Portraits.Find((uint)member.id<Names.Length?Names[member.id]:member.name);
@@ -174,12 +220,20 @@ namespace MusicTycoon.ArtistOn
 
         void LoungeCandidate(RectTransform card,Artist member,float width,float height,bool selected,bool suggested,bool blocked)
         {
-            Plate(card,"Outline",0,0,width,height,selected?Theme.AmberTop:Theme.CardEdge);
+            var rim=Plate(card,"Outline",0,0,width,height,selected?Theme.AmberTop:Theme.CardEdge);
+            if(selected)LoungeGold(rim.GetComponent<Image>(),true);
             float edge=selected?4:2;
             Plate(card,"Row",edge,edge,width-2*edge,height-2*edge,selected?Theme.CardActive:Theme.Card,13);
             float foot=height-113;
             LoungePortrait(card,member,edge,edge,width-2*edge,foot-edge);
-            if(blocked)card.GetComponentInChildren<Picture>().color=new Color(.70f,.73f,.8f);
+            if(blocked)
+            {
+                var portrait=card.GetComponentInChildren<Picture>();
+                portrait.color=new Color(.76f,.8f,.88f);
+                var fx=portrait.gameObject.AddComponent<UIEffect>();
+                fx.toneFilter=ToneFilter.Grayscale;
+                fx.toneIntensity=.84f;
+            }
             Txt(card,member.name,22,Theme.Ink,6,foot+2,width-12,34,true,true);
             Caption(card,Rooms[member.Room],JobIcons[member.Room],width,foot+34,JobColors[member.Room]);
             LoungeEnergy(card,member,11,height-49,width-22);
@@ -226,6 +280,7 @@ namespace MusicTycoon.ArtistOn
             gradient.Top=Theme.CardTop;
             gradient.Bottom=Theme.Card;
             LoungePortrait(card,chosen,pad,pad,artWidth,artHeight);
+            if(s.revealChoice && !full)LoungeGleam(card.GetComponentInChildren<Picture>());
             int room=chosen.Room;
             float tx=stacked?pad:artWidth+pad*2,tw=width-tx-pad;
             float center=pad+artHeight*.5f;
@@ -263,6 +318,7 @@ namespace MusicTycoon.ArtistOn
             string caption=full?"회복 완료":same?"배정 해제":swap?s.previous.name+" → "+chosen.name+" 교체":chosen.name+" 휴식 배정";
             var apply=Btn(panel,caption,0,actionY,width,actionHeight,full?null:()=>SubmitSeat(s,chosen),same?0:1);
             apply.name="Apply seat";
+            if(!full && !same)LoungeGold(apply.targetGraphic,false);
             UiMotion.Attach(apply);
         }
     }

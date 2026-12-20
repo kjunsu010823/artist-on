@@ -64,13 +64,14 @@ namespace MusicTycoon.ArtistOn
             return k;
         }
         static bool Senior(Agency a) => Manager(a) == 3 && a.Max;
-        static int Interval(Agency a)
+        static int Interval(Agency a)=>SupplyInterval(Manager(a),Senior(a));
+        internal static int SupplyInterval(int grade,bool senior)
         {
-            switch (Manager(a)) {
+            switch (grade) {
                 case 0: return 60;
                 case 1: return 120;
                 case 2: return 180;
-                default: return Senior(a) ? 270 : 300;
+                default: return senior ? 270 : 300;
             }
         }
 

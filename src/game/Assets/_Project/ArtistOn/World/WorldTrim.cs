@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace MusicTycoon.ArtistOn
 {
-    // The roof and lift landings share the unlit vertex-colour material with activity badges.
-    internal sealed partial class WorldTrim
+    // The rooftop shares the unlit vertex-colour material with activity badges.
+    internal sealed class WorldTrim
     {
         readonly List<Vector3> points = new();
         readonly List<Color32> colours = new();

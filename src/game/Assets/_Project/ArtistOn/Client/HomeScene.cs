@@ -24,7 +24,7 @@ namespace MusicTycoon.ArtistOn
         bool openMix;
         int constructionRoom;
         RectTransform[] highlights;
-        bool CanExplore => (page==Page.Home || page==Page.Build) && !Guiding && !RewardsOpen && !review;
+        bool CanExplore => (page==Page.Home || page==Page.Build) && !Guiding && !RewardsOpen && !review && !StaffInfoOpen && !recordingWarning;
         static readonly int[] Milestones = {0,750,15800,108000};
 
         void DrawHud()
@@ -33,7 +33,7 @@ namespace MusicTycoon.ArtistOn
                 ()=>Go(Page.Mail),()=>HomeMenu(true),()=>Go(Page.Options));
             hud.Arrange(w,Wide);
             hud.Navigate(null);
-            hud.BindLocal(Portraits.Find(a.artists[0].name),()=>Go(Page.Money),Guiding);
+            hud.BindLocal(Portraits.Find(a.artists[0].name),()=>Go(Page.Money),Guiding,page==Page.Home && !Guiding);
             RefreshHud();
         }
 
@@ -51,12 +51,9 @@ namespace MusicTycoon.ArtistOn
                 bool full=Puzzles.IsFull(a);
                 recommended=full?1:a.HasMoment?3:a.published==0 && a.rooms[3]>0?2:0;
                 fullNotice.gameObject.SetActive(recommended>0);
-                bool inHud=Wide && w>=1200;
-                // 窄屏把满仓提示放在全景和专注模式之间，避免遮住一楼的角色。
-                float left=(w-NoticeWidth)/2;
-                float top=inHud?11:full?Theme.Hud+14:h-HomeDockHeight-(h>w*1.6f?190:78);
-                Ui.Place((RectTransform)fullNotice.transform,full && !inHud?left-11:left,top,NoticeWidth,62);
-                fullNotice.image.color=full?Theme.Hex(0x342820):inHud?Theme.Hex(0x352D23):Theme.Amber;
+                float left=SideShortcuts?(w-NoticeWidth)/2:18;
+                Ui.Place((RectTransform)fullNotice.transform,left,SideShortcuts?11:94,NoticeWidth,62);
+                fullNotice.image.color=full?Theme.Hex(0x342820):Theme.Hex(0x352D23);
                 storageBanner.gameObject.SetActive(full);
                 nextAction.gameObject.SetActive(!full);
                 if(full)
@@ -88,25 +85,16 @@ namespace MusicTycoon.ArtistOn
         }
         void FitBuilding()
         {
-            focus=-1;
+            focus=lastRoom=-1;
             world.ResetView();
             world.Focus(-1,false);
+            if(page==Page.Home && !Guiding)SyncHomeZoom();
         }
-        void ModeSelector(bool build)
+        void BuildControls()
         {
             const float y=Theme.Hud+14;
-            if(build)
-            {
-                Btn(view,"‹  건설 마치기",18,y,178,62,()=>{FitBuilding();Go(Page.Home);},2);
-                Btn(view,"전체 보기",w-164,y,146,62,FitBuilding);
-                return;
-            }
-            overview=Btn(view,"전체 보기",18,y,146,62,FitBuilding);
-            overview.gameObject.SetActive(world.IsZoomed);
-            var b=Btn(view,"",w-187,y,169,62,()=>Go(Page.Idle),2);
-            b.name="집중 모드";
-            Ui.Icon(b.transform,"headphones",27,Mint,14,17);
-            Txt(b.transform,"집중 모드",21,Mint,44,0,114,62,true,true);
+            Btn(view,"‹  건설 마치기",18,y,178,62,()=>{FitBuilding();Go(Page.Home);},2);
+            Btn(view,"전체 보기",w-164,y,146,62,FitBuilding);
         }
 
         void HomeMenu(bool news)
@@ -209,7 +197,7 @@ namespace MusicTycoon.ArtistOn
             openMix=true;
             Go(Page.Puzzle);
         }
-        const float HomeDockHeight=94, NoticeWidth=346;
+        const float NoticeWidth=346;
         void Home(bool resume)
         {
             homeSize=new Vector2(w,h);
@@ -222,38 +210,18 @@ namespace MusicTycoon.ArtistOn
             }
             else DrawHud();
             if(Guiding){Tour();return;}
-            const float dockHeight=HomeDockHeight;
-            float y=h-dockHeight;
-            if(resume && !Wide && lastRoom>=0 && focus<0)focus=lastRoom;
+            if(resume && lastRoom>=0 && focus<0)focus=lastRoom;
             if(focus>=0 && a.rooms[focus]==0)focus=-1;
-            Ui.Place(scene,0,Theme.Hud,w,y-Theme.Hud);
+            Ui.Place(scene,0,0,w,h);
             world.Focus(focus,false);
             world.Refresh();
             if(resume)
             {
-                if(overview)overview.gameObject.SetActive(world.IsZoomed);
+                SyncHomeZoom();
                 return;
             }
-            ModeSelector(false);
-            var dock=Plate(view,"Shortcuts",0,y,w,dockHeight,Theme.Hex(0x161B29),0);
-            string[] names={"사옥","앨범","관리"};
-            string[] icons={"briefcase","disc","console"};
-            float cell=Math.Min(w/3,278), start=(w-3*cell)*.5f;
-            for(int i=0;i<3;i++)
-            {
-                int idx=i;
-                var n=Ui.Place(Ui.Node(dock,names[i]),start+cell*i,0,cell,dockHeight);
-                Ui.Touch(n,()=>{
-                    if(idx==0){FitBuilding();return;}
-                    if(idx==1){Go(a.music.Count==0 && a.rooms[3]>0?Page.Studio:Page.Music);return;}
-                    HomeMenu(false);
-                });
-                var tint=i==0?Mint:Theme.Ink;
-                if(i==0)Plate(n,"Current",cell*.3f,0,cell*.4f,4,tint,2);
-                Ui.Icon(n,icons[i],33,tint,cell/2-16,12);
-                Txt(n,names[i],21,tint,3,49,cell-6,37,true,true);
-                if(i==1)Txt(n,a.music.Count+"/6",18,Mint,cell/2+22,10,56,32,true);
-            }
+            HomeShortcuts();
+            SyncHomeZoom();
             fullNotice=Btn(view,"",0,0,NoticeWidth,62,()=>{
                 if(recommended==1)StorageChoice();
                 else if(recommended==3)Go(Page.Moment);
@@ -261,7 +229,7 @@ namespace MusicTycoon.ArtistOn
             },1);
             fullNotice.name="Next action";
             nextAction=fullNotice.GetComponentInChildren<Text>();
-            if(Wide && w>=1200)nextAction.color=Theme.Amber;
+            nextAction.color=Theme.AmberTop;
             storageBanner=Ui.Fill(Ui.Node(fullNotice.transform,"Full puzzle storage"));
             Ui.Icon(storageBanner,"alert",27,Theme.AmberTop,14,18);
             Txt(storageBanner,"퍼즐 보관함 가득",21,Theme.Ink,51,0,149,62,true);
@@ -306,7 +274,7 @@ namespace MusicTycoon.ArtistOn
                 Txt(badge,Rooms[i]+"  Lv."+a.rooms[i],18,current?Theme.AmberInk:tint,3,0,127,34,true,true);
             }
             PlaceLevels();
-            ModeSelector(true);
+            BuildControls();
             var tray=Plate(view,"Construction",0,edge,w,208,Theme.Hex(0x151C29),0);
             float unit=Math.Min((w-30)/5,216);
             for(int i=0;i<5;i++)
@@ -337,8 +305,10 @@ namespace MusicTycoon.ArtistOn
 
         void LateUpdate()
         {
-            if(page==Page.Home && overview && overview.gameObject.activeSelf!=world.IsZoomed)
-                overview.gameObject.SetActive(world.IsZoomed);
+            if(dragged>=0)RefreshDrag();
+            if(page==Page.Home && !Guiding && overview &&
+               (overview.gameObject.activeSelf!=world.IsZoomed || selectedRoom!=world.SelectedRoom))
+                SyncHomeZoom();
             if(highlights!=null && (page==Page.Build || (page==Page.Home && a.Founding)))PlaceLevels();
         }
         void PlaceLevels()

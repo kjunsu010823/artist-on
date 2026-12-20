@@ -17,6 +17,18 @@ namespace MusicTycoon.ArtistOn
             using var unity=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
             using var activity=unity.GetStatic<AndroidJavaObject>("currentActivity");
             using var intent=activity.Call<AndroidJavaObject>("getIntent");
+            // Manual drag checks run in StageProbe's temporary agency. Normal saves stay detached.
+            if(intent.Call<bool>("getBooleanExtra","studioDrag",false))
+            {
+                a.idleDelay=0;
+                a.staff=new[]{0,0,0,0};
+                for(int i=0;i<a.rooms.Length;i++)a.rooms[i]=2;
+                a.studioTicks=0;
+                foreach(var member in a.artists)member.energy=72;
+                Go(Page.Home);
+                Debug.Log("STUDIO DRAG READY");
+                return true;
+            }
             string run=intent.Call<string>("getStringExtra","studioSmoke");
             if(string.IsNullOrEmpty(run) || run.Length!=13 || !run.All(c=>c>='0' && c<='9'))return false;
             bool rooms=intent.Call<bool>("getBooleanExtra","studioRooms",false);

@@ -5,10 +5,33 @@ namespace MusicTycoon.ArtistOn
     // Staff use the same world depth as the desks. Only the manager is present before signing.
     internal sealed class StudioStaff
     {
-        readonly Transform[] cast=new Transform[3];
-        static readonly int[] Workplaces={0,0,2};
-        static readonly Vector3[] Positions={new(-.88f,1.17f,.65f),new(.76f,1.30f,.64f),new(-5.5f,1.33f,-1.25f)};
+        readonly Transform[] cast=new Transform[4];
+        static readonly int[] Workplaces={0,0,2,3};
+        internal static int RoomOf(int id)=>Workplaces[id];
+        static readonly Vector3[] Positions={new(-.88f,1.17f,.65f),new(.76f,1.30f,.64f),
+            new(-5.5f,1.33f,-1.25f),new(4.41f,1.32f,.52f)};
+        // 图集四列的发顶及脚底留白不同，触摸区域以实际人物为中心。
+        static readonly Vector3[] Crowns={new(.058f,.474f,0),new(-.023f,.474f,0),
+            new(-.046f,.467f,0),new(-.078f,.479f,0)};
         RecordingConsole booth;
+        Transform producer;
+
+        internal bool TryFigure(int id,out Vector3 head,out Vector3 feet)
+        {
+            head=feet=default;
+            if(id==3 && producer!=null && producer.gameObject.activeInHierarchy)
+            {
+                // 二级以上沿用原画中已就座的监制，头部随监听动作移动。
+                head=producer.TransformPoint(Vector3.up*.956f);
+                feet=producer.TransformPoint(Vector3.down*1.61f);
+                return true;
+            }
+            var person=cast[id];
+            if(person==null || !person.gameObject.activeInHierarchy)return false;
+            head=person.TransformPoint(Crowns[id]);
+            feet=person.TransformPoint(new Vector3(Crowns[id].x,-.478f,0));
+            return true;
+        }
 
         internal void SampleRecording(float now,float beat,float strength,bool playing,bool occupied)
         {
@@ -16,16 +39,22 @@ namespace MusicTycoon.ArtistOn
         }
         internal void Arrange(Transform stage,Transform[] rooms,Agency a,bool live)
         {
+            producer=null;
             if(a.rooms[3]<1 || rooms[3]==null)booth=null;
             else
             {
                 if(booth==null || booth.Room!=rooms[3])booth=new RecordingConsole(rooms[3]);
-                if(booth.Operator!=null)booth.Operator.gameObject.SetActive(!live);
+                if(booth.Operator!=null)
+                {
+                    booth.Operator.gameObject.SetActive(!live);
+                    if(!live && a.staff[3]>=0)producer=booth.Operator.Find("Monitor");
+                }
             }
             for(int i=0;i<cast.Length;i++)
             {
                 int office=Workplaces[i];
-                bool visible=!live && a.rooms[office]>0 && (a.staff[i]>=0 || i==0 && a.Founding);
+                bool visible=!live && a.rooms[office]>0 && (a.staff[i]>=0 || i==0 && a.Founding)
+                    && (i!=3 || producer==null);
                 if(!visible)
                 {
                     if(cast[i]!=null)cast[i].gameObject.SetActive(false);

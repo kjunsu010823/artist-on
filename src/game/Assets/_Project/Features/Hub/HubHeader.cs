@@ -35,9 +35,10 @@ namespace MusicTycoon.Features.Hub
         internal RectTransform Back { get; }
 
         // The standalone hub has a local roster and ledger, without a server connection.
-        internal void BindLocal(Texture portrait, UnityAction openLedger, bool locked)
+        internal void BindLocal(Texture portrait, UnityAction openLedger, bool locked, bool floating=false)
         {
             local = true;
+            if(floating)root.Find("HUD background").gameObject.SetActive(false);
             if(!locked)
             {
                 localRate=Ui.Shrink(Ui.Label(money,"",19,Theme.Teal,true,TextAnchor.MiddleCenter),18);

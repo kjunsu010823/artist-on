@@ -18,6 +18,10 @@ namespace MusicTycoon.ArtistOn
         public long bid, due, nextBid;
         public string settlement="";
         public bool Advanced => rank==3 && rooms[0]>=3 && staff[1]==3;
+        static readonly double[] ScoutWeights={.2,.5,.8,1};
+        internal static double ScoutBasePercent(int grade)=>ScoutWeights[grade];
+        internal double ScoutPromotionChance=>staff[1]<0 ? 0 : .01*(rooms[0]==1?.5:rooms[0]==2?.8:1)*
+            ScoutBasePercent(Math.Min(rank,staff[1]))*(1+Luck/64d);
         public int Luck
         {
             get
@@ -64,8 +68,7 @@ namespace MusicTycoon.ArtistOn
             if(money<fee+(high?0:Signing))return "탐색 및 계약에 필요한 자금이 부족해요.";
             lastSearch=0;premium=high;
             int max=high&&untilS?100:1;
-            double promote=staff[1]<0 ? 0 : .01*(rooms[0]==1?.5:rooms[0]==2?.8:1)*
-                new[]{.2,.5,.8,1}[Math.Min(rank,staff[1])] * (1+Luck/64d);
+            double promote=ScoutPromotionChance;
             do
             {
                 if(!Spend(fee))break;

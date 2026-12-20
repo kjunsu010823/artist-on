@@ -9,7 +9,7 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp
     {
-        static readonly string[] Role={"외주 수급과 자동 복귀","영입 잠재 진화와 고급 심사","연습 경험치와 집중 훈련","파트별 발매량 증가"};
+        static readonly string[] Role={"외주 보수와 업무 자동 복귀","잠재 등급 상승과 고급 탐색","연습 경험치와 집중 훈련","파트 매출과 발매 지수"};
         bool focusPinned, focusQuiet;
         int focusRoom;
         Text focusRoomTitle;
@@ -135,7 +135,8 @@ namespace MusicTycoon.ArtistOn
                     if(app.page!=target || bars!=(target==Page.Idle?1:0))
                         throw new InvalidOperationException("Music bar visibility on "+target);
                     if(target==Page.Home && (!app.view.Find("Shortcuts/앨범") || !app.view.Find("Shortcuts/관리") ||
-                        !Mathf.Approximately(app.scene.rect.height,height-Theme.Hud-HomeDockHeight)))
+                        app.view.Find("Shortcuts").GetComponent<Image>()!=null ||
+                        !Mathf.Approximately(app.scene.rect.height,height)))
                         throw new InvalidOperationException("Home shortcut and available room height");
                     if(target==Page.Music && !app.view.Find("Album player/Album content/Album controls"))
                         throw new InvalidOperationException("Missing library controls");

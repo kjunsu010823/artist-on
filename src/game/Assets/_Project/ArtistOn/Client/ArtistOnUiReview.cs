@@ -91,6 +91,7 @@ namespace MusicTycoon.ArtistOn
                 {
                     var node=scene.GetComponentsInChildren<RectTransform>().FirstOrDefault(r=>r.name=="Recovery "+member.id);
                     if(node==null)throw new InvalidOperationException("Missing recovery gauge "+member.id);
+                    world.VerifyRecoveryBar(member.id,node);
                     var fill=(RectTransform)node.Find("Track/Energy");
                     float value=fill.anchorMax.x;
                     if(value<=previous[member.id] || Mathf.Abs(value*120-a.RecoveryEnergy(member))>.001f)
@@ -407,7 +408,13 @@ namespace MusicTycoon.ArtistOn
                     for(int i=0;i<bars.Length;i++)
                     {
                         var r=bars[i];
-                        if(r.GetComponentsInChildren<Graphic>().Any(g=>g.raycastTarget))
+                        world.VerifyRecoveryBar(int.Parse(r.name.Substring("Recovery ".Length)),r);
+                        var graphics=r.GetComponentsInChildren<Graphic>();
+                        if(i>0 && Mathf.Abs(r.anchoredPosition.y-bars[0].anchoredPosition.y)>.5f)
+                            throw new InvalidOperationException("Uneven overhead gauges "+label);
+                        if(graphics.Length!=2 || graphics.Any(g=>g is not Image) || r.GetComponent<Graphic>())
+                            throw new InvalidOperationException("Recovery should only have track and fill");
+                        if(graphics.Any(g=>g.raycastTarget))
                             throw new InvalidOperationException("Gauge blocks taps");
                         for(int j=0;j<i;j++)
                         {
@@ -417,7 +424,7 @@ namespace MusicTycoon.ArtistOn
                                 throw new InvalidOperationException("Overlapping gauges "+label);
                         }
                     }
-                    Debug.Log($"OVERVIEW PASS {label} {width}x{height} bars={bars.Length}");
+                    Debug.Log($"OVERVIEW PASS {label} {width}x{height} bars={bars.Length} overhead, no badge or label");
                     if(label=="RestFull" && width==1460)CaptureRecovery(file,cam,target,tex);
                 }
                 bool storyClip=label is "TakeDuet" or "TakeLetter" or "TakeLive";

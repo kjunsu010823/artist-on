@@ -452,8 +452,10 @@ namespace MusicTycoon.ArtistOn
             }
             body.SetVertices(points, 0, points.Length, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
             rig.Sample(identity, part, time, new Vector2(sway, sit-lift), foot, Singing, phrase, pause,gear,grip,room==4 && seat.z>0,active,elapsed);
-            if (tag.gameObject.activeSelf == idle) tag.gameObject.SetActive(!idle);
-            if (!idle) tag.localPosition = new Vector3(.44f, 2.81f + .045f * breath, -.065f);
+            // The overhead stamina bar is the only status marker for the lounge.
+            bool showActivity = !idle && room != 4;
+            if (tag.gameObject.activeSelf != showActivity) tag.gameObject.SetActive(showActivity);
+            if (showActivity) tag.localPosition = new Vector3(.44f, 2.81f + .045f * breath, -.065f);
         }
 
 #if UNITY_EDITOR

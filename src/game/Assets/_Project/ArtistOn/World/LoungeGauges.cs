@@ -6,13 +6,33 @@ namespace MusicTycoon.ArtistOn
 {
     internal sealed partial class WorldPerformer
     {
-        // A seat stays put while its occupant walks to the turntable.
-        internal Vector3 RecoveryFoot => root.position;
+        // Use the clear strip above the lamp and record sleeves. Keep all four bars
+        // level while their horizontal positions follow the walk to the turntable.
+        internal Vector3 RecoveryAnchor(Vector3 lounge) =>
+            new Vector3(root.position.x, lounge.y + 3.72f, lounge.z);
+#if UNITY_EDITOR
+        internal bool ActivityVisible => tag.gameObject.activeInHierarchy;
+#endif
     }
 
     public sealed partial class AgencyWorld
     {
         LoungeGauges loungeGauges;
+
+#if UNITY_EDITOR
+        internal void VerifyRecoveryBar(int id, RectTransform bar)
+        {
+            var actor = System.Array.Find(people, p => p.OnStage && p.ArtistId == id);
+            if (actor == null || actor.Room != 4 || actor.ActivityVisible)
+                throw new System.InvalidOperationException("Unexpected activity badge or missing resting actor " + id);
+            var area = image.rectTransform.rect;
+            var top = lens.WorldToViewportPoint(actor.RecoveryAnchor(rooms[4].position));
+            float gap = (1 - top.y) * area.height - (-bar.anchoredPosition.y + bar.rect.height);
+            float dx = top.x * area.width - (bar.anchoredPosition.x + .5f * bar.rect.width);
+            if (Mathf.Abs(gap) > .51f || Mathf.Abs(dx) > .51f || bar.rect.height > 8)
+                throw new System.InvalidOperationException("Misplaced recovery bar " + id);
+        }
+#endif
 
         void UpdateLoungeGauges(Rect area)
         {
@@ -25,7 +45,7 @@ namespace MusicTycoon.ArtistOn
                 return;
             }
             loungeGauges ??= new LoungeGauges(image.rectTransform);
-            loungeGauges.Draw(agency, people, lens, area, bounds.width * area.width);
+            loungeGauges.Draw(agency, people, lens, area, rooms[4].position, bounds.width * area.width);
         }
     }
 
@@ -44,12 +64,12 @@ namespace MusicTycoon.ArtistOn
             if (layer.gameObject.activeSelf) layer.gameObject.SetActive(false);
         }
 
-        internal void Draw(Agency agency, WorldPerformer[] people, Camera lens, Rect area, float roomWidth)
+        internal void Draw(Agency agency, WorldPerformer[] people, Camera lens, Rect area, Vector3 lounge, float roomWidth)
         {
             // The closest two sofa centres are 1.51 units apart across a 12.5-unit room.
             float width = Mathf.Min(72, Mathf.Floor(roomWidth * .112f));
             if (width < 15) { Hide(); return; }
-            float height = width < 30 ? 9 : Mathf.Clamp(Mathf.Round(roomWidth * .075f), 21, 32);
+            float height = Mathf.Clamp(Mathf.Round(width * .15f), 4, 8);
             int visible = 0;
             foreach (var actor in people)
             {
@@ -57,10 +77,10 @@ namespace MusicTycoon.ArtistOn
                 int id = actor.ArtistId;
                 var member = agency.Find(id);
                 if (member == null || member.rest <= 0) continue;
-                Vector3 foot = lens.WorldToViewportPoint(actor.RecoveryFoot);
-                float x = Mathf.Round(foot.x * area.width - width * .5f);
-                float y = Mathf.Round((1 - foot.y) * area.height + 2);
-                if (foot.z <= 0 || x < 0 || y < 0 || x + width > area.width || y + height > area.height) continue;
+                Vector3 anchor = lens.WorldToViewportPoint(actor.RecoveryAnchor(lounge));
+                float x = Mathf.Round(anchor.x * area.width - width * .5f);
+                float y = Mathf.Round((1 - anchor.y) * area.height - height);
+                if (anchor.z <= 0 || x < 0 || y < 0 || x + width > area.width || y + height > area.height) continue;
                 var gauge = gauges[id] ??= new Gauge(layer, id);
                 gauge.Update(x, y, width, height, agency.RecoveryEnergy(member) / 120f);
                 visible |= 1 << id;
@@ -73,19 +93,15 @@ namespace MusicTycoon.ArtistOn
 
         sealed class Gauge
         {
-            readonly RectTransform root, track;
-            readonly Text label;
+            readonly RectTransform root;
             readonly Image value;
-            int previous = -1;
-            float lastHeight;
 
             internal Gauge(Transform parent, int id)
             {
-                root = Ui.Shape(parent, "Recovery " + id, Shapes.Fill(5), Theme.Hex(0x171722, .96f)).rectTransform;
-                label = Ui.Label(root, "", 14, Theme.Ink, true, TextAnchor.MiddleCenter);
-                label.horizontalOverflow = HorizontalWrapMode.Overflow;
-                track = Ui.Shape(root, "Track", Shapes.Fill(2), Theme.Hex(0x534B53)).rectTransform;
-                value = Ui.Shape(track, "Energy", Shapes.Fill(2), Theme.Teal);
+                root = Ui.Node(parent, "Recovery " + id);
+                var pill = Shapes.Fill(4);
+                var track = Ui.Fill(Ui.Shape(root, "Track", pill, Theme.Hex(0x594758, .8f)).rectTransform);
+                value = Ui.Shape(track, "Energy", pill, Theme.Teal);
                 Ui.Fill(value.rectTransform);
             }
 
@@ -97,22 +113,9 @@ namespace MusicTycoon.ArtistOn
             internal void Update(float x, float y, float width, float height, float fraction)
             {
                 Ui.Place(root, x, y, width, height);
-                if (height != lastHeight)
-                {
-                    lastHeight = height;
-                    bool compact = height < 20;
-                    label.enabled = !compact;
-                    label.fontSize = Mathf.Clamp(Mathf.RoundToInt(height * .58f), 12, 17);
-                    Ui.Fill(label.rectTransform, 0, 0, 0, 7);
-                    Ui.Fill(track, 3, compact ? 2 : height - 7, 3, compact ? 2 : 3);
-                }
                 value.rectTransform.anchorMax = new Vector2(fraction, 1);
-                int percent = Mathf.FloorToInt(fraction * 100);
-                if (previous == percent) return;
-                previous = percent;
-                label.text = percent + "%";
-                label.color = value.color = percent < 25 ? Theme.Coral : percent < 50 ? Theme.AmberTop :
-                    percent < 75 ? Theme.Hex(0xCCE588) : Theme.Hex(0x7BE2C3);
+                value.color = fraction < .25f ? Theme.Coral : fraction < .50f ? Theme.AmberTop :
+                    fraction < .75f ? Theme.Hex(0xCCE588) : Theme.Hex(0x7BE2C3);
             }
         }
     }

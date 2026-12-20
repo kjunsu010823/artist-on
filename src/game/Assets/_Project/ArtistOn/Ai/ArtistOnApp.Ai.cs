@@ -6,6 +6,9 @@ namespace MusicTycoon.ArtistOn
     {
         internal Agency AiAgency => a;
         internal string AiPage => page.ToString();
+        // 카드, 조각, 배치 버튼 위에는 별도 캔버스의 터치 영역을 남기지 않는다.
+        internal bool AiButtonVisible => loaded && !RewardsOpen && !review && !StaffInfoOpen &&
+            !recordingWarning && !Guiding && page is not (Page.PuzzleRoster or Page.Puzzle or Page.Room or Page.Idle);
 
         // Same list as link_targets in src/ai/aimanager/games.py. An allowlist, so pages added later
         // (Moment, Live, Receipt, ...) are never opened from an answer.

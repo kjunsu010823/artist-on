@@ -262,6 +262,8 @@ namespace MusicTycoon.ArtistOn
                 string[] StoredIds()=>state.blocks.Where(b=>b.owner<0).OrderByDescending(b=>b.grade)
                     .ThenBy(b=>b.shape).ThenBy(b=>b.uid).Select(b=>"Block "+b.uid).ToArray();
                 Check(InventoryIds().SequenceEqual(StoredIds()) && InventoryIds().Length==6,"all stored pieces, highest stars first");
+                float Opacity(PuzzleBlock b)=>Find<PuzzleGesture>("Block "+b.uid).transform.Find("Square").GetComponent<Image>().color.a;
+                Check(Opacity(locked)<Opacity(lines[0]) && Opacity(untrained)<Opacity(lines[3]),"only restricted shapes are dim");
                 TapBlock("Block "+untrained.uid);
                 Check(!VisibleButton("배치 확정") && VisibleButton("조합") && TryBack(frame),"untrained piece inspect only");
                 TapBlock("Block "+locked.uid);
@@ -282,6 +284,7 @@ namespace MusicTycoon.ArtistOn
                 PreviewFull(a,x);
                 root.GetComponentInChildren<PuzzlePanel>().refresh();
                 Check(InventoryIds().SequenceEqual(StoredIds()) && InventoryIds().Length==3,"full board keeps bag visible");
+                Check(Opacity(noSpace)<1,"no-space block is dim");
                 TapBlock("Block "+noSpace.uid);
                 Check(!VisibleButton("배치 확정") && VisibleButton("조합") && TryBack(frame),"non-fitting block remains inspectable");
                 Click("보관함 · 조합");

@@ -38,7 +38,7 @@ namespace MusicTycoon.ArtistOn
             }
             if(full){a.rank=2;a.rooms[0]=2;}
             int stock=full?Capacity(a):10;
-            for(int i=0;i<stock;i++)Issue(s,i%4,2,i%8,i%5);
+            for(int i=0;i<stock;i++)Issue(s,i%4,i<4?a.Find(2).Main:2,i%8,i%5);
         }
     }
 #if UNITY_EDITOR

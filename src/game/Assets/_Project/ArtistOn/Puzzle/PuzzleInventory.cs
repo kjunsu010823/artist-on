@@ -161,11 +161,16 @@ namespace MusicTycoon.ArtistOn
                 grid.BasePay(b).ToString("0.##")+"원/분";
             RectTransform Tile(Transform p,PuzzleBlock b,float x,float y,float w,float h,bool active,string reason=null)
             {
-                var tile=Box(p,"Block "+b.uid,x,y,w,h,active?Line:Card,10);
+                bool dim=reason!=null;
+                var face=dim?Color.Lerp(Card,Deep,.65f):Card;
+                var tile=Box(p,"Block "+b.uid,x,y,w,h,active?Line:face,10);
                 if (active) Edge(tile,Mint,10);
                 float foot=reason==null?24:46;
                 float side=Mathf.Min(108,w-4,h-foot-6);
-                Mini(tile,b,b==selected?turn:b.turn,w*.5f,(h-foot)*.5f,side,side);
+                // 只淡化拼块，不影响星级、原因和点击区域。
+                var tint=Ink[b.trait];
+                if(dim)tint=Theme.Alpha(Color.Lerp(tint,Theme.Muted,.28f),.62f);
+                Mini(tile,b,b==selected?turn:b.turn,w*.5f,(h-foot)*.5f,side,side,tint);
                 Label(tile,Stars(b.grade),3,h-foot-2,w-6,23,17,Gold,true,TextAnchor.MiddleCenter);
                 if(reason!=null)
                     Label(tile,reason,3,h-25,w-6,22,16,Theme.Muted,true,TextAnchor.MiddleCenter);

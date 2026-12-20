@@ -9,7 +9,7 @@ namespace MusicTycoon.ArtistOn
         readonly StaffMarker[] staffMarkers=new StaffMarker[Agency.Staff.Length];
         RectTransform staffLayer;
 
-        bool CanPickStaff=>Interactive && StaffTapped!=null && !roomView && !RainVisible && show==null;
+        bool CanPickStaff=>Interactive && StaffTapped!=null && !roomView && !RainVisible && show==null && !DraggingArtist;
 
         // 名牌与人物都从同一个镜头投影。图层不接收射线，滑动、双指缩放仍由 WorldGestures 处理。
         void UpdateStaffMarkers(Rect area)
@@ -40,9 +40,9 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        bool PickStaff(Vector2 uv)
+        int StaffAt(Vector2 uv)
         {
-            if(!CanPickStaff)return false;
+            if(!CanPickStaff)return -1;
             var area=image.rectTransform.rect;
             UpdateStaffMarkers(area);
             var point=new Vector2(uv.x*area.width,(1-uv.y)*area.height);
@@ -52,21 +52,16 @@ namespace MusicTycoon.ArtistOn
             {
                 var marker=staffMarkers[i];
                 if(marker==null)continue;
-                if(marker.LabelHit(point))
-                {
-                    StaffTapped(i);
-                    return true;
-                }
+                if(marker.LabelHit(point))return i;
                 float distance=marker.Distance(point);
                 if(distance<best){best=distance;picked=i;}
             }
-            if(picked<0)return false;
+            if(picked<0)return -1;
             // 缩略图中的最小触控范围可能相交，按实际中心距离区分相邻艺人。
             if(ArtistTapped!=null)
                 foreach(var actor in people)
-                    if(ActorDistance(actor,uv,area.size)<best)return false;
-            StaffTapped(picked);
-            return true;
+                    if(ActorDistance(actor,uv,area.size)<best)return -1;
+            return picked;
         }
 
         sealed class StaffMarker
@@ -74,7 +69,7 @@ namespace MusicTycoon.ArtistOn
             const float Height=28, Edge=4;
             readonly int id;
             readonly RectTransform root,tip;
-            readonly float width;
+            readonly float fullWidth;
             Rect label,figure;
 
             internal StaffMarker(RectTransform parent,int id)
@@ -92,7 +87,7 @@ namespace MusicTycoon.ArtistOn
                 var role=Ui.Label(root,Agency.Staff[id],18,Theme.Ink,true,TextAnchor.MiddleCenter);
                 npc.horizontalOverflow=role.horizontalOverflow=HorizontalWrapMode.Overflow;
                 float badgeWidth=Mathf.Ceil(npc.preferredWidth)+7;
-                width=3+badgeWidth+Mathf.Ceil(role.preferredWidth)+14;
+                fullWidth=3+badgeWidth+Mathf.Ceil(role.preferredWidth)+14;
                 Ui.Place(badge,3,3,badgeWidth,Height-6);
                 Ui.Fill(npc.rectTransform);
                 Ui.Fill(role.rectTransform,badgeWidth+3,0,1,0);
@@ -112,15 +107,17 @@ namespace MusicTycoon.ArtistOn
                 float reach=Mathf.Max(22,bodyHeight*.52f);
                 figure=new Rect(x-radius,y+bodyHeight*.5f-reach,2*radius,2*reach);
 
-                // 小屏时将相邻员工的名牌分列在桌子中线两侧，并让出艺人头顶的活动图标。
+                // 六层全景里三块名牌落在同一行，逐渐收窄内边距并向左让出训练师的位置。
+                float compact=Mathf.InverseLerp(22,17.3f,scale);
+                float width=fullWidth-Mathf.Round(10*compact);
                 float left=Mathf.Clamp(x-width*.5f,safe.xMin,safe.xMax-width);
                 if(id<2 && pair)
                 {
-                    float mid=room.center.x*frame.x;
-                    left=id==0?Mathf.Min(left,mid-3-width):Mathf.Max(left,mid+3);
+                    float mid=room.center.x*frame.x-5.5f*compact;
+                    float pad=3-compact;
+                    left=id==0?Mathf.Min(left,mid-pad-width):Mathf.Max(left,mid+pad);
                 }
-                // 训练师靠着电梯，窄屏不能遮住层号和钢琴手的演奏图标。
-                if(id==2)left=Mathf.Max(left,room.xMin*frame.x-scale);
+                if(id==2)left=Mathf.Max(left,room.xMin*frame.x+Edge+2*compact);
                 float top=(1-room.yMax)*frame.y;
                 float gap=Mathf.Clamp(scale*.14f,7,16);
                 float bottom=Mathf.Lerp(Mathf.Min(y-gap,top+scale*(id==2?.88f:1.15f)),y-gap,Mathf.InverseLerp(45,85,scale));

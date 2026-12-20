@@ -4,7 +4,7 @@ Shader "ARTIST ON/Backdrop"
     {
         _MainTex ("Original hub artwork", 2D) = "white" {}
         _Frame ("Camera centre and span", Vector) = (0, 7, 32, 18)
-        _Roof ("Roof centre and width", Vector) = (0, 14.7, 29.8, 0)
+        _Roof ("Roof centre and width", Vector) = (0, 14.7, 25, 0)
     }
     SubShader
     {

@@ -145,7 +145,7 @@ namespace MusicTycoon.ArtistOn
         void OnApplicationPause(bool pause)
         {
             if(!loaded)return;
-            if(pause)Save();
+            if(pause){world.CancelTouches();Save();}
             else{Progress(true);DrawRewards();touched=Time.unscaledTime;}
         }
         void OnApplicationQuit(){if(loaded)Save();}
@@ -169,6 +169,7 @@ namespace MusicTycoon.ArtistOn
             if(page==Page.Live)ShowFrame(player.ShowPosition);
             if(Input.GetKeyDown(KeyCode.Escape))
             {
+                if(world.DraggingArtist){world.CancelTouches();return;}
                 if(DismissRewards())return;
                 if(CloseStaffInfo())return;
                 if(DismissRecordingWarning())return;
@@ -237,6 +238,7 @@ namespace MusicTycoon.ArtistOn
         void Go(Page p)
         {
             if(Guiding && p!=Page.Home)return;
+            world.CancelTouches();
             if(page==Page.Live && p!=Page.Live){world.Concert(null);player.EndSong();}
             if(p==Page.Idle && RewardsOpen)return;
             CloseStaffInfo();
@@ -278,6 +280,8 @@ namespace MusicTycoon.ArtistOn
             world.RoomTapped=p==Page.Home || p==Page.Build ? OnWorldRoomTapped : null;
             world.StaffTapped=p==Page.Home && !Guiding ? OnHomeStaffTapped : null;
             world.ArtistTapped=p==Page.Home?OnArtistTapped:null;
+            world.ArtistDrag=p==Page.Home && !Guiding?ShowDrag:null;
+            world.ArtistRelease=p==Page.Home && !Guiding?EndDrag:null;
             world.Interactive=CanExplore;
             world.ReduceStage=false;
             Application.targetFrameRate=p==Page.Idle?12:30;

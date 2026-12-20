@@ -24,7 +24,7 @@ namespace MusicTycoon.ArtistOn
         bool openMix;
         int constructionRoom;
         RectTransform[] highlights;
-        bool CanExplore => (page==Page.Home || page==Page.Build) && !Guiding && !RewardsOpen && !review && !StaffInfoOpen;
+        bool CanExplore => (page==Page.Home || page==Page.Build) && !Guiding && !RewardsOpen && !review && !StaffInfoOpen && !recordingWarning;
         static readonly int[] Milestones = {0,750,15800,108000};
 
         void DrawHud()
@@ -305,6 +305,7 @@ namespace MusicTycoon.ArtistOn
 
         void LateUpdate()
         {
+            if(dragged>=0)RefreshDrag();
             if(page==Page.Home && !Guiding && overview &&
                (overview.gameObject.activeSelf!=world.IsZoomed || selectedRoom!=world.SelectedRoom))
                 SyncHomeZoom();

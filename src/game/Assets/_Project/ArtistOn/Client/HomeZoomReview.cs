@@ -59,6 +59,20 @@ namespace MusicTycoon.ArtistOn
             }
             if(label=="HQEmpty")a.staff=new[]{0,-1,0,0};
             if(label=="HQOffice")foreach(var x in a.artists){x.job=0;x.rest=0;}
+            if(label.StartsWith("HQDrag",StringComparison.Ordinal))
+            {
+                foreach(var x in a.artists)
+                {
+                    x.rest=0;
+                    x.job=2;
+                    x.energy=72;
+                    x.session=x.Main;
+                }
+                a.studioTicks=0;
+                if(label=="HQDragHigh")a.rank=3;
+                if(label=="HQDragBlocked")a.Find(2).energy=120;
+                if(label=="HQDragWarning"){a.Find(1).job=3;a.studioTicks=6;}
+            }
         }
 
         void CheckHomeFrame(string label)
@@ -70,12 +84,25 @@ namespace MusicTycoon.ArtistOn
             Require(page==Page.Home && world.Interactive && Mathf.Approximately(scene.rect.height,h),"home extent");
             Require(view.Find("Shortcuts/관리") && view.Find("Shortcuts/앨범") &&
                 !view.Find("Shortcuts").GetComponent<Image>(),"floating shortcuts");
+            if(label.StartsWith("HQDrag",StringComparison.Ordinal))
+            {
+                CheckDrag(label);
+                return;
+            }
             if(label is "HQHome" or "HQHigh" or "HQFirst" or "HQLevel1")
             {
                 for(int i=0;i<4;i++)
                 {
                     var mark=scene.Find("Agency view/Staff markers/Staff tag "+i);
                     Require((mark && mark.gameObject.activeInHierarchy)==(a.staff[i]>=0),"tag "+i);
+                    if(!mark || !mark.gameObject.activeInHierarchy)continue;
+                    Rect Bounds(RectTransform t)=>new(t.anchoredPosition.x,-t.anchoredPosition.y,t.rect.width,t.rect.height);
+                    for(int j=0;j<i;j++)
+                    {
+                        var other=scene.Find("Agency view/Staff markers/Staff tag "+j);
+                        if(other && other.gameObject.activeInHierarchy)
+                            Require(!Bounds((RectTransform)mark).Overlaps(Bounds((RectTransform)other)),$"tags overlap {j} and {i}");
+                    }
                 }
                 return;
             }

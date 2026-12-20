@@ -26,7 +26,10 @@ namespace MusicTycoon.ArtistOn
                     a.rank=3;
                     for(int i=0;i<4;i++)a.staff[i]=3;
                     Go(Page.Money);return;
-                case "EarnDebt":a.Loan();Go(Page.Money);return;
+                case "EarnDebt":
+                    a.Loan();Go(Page.Money);
+                    if(view.GetComponentsInChildren<Button>().Any(b=>b.name=="누적 · 대출"))TapSeat("누적 · 대출");
+                    return;
                 case "EarnLow":
                     a.money=3800;
                     a.Assign(a.Find(0),2);
@@ -95,6 +98,33 @@ namespace MusicTycoon.ArtistOn
                 Check(toast==null);
             }
             if(label=="EarnWarning")Check(toast==null);
+            if(page==Page.Money)
+            {
+                var r=a.Income();
+                Check(labels.Single(t=>t.name=="Ledger net").text==SignedRate(r.Net)+"/분");
+                if(label=="EarnDebt")
+                {
+                    long balance=a.money-a.debt;
+                    Check(a.debt>0);
+                    TapSeat("보유액 안에서 상환");
+                    Check(a.debt==0 && a.money==balance && a.Income().Net==r.Net);
+                }
+                else
+                {
+                    Check(labels.Any(t=>t.text.Contains($"입금 {r.recording+r.fee:N0}원  ·  제작비 {r.fee:N0}원")));
+                    Check(labels.Any(t=>t.text=="순수익 "+SignedRate(r.recording)));
+                    Check(labels.Any(t=>t.text==SignedRate(-r.Fixed)));
+                    a.clock=Now-12;
+                    UpdateLedgerTimer();
+                    Check(ledgerTimer.text=="정산까지 06:48" || ledgerTimer.text=="정산까지 06:47");
+                }
+            }
+            if(label=="EarnPractice")
+            {
+                a.Find(1).job=0;
+                RefreshAfterSettlement();
+                Check(labels.Single(t=>t.name=="Practice income").text.Contains("+1,114원"));
+            }
             Debug.Log("INCOME UI PASS "+label+" width="+w);
         }
     }

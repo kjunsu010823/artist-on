@@ -106,7 +106,10 @@ namespace MusicTycoon.ArtistOn
                 else UpdateRoomTimer();
             }
             else if(page==Page.People && details!=null && details.member!=null && details.member.rest>0)
-                BindStamina(details);
+            {
+                if(details.member.energy==1)BindMember();
+                else BindStamina(details);
+            }
         }
 
         void UpdateRoomTimer()
@@ -184,6 +187,7 @@ namespace MusicTycoon.ArtistOn
             var to=a.Income(x,next,outgoing);
             Txt(card,"즉시 이동   "+SignedRate(from.Net)+" → "+SignedRate(to.Net)+"/분    "+RateChange(from.Net,to.Net),
                 20,RateColor(to.Net-from.Net),24,116,width-48,39,true).name="Immediate income";
+            bool QuoteChanged()=>a.studioTicks!=ticks || from.Net!=a.Income().Net || to.Net!=a.Income(x,next,outgoing).Net;
             string action=next==0?"업무 중지":Jobs[next]+" 시작";
             bool booked=a.artists.Any(member=>member.joinNextRecording);
             string reset=booked?"팀의 다음 녹음 예약도 취소돼요.":"";
@@ -195,6 +199,8 @@ namespace MusicTycoon.ArtistOn
                 Txt(card,"업무를 바꾸거나 휴식에 들어가면 예약이 취소돼요.",19,Theme.Muted,24,213,width-48,41);
                 Btn(card,"다음 녹음에 합류 예약",24,265,width-48,72,()=>{
                     if(!DismissRecordingWarning())return;
+                    if(a.contracts==completed && (QuoteChanged() || later?.Net!=a.AfterBooking(x)?.Net))
+                    {WithRecordingWarning(x,next,perform,outgoing,reserved);return;}
                     if(a.contracts!=completed || !a.BookRecording(x))
                     { Notify("녹음 상태가 바뀌었어요. 다시 선택하세요.");return; }
                     bool saved=TrySave();
@@ -211,7 +217,7 @@ namespace MusicTycoon.ArtistOn
                 if(!DismissRecordingWarning())return;
                 // If the simulation advanced, show the new amount at risk.
                 if(a.contracts!=completed){ Notify("이번 녹음이 끝났어요. 다시 선택하세요.");return; }
-                if(a.studioTicks!=ticks){WithRecordingWarning(x,next,perform,outgoing,reserved);return;}
+                if(QuoteChanged()){WithRecordingWarning(x,next,perform,outgoing,reserved);return;}
                 perform();
             });
         }

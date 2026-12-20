@@ -215,43 +215,6 @@ namespace MusicTycoon.ArtistOn
             Btn(view,"아티스트 영입  ›",left,y,width/2-7,70,()=>Go(Page.Scout),2);
             Btn(view,"건설 모드  ›",w/2+7,y,width/2-7,70,()=>Construction());
         }
-        void Money()
-        {
-            Header("재무 장부");
-            float width=Math.Min(900,w-44),left=(w-width)/2;
-            float step=Math.Min(87,(h-326)/7);
-            var ledger=Plate(view,"Ledger",left,102,width,4*step+28,Theme.Surface);
-            void Line(RectTransform parent,string label,string value,float top,bool main=false)
-            {
-                float half=width/2;
-                Txt(parent,label,main?24:21,main?Theme.Ink:Theme.Muted,24,top,half-28,step,main);
-                var ink=main?(a.earned>=a.spent?Mint:Theme.Coral):Theme.Ink;
-                Txt(parent,value,main?29:23,ink,half,top,half-24,step,true).alignment=TextAnchor.MiddleRight;
-            }
-            long net=a.earned-a.spent;
-            Line(ledger,"누적 수지",(net>0?"+":"")+Cash(net)+"원",9,true);
-            Plate(ledger,"Divider",24,step+13,width-48,1,Theme.Line,0);
-            Line(ledger,"누적 수입",Cash(a.earned)+"원",step+18);
-            Line(ledger,"누적 지출",Cash(a.spent)+"원",step*2+18);
-            Line(ledger,"하루 고정비",Cash(a.DailyBill)+"원",step*3+18);
-            float y=130+step*4;
-            Txt(view,$"정기 녹음  {a.contracts:N0}회     ·     정식 발매  {a.published:N0}회",
-                21,Theme.Ink,left+20,y,width-40,step,true);
-
-            bool owing=a.debt>0;
-            var loan=Plate(view,"Loan",left,y+step+12,width,step*2+102,Theme.Surface);
-            Line(loan,"남은 대출금",Cash(a.debt)+"원",6);
-            Line(loan,"대출 가능액",Cash(owing?0:a.LoanLimit)+"원",step+6);
-            Txt(loan,"하루 이자는 남은 원금의 2%예요.",19,Theme.Muted,24,step*2+16,width-328,66);
-            Btn(loan,owing?"보유액 안에서 상환":"대출 받기",width-288,step*2+16,268,66,()=>{
-                if(!owing)Confirm("하루 이자 2%  ·  "+Cash(a.LoanLimit)+"원을 빌릴까요?",()=>{a.Loan();Done("대출금을 받았어요.");});
-                else{long pay=a.Repay();Done(Cash(pay)+"원 상환했어요.");}
-            },2);
-            string note=a.PayrollSupported
-                ? $"창립 급여 지원 중   ·   {(a.founderPayTicks+1)/2:N0}분 남음   ·   하루 9만 원 차감"
-                : "초기 지원금과 대출·상환 금액은 누적 수지에 포함되지 않아요.";
-            Txt(view,note,19,Theme.Muted,left+4,y+3*step+126,width-8,42);
-        }
         void Options()
         {
             Header("설정");

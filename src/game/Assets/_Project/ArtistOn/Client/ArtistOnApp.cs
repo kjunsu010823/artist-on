@@ -121,14 +121,17 @@ namespace MusicTycoon.ArtistOn
                 Save();world.Refresh();
                 if(wallet)wallet.text=Cash(a.money)+" 원";
                 RefreshHud();
-                if(view && !review && !RewardsOpen)
-                {
-                    if(page==Page.People)People();
-                    else if(page==Page.Room || page==Page.Office)refreshRoom?.Invoke();
-                    else if(page==Page.Money || page==Page.Auction || page==Page.Profile || page==Page.Moment)Go(page);
-                }
+                RefreshAfterSettlement();
                 if(!returning && settled && page!=Page.Idle)Notify(a.settlement);
             }
+        }
+        void RefreshAfterSettlement()
+        {
+            if(!view || RewardsOpen)return;
+            if(review){refreshPracticeQuote?.Invoke();return;}
+            if(page==Page.People)People();
+            else if(page==Page.Room || page==Page.Office)refreshRoom?.Invoke();
+            else if(page==Page.Money || page==Page.Auction || page==Page.Profile || page==Page.Moment)Go(page);
         }
         void Save() => TrySave();
         bool TrySave()
@@ -178,6 +181,7 @@ namespace MusicTycoon.ArtistOn
                 {
                     Destroy(review.gameObject);
                     review=null;
+                    refreshPracticeQuote=null;
                     if(page==Page.Room)refreshRoom?.Invoke();
                     return;
                 }
@@ -196,6 +200,7 @@ namespace MusicTycoon.ArtistOn
                 check=t+1;
                 Progress(false);
                 RefreshRestStatus();
+                if(page==Page.Money && !RewardsOpen)UpdateLedgerTimer();
                 if(page==Page.Idle)
                 {
                     if(clockLabel)clockLabel.text=DateTime.Now.ToString("HH:mm");
@@ -243,6 +248,8 @@ namespace MusicTycoon.ArtistOn
             if(p==Page.Puzzle && page!=Page.Puzzle)
                 puzzleOrigin=page==Page.Room || page==Page.People ? page : Page.PuzzleRoster;
             if(p!=Page.Puzzle) puzzleSeat=null;
+            if(p!=Page.Money)ledgerHistory=false;
+            refreshPracticeQuote=null;
             seatPanel=null;
             refreshRoom=null;
             roomTimer=null;

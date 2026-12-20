@@ -8,6 +8,7 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp
     {
+        Action refreshPracticeQuote;
         void ChoosePractice(Artist x,SeatChange change=null)
         {
             if(review || page!=Page.Room || roomId!=2 || RewardsOpen)return;
@@ -20,7 +21,7 @@ namespace MusicTycoon.ArtistOn
             float height=620+offset;
             var p=Plate(mask,"Practice settings",(w-width)/2,(h-height)/2,width,height,Theme.Hex(0x171F30),22);
             Txt(p,x.name+"  ·  세션 선택",28,Theme.Ink,24,13,width-46,48,true);
-            Txt(p,"30초마다  +"+a.LessonXp(x).ToString("0.##")+" EXP    ·    연습비 "+Cash(a.LessonCost(x))+"원",19,Mint,24,63,width-48,36,true);
+            var cost=Txt(p,"30초마다  +"+a.LessonXp(x).ToString("0.##")+" EXP    ·    연습비 "+Cash(a.LessonCost(x))+"원",19,Mint,24,63,width-48,36,true);
             var buttons=new Button[6];
             var faces=new Text[6];
             var ticks=new Image[6];
@@ -31,14 +32,21 @@ namespace MusicTycoon.ArtistOn
                 if(Application.isPlaying)Destroy(mask.gameObject);
                 else DestroyImmediate(mask.gameObject);
                 review=null;
+                refreshPracticeQuote=null;
                 refreshRoom();
             }
             if(change!=null)
             {
-                var before=a.Income();
-                var after=a.Income(x,2,change.previous);
-                Txt(p,"분당 순수익  "+SignedRate(before.Net)+" → "+SignedRate(after.Net)+"     "+RateChange(before.Net,after.Net),
-                    21,RateColor(after.Net-before.Net),24,510,width-48,45,true,true).name="Practice income";
+                var quote=Txt(p,"",21,Mint,24,510,width-48,45,true,true);
+                quote.name="Practice income";
+                refreshPracticeQuote=()=>{
+                    var before=a.Income();
+                    var after=a.Income(x,2,change.previous);
+                    quote.text="분당 순수익  "+SignedRate(before.Net)+" → "+SignedRate(after.Net)+"     "+RateChange(before.Net,after.Net);
+                    quote.color=RateColor(after.Net-before.Net);
+                    cost.text="30초마다  +"+a.LessonXp(x).ToString("0.##")+" EXP    ·    연습비 "+Cash(a.LessonCost(x))+"원";
+                };
+                refreshPracticeQuote();
             }
             Btn(p,"취소",24,523+offset,147,69,Close);
             string apply=x.Room==2?"설정 적용":"연습 시작";

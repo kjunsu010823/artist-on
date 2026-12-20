@@ -42,7 +42,9 @@ class Settings(BaseSettings):
     rerank: bool = True
     rerank_candidates: int = 10
     top_k: int = 4
-    evidence_threshold: float = 0.05  # reranker score (0-1) below which we say "I don't know"
+    # Reranker top-1 score (0-1) below which we say "I don't know". Tuned on the dev split: 0.05 refused 2 of 50
+    # answerable questions whose evidence was already ranked first; 0.001 refuses none (tools/ai-eval/results).
+    evidence_threshold: float = 0.001
 
     # Flow limits
     graph_timeout_seconds: float = 20.0

@@ -64,6 +64,9 @@ EXTRA = [
     Variant("v2+alias", "heading", "dense", False, K),
     Variant("v3-sparse-only", "heading", "sparse", False, K),
     Variant("v4-c10", "heading", "hybrid", True, 10),
+    # CPU reranking costs about a second per pair, so the live default is picked from smaller pools on dev.
+    Variant("v4-c8", "heading", "hybrid", True, 8),
+    Variant("v4-c5", "heading", "hybrid", True, 5),
 ]
 
 

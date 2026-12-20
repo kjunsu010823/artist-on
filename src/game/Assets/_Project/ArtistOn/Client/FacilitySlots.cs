@@ -179,12 +179,12 @@ namespace MusicTycoon.ArtistOn
         }
         void RoomShortcut(RectTransform sheet,float width,float height,float pad=22)
         {
-            var label=roomId switch {0=>"아티스트 영입",1=>"외주 퍼즐",2=>"트레이너 관리",3=>"정식 발매",_=>"시설 관리"};
+            var label=roomId switch {0=>"아티스트 영입",1=>"외주 퍼즐",2=>"트레이너 관리",3=>a.Producing?"제작 현황":"정식 발매",_=>"시설 관리"};
             string tip=roomId switch {
                 0=>"새 멤버를 찾아보세요.",
                 1=>"멤버를 누르면 퍼즐을 편집할 수 있어요.",
                 2=>"멤버를 눌러 연습할 파트를 바꿔 보세요.",
-                3=>"빈칸은 추천 파트예요. 누구나 배정할 수 있어요.",
+                3=>a.Producing?"편성이 고정됐어요. 제작 현황에서 취소할 수 있어요.":"빈칸은 추천 파트예요. 누구나 배정할 수 있어요.",
                 _=>"휴식 중에도 다른 방으로 옮길 수 있어요."
             };
             Txt(sheet,tip,19,Theme.Muted,pad,height-82,width-204,72);

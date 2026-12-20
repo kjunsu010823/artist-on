@@ -14,8 +14,8 @@ namespace MusicTycoon.ArtistOn
             float width=Mathf.Min(680,w-40),height=Mathf.Min(h-36,650);
             void Close(){pickingDuet=false;Draw();}
             var box=Overlay(w,h,width,height,Close);
-            Word(box,"듀오 녹음",29,Mint,24,14,width-48,47,true);
-            Word(box,"친밀도 10점부터 듀오를 선택해요. 일반 2인 발매는 파트를 직접 배정하세요.",19,Theme.Ink,24,61,width-48,44);
+            Word(box,"듀오 미리듣기",29,Mint,24,14,width-48,47,true);
+            Word(box,"친밀도 10점부터 듀오를 선택해요. 정식 발매는 네 파트를 채워 주세요.",19,Theme.Ink,24,61,width-48,44);
             float gap=(height-207)/6;
             int pos=0;
             for(int x=0;x<3;x++)
@@ -33,7 +33,7 @@ namespace MusicTycoon.ArtistOn
                 float offset=17+size*2;
                 Word(row,left.name+"  ×  "+right.name,20,Theme.Ink,offset,0,width-offset-306,rowHeight,true);
                 Word(row,value+" / 30",18,unlocked?Mint:Theme.Muted,width-302,0,83,rowHeight,true,TextAnchor.MiddleCenter);
-                string detail=!unlocked?"친밀도 "+(10-value)+" 더":!ready?"회복 필요":"순수익 +"+tier*10+"%  ›";
+                string detail=!unlocked?"친밀도 "+(10-value)+" 더":!ready?"회복 필요":"편성하기  ›";
                 Word(row,detail,19,unlocked&&ready?Mint:Theme.Muted,width-218,0,162,rowHeight,true,TextAnchor.MiddleRight);
                 if(unlocked && ready)Hit(row,()=>{
                     if(!Ready(left)||!Ready(right)||agency.Friendship(left.id,right.id)==0){Draw();return;}

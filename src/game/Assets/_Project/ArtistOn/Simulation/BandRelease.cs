@@ -88,6 +88,7 @@ namespace MusicTycoon.ArtistOn
 
         static void VerifyBandReleases()
         {
+            VerifyProduction();
             foreach(int affinity in new[]{0,15,30})
             {
                 var a=TestBand(affinity);

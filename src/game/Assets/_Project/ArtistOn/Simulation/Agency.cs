@@ -205,7 +205,7 @@ namespace MusicTycoon.ArtistOn
         }
         public bool BookRecording(Artist member)
         {
-            if(studioTicks<=0 || member.job==3 || member.rest>0 || member.energy<=0 ||
+            if(Producing || studioTicks<=0 || member.job==3 || member.rest>0 || member.energy<=0 ||
                member.joinNextRecording || !artists.Contains(member))return false;
             member.joinNextRecording=true;
             return true;
@@ -217,7 +217,7 @@ namespace MusicTycoon.ArtistOn
         }
         public bool Assign(Artist a,int job)
         {
-            if(job<0||job>4||(job>0 && rooms[job]==0))return false;
+            if(Held(a) || (Producing && job==3) || job<0||job>4||(job>0 && rooms[job]==0))return false;
             if(job==3 && a.Room==3)return true;
             if(a.rest>0 && job>0 && job<4 && a.energy<=0)return false;
             if(job==4){if(a.energy>=120||a.rest>0)return false; Rest(a);return true;}
@@ -238,7 +238,7 @@ namespace MusicTycoon.ArtistOn
         }
         public long Work(Artist a) => WorkRate(Bonus(a,5),Bonus(a,0));
         internal long WorkRate(double rate,double bonus) =>
-            (long)(rate*(1L<<(rank*2))*(1+bonus+.1*(rooms[1]-1)+ManagerBonus(staff[0]))*(1+.1*rank));
+            (long)(rate*(1L<<(rank*2))*(1+bonus+.1*(rooms[1]-1)+ManagerBonus(staff[0]))*(1+.1*rank)*(100+CatalogPercent)/100d);
         public long LessonCost(Artist a) => Touring ? 0 : (long)Math.Ceiling(Tuition[a.Rank]*.5*(1-Bonus(a,2))*(Intensive&&a.intensive?2:1));
         public double LessonXp(Artist a) => (a.Rank==0?12.5:8.5)*(1+Bonus(a,1)+.1*Math.Max(0,rooms[2]-1)+TrainerBonus(staff[2]))*(Intensive&&a.intensive?2:1);
         public int Cycle => rooms[3]>=3 ? 10 : rooms[3]==2 ? 15 : 20;
@@ -285,7 +285,10 @@ namespace MusicTycoon.ArtistOn
             return QuoteRelease(ids,clock).profit;
         }
         public bool Release(int[] ids,out long profit,out string reason)
-            => ReleaseAt(ids,clock,out profit,out reason,out _);
+        {
+            if(Producing){profit=0;reason="정식 제작이 진행 중이에요.";return false;}
+            return ReleaseAt(ids,clock,out profit,out reason,out _);
+        }
 
         bool SettleRelease(int[] ids,bool sponsored,out long profit,out string reason)
         {
@@ -329,7 +332,7 @@ namespace MusicTycoon.ArtistOn
                 int first=puzzle?.nextId??1;
                 if(report!=null && report.firstBlockId==0)report.firstBlockId=first;
                 report?.Stock(puzzle,-1);
-                for(int i=0;i<steps;i++) Tick(report,i==0 ? 30-consumed : 30,live:live);
+                for(int i=0;i<steps;i++) Tick(report,i==0 ? 30-consumed : 30,live:live,at:clock+30L*(i+1));
                 report?.Stock(puzzle,1);
                 report?.RecordPieces(puzzle,first);
             }
@@ -340,7 +343,7 @@ namespace MusicTycoon.ArtistOn
             recoveryClock=now;
             return steps;
         }
-        string Tick(RewardLedger report,int restSeconds,bool forecast=false,TickGains live=null)
+        string Tick(RewardLedger report,int restSeconds,bool forecast=false,TickGains live=null,long at=0)
         {
             // Inventory drops do not change the equipped puzzle or the cash flow.
             if(!forecast)Supply(30);
@@ -391,7 +394,8 @@ namespace MusicTycoon.ArtistOn
             }
             Together(learners,1);
             MomentTick(learners|workers);
-            if(group.Count>0 && ++studioTicks>=Cycle)
+            if(Producing)ProductionTick(at,report,live);
+            else if(group.Count>0 && ++studioTicks>=Cycle)
             {
                 studioTicks=0;
                 long fee=StudioCost(group);

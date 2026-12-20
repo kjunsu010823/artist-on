@@ -114,6 +114,7 @@ namespace MusicTycoon.ArtistOn
             if (StageProbe.Soak) return;
 #endif
             long now=Now;
+            bool producing=a.Producing;
             int count=RewardProgress(now,returning,out bool settled);
             if(count>0||settled||a.restCompleted)
             {
@@ -121,7 +122,9 @@ namespace MusicTycoon.ArtistOn
                 if(wallet)wallet.text=Cash(a.money)+" 원";
                 RefreshHud();
                 RefreshAfterSettlement();
-                if(!returning && settled && page!=Page.Idle)Notify(a.settlement);
+                if(producing && a.receiptTrack>0 && page is not (Page.Idle or Page.Music or Page.Studio))
+                    Notify($"신곡 발매 완료  ·  외주 수익 +{a.CatalogPercent}%  ·  앨범에서 확인");
+                else if(!returning && settled && page!=Page.Idle)Notify(a.settlement);
             }
         }
         void RefreshAfterSettlement()

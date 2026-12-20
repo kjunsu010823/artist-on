@@ -106,7 +106,49 @@ namespace MusicTycoon.ArtistOn
                 return;
             }
             if(label.StartsWith("HQGrowth",StringComparison.Ordinal)){ReviewGrowth(label);return;}
-            if(label.StartsWith("HQFocus",StringComparison.Ordinal))
+            if(label.StartsWith("HQRecord",StringComparison.Ordinal))
+            {
+                a.music=new MusicState();
+                a.money=5000000;
+                a.studioTicks=0;
+                foreach(var member in a.artists)
+                {
+                    member.rest=member.job=0;
+                    member.energy=90;
+                    member.xp[member.Main]=120;
+                }
+                Go(Page.Studio);
+                TapSeat("멤버 자동 배정");
+                TapSeat("발매 진행");
+                TapSeat("제작 및 발매");
+                Require(a.Producing && a.artists.All(a.Held),"production");
+                if(label=="HQRecordDrop")
+                {
+                    Go(Page.Home);
+                    DropArtist(0,2);
+                    Require(review!=null && a.Producing,"change guard");
+                    TapSeat("확인");
+                    Require(page==Page.Studio && !a.Producing,"reopen slots");
+                }
+                if(label=="HQRecordCancel" || label=="HQRecordEdit")
+                {
+                    TapSeat("발매 진행");
+                    if(label=="HQRecordEdit")
+                    {
+                        TapSeat("제작 취소 확인");
+                        Require(!a.Producing && a.artists.All(x=>x.job==0),"edit");
+                    }
+                }
+                if(label=="HQRecordDone")
+                {
+                    a.clock=a.recoveryClock=a.productionStart;
+                    a.Advance(a.clock+30*a.Cycle);
+                    Go(Page.Music);
+                    Require(a.music.Count==1 && !a.Producing && a.receiptTrack==0,"receipt");
+                }
+                return;
+            }
+            if(label.Length==8 && label.StartsWith("HQFocus",StringComparison.Ordinal))
             {
                 Go(Page.Idle);
                 SetFocusRoom(label[label.Length-1]-'0',true);

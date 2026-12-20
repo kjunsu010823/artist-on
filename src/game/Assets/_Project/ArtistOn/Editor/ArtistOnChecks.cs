@@ -292,7 +292,7 @@ namespace MusicTycoon.ArtistOn.Editor
                     b.onClick.Invoke();
                 }
                 Require(a.music.lineup.Take(4).Count(id=>id>=0)==1 && a.music.lineup[2]==3 &&
-                    Find("발매 진행").interactable,"assigned artist first on studio entry");
+                    !Find("발매 진행").interactable,"assigned artist first on studio entry");
                 Press("배정 초기화");
                 Require(!Find("발매 진행").interactable && !Find("미리듣기").interactable,"empty studio prevents publishing");
                 Press("Session 3");Press("Artist 2");
@@ -300,12 +300,14 @@ namespace MusicTycoon.ArtistOn.Editor
                 player.Show(frame,true,null);
                 Require(a.music.lineup[3]==2 && Find("미리듣기").interactable,"manual solo preserved");
                 before=a.money;
-                Press("발매 진행");Press("제작 및 발매");
-                Require(a.money==before+solo && a.music.releases==previousReleases+1 && a.music.Count==0,"solo payment through UI");
+                Require(!Find("발매 진행").interactable && a.money==before && a.music.releases==previousReleases,
+                    "solo permits preview only");
+                Require(!a.Producing && a.studioTicks==0,"preview retains room state");
+                Require(a.music.Count==0 && a.CatalogPercent==0,"preview cannot grant catalog bonus");
                 var restored=JsonUtility.FromJson<MusicState>(JsonUtility.ToJson(a.music));
                 restored.Validate();
                 Require(restored.lineup.SequenceEqual(a.music.lineup) && restored.studioRoster.SequenceEqual(a.music.studioRoster)
-                    && restored.releases==previousReleases+1 && restored.recent[0]>0,"solo release save and reload");
+                    && restored.releases==previousReleases && restored.recent[0]>0,"solo release save and reload");
             }
             finally { UnityEngine.Object.DestroyImmediate(host); }
         }

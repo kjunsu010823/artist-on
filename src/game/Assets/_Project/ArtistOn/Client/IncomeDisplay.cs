@@ -50,6 +50,34 @@ namespace MusicTycoon.ArtistOn
             };
         }
 
+        void ClearToast()
+        {
+            if(toast==null)return;
+            var go=toast.gameObject;
+            toast=null;
+            go.SetActive(false);
+            if(Application.isPlaying)Destroy(go);else DestroyImmediate(go);
+        }
+
+        void TransferNotice(Artist member,double before,string status=null)
+        {
+            if(safe==null || RewardsOpen)return;
+            double after=a.Income().Net;
+            string message=status??(member.Room==0?"배정 해제":ShortJobs[member.Room]+" 시작");
+            ClearToast();
+            bool inRoom=page==Page.Room && seatPanel!=null && seatPanel.pos<0;
+            float width=inRoom?seatPanel.host.rect.width:Mathf.Min(w-44,544);
+            float left=inRoom?w-width-22:(w-width)/2;
+            float y=inRoom?seatPanel.noticeY:Theme.Hud+12;
+            toast=Plate(safe,"Transfer notice",left,y,width,60,Theme.Hex(0x233044),14);
+            float half=width*.5f;
+            Txt(toast,member.name+"  ·  "+message,20,Theme.Ink,14,0,half-18,60,true);
+            var label=Txt(toast,RoundRate(after-before)==0?"순수익 변동 없음":RateChange(before,after),
+                20,RateColor(after-before),half-3,0,half-11,60,true);
+            label.name="Actual rate change";
+            label.alignment=TextAnchor.MiddleRight;
+            toastUntil=Time.unscaledTime+2f;
+        }
         static Color RateColor(double rate)=>RoundRate(rate)>0?Mint:RoundRate(rate)<0?Theme.Coral:Theme.Muted;
     }
 }

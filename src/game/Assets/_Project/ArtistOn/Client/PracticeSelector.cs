@@ -47,12 +47,16 @@ namespace MusicTycoon.ArtistOn
                 if(a.money<a.LessonCost(x)){Notify("연습비가 부족해요.");return;}
                 if(change==null && x.Room!=2)
                 {Close();Notify("업무가 바뀌었어요. 다시 선택하세요.");return;}
+                double previousRate=a.Income().Net;
                 int old=x.session;
                 x.session=part;
                 if(change!=null && !ApplySeat(change))
                 { x.session=old;Close();return; }
                 x.follow=follow;
-                Close();Save();world.Refresh();
+                Close();
+                bool saved=TrySave();
+                world.Refresh();
+                if(saved && change!=null)TransferNotice(x,previousRate);
             },outgoing:change?.previous),1);
             start.name="Apply practice";
             Button toggle=null;

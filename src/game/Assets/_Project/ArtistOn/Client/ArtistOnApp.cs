@@ -161,7 +161,7 @@ namespace MusicTycoon.ArtistOn
                 if(page!=Page.Puzzle && page!=Page.Music && page!=Page.Studio)Go(page);
                 else DrawRewards();
             }
-            if(toast&&t>=toastUntil)Destroy(toast.gameObject);
+            if(toast&&t>=toastUntil)ClearToast();
             if(Input.touchCount>0||Input.GetMouseButton(0)||Input.anyKeyDown)touched=t;
             if(page==Page.Idle)RefreshFocusBudget(t);
             if(page==Page.Live)ShowFrame(player.ShowPosition);
@@ -214,15 +214,17 @@ namespace MusicTycoon.ArtistOn
             if(x.Room==1){Go(puzzleOrigin);return;}
             WithRecordingWarning(x,1,()=>{
                 if (page != Page.Puzzle || a.CurrentEnergy(x) <= 0 || a.Work(x) <= 0) return;
+                double before=a.Income().Net;
                 if(puzzleSeat!=null)
                 {
                     if(!ApplySeat(puzzleSeat))return;
                 }
                 else if(!a.Assign(x,1))return;
-                Save();
+                bool saved=TrySave();
                 world.Refresh();
                 Go(puzzleOrigin);
-                Notify(x.name+" 외주 시작   ·   분당 보수 "+Cash(a.Work(x))+"원");
+                if(saved)TransferNotice(x,before);
+                else Notify("저장에 실패했어요. 기기의 여유 공간을 확인해 주세요.",8);
             },outgoing:puzzleSeat?.previous);
         }
 
@@ -257,7 +259,7 @@ namespace MusicTycoon.ArtistOn
                 if(Application.isPlaying)Destroy(view.gameObject);
                 else DestroyImmediate(view.gameObject);
             }
-            if(toast)Destroy(toast.gameObject);
+            ClearToast();
             page=p;
             touched=Time.unscaledTime;
             wallet=null;clockLabel=null;nameField=null;review=null;
@@ -319,7 +321,7 @@ namespace MusicTycoon.ArtistOn
         void Notify(string msg,float seconds=3.5f)
         {
             if(!safe||string.IsNullOrEmpty(msg))return;
-            if(toast)Destroy(toast.gameObject);
+            ClearToast();
             float width=Math.Min(w-44,800);
             toast=Plate(safe,"Notice",(w-width)/2,92,width,62,Theme.Hex(0x35425B));
             Txt(toast,msg,21,Color.white,12,0,width-24,62,true,true);

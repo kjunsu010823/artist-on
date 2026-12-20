@@ -197,9 +197,10 @@ namespace MusicTycoon.ArtistOn
                     if(!DismissRecordingWarning())return;
                     if(a.contracts!=completed || !a.BookRecording(x))
                     { Notify("녹음 상태가 바뀌었어요. 다시 선택하세요.");return; }
-                    Save();
+                    bool saved=TrySave();
                     if(page==Page.Room){reserved?.Invoke();refreshRoom();}
                     else if(page==Page.People)OpenRoom(3);
+                    if(saved)TransferNotice(x,a.Income().Net,"다음 녹음 예약");
                 },2);
                 if(booked)Txt(card,"지금 초기화하면 "+reset,18,Theme.Amber,24,343,width-48,36);
             }

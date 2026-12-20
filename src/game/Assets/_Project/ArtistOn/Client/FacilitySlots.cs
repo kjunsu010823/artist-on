@@ -26,6 +26,7 @@ namespace MusicTycoon.ArtistOn
             public bool booked;
             public string key;
             public Action updateValues;
+            public float noticeY;
         }
         sealed class SeatChange
         {
@@ -154,6 +155,7 @@ namespace MusicTycoon.ArtistOn
         }
         void SelectSeat(int pos)
         {
+            if(toast!=null && toast.name=="Transfer notice")ClearToast();
             var s=seatPanel;
             s.pos=pos;
             s.previous=roomSeats[roomId,pos];
@@ -187,8 +189,9 @@ namespace MusicTycoon.ArtistOn
         }
         void DrawSeats(RectTransform parent,float width,float height)
         {
-            float cw=(width-36)/4, ch=Math.Min(cw+60,height-162);
+            float cw=(width-36)/4, ch=Math.Min(cw+60,height-220);
             float y=Math.Max(52,(height-92-ch)*.40f);
+            seatPanel.noticeY=h-height+y+ch+(height-92-y-ch-60)*.5f;
             Txt(parent,roomId==4?"휴식 멤버":"참여 멤버",22,Theme.Ink,0,y-48,width-155,40,true);
             if(a.artists.Count<Capacity)
                 Btn(parent,"영입하기",width-138,Math.Max(0,y-62),138,54,()=>Go(Page.Scout),2);
@@ -366,8 +369,11 @@ namespace MusicTycoon.ArtistOn
             if(!remove && roomId==1 && a.Work(x)<=0){puzzleSeat=c;OpenPuzzle(x);return;}
             void Confirm()
             {
+                double before=a.Income().Net;
                 if(!ApplySeat(c))return;
-                Save();world.Refresh();refreshRoom();
+                bool saved=TrySave();
+                world.Refresh();refreshRoom();
+                if(saved)TransferNotice(x,before,c.wasReserved && remove?"예약 취소":null);
             }
             if(roomId==3 && x.joinNextRecording && remove){Confirm();return;}
             WithRecordingWarning(x,remove?0:roomId,Confirm,s.previous,()=>{

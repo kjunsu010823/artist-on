@@ -77,6 +77,24 @@ namespace MusicTycoon.ArtistOn
                 Check(labels.Single(t=>t.name=="Booking income").text.Contains("지금은 변동 없음"));
             }
             if(label=="EarnPractice")Check(labels.Single(t=>t.name=="Practice income").text.Contains("−958원/분"));
+            if(label is "EarnBook" or "EarnMove" or "EarnBreak" or "EarnStop")
+            {
+                Check(toast!=null && toast.name=="Transfer notice");
+                var message=toast.GetComponentsInChildren<Text>().Single(t=>t.name=="Actual rate change");
+                Check(message.text==(label=="EarnBook"?"순수익 변동 없음":RateChange(558-400+625-100000/1440d,a.Income().Net)));
+                Check(!toast.GetComponentsInChildren<Graphic>().Any(g=>g.raycastTarget));
+                var corners=new Vector3[4];
+                toast.GetWorldCorners(corners);
+                foreach(var card in view.GetComponentsInChildren<Button>().Where(b=>b.name.StartsWith("Room slot ")))
+                {
+                    var seat=new Vector3[4];
+                    ((RectTransform)card.transform).GetWorldCorners(seat);
+                    Check(corners[1].y<seat[0].y);
+                }
+                ClearToast();
+                Check(toast==null);
+            }
+            if(label=="EarnWarning")Check(toast==null);
             Debug.Log("INCOME UI PASS "+label+" width="+w);
         }
     }

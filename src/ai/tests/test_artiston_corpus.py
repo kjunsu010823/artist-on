@@ -58,7 +58,8 @@ def test_unlock_thresholds():
 
 def test_part_points_and_recording_multipliers():
     text = doc("rules-music.md")
-    assert_all_written(text, array(code("Music/AlbumPlayer.cs"), "Points"), "part points")
+    # MR !66 moved the table from AlbumPlayer.Points to Agency.PartPoints.
+    assert_all_written(text, array(code("Simulation/Agency.cs"), "PartPoints"), "part points")
     fee = re.search(r"RecordingFee\(double cuts,int count\)\s*=>\s*([^;]+);", code("Simulation/Agency.cs")).group(1)
     assert_all_written(text, [int(x) for x in re.findall(r"\?(\d+)", fee) + re.findall(r":(\d+)\)", fee)],
                        "recording multipliers")
@@ -76,6 +77,28 @@ def test_session_rank_and_grade_thresholds():
 def test_tuition_is_half_the_table():
     tuition = array(code("Simulation/Agency.cs"), "Tuition")
     assert_all_written(doc("rules-members.md"), [t // 2 for t in tuition], "training fee per 30 s")
+
+
+def test_rest_and_release_bonuses():
+    """MR !66: continuous recovery, bonds, duet / full-session / first-unlock bonuses."""
+    rest = re.search(r"FullRestSeconds\(int level\) => ([^;]+);", code("Simulation/Recovery.cs")).group(1)
+    seconds = sorted(int(x) for x in re.findall(r"\b(\d+)\b", rest) if int(x) >= 60)
+    assert seconds == [60, 120, 240], seconds
+    for name in ("rules-agency.md", "rules-members.md"):
+        assert "4분" in doc(name) and "2분" in doc(name) and "1분" in doc(name), name
+
+    bonds = code("Simulation/MemberBonds.cs")
+    familiar = int(re.search(r"Familiar=(\d+)", bonds).group(1))
+    close = int(re.search(r"Close=(\d+)", bonds).group(1))
+    members = doc("rules-members.md")
+    assert f"{familiar}점" in members and f"{close}점" in members
+
+    band = code("Simulation/BandRelease.cs")
+    music = doc("rules-music.md")
+    for name in ("BandPercent", "NewSongPercent", "MaxTeamPercent"):
+        value = int(re.search(rf"\b{name}=(\d+)", band).group(1))
+        assert f"{value}%" in music, name
+    assert "Premium(long net,int tier) => Math.Max(0,net)*tier/10" in code("Simulation/DuetRelease.cs")
 
 
 def test_agency_costs():

@@ -15,8 +15,6 @@ namespace MusicTycoon.ArtistOn.Ai
         static readonly string[] Jobs = { "대기", "작업실", "연습실", "녹음실", "휴게실" };
         static readonly string[] Songs = { "첫눈에", "안녕 그대 안녕", "그대 눈에 눈이 와요", "얼어 죽어도 아이스", "Just Right", "불 꺼진 방" };
         static readonly string[] Genres = { "발라드", "R&B" };
-        // Same as AlbumPlayer.Points (private there). Decisions-pending P-2: share it if the owner agrees.
-        static readonly int[] Points = { 15, 18, 21, 25 };
         static readonly int[] SkillXp = { 120, 13162, 51562 };
 
         static string G(int i) => Agency.Grades[Math.Max(0, Math.Min(3, i))].ToString();
@@ -24,7 +22,7 @@ namespace MusicTycoon.ArtistOn.Ai
         public static string Build(Agency a, long now)
         {
             var j = new AiJson().Open().Put("v", Version);
-            Agency_(j, a);
+            Agency_(j, a, now);
             Members(j, a);
             Music(j, a, now);
             Puzzle(j, a);
@@ -32,10 +30,15 @@ namespace MusicTycoon.ArtistOn.Ai
             return j.Close().ToString();
         }
 
-        static void Agency_(AiJson j, Agency a)
+        static void Agency_(AiJson j, Agency a, long now)
         {
             j.Open("agency").Put("grade", G(a.rank)).Put("money", a.money).Put("debt", a.debt)
                 .Put("loanLimit", a.LoanLimit).Put("dailyBill", a.DailyBill).Put("published", a.published);
+            // Same numbers as the ledger: per-minute net at the current assignment and the 24-hour runway (-1 = not within 24 h).
+            var runway = a.Runway(now);
+            j.Put("netPerMinute", (long)Math.Round(a.Income().Net)).Put("founding", a.Touring)
+                .Put("cashRunsOutSeconds", runway.emptySeconds).Put("shortfallInSeconds", runway.blockedSeconds)
+                .Put("shortfallCost", runway.blockedCost ?? "");
             string promote = a.rank == 3 ? "최고 등급"
                 : a.rooms.Any(v => v < 1) || !a.Automated ? "시설 다섯 곳과 매니저 필요"
                 : !a.artists.Any(x => x.Rank > a.rank) ? "다음 등급 멤버 필요"
@@ -75,9 +78,9 @@ namespace MusicTycoon.ArtistOn.Ai
             {
                 if (x == null || x.id < 0 || x.id > 3) continue;
                 j.Open().Put("name", Agency.Names[x.id]).Put("potential", G(x.potential)).Put("grade", G(x.Rank))
-                    .Put("energy", x.energy).Put("restMinutes", (x.rest + 1) / 2).Put("job", Jobs[Math.Max(0, Math.Min(4, x.Room))])
+                    .Put("energy", a.CurrentEnergy(x)).Put("restMinutes", (a.RestSecondsLeft(x) + 59) / 60).Put("restSeconds", a.RestSecondsLeft(x)).Put("job", Jobs[Math.Max(0, Math.Min(4, x.Room))])
                     .Put("practice", Agency.Sessions[x.session]).Put("main", Agency.Sessions[x.Main])
-                    .Put("workPay30s", a.Work(x)).Put("lessonCost30s", a.LessonCost(x)).Put("lessonXp30s", a.LessonXp(x))
+                    .Put("workPay30s", a.Work(x) / 2).Put("workPayPerMinute", a.Work(x)).Put("lessonCost30s", a.LessonCost(x)).Put("lessonXp30s", a.LessonXp(x))
                     .Put("intensive", x.intensive).List("sessions");
                 for (int s = 0; s < 6; s++)
                 {
@@ -107,15 +110,35 @@ namespace MusicTycoon.ArtistOn.Ai
                     .Put("allUnlocked", m.Available(style * 3 + 3))
                     .Put("requiredScore", MusicState.RequiredScore[n]).Put("requiredIndex", MusicState.RequiredIndex[n])
                     .Put("penaltyPercent", penalty).Put("penaltyWaitSeconds", wait);
-                Best(j, a, style, target, penalty);
+                Best(j, a, style, target, penalty, now);
                 j.Close();
             }
-            j.End().Close();
+            j.End().List("bonds");
+            for (int x = 0; x < 4; x++)
+                for (int y = x + 1; y < 4; y++)
+                {
+                    if (a.Find(x) == null || a.Find(y) == null) continue;
+                    j.Open().Put("a", Agency.Names[x]).Put("b", Agency.Names[y]).Put("points", a.BondPoints(x, y))
+                        .Put("duetBonusPercent", 10 * a.Friendship(x, y)).Close();
+                }
+            j.End().Put("fans", a.fans).Put("encores", a.encoreCount);
+            var show = a.NextShow;
+            if (show != null)
+            {
+                j.Open("nextShow").List("members");
+                for (int i = 0; i < show.Count; i++)
+                {
+                    int id = show.MemberAt(i);
+                    if (id >= 0 && id < 4) j.Item(Agency.Names[id]);
+                }
+                j.End().Put("income", show.income).Put("newFans", show.newFans).Close();
+            }
+            j.Close();
         }
 
         // Same search as the studio's recommendation (AlbumStudio.Arrange with force): ready members only,
         // highest part points, main session as the tie-break.
-        static void Best(AiJson j, Agency a, int style, int target, int penalty)
+        static void Best(AiJson j, Agency a, int style, int target, int penalty, long now)
         {
             var best = new[] { -1, -1, -1, -1 };
             var row = new[] { -1, -1, -1, -1 };
@@ -128,7 +151,7 @@ namespace MusicTycoon.ArtistOn.Ai
                     if (x == null || x.Room == 4 || x.energy < 20 || Array.IndexOf(row, x.id, 0, slot) >= 0) continue;
                     row[slot] = x.id;
                     int part = Agency.Parts[style][slot];
-                    Search(slot + 1, value + 1000 + 10 * Points[Math.Min(3, x.Skill(part))] + (x.Main == part ? 1 : 0));
+                    Search(slot + 1, value + 1000 + 10 * Agency.PartPoints[Math.Min(3, x.Skill(part))] + (x.Main == part ? 1 : 0));
                 }
                 row[slot] = -1;
                 Search(slot + 1, value);
@@ -141,7 +164,7 @@ namespace MusicTycoon.ArtistOn.Ai
                 int part = Agency.Parts[style][slot];
                 var x = best[slot] < 0 ? null : a.artists.FirstOrDefault(y => y != null && y.id == best[slot]);
                 int tier = x == null ? -1 : Math.Min(3, x.Skill(part));
-                if (x != null) { score += Points[tier]; parts++; }
+                if (x != null) { score += Agency.PartPoints[tier]; parts++; }
                 j.Open().Put("part", Agency.Sessions[part]).Put("member", x == null ? "" : Agency.Names[x.id])
                     .Put("rank", x == null ? "" : Agency.Skills[tier]).Close();
             }
@@ -150,7 +173,16 @@ namespace MusicTycoon.ArtistOn.Ai
             long cost = a.RecordCost(best);
             string block = a.rooms[3] <= 0 ? "녹음실 없음" : parts == 0 ? "멤버 없음" : a.money < cost ? "제작비 부족" : "";
             j.End().Put("parts", parts).Put("score", score).Put("index", index).Put("cost", cost)
-                .Put("passes", MusicState.Qualifies(target, parts, score, index)).Put("block", block).Close();
+                .Put("passes", MusicState.Qualifies(target, parts, score, index)).Put("block", block);
+            // Profit and bonuses come from the studio's own quote, which only prices the selected genre.
+            if (style == a.music.genre && parts > 0)
+            {
+                var q = a.QuoteRelease(best, now);
+                j.Put("profit", q.profit).Put("duetBonusPercent", 10 * q.duet)
+                    .Put("bandPercent", q.parts == 4 ? Agency.BandPercent : 0).Put("teamPercent", q.teamPercent)
+                    .Put("firstBonus", q.firstBonus);
+            }
+            j.Close();
         }
 
         static void Puzzle(AiJson j, Agency a)

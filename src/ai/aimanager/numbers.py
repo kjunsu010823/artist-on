@@ -67,11 +67,29 @@ def _walk(value: Any) -> Iterable[float]:
     elif isinstance(value, str):
         yield from extract(value)
     elif isinstance(value, dict):
-        for v in value.values():
+        for k, v in value.items():
             yield from _walk(v)
+            yield from _durations(k, v)
     elif isinstance(value, (list, tuple)):
         for v in value:
             yield from _walk(v)
+
+
+def _durations(key: Any, value: Any) -> Iterable[float]:
+    """A duration field may be said in larger units: 33600 seconds -> 560분 · 9시간 20분, 90 seconds -> 1분 30초."""
+    if not isinstance(key, str) or isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        return
+    if key.endswith("Seconds"):
+        seconds = value
+    elif key.endswith("Minutes"):
+        seconds = value * 60
+    else:
+        return
+    minutes, rest = divmod(seconds, 60)
+    hours, minute_part = divmod(minutes, 60)
+    for n in (minutes, -(-seconds // 60), rest, hours, -(-seconds // 3600), minute_part):
+        if n:
+            yield float(n)
 
 
 def source_numbers(*sources: Any) -> set[float]:

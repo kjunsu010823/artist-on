@@ -73,6 +73,11 @@ namespace MusicTycoon.ArtistOn.Editor
                     Require(json.StartsWith("{\"v\":1,") && json.EndsWith("}"), name + " shape");
                     Require(bytes <= MaxBytes, name + " snapshot " + bytes + " bytes > " + MaxBytes);
                 }
+                // MR !66 fields: operating income, runway, continuous rest, bonds and the studio quote.
+                foreach (string key in new[] { "\"netPerMinute\":", "\"cashRunsOutSeconds\":", "\"restSeconds\":",
+                                               "\"workPayPerMinute\":", "\"bonds\":[", "\"fans\":", "\"profit\":" })
+                    Require(full.Contains(key), "full snapshot has " + key);
+                Require(full.Contains("\"bonds\":[{"), "full snapshot lists member pairs");
                 string output = Environment.GetEnvironmentVariable("ARTIST_ON_AI_SNAPSHOT_OUT");
                 if (string.IsNullOrEmpty(output)) output = Path.GetFullPath("Temp/artiston-ai-snapshots.json");
                 File.WriteAllText(output, "{\"early\":" + early + ",\"full\":" + full + "}", new UTF8Encoding(false));

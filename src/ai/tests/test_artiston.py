@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -260,3 +261,23 @@ def test_online_game_still_requires_a_token(tmp_path):
     res = client.post("/v1/chat", json={"conversationId": "c", "message": "돈?", "userKey": "u", "token": TOKEN,
                                         "game": "other"}, headers=H)
     assert res.status_code == 422
+
+
+def test_unity_snapshots_pass_unchanged():
+    """The snapshots Unity's ArtistOnAiChecks built on the merged game (MR !66) keep every field."""
+    shots = json.loads((Path(__file__).parent / "artiston_unity_snapshots.json").read_text(encoding="utf-8"))
+    for name in ("early", "full"):
+        assert snap.validate(copy.deepcopy(shots[name])) == shots[name], name
+    full = shots["full"]
+    assert full["agency"]["netPerMinute"] < 0  # idle members, fixed costs only
+    assert len(full["music"]["bonds"]) == 6
+    assert full["music"]["genres"][0]["best"]["bandPercent"] == 30
+
+
+def test_new_fields_reject_unknown_words():
+    raw = copy.deepcopy(SNAPSHOT)
+    raw["agency"]["shortfallCost"] = "급여"  # not a label the game produces
+    raw["music"]["bonds"] = [{"a": "윤하람", "b": "모르는사람", "points": 12, "duetBonusPercent": 10}]
+    out = snap.validate(raw)
+    assert "shortfallCost" not in out["agency"]
+    assert out["music"]["bonds"] == [{"a": "윤하람", "points": 12, "duetBonusPercent": 10}]

@@ -749,9 +749,26 @@ flowchart LR
 
 | 부분 | 파일 | 확인 |
 | --- | --- | --- |
-| AI 서비스 (Python) | `src/ai/aimanager/games.py` · `tools/snapshot.py` · `prompts/*_artiston.md`, `graph.py` · `service.py` · `app.py` 수정 | 전체 시험 130개 통과 (ARTIST ON 22개 · 규칙 문서 검색 분리 7개 포함) |
+| AI 서비스 (Python) | `src/ai/aimanager/games.py` · `tools/snapshot.py` · `prompts/*_artiston.md`, `graph.py` · `service.py` · `app.py` 수정 | 전체 시험 134개 통과 (ARTIST ON 24개 · 규칙 문서와 게임 코드 숫자 대조 8개 포함) |
 | 서버 (Spring) | `ArtistOnAiController` · `ArtistOnAiService` · `AiInstalls`, `V20261220_2000__ai_artiston.sql`, 설치 토큰 보안 체인 | `ArtistOnAiTest` 8개, 서버 전체 `./gradlew test` 통과 |
-| Unity | `Assets/_Project/ArtistOn/Ai/*` (`ARTIST_ON_AI` 정의가 있을 때만 컴파일) | AI 점검 통과. 스냅숏 크기: 초반 2,898 B, 진행 후 5,197 B (상한 8 KB) |
-| 평가 도구 | `tools/ai-eval/artiston_eval.py`, 골든셋 · 스냅숏 고정본 | 형식 검사(`--check`) 통과. 실제 모델 호출 평가는 비용이 들어 하지 않았다 ([P-14](decisions-pending.md)) |
+| Unity | `Assets/_Project/ArtistOn/Ai/*` (`ARTIST_ON_AI` 정의가 있을 때만 컴파일) | AI 점검 통과 (MR !66 병합 뒤). 스냅숏 크기: 초반 3,154 B, 진행 후 5,961 B (상한 8 KB) |
+| 평가 도구 | `tools/ai-eval/artiston_eval.py`, 골든셋 · 스냅숏 고정본 | 골든셋 28문항, 형식 검사(`--check`) 통과. 실제 모델 호출 평가는 비용이 들어 하지 않았다 ([P-14](decisions-pending.md)) |
+
+### 15.9 MR !66 반영 (2026-12-20)
+
+세영의 MR !66(사옥 다섯 방과 경영 기능)이 master에 들어온 뒤 AI를 다시 맞췄다. 세영 파일은 고치지 않았다.
+
+| 바뀐 게임 규칙 | AI에 반영한 것 |
+| --- | --- |
+| 휴게실이 체력을 계속 채운다 (완전 회복 4 · 2 · 1분), 쉬는 중 다른 업무로 바로 옮길 수 있다 | 규칙 문서 수정. 스냅숏에 `restSeconds` 추가, `restMinutes`는 남은 초에서 계산 |
+| 친밀도 (두 멤버마다 0~30점), 멤버 모먼트 | 규칙 문서에 새 절. 스냅숏 `music.bonds` (여섯 쌍의 점수 · 듀오 보너스) |
+| 듀오 +10 · 20%, 풀 세션 +30%, 팀워크 최대 +10%, 첫 해금 +10% | 규칙 문서 표. 지금 장르의 최고 편성에 게임의 `QuoteRelease` 결과(예상 순수익 · 보너스)를 넣음 |
+| 앵콜 공연 · 팬 | 규칙 문서에 새 절. 스냅숏 `music.fans` · `encores` · `nextShow` |
+| 분당 순수익, 24시간 자금 소진 예상 | 규칙 문서에 새 절. 스냅숏 `agency.netPerMinute` · `cashRunsOutSeconds` · `shortfallInSeconds` · `shortfallCost` |
+| 15장면 창립 안내, 끝난 뒤 24시간 급여 지원 9만 원 | 규칙 문서의 시작 · 고정비 절 수정. 스냅숏 `agency.founding` |
+| `Page` 목록 변경 (`Start` 삭제, `Moment` · `Live` · `Receipt` 추가) | AI 빌드 컴파일 오류 수정. 답의 화면 이동은 `link_targets`와 같은 허용 목록으로만 연다 |
+| 외주 보수 `Work()`가 분당 값 | 스냅숏 `workPay30s`를 실제 30초 지급액으로 고치고 `workPayPerMinute` 추가 |
+
+숫자 검증도 고쳤다. `...Seconds` · `...Minutes` 칸은 분 · 시간 · 초로 바꿔 말한 값(예: 33,600초 → 9시간 20분)도 근거로 인정한다. 전에는 이렇게 말하면 근거 없는 숫자로 보고 답을 버렸다.
 
 배포 쪽 연결: 공개 경로 `/api/v1/ai/artiston/session`은 Caddy에서 IP당 분당 5회로 한 번 더 막는다 ([ADR-027](adr/ADR-027-ai-artiston-exposure.md), [로컬 시험](../../tools/stage-test/results/2026-12-20-deploy-local/README.md)). 피드백 API는 이번 범위에서 뺐다 ([P-15](decisions-pending.md)).

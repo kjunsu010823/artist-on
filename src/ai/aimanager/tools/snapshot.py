@@ -37,6 +37,7 @@ PROMOTE_BLOCKS = ("", "최고 등급", "시설 다섯 곳과 매니저 필요", 
 ROOM_BLOCKS = ("", "최고 단계", "기획사 B부터", "기획사 S부터", "개선비 부족")
 STAFF_BLOCKS = ("", "첫 멤버 먼저", "기획사 승급 먼저", "기획사 B부터", "비용 부족", "최고 등급")
 RELEASE_BLOCKS = ("", "녹음실 없음", "멤버 없음", "휴식 또는 체력 부족", "제작비 부족")
+SHORTFALLS = ("", "연습비", "녹음 제작비")  # Agency.Tick missedPayment
 
 
 class Enum:
@@ -65,13 +66,17 @@ SPEC = Obj(
     v=INT,
     agency=Obj(
         grade=GRADE, money=INT, debt=INT, loanLimit=INT, dailyBill=INT, published=INT,
+        # Operating income and runway (MR !66): per-minute net at the current assignment, 24-hour cash forecast.
+        netPerMinute=INT, founding=BOOL, cashRunsOutSeconds=INT, shortfallInSeconds=INT,
+        shortfallCost=Enum(*SHORTFALLS),
         promote=Obj(next=Enum("", *GRADES), cost=INT, block=Enum(*PROMOTE_BLOCKS)),
         rooms=List(Obj(name=Enum(*ROOMS), level=INT, upgradeCost=INT, block=Enum(*ROOM_BLOCKS)), 5),
         staff=List(Obj(role=Enum(*STAFF), grade=GRADE_OR_NONE, nextCost=INT, block=Enum(*STAFF_BLOCKS)), 4),
     ),
     members=List(Obj(
-        name=MEMBER, potential=GRADE, grade=GRADE, energy=INT, restMinutes=INT, job=Enum(*JOBS),
-        practice=SESSION, main=SESSION, workPay30s=INT, lessonCost30s=INT, lessonXp30s=NUM, intensive=BOOL,
+        name=MEMBER, potential=GRADE, grade=GRADE, energy=INT, restMinutes=INT, restSeconds=INT, job=Enum(*JOBS),
+        practice=SESSION, main=SESSION, workPay30s=INT, workPayPerMinute=INT, lessonCost30s=INT, lessonXp30s=NUM,
+        intensive=BOOL,
         sessions=List(Obj(session=SESSION, rank=SKILL, xp=INT, cap=INT, toNext=INT), 6),
     ), 4),
     music=Obj(
@@ -82,8 +87,13 @@ SPEC = Obj(
             best=Obj(
                 slots=List(Obj(part=SESSION, member=MEMBER_OR_NONE, rank=Enum("", *SKILLS)), 4),
                 parts=INT, score=INT, index=INT, cost=INT, passes=BOOL, block=Enum(*RELEASE_BLOCKS),
+                # Only for the genre currently selected in the studio (Agency.QuoteRelease).
+                profit=INT, duetBonusPercent=INT, bandPercent=INT, teamPercent=INT, firstBonus=INT,
             ),
         ), 2),
+        bonds=List(Obj(a=MEMBER, b=MEMBER, points=INT, duetBonusPercent=INT), 6),
+        fans=INT, encores=INT,
+        nextShow=Obj(members=List(MEMBER, 4), income=INT, newFans=INT),
     ),
     puzzle=Obj(
         stored=INT, capacity=INT, nextBlockSeconds=INT, intervalSeconds=INT,
@@ -166,14 +176,16 @@ TOOLS: dict[str, Tool] = {
     t.name: t
     for t in [
         Tool("ao_agency", "agency",
-             "기획사 등급·잔액·부채·대출 한도·하루 고정비·발매 수, 승급 조건과 막힌 이유·승급 비용, "
-             "시설 다섯 곳 단계와 개선비, 관리직 네 명 등급과 다음 비용. '승급하려면?', '돈이 왜 줄어?'에 쓴다."),
+             "기획사 등급·잔액·부채·대출 한도·하루 고정비·발매 수, 분당 순수익, 자금 소진 예상·결제 실패 예상, 창립 안내 중 여부, "
+             "승급 조건과 막힌 이유·승급 비용, 시설 다섯 곳 단계와 개선비, 관리직 네 명 등급과 다음 비용. "
+             "'승급하려면?', '돈이 왜 줄어?', '언제 돈이 떨어져?'에 쓴다."),
         Tool("ao_members", "members",
-             "멤버별 잠재·종합 등급, 체력·휴식 남은 분, 지금 업무와 연습 세션, 세션별 랭크·경험치·다음 랭크까지 남은 값, "
-             "30초당 외주 보수·훈련비·경험치. '누구를 연습시켜?', '왜 안 올라?'에 쓴다."),
+             "멤버별 잠재·종합 등급, 체력·휴식 남은 시간(초·분), 지금 업무와 연습 세션, 세션별 랭크·경험치·다음 랭크까지 남은 값, "
+             "외주 보수(30초당·분당)·30초당 훈련비·경험치. '누구를 연습시켜?', '왜 안 올라?'에 쓴다."),
         Tool("ao_music", "music",
              "해금한 곡, 장르별 다음 목표곡과 기준(평점·발매 지수), 연속 발매 감점과 풀리는 시간, "
-             "장르별 최고 편성(누가 어느 파트)과 예상 평점·지수·제작비·통과 여부. '다음 곡 해금하려면?'에 쓴다."),
+             "장르별 최고 편성(누가 어느 파트)과 예상 평점·지수·제작비·통과 여부, 지금 장르의 예상 순수익과 듀오·풀 세션·팀워크·첫 해금 보너스, "
+             "멤버 두 명씩 친밀도와 듀오 보너스, 누적 팬·앵콜 공연 수·다음 공연. '다음 곡 해금하려면?', '듀오 하려면?'에 쓴다."),
         Tool("ao_puzzle", "puzzle",
              "외주 블록 보관함 수량·한도, 다음 블록까지 시간, 멤버별 퍼즐판 채움·분당 보수·효과. '퍼즐 어떻게 채워?'에 쓴다."),
         Tool("ao_scout", "scout",

@@ -82,3 +82,14 @@ def test_korean_large_units():
     allowed = source_numbers({"minBid": 12_000_000_000}, "Lv.2 → Lv.3 | 32억 원")
     assert unsupported("최소 입찰가는 120억 원, 기획실 개선은 32억 원이에요.", allowed) == []
     assert unsupported("최소 입찰가는 130억 원이에요.", allowed) == [13_000_000_000]
+
+
+def test_duration_fields_allow_larger_units():
+    allowed = source_numbers({"agency": {"cashRunsOutSeconds": 33600, "netPerMinute": -542},
+                                      "members": [{"restSeconds": 90, "restMinutes": 2}]})
+    assert unsupported("9시간 20분 뒤 잔액이 바닥나요", allowed) == []
+    assert unsupported("560분 남았어요", allowed) == []
+    assert unsupported("1분 30초 뒤 다시 일해요", allowed) == []
+    # Only duration fields get the extra forms, and only from real values.
+    assert unsupported("7시간", allowed) == [7.0]
+    assert 9.0 not in source_numbers({"cashRunsOutSeconds": -1, "fee": 33600})

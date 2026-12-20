@@ -7,11 +7,15 @@ namespace MusicTycoon.ArtistOn
         internal Agency AiAgency => a;
         internal string AiPage => page.ToString();
 
+        // Same list as link_targets in src/ai/aimanager/games.py. An allowlist, so pages added later
+        // (Moment, Live, Receipt, ...) are never opened from an answer.
+        static readonly string[] AiTargets = { "Home", "Build", "People", "Office", "Scout", "Auction", "Studio", "Music", "Money", "Mail", "Options" };
+
         /// <summary>Opens the screen an answer points to. Unknown names do nothing.</summary>
         internal void AiOpen(string target)
         {
             if (target == "Puzzle") { Go(Page.PuzzleRoster); return; }
-            if (System.Enum.TryParse(target, out Page p) && p != Page.Title && p != Page.Start && p != Page.Idle) Go(p);
+            if (System.Array.IndexOf(AiTargets, target) >= 0 && System.Enum.TryParse(target, out Page p)) Go(p);
         }
     }
 }

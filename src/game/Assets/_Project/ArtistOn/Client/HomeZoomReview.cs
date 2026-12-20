@@ -106,6 +106,11 @@ namespace MusicTycoon.ArtistOn
                 return;
             }
             if(label.StartsWith("HQGrowth",StringComparison.Ordinal)){ReviewGrowth(label);return;}
+            if(label=="HQManager")
+            {
+                Ai.ArtistOnAiPanel.Preview(view);
+                return;
+            }
             if(label.StartsWith("HQRecord",StringComparison.Ordinal))
             {
                 a.music=new MusicState();

@@ -12,7 +12,7 @@ namespace MusicTycoon.ArtistOn
 
         // 与 StudioStaff 共用四列图集，截取上身，不生成临时精灵。
         static Rect StaffCrop(int index)=>new((index+.1f)/Staff.Length,.4f,.8f/Staff.Length,.6f);
-        static RawImage StaffPortrait(Transform parent,Texture2D atlas,int index,float x,float y,float size)
+        internal static RawImage StaffPortrait(Transform parent,Texture2D atlas,int index,float x,float y,float size)
         {
             var portrait=Ui.Node(parent,"Staff portrait").gameObject.AddComponent<RawImage>();
             Ui.Place(portrait,x,y,size,size);

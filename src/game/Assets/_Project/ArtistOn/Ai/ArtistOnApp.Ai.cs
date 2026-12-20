@@ -1,4 +1,4 @@
-#if ARTIST_ON_AI
+#if ARTIST_ON_AI || UNITY_EDITOR
 namespace MusicTycoon.ArtistOn
 {
     // AI build only (docs/07-tech/ai-manager.md 15.2 AI-7). Read access for the AI panel; the app's own files stay as they are.

@@ -99,6 +99,19 @@ namespace MusicTycoon.ArtistOn
                 var control=view.GetComponentsInChildren<Button>().Single(t=>t.name==key && t.interactable);
                 control.onClick.Invoke();
             }
+            if(label.StartsWith("Pick",StringComparison.Ordinal) || label=="NoIdle")
+            {
+                bool idle=label!="NoIdle";
+                int count=view.GetComponentsInChildren<RectTransform>().Count(n=>n.name=="Seat recommendation");
+                if(count!=(idle?1:0) || seatPanel.selected!=(idle?a.Find(3):null))
+                    throw new InvalidOperationException("Unexpected recommendation "+label);
+                if(!view.GetComponentsInChildren<Button>().Any(b=>b.name=="Candidate 0" && !b.interactable))
+                    throw new InvalidOperationException("Duplicate seat permitted");
+                TapSeat("Seat back");
+                if(a.Find(0).Room!=roomId || idle && a.Find(3).Room!=0)throw new InvalidOperationException("Suggestion moved an artist");
+                Debug.Log("SEAT PICK PASS "+label+" width="+w);
+                return;
+            }
             long balance=a.money;
             if(label=="Manage")
             {

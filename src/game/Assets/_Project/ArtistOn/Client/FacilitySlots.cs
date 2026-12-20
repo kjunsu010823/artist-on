@@ -30,7 +30,7 @@ namespace MusicTycoon.ArtistOn
         {
             public int room,pos,source;
             public Artist previous,member;
-            public bool booked;
+            public bool booked,wasReserved;
         }
         SeatPanel seatPanel;
         SeatChange puzzleSeat;
@@ -92,13 +92,53 @@ namespace MusicTycoon.ArtistOn
             if(s.pos<0)DrawSeats(s.body,width,hgt);
             else DrawPicker(s,width,hgt);
         }
+        bool HasLesson(Artist x)
+        {
+            for(int i=0;i<Sessions.Length;i++)if(x.xp[i]<x.Cap(i))return true;
+            return false;
+        }
+        Artist RecommendSeat(int pos)
+        {
+            // 只推荐不会中断其它任务的人。外包没有现成的拼图时可先打开拼图编辑。
+            Artist best=null;
+            double bestFit=double.NegativeInfinity;
+            foreach(var x in a.artists)
+            {
+                if(x.Room!=0 || x.joinNextRecording || (roomId==4?x.energy>=120:x.energy<1))continue;
+                if(roomId==2 && (a.money<a.LessonCost(x) || !HasLesson(x)))continue;
+                double fit=roomId switch {
+                    1=>a.Work(x),
+                    2=>a.LessonXp(x)/Math.Max(1,a.LessonCost(x)),
+                    3=>x.Skill(x.Main),
+                    _=>120-x.energy
+                };
+                if(best==null || fit>bestFit || fit==bestFit && x.energy>best.energy)
+                {
+                    best=x;bestFit=fit;
+                }
+            }
+            return best;
+        }
+        string PickReason(Artist x,bool recommended)
+        {
+            if(x.joinNextRecording)return "이동하면 다음 녹음 예약이 취소돼요.";
+            if(roomId==1 && a.Work(x)<=0)return "외주 블록을 먼저 배치하세요.";
+            if(x.Room!=0)return ShortJobs[x.Room]+" 중단 후 이동해요.";
+            if(!recommended)return "다른 일을 멈추지 않고 합류해요.";
+            return roomId switch {
+                1=>"바로 시작 가능  ·  분당 "+Cash(a.Work(x))+"원",
+                2=>"30초마다 +"+a.LessonXp(x).ToString("0.##")+" EXP  ·  "+Cash(a.LessonCost(x))+"원",
+                3=>Sessions[x.Main]+"  ·  지금 바로 합류할 수 있어요.",
+                _=>"체력이 가장 낮은 대기 멤버예요."
+            };
+        }
         void SelectSeat(int pos)
         {
             var s=seatPanel;
             s.pos=pos;
             s.previous=roomSeats[roomId,pos];
             s.booked=roomId==3 && s.previous!=null && s.previous.joinNextRecording;
-            s.selected=s.previous;
+            s.selected=s.previous??RecommendSeat(pos);
             RefreshSeats();
         }
         bool CancelSeatSelection()
@@ -195,12 +235,18 @@ namespace MusicTycoon.ArtistOn
             Txt(parent,"멤버 선택",24,Theme.Ink,76,0,width-207,56,true);
             Txt(parent,(s.pos+1)+"번 자리",20,Theme.Muted,width-130,0,130,56,true).alignment=TextAnchor.MiddleRight;
             float cw=(width-36)/4, ch=Math.Min(cw+76,height-181), y=72;
+            var suggested=RecommendSeat(s.pos);
             int i=0;
             foreach(var x in a.artists)
             {
                 bool current=x==s.previous,blocked=InRoom(x) && !current;
                 var node=CardButton(parent,"Candidate "+x.id,i++*(cw+12),y,cw,ch,blocked?null:()=>{s.selected=x;RefreshSeats();});
                 DrawMember(node,x,cw,ch,78,x==s.selected,blocked);
+                if(x==suggested)
+                {
+                    var badge=Plate(node,"Seat recommendation",8,ch-111,54,28,Mint,8);
+                    Txt(badge,"추천",18,Theme.TealInk,0,0,54,28,true,true);
+                }
                 string status=current?"현재 자리":blocked?(x.joinNextRecording && roomId==3?"예약됨":"배정됨"):ShortJobs[x.Room];
                 Caption(node,status,blocked?"check":current?"":JobIcons[x.Room],cw,ch-37,blocked?Theme.Muted:current?Mint:JobColors[x.Room]);
             }
@@ -215,7 +261,9 @@ namespace MusicTycoon.ArtistOn
             var chosen=s.selected;
             if(chosen==null)
             {
-                Txt(parent,"함께할 멤버를 선택하세요.",21,Theme.Muted,0,top,width,68,true,true);
+                string hint=a.artists.All(InRoom)?"영입하면 이 자리에 배정할 수 있어요.":
+                    a.artists.All(x=>x.Room!=0)?"다른 일을 하는 멤버는 직접 선택해 주세요.":"함께할 멤버를 선택하세요.";
+                Txt(parent,hint,21,Theme.Muted,0,top,width,68,true,true);
                 return;
             }
             bool same=chosen==s.previous, swapping=!same && s.previous!=null;
@@ -226,8 +274,7 @@ namespace MusicTycoon.ArtistOn
                 2=>Sessions[chosen.session]+"   Lv."+(chosen.Skill(chosen.session)+1)+"   ·   "+SessionProgress(chosen,chosen.session,out _),
                 4=>RemainingTime(a.RestSecondsLeft(chosen))+" 후 "+(a.Automated && chosen.job>0?ShortJobs[chosen.job]+" 복귀":"대기"),
                 _=>"해제하면 대기 상태가 돼요."
-            } : puzzle?"외주 블록을 먼저 배치하세요.":chosen.Room==0?"대기 중이라 바로 합류할 수 있어요.":ShortJobs[chosen.Room]+"을 멈추고 이동해요.";
-            if(!same && chosen.joinNextRecording)reason="이동하면 다음 녹음 예약이 취소돼요.";
+            } : PickReason(chosen,chosen==suggested);
             string caption=same?(s.booked?"예약 취소":"배정 해제"):puzzle?"퍼즐 배치":roomId==2?"세션 선택":swapping?"멤버 교체":chosen.name+" 배정";
             bool enabled=true;
             if(!same && (roomId==4 ? chosen.energy>=120 : chosen.energy<1))
@@ -235,6 +282,12 @@ namespace MusicTycoon.ArtistOn
                 enabled=false;
                 caption=roomId==4?"회복 완료":"체력 부족";
                 reason=roomId==4?"이미 체력이 가득 찼어요.":"체력이 1 이상이어야 해요.";
+            }
+            if(!same && roomId==2 && (!HasLesson(chosen) || a.money<a.LessonCost(chosen)))
+            {
+                enabled=false;
+                caption=!HasLesson(chosen)?"숙련도 최대":"잔액 부족";
+                reason=!HasLesson(chosen)?"모든 파트의 숙련도가 최대예요.":"연습비 "+Cash(a.LessonCost(chosen))+"원이 필요해요.";
             }
             bool edit=same && (roomId==1 || roomId==2);
             float right=edit?280:180;
@@ -246,7 +299,7 @@ namespace MusicTycoon.ArtistOn
 
         void SubmitSeat(SeatPanel s,Artist x)
         {
-            var c=new SeatChange{room=roomId,pos=s.pos,previous=s.previous,member=x,source=x.Room,booked=x.joinNextRecording};
+            var c=new SeatChange{room=roomId,pos=s.pos,previous=s.previous,member=x,source=x.Room,booked=x.joinNextRecording,wasReserved=s.booked};
             bool remove=x==s.previous;
             if(!remove && roomId==2){ChoosePractice(x,c);return;}
             if(!remove && roomId==1 && a.Work(x)<=0){puzzleSeat=c;OpenPuzzle(x);return;}
@@ -267,7 +320,7 @@ namespace MusicTycoon.ArtistOn
             var old=c.previous;
             SyncSeats();
             if(c.room!=roomId || x.Room!=c.source || x.joinNextRecording!=c.booked ||
-               roomSeats[roomId,c.pos]!=old || !a.artists.Contains(x))
+               roomSeats[roomId,c.pos]!=old || (roomId==3 && old!=null && old.joinNextRecording!=c.wasReserved) || !a.artists.Contains(x))
             { Notify("배정 상태가 바뀌었어요. 다시 선택하세요.");return false; }
             bool remove=x==old;
             if(roomId==3 && remove && c.booked)x.joinNextRecording=false;

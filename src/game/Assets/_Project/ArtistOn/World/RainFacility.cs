@@ -203,13 +203,6 @@ namespace MusicTycoon.ArtistOn
                 if(cast[i]>0)shown|=1<<i;
                 if(walks[i].z!=0 && cast[i]>0)throw new InvalidOperationException("Duplicate painted member");
             }
-            if(id==3)
-            {
-                if(room!=3 || booth==null || boothLevel!=level || material.GetVector(View).z!=level ||
-                    shown!=mask || Walking || (shown&(shown-1))!=0)
-                    throw new InvalidOperationException($"Incorrect recording booth {boothLevel}, take={shown}/{mask}");
-                return;
-            }
             if (!material || room!=id || !vacant || vacant.width!=2048 || vacant.height!=1024 ||
                 material.GetVector(View).z!=level || shown!=mask || moving!=Walking)
                 throw new InvalidOperationException($"Painting room={room} level={level} members={shown}/{mask} crossing={Walking}/{moving}");
@@ -261,9 +254,7 @@ namespace MusicTycoon.ArtistOn
             if(id==3)
             {
                 CheckRecording();
-                if(!moving && recording.Roster!=mask)throw new InvalidOperationException("Recording roster changed");
-                facility.Verify(id,level,recording.Active<0?0:1<<recording.Active,false);
-                facility.CheckTake(recording);
+                facility.CheckTake(recording,level,moving?recording.Roster:mask);
                 return;
             }
             facility.Verify(id,level,mask,moving);

@@ -91,11 +91,19 @@ namespace MusicTycoon.ArtistOn
             finally { RenderTexture.active=previous; }
             return true;
         }
-#if UNITY_EDITOR
-        internal void CheckTake(RecordingTakes takes)
+#if UNITY_EDITOR || (ARTIST_ON_STAGE && UNITY_ANDROID)
+        internal void CheckTake(RecordingTakes takes,int level,int roster)
         {
-            var clock=material.GetVector(Clock);
+            // 名单决定结算，画面只显示当前一位。录音通道的 View.w 是像素间距，Clock.w 才是成员编号。
             int id=takes.Active;
+            if(room!=3 || !material || !material.shader.isSupported || !booth || boothLevel!=level ||
+               material.GetVector(View).z!=level || Walking || takes.Roster!=roster ||
+               (roster==0 ? id!=-1 : id<0 || id>=4 || (roster&(1<<id))==0))
+                throw new System.InvalidOperationException($"Recording booth {boothLevel}/{level}, roster={takes.Roster}/{roster}, take={id}");
+            for(int i=0;i<4;i++)
+                if(cast[i]!=(i==id?1:0))
+                    throw new System.InvalidOperationException($"Incorrect recording cast {cast} for {id}");
+            var clock=material.GetVector(Clock);
             if(clock.w!=id || clock.x!=takes.Beat || (clock.z>0)!=(id>=0) ||
                material.GetFloat(TakeAmount)!=takes.Light ||
                (id==0 && material.GetVector(Vocal)!=VocalPose(last,clock.x,clock.y)) ||

@@ -152,8 +152,6 @@ namespace MusicTycoon.ArtistOn
             var shown=material.GetVector(Cast);
             for(int i=0;i<4;i++)if(shown[i]>.5f)visible|=1<<i;
             if(visible!=mask)throw new InvalidOperationException($"painted members {visible}/{mask}");
-            if(room==3 && material.GetFloat("_SoloTake")!=(mask switch {2=>2,4=>3,8=>4,_=>0}))
-                throw new InvalidOperationException("solo take");
             if(room==0 && material.GetVector(Staff)!=(mask==0?new Vector4(1,0,0,0):new Vector4(1,1,1,0)))
                 throw new InvalidOperationException("office staff");
             if(room!=4)return;
@@ -180,7 +178,8 @@ namespace MusicTycoon.ArtistOn
             if(!image.enabled || !surface || !surface.IsCreated() || agency.rooms[id]!=level ||
                (home ? focus!=-1 || idle || RainVisible : focus!=id || !idle || !RainVisible || facility==null))
                 throw new InvalidOperationException("world view "+id);
-            if(!home)facility.CheckPhoneRoom(id,level,mask,expectedSeats);
+            if(!home && id==3)facility.CheckTake(recording,level,mask);
+            else if(!home)facility.CheckPhoneRoom(id,level,mask,expectedSeats);
             if(id!=4)return;
             // 检查真实三维角色预约与唱机借用状态，和绘制材质中的座位分别核对。
             int actual=0;

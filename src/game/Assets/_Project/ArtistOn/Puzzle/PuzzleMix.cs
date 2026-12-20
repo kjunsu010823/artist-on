@@ -56,7 +56,7 @@ namespace MusicTycoon.ArtistOn
                 return true;
             }
 
-            public bool Apply(Agency a,int[] results=null)
+            public bool Apply(Agency a,List<PuzzleBlock> results=null)
             {
                 // A supply tick may have consumed a reserved piece while the
                 // confirmation sheet was open. Never substitute another piece.
@@ -65,7 +65,7 @@ namespace MusicTycoon.ArtistOn
                     var parts=buckets[g];
                     for(int i=0;i<count[g];i+=3) {
                         var output=ConsumeThree(a,parts[i],parts[i+1],parts[i+2]);
-                        if(results!=null)results[output.grade]++;
+                        results?.Add(output);
                     }
                 }
                 return true;

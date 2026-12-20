@@ -14,8 +14,8 @@ namespace MusicTycoon.ArtistOn
             float width=Mathf.Min(680,w-40),height=Mathf.Min(h-36,650);
             void Close(){pickingDuet=false;Draw();}
             var box=Overlay(w,h,width,height,Close);
-            Word(box,"듀엣 녹음",29,Mint,24,14,width-48,47,true);
-            Word(box,"같이 연습하거나 녹음하면 가까워져요. 친밀도 10부터 듀엣이 열려요.",19,Theme.Ink,24,61,width-48,44);
+            Word(box,"듀오 녹음",29,Mint,24,14,width-48,47,true);
+            Word(box,"친밀도 10점부터 듀오를 선택해요. 일반 2인 발매는 파트를 직접 배정하세요.",19,Theme.Ink,24,61,width-48,44);
             float gap=(height-207)/6;
             int pos=0;
             for(int x=0;x<3;x++)
@@ -43,17 +43,17 @@ namespace MusicTycoon.ArtistOn
                 });
             }
             if(pos==0)Word(box,"두 번째 멤버를 영입하면 조합을 볼 수 있어요.",21,Theme.Muted,18,118,width-36,height-228,false,TextAnchor.MiddleCenter);
-            KeyButton(box,"듀엣 닫기","편성으로 돌아가기",20,height-82,width-40,62,Close);
+            KeyButton(box,"듀오 닫기","편성으로 돌아가기",20,height-82,width-40,62,Close);
         }
 
         void DuetArt(float cx,float area,float w)
         {
             float size=Mathf.Min(area,w-64,520);
-            var cover=Block(body,"Duet cover",cx-size/2,84+(area-size)/2,size,size,Theme.Hex(0x223646),22);
+            var cover=Block(body,"Duo cover",cx-size/2,84+(area-size)/2,size,size,Theme.Hex(0x223646),22);
             var pair=Block(cover,"Pair",size*.045f,size*.18f,size*.91f,size*.60f,Theme.Hex(0x364260),15);
             Portrait(pair,Find(duetA),size*.006f,size*.066f,size*.45f);
             Portrait(pair,Find(duetB),size*.454f,size*.066f,size*.45f);
-            Word(cover,"D U E T    /    "+Genre[Style],20,Mint,0,0,size,size*.18f,true,TextAnchor.MiddleCenter);
+            Word(cover,"D U O    /    "+Genre[Style],20,Mint,0,0,size,size*.18f,true,TextAnchor.MiddleCenter);
             Word(cover,Find(duetA).name+"   ×   "+Find(duetB).name,25,Theme.Ink,0,size*.78f,size,size*.22f,true,TextAnchor.MiddleCenter);
         }
     }

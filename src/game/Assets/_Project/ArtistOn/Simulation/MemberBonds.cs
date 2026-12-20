@@ -46,10 +46,14 @@ namespace MusicTycoon.ArtistOn
             test.money=9000000;
             test.artists[0].job=2;
             test.artists.Add(new Artist{id=1,job=2,name=Names[1],session=1});
-            test.artists.Add(new Artist{id=2,job=2,name=Names[2],rest=15});
+            test.artists.Add(new Artist{id=2,job=2,name=Names[2],energy=0});
+            if(!test.Assign(test.artists[2],4))throw new InvalidOperationException("Practice rest setup");
             if (test.Friendship(0,1)!=0) throw new InvalidOperationException("Old save bond");
+            test.Advance(1240);
+            if(test.BondPoints(1,2)!=0 || test.Find(2).energy!=120)
+                throw new InvalidOperationException("Rest gives no bond");
             test.Advance(1300);
-            if (test.Friendship(1,0)!=1 || test.Friendship(1,2)!=0 || test.Friendship(1,1)!=0)
+            if (test.Friendship(1,0)!=1 || test.BondPoints(1,2)!=2 || test.Friendship(1,1)!=0)
                 throw new InvalidOperationException("Shared practice");
             var copy=UnityEngine.JsonUtility.FromJson<Agency>(UnityEngine.JsonUtility.ToJson(test));
             if (copy.Friendship(0,1)!=1) throw new InvalidOperationException("Saved bond");

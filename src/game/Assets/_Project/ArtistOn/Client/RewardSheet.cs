@@ -46,6 +46,7 @@ namespace MusicTycoon.ArtistOn
             }
             touched = Time.unscaledTime;
             world.Interactive = CanExplore;
+            RefreshAfterSettlement();
             Save();
             return true;
         }

@@ -43,13 +43,37 @@ namespace MusicTycoon.ArtistOn
             if (Environment.GetCommandLineArgs().Contains("-artistStudio")) pages=StudioPages;
             if (Environment.GetCommandLineArgs().Contains("-artistRooms")) pages=RoomPages;
             if (Environment.GetCommandLineArgs().Contains("-artistFacilities")) pages=RoomPages.Concat(FacilityPages).ToArray();
+            if(Environment.GetCommandLineArgs().Contains("-artistBandRewards"))
+                pages=new[]{"BandOffer","BandResult","BandStage","BandReceipt","BandRnb","BandReplay"};
+            if(Environment.GetCommandLineArgs().Contains("-artistRecovery"))
+                pages=new[]{"RestFull","RestSingle","RestColor","RestControl","RestMove","RestIdle",
+                        "RestQuiet","RestOverview","RestZoom","RestEmpty"};
+            bool readability=Environment.GetCommandLineArgs().Contains("-artistReadability");
+            bool slots=Environment.GetCommandLineArgs().Contains("-artistSlots");
+            bool puzzleUx=Environment.GetCommandLineArgs().Contains("-artistPuzzleUX");
+            bool income=Environment.GetCommandLineArgs().Contains("-artistIncome");
+            if(puzzleUx){readability=true;pages=PuzzleShots;}
+            else if(income){Agency.VerifyIncome();Agency.VerifyRunway();readability=true;pages=IncomeShots;}
+            else if(slots){readability=true;pages=SlotShots;}
+            else if(readability)pages=ReadabilityShots;
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
+            if(readability)sizes=sizes.Concat(new[] {
+                new Vector2Int(1000,720),new Vector2Int(820,720),new Vector2Int(1412,652),new Vector2Int(652,1412)
+            }).ToArray();
             int count = 0;
+            if(pages.Contains("RestFull")) File.WriteAllText(Path.Combine(output,"hair.csv"),
+                "shot,frame,member,barCentre,barBottom,hairTop,gap,offsetX,width,height\n");
             using var index = new StreamWriter(Path.Combine(output, "states.csv"));
             index.WriteLine("image,width,height,page,activeButtons,activeLabels,focusStarted,rewardsPending");
             foreach (var size in sizes)
             foreach (string label in pages)
             {
+                // 线上版本的 CanvasScaler 根据宽高共同缩放。离线版本的短边至少为 720。
+                if(readability)
+                {
+                    bool online=label.StartsWith("Online",StringComparison.Ordinal);
+                    if(online ? size.x==820 : Math.Min(size.x,size.y)<720)continue;
+                }
                 var root = new GameObject("Review " + label, typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
                 var app = root.AddComponent<ArtistOnApp>();
                 app.enabled = false;
@@ -59,12 +83,120 @@ namespace MusicTycoon.ArtistOn
                 int labels = root.GetComponentsInChildren<Text>().Count(t => t.isActiveAndEnabled && !string.IsNullOrWhiteSpace(t.text));
                 index.WriteLine($"{name},{size.x},{size.y},{app.page},{buttons},{labels},{app.a.rewards.focus},{app.RewardsOpen}");
                 app.VerifyReviewAction(label);
+                if(income)app.CheckIncomeView(label);
+                else if(readability && !puzzleUx)app.CheckMenuInteraction(label);
                 // Each app owns a stage outside its canvas. Isolate the next frame, then exit the editor.
                 root.SetActive(false);
                 GameObject.Find("ARTIST ON • Diorama")?.SetActive(false);
                 count++;
             }
             return count;
+        }
+
+        void CaptureRecovery(string file,Camera cam,RenderTexture target,Texture2D texture)
+        {
+            const int fps=12;
+            var start=a.clock;
+            a.recoveryClock=start;
+            var folder=Path.Combine(Path.GetDirectoryName(file),"slide");
+            Directory.CreateDirectory(folder);
+            var previous=new float[4];
+            for(int frame=0;frame<fps*10;frame++)
+            {
+                float seconds=frame/(float)fps;
+                a.Advance(start+frame/fps);
+                a.recoveryFraction=seconds-frame/fps;
+                world.RenderFrame(10+seconds);
+                Canvas.ForceUpdateCanvases();
+                foreach(var member in a.artists)
+                {
+                    var node=scene.GetComponentsInChildren<RectTransform>().FirstOrDefault(r=>r.name=="Recovery "+member.id);
+                    if(node==null)throw new InvalidOperationException("Missing recovery gauge "+member.id);
+                    world.VerifyRecoveryBar(member.id,node,file,"Recovery",frame);
+                    var fill=(RectTransform)node.Find("Track/Energy");
+                    float value=fill.anchorMax.x;
+                    if(value<=previous[member.id] || Mathf.Abs(value*120-a.RecoveryEnergy(member))>.001f)
+                        throw new InvalidOperationException("Invalid recovery progress "+member.id+" frame "+frame);
+                    previous[member.id]=value;
+                }
+                cam.Render();
+                RenderTexture.active=target;
+                texture.ReadPixels(new Rect(0,0,target.width,target.height),0,0,false);
+                File.WriteAllBytes(Path.Combine(folder,frame.ToString("000")+".png"), texture.EncodeToPNG());
+            }
+            var first=a.Find(0);
+            if(!a.Assign(first,2) || first.Room!=2)throw new InvalidOperationException("Move during rest");
+            world.Refresh();
+            world.RenderFrame(21);
+            if(scene.GetComponentsInChildren<RectTransform>().Any(r=>r.name=="Recovery 0"))
+                throw new InvalidOperationException("Gauge remained after leaving");
+            // Reuse the same UI hierarchy, so a stale overlay cannot hide behind fresh test scenes.
+            void CheckView(int room, bool idle, bool sheet, int expected, float time)
+            {
+                world.Focus(room,idle,sheet);
+                world.RenderFrame(time);
+                Canvas.ForceUpdateCanvases();
+                var bars=scene.GetComponentsInChildren<RectTransform>().Count(r=>r.name.StartsWith("Recovery ",StringComparison.Ordinal));
+                if(bars!=expected) throw new InvalidOperationException($"Stale recovery bars after focus change {room}/{idle}/{sheet} {bars}/{expected}");
+            }
+            CheckView(4,true,false,0,22);
+            CheckView(-1,true,false,3,23);
+            CheckView(4,false,true,0,24);
+            CheckView(-1,false,false,3,25);
+            Debug.Log("LOUNGE GAUGE PASS 4 persons x 120 frames, interrupt hides gauge, transitions 0/3/0/3");
+        }
+
+        void CaptureLoungeWalk(string file,Camera cam,RenderTexture target,Texture2D texture,RectTransform bar)
+        {
+            var folder=Path.Combine(Path.GetDirectoryName(file),"walk");
+            Directory.CreateDirectory(folder);
+            float minX=float.MaxValue, maxX=float.MinValue;
+            var start=a.clock;
+            a.recoveryClock=start;
+            for(int frame=0;frame<216;frame++)
+            {
+                a.Advance(start+frame/12);
+                a.recoveryFraction=frame%12/12f;
+                world.RenderFrame(10+frame/12f);
+                Canvas.ForceUpdateCanvases();
+                world.VerifyRecoveryBar(3,bar,file,"Walk",frame);
+                minX=Mathf.Min(minX,bar.anchoredPosition.x);
+                maxX=Mathf.Max(maxX,bar.anchoredPosition.x);
+                cam.Render();
+                RenderTexture.active=target;
+                texture.ReadPixels(new Rect(0,0,target.width,target.height),0,0,false);
+                File.WriteAllBytes(Path.Combine(folder,frame.ToString("000")+".png"),texture.EncodeToPNG());
+            }
+            if(maxX-minX<100 || bar.anchoredPosition.x>minX+12)
+                throw new InvalidOperationException("Turntable walk or return missing");
+            Debug.Log($"HEAD TRACK PASS 216 walk frames, travel {maxX-minX}px");
+        }
+
+        void CaptureRecoveryZoom(string file,Camera cam,RenderTexture target,Texture2D texture,RectTransform[] bars)
+        {
+            var folder=Path.Combine(Path.GetDirectoryName(file),"zoom");
+            Directory.CreateDirectory(folder);
+            var start=a.clock;
+            a.recoveryClock=start;
+            for(int i=0;i<72;i++)
+            {
+                if(i==6)world.ResetView();
+                if(i==40)world.Focus(4,false);
+                a.Advance(start+i/24);
+                a.recoveryFraction=i%24/24f;
+                world.RenderFrame(10+i/24f);
+                Canvas.ForceUpdateCanvases();
+                foreach(var bar in bars)
+                {
+                    if(!bar.gameObject.activeInHierarchy)throw new InvalidOperationException("Lost gauge during zoom");
+                    world.VerifyRecoveryBar(int.Parse(bar.name.Substring("Recovery ".Length)),bar,file,"Zoom",i);
+                }
+                cam.Render();
+                RenderTexture.active=target;
+                texture.ReadPixels(new Rect(0,0,target.width,target.height),0,0,false);
+                File.WriteAllBytes(Path.Combine(folder,i.ToString("000")+".png"),texture.EncodeToPNG());
+            }
+            Debug.Log("HEAD TRACK PASS 72 zoom frames x 4 members");
         }
 
         void VerifyReviewAction(string label)
@@ -211,6 +343,20 @@ namespace MusicTycoon.ArtistOn
                 bool roomShot=RoomPages.Contains(label)||FacilityShot(label);
                 bool studioShot=StudioPages.Contains(label) || roomShot;
                 SeedReview(label=="FocusDuet" ? "FocusAlt" : variant ? "FocusBand" : label);
+                bool recovering=label.StartsWith("Rest",StringComparison.Ordinal);
+                if(recovering)
+                {
+                    a.rooms[4]=3;
+                    a.studioTicks=0;
+                    int[] energy=label=="RestFull"?new[]{12,36,55,85}:new[]{18,54,84,111};
+                    foreach(var member in a.artists)
+                    {
+                        member.rest=0;
+                        member.job=2;
+                        member.energy=label=="RestSingle" && member.id==3 ? 36 : energy[member.id];
+                        if(label!="RestEmpty" && (label!="RestSingle" || member.id==3))a.Assign(member,4);
+                    }
+                }
                 if (Story(label)) StorySeed(label);
                 if(roomShot)SeedRoomShot(label);
                 else if(studioShot)SeedStudio(label);
@@ -247,10 +393,10 @@ namespace MusicTycoon.ArtistOn
                         OnRoomTapped(1);
                         OpenPuzzle(a.artists[0]);
                         break;
-                    case "Warning": OnRoomTapped(3); ChangeAssignment(a.artists[0]); break;
+                    case "Warning": OnRoomTapped(3); ReviewSeatJoin(); break;
                     case "Booked":
                         OnRoomTapped(3);
-                        ChangeAssignment(a.artists[0]);
+                        ReviewSeatJoin();
                         view.GetComponentsInChildren<Button>().First(b=>b.name=="다음 녹음에 합류 예약").onClick.Invoke();
                         if(!a.artists[0].joinNextRecording || a.studioTicks!=6)throw new InvalidOperationException("Reservation interrupted session");
                         break;
@@ -294,11 +440,28 @@ namespace MusicTycoon.ArtistOn
                     case "Recording": OnRoomTapped(3); break;
                     case "Lounge": OnRoomTapped(4); break;
                 }
+                if(recovering)
+                {
+                    if(label=="RestControl") OnRoomTapped(4);
+                    else if(label=="RestMove") OnRoomTapped(2);
+                    else if(label=="RestZoom") world.Focus(4,false);
+                    else if(label is "RestIdle" or "RestQuiet" or "RestOverview")
+                    {
+                        Go(Page.Idle);
+                        SetFocusRoom(label=="RestOverview"?-1:4,true);
+                        if(label=="RestQuiet")QuietFocus(true);
+                    }
+                }
+                ReviewMenu(label);
+                if(PuzzleShots.Contains(label))PuzzleReview(label);
+                if(IncomeShots.Contains(label)){a.clock=a.recoveryClock=Now;IncomeMenu(label);}
                 if (Story(label)) StoryOpen(label);
+                if(BandShot(label))track=a.music.current;
                 if(roomShot){Go(Page.Idle);SetFocusRoom(ShotRoom(label),true);if(FacilityShot(label))QuietFocus(true);}
                 else if(studioShot)OpenStudioShot(label);
                 if (clockLabel) clockLabel.text = "10:30";
-                a.clock = Now;
+                if(IncomeShots.Contains(label) && page==Page.Money)UpdateLedgerTimer(a.clock);
+                else a.clock = Now;
                 UpdateRoomTimer();
                 Canvas.ForceUpdateCanvases();
                 float moment = label=="PracticeBeat" ? .32f : 0;
@@ -313,6 +476,42 @@ namespace MusicTycoon.ArtistOn
                 tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 tex.Apply();
                 File.WriteAllBytes(file, tex.EncodeToPNG());
+                if(PuzzleShots.Contains(label) && label.StartsWith("Mix",StringComparison.Ordinal))
+                    ReviewType(file,label,view.GetComponentsInChildren<RectTransform>().Single(r=>r.name=="Mix result"));
+                else if(Environment.GetCommandLineArgs().Any(k=>k=="-artistReadability" || k=="-artistSlots" || k=="-artistIncome")) ReviewType(file,label);
+                if(recovering)
+                {
+                    int expected=label switch {
+                        "RestSingle"=>1,
+                        "RestFull" or "RestColor" or "RestZoom" or "RestOverview"=>4,
+                        _=>0
+                    };
+                    var bars=scene.GetComponentsInChildren<RectTransform>()
+                        .Where(r=>r.name.StartsWith("Recovery ",StringComparison.Ordinal)).ToArray();
+                    if(bars.Length!=expected)
+                        throw new InvalidOperationException($"Gauge count {label} {width}x{height}: {bars.Length}/{expected}");
+                    for(int i=0;i<bars.Length;i++)
+                    {
+                        var r=bars[i];
+                        world.VerifyRecoveryBar(int.Parse(r.name.Substring("Recovery ".Length)),r,file,Path.GetFileNameWithoutExtension(file),0);
+                        var graphics=r.GetComponentsInChildren<Graphic>();
+                        if(graphics.Length!=2 || graphics.Any(g=>g is not Image) || r.GetComponent<Graphic>())
+                            throw new InvalidOperationException("Recovery should only have track and fill");
+                        if(graphics.Any(g=>g.raycastTarget))
+                            throw new InvalidOperationException("Gauge blocks taps");
+                        for(int j=0;j<i;j++)
+                        {
+                            var other=bars[j];
+                            if(Mathf.Abs(r.anchoredPosition.x-other.anchoredPosition.x)<r.rect.width &&
+                               Mathf.Abs(r.anchoredPosition.y-other.anchoredPosition.y)<r.rect.height)
+                                throw new InvalidOperationException("Overlapping gauges "+label);
+                        }
+                    }
+                    Debug.Log($"OVERVIEW PASS {label} {width}x{height} bars={bars.Length} overhead, no badge or label");
+                    if(label=="RestFull" && width==1460)CaptureRecovery(file,cam,target,tex);
+                    if(label=="RestSingle" && width==1460)CaptureLoungeWalk(file,cam,target,tex,bars[0]);
+                    if(label=="RestZoom" && width==1460)CaptureRecoveryZoom(file,cam,target,tex,bars);
+                }
                 bool storyClip=label is "TakeDuet" or "TakeLetter" or "TakeLive";
                 if(width==1460 && (studioShot || variant || storyClip || label is "Practice" or "AltBand" or "Focus" or "FocusOffice"
                     or "FocusBand" or "FocusAlt" or "FocusRecording" or "FocusLounge"

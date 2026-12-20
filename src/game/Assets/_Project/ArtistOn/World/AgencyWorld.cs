@@ -337,7 +337,7 @@ namespace MusicTycoon.ArtistOn
                     var station=show==null?stations[room,index]:null;
                     station?.Reserve(artist.id);
                     Vector3 seat = rooms[room].localPosition + (station?.Seat ?? WorldPerformer.Seat(room,index));
-                    if(show!=null)seat=rooms[room].localPosition+new Vector3(artist.id==show.a?-1.57f:1.57f,
+                    if(show!=null)seat=rooms[room].localPosition+new Vector3(show.StageX(artist.id),
                         room==2?.028f:.065f,-1.50f);
                     int slot=room==2 && show==null ? practice.Bay(artist.id) : -1;
                     if(slot>=0)seat=rooms[room].localPosition+PracticeLayout.Foot(slot);
@@ -392,7 +392,7 @@ namespace MusicTycoon.ArtistOn
                 float width = Mathf.Lerp(idle?11.8f:13.75f, occupied ? 5.3f : 11f, narrow);
                 if (Interactive && aspect < .95f && follow < 0)
                     width = Mathf.Max(width, 10.2f);
-                if(show!=null)width=7.3f;
+                if(show!=null)width=show.IsBand?10.5f:7.3f;
                 if (occupied) width = Mathf.Max(width, right - left + (focus==3 && follow<0 ? 2.92f : 2.4f));
                 float offset = occupied ? (left + right) * .5f : 0;
                 float limit = Mathf.Max(0, 6.24f - width * .5f);
@@ -665,7 +665,12 @@ namespace MusicTycoon.ArtistOn
             var rect = image.rectTransform.rect;
             if (rect.width < 2 || rect.height < 2) return;
             if (!stage.gameObject.activeSelf) { stage.gameObject.SetActive(true); dirty = true; nextFrame = 0; }
-            if (!dirty && now < nextFrame) return;
+            if (!dirty && now < nextFrame)
+            {
+                // Keep gauges smooth while the building view reuses its last frame.
+                UpdateLoungeGauges(rect);
+                return;
+            }
             frameTime=now;
             float aspect = rect.width / rect.height;
             EnsureSurface(aspect);
@@ -702,7 +707,7 @@ namespace MusicTycoon.ArtistOn
             {
                 var origin=rooms[focus].localPosition;
                 float sway=Mathf.Sin(songBeat*(GenreOfSong==StageGenre.Rnb?1.57f:.52f));
-                extent=Mathf.Max(5.94f/aspect,4.26f+.10f*sway);
+                extent=Mathf.Max((show.IsBand?10.5f:5.94f)/aspect,4.26f+.10f*sway);
                 aim=new Vector2(origin.x+.08f*sway,origin.y+1.53f);
             }
             nextFrame = now + (StageView && playing ? 0 : idle ? .125f : moving ? 0f : .04f);
@@ -770,6 +775,7 @@ namespace MusicTycoon.ArtistOn
                 finally { Shader.SetGlobalVector(FocusLightId,Vector4.zero); }
             }
             else if(!RainVisible) using (RenderWorld.Auto()) lens.Render();
+            UpdateLoungeGauges(rect);
             image.enabled = true;
 #if ARTIST_ON_STAGE
             if (StageProbe.Active) StageProbe.Rendered(songBeat, strength, lens.orthographicSize * 2f, focus, idle);

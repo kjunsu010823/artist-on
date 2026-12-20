@@ -17,7 +17,7 @@ namespace MusicTycoon.ArtistOn
             bool settled;
 
             double Union(Grid g,int i) => 100*(g.bonus[i]-(i==Reward?g.completion:0));
-            string PreviewIncome()
+            string PreviewIncome(out long change)
             {
                 var boards=Stats(agency,artist).boards;
                 double pay=0, bonus=0;
@@ -28,7 +28,8 @@ namespace MusicTycoon.ArtistOn
                     bonus+=b.bonus[0];
                 }
                 long current=agency.Work(artist), next=agency.WorkRate(pay>0?pay+500:0,bonus);
-                return (removing?"회수 후":"배치 후")+" 분당 보수   "+current.ToString("N0")+" → "+
+                change=next-current;
+                return (removing?"회수 후":exchange!=null?"교체 후":"배치 후")+" 분당 보수   "+current.ToString("N0")+" → "+
                     next.ToString("N0")+"원   ("+(next-current).ToString("+#,0;-#,0;변동 없음")+")";
             }
 
@@ -94,10 +95,10 @@ namespace MusicTycoon.ArtistOn
             void Readout(RectTransform board,float w)
             {
                 var p=Ui.Place(Ui.Node(board,"Stats"),0,0,w,54);
-                Label(p,grid.map.name,18,4,144,48,24,Theme.Ink,true);
+                Label(p,"도안  "+grid.map.name,18,4,159,48,21,Theme.Ink,true);
                 int total=grid.map.cells.Length;
-                Label(p,grid.occupied+" / "+total+"칸   ·   "+(100*grid.occupied/total)+"%",
-                    170,4,w-(grid.Complete?454:318),48,20,Mint,true);
+                Label(p,grid.occupied+" / "+total+"칸",
+                    182,4,w-(grid.Complete?466:330),48,20,Mint,true);
                 if(grid.Complete)
                     Btn(p,"강화 선택",w-274,6,126,44,()=>{dialog=Dialog.Encore;Draw();},false,true,true);
                 Btn(p,"효과 보기  ›",w-140,6,128,44,()=>{dialog=Dialog.Effects;Draw();});

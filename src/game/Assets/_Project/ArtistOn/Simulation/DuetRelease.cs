@@ -27,11 +27,11 @@ namespace MusicTycoon.ArtistOn
         }
 
         static long Premium(long net,int tier) => Math.Max(0,net)*tier/10;
-        long ReleaseNet(System.Collections.Generic.List<Artist> team,int[] slots,out long extra)
+        long ReleaseNet(System.Collections.Generic.List<Artist> team,int[] slots,out long extra,bool sponsored)
         {
             long net=Margin(team,slots);
             extra=Premium(net,Duet(slots,out _,out _));
-            return net+extra;
+            return net+extra+(team.Count==4 && !sponsored ? BandPremium(net,TeamPercent(slots)) : 0);
         }
 
 #if UNITY_EDITOR

@@ -142,12 +142,17 @@ namespace MusicTycoon.ArtistOn
                 d.jobs[i]=Btn(sheet,Jobs[i],18+i*(width-30)/5,y+150,(width-30)/5-6,61,()=>{
                     var x=d.member;
                     if(job>0 && a.rooms[job]==0){Construction(job);return;}
-                    if(job==x.job && job!=4)return;
+                    if(job==x.Room)return;
                     if(job==1 && a.Work(x)<=0){artist=x.id;Go(Page.Puzzle);Notify("퍼즐에 외주 조각을 먼저 배치하세요.");return;}
                     WithRecordingWarning(x,job,()=>{
+                        double before=a.Income().Net;
                         if(!a.Assign(x,job)){Notify(job==4?"이미 회복했거나 쉬고 있어요.":"연습 가능한 세션을 확인하세요.");return;}
                         focus=x.Room;
-                        Done(x.name+"   ·   "+Jobs[job]+" 배정 완료",Page.Home);
+                        bool saved=TrySave();
+                        world.Refresh();
+                        Go(Page.Home);
+                        if(saved)TransferNotice(x,before);
+                        else Notify("저장에 실패했어요. 기기의 여유 공간을 확인해 주세요.",8);
                     });
                 });
             }
@@ -167,17 +172,24 @@ namespace MusicTycoon.ArtistOn
             caption.text=label;
         }
 
+        void BindStamina(MemberSheet d)
+        {
+            var x=d.member;
+            int energy=a.CurrentEnergy(x);
+            string action=x.rest>0?"회복 "+RemainingTime(a.RestSecondsLeft(x)):Jobs[x.job];
+            d.energy.text=$"{action}    체력 {energy}/120";
+            d.stamina.anchorMax=new Vector2(energy/120f,1);
+        }
+
         void BindMember()
         {
             using var marker=BindSheet.Auto();
             var d=details;
             var x=d.member;
             d.name.text=x.name;
-            d.grade.text=Grades[x.Rank]+" 랭크   ·   잠재 "+Grades[x.potential]+"   ·   특성 ?";
-            string action=x.rest>0?"회복 중 "+Math.Ceiling(.5*x.rest)+"분":Jobs[x.job];
-            d.energy.text=$"{action}    체력 {x.energy}/120";
+            d.grade.text=Grades[x.Rank]+" 랭크   ·   잠재 "+Grades[x.potential];
+            BindStamina(d);
             d.score.text="종합 "+x.Score.ToString("N0")+"   ·   "+Rooms[x.Room];
-            d.stamina.anchorMax=new Vector2(x.energy/120f,1);
             for(int i=0;i<6;i++)
             {
                 var line=d.lines[i];
@@ -195,18 +207,30 @@ namespace MusicTycoon.ArtistOn
                 line.fill.rectTransform.anchorMax=new Vector2(fraction,1);
             }
             d.lesson.text=$"{Sessions[x.session]} 연습    +{a.LessonXp(x):0.##} EXP    ·    {Cash(a.LessonCost(x))}원 / 30초";
-            SetOption(d.follow,x.follow?"만렙 시 세션 전환":"선택 세션만 연습",x.follow,true);
+            SetOption(d.follow,x.follow?"자동 전환 켜짐":"자동 전환 꺼짐",x.follow,true);
             d.intensive.interactable=a.Intensive;
             SetOption(d.intensive,!a.Intensive?"집중 훈련 잠김":x.intensive?"집중 2배":"일반 1배",x.intensive);
             d.puzzle.GetComponentInChildren<Text>(true).text="퍼즐  +"+Cash(a.Work(x))+"/분";
-            d.tip.text=x.rest>0?"회복 후 돌아갈 업무를 선택하세요.":"업무 배정    ·    세션을 선택한 뒤 연습을 누르세요.";
-            for(int i=0;i<5;i++)SetOption(d.jobs[i],Jobs[i],x.job==i);
+            d.tip.text=x.rest>0?"다른 업무를 누르면 휴식이 끝나요.   ·   분당 순수익 변화":"업무별 분당 순수익 변화   ·   현재 "+SignedRate(a.Income().Net)+"/분";
+            var current=a.Income();
+            for(int i=0;i<5;i++)
+            {
+                bool same=x.Room==i;
+                string label=i==3?"녹음":Jobs[i];
+                if(!same && a.rooms[i]>0)
+                {
+                    bool possible=i==4?x.energy<120:i==0 || x.energy>0 && (i!=1 || a.Work(x)>0) && (i!=2 || HasLesson(x));
+                    if(possible)label+="\n"+SignedRate(a.Income(x,i).Net-current.Net);
+                }
+                SetOption(d.jobs[i],label,same);
+                d.jobs[i].GetComponentInChildren<Text>().fontSize=19;
+            }
         }
 
         void PuzzleRoster()
         {
             Header("외주 퍼즐");
-            Txt(view,"외주 배정 시 분당 보수와 해금된 퍼즐의 전체 완성도예요.",20,Theme.Muted,25,87,w-50,46);
+            var help=Txt(view,"외주 배정 시 분당 보수와 해금된 퍼즐의 전체 완성도예요.",20,Theme.Muted,25,87,w-50,46);
             int cols=Wide?4:2,rows=4/cols;
             float cw=(w-30)/cols,ch=(h-158)/rows;
             for(int i=0;i<4;i++)
@@ -223,6 +247,13 @@ namespace MusicTycoon.ArtistOn
                 }
                 Ui.Touch(tile,()=>{artist=x.id;Go(Page.Puzzle);});
                 Portraits.Draw(Ui.Place(Ui.Node(tile,"Portrait"),10,10,cw-31,ch-185),x.name);
+                for(int rank=0;rank<=x.Rank;rank++)
+                {
+                    if(!Puzzles.HasUpgrade(a,x,rank))continue;
+                    Puzzles.UpgradeBadge(tile,cw-35,-8,32);
+                    help.text="느낌표가 뜬 멤버는 더 높은 성급의 블록으로 교체할 수 있어요.";
+                    break;
+                }
                 var (filled,cells)=Puzzles.Progress(a,x);
                 float ratio=cells>0?(float)filled/cells:0;
                 Txt(tile,x.name+"   "+Grades[x.Rank],25,Theme.Ink,9,ch-175,cw-29,37,true,true);

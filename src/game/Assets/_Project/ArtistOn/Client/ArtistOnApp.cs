@@ -24,6 +24,7 @@ namespace MusicTycoon.ArtistOn
         bool loaded;
         Page page;
         Page puzzleOrigin = Page.PuzzleRoster;
+        Page auctionOrigin = Page.Home;
         Text wallet,clockLabel;
         InputField nameField;
         string draftName;
@@ -115,19 +116,22 @@ namespace MusicTycoon.ArtistOn
 #endif
             long now=Now;
             int count=RewardProgress(now,returning,out bool settled);
-            if(count>0||settled)
+            if(count>0||settled||a.restCompleted)
             {
                 Save();world.Refresh();
                 if(wallet)wallet.text=Cash(a.money)+" 원";
                 RefreshHud();
-                if(view && !review && !RewardsOpen)
-                {
-                    if(page==Page.People)People();
-                    else if(page==Page.Room)refreshRoom?.Invoke();
-                    else if(page==Page.Money || page==Page.Auction || page==Page.Profile || page==Page.Moment)Go(page);
-                }
+                RefreshAfterSettlement();
                 if(!returning && settled && page!=Page.Idle)Notify(a.settlement);
             }
+        }
+        void RefreshAfterSettlement()
+        {
+            if(!view || RewardsOpen)return;
+            if(review){refreshPracticeQuote?.Invoke();return;}
+            if(page==Page.People)People();
+            else if(page==Page.Room || page==Page.Office)refreshRoom?.Invoke();
+            else if(page==Page.PuzzleRoster || page==Page.Money || page==Page.Auction || page==Page.Profile || page==Page.Moment)Go(page);
         }
         void Save() => TrySave();
         bool TrySave()
@@ -160,7 +164,7 @@ namespace MusicTycoon.ArtistOn
                 if(page!=Page.Puzzle && page!=Page.Music && page!=Page.Studio)Go(page);
                 else DrawRewards();
             }
-            if(toast&&t>=toastUntil)Destroy(toast.gameObject);
+            if(toast&&t>=toastUntil)ClearToast();
             if(Input.touchCount>0||Input.GetMouseButton(0)||Input.anyKeyDown)touched=t;
             if(page==Page.Idle)RefreshFocusBudget(t);
             if(page==Page.Live)ShowFrame(player.ShowPosition);
@@ -173,18 +177,30 @@ namespace MusicTycoon.ArtistOn
                 if((page==Page.Studio||page==Page.Music) && player.CloseStudioDialog())return;
                 if(Guiding){if(review)Destroy(review.gameObject);else SkipTour();return;}
                 if(page==Page.Puzzle){if(!Puzzles.TryBack(view))Go(puzzleOrigin);return;}
-                if(review){Destroy(review.gameObject);return;}
-                if(page==Page.Moment)Go(Page.Alerts);
+                if(review)
+                {
+                    Destroy(review.gameObject);
+                    review=null;
+                    refreshPracticeQuote=null;
+                    if(page==Page.Room)refreshRoom?.Invoke();
+                    return;
+                }
+                if(page==Page.Room && CancelSeatSelection())return;
+                if(page==Page.Auction)Go(auctionOrigin);
+                else if(page==Page.Moment)Go(Page.Alerts);
                 else if(page==Page.Idle)Go(Page.Home);
                 else if(page!=Page.Home&&page!=Page.Title)Go(Page.Home);
                 else {Save(); Application.Quit();}
                 return;
             }
-            if(t>=check)
+            var utc=DateTimeOffset.UtcNow;
+            a.recoveryFraction=utc.Millisecond*.001f;
+            if(t>=check || (utc.ToUnixTimeSeconds()>a.recoveryClock))
             {
                 check=t+1;
                 Progress(false);
-                if(page==Page.Room)UpdateRoomTimer();
+                RefreshRestStatus();
+                if(page==Page.Money && !RewardsOpen)UpdateLedgerTimer();
                 if(page==Page.Idle)
                 {
                     if(clockLabel)clockLabel.text=DateTime.Now.ToString("HH:mm");
@@ -196,18 +212,25 @@ namespace MusicTycoon.ArtistOn
         void BeginContractFromPuzzle()
         {
             var x = a.Find(artist);
-            if (x == null || a.Work(x) <= 0 || x.rest > 0 || x.energy <= 0) {
-                Notify("블록을 배치하고 휴식을 마친 뒤 시작해 주세요.");
+            if (x == null || a.Work(x) <= 0 || a.CurrentEnergy(x) <= 0) {
+                Notify("블록을 배치하고 체력이 1 이상일 때 시작하세요.");
                 return;
             }
-            if(x.job==1){Go(puzzleOrigin);return;}
+            if(x.Room==1){Go(puzzleOrigin);return;}
             WithRecordingWarning(x,1,()=>{
-                if (page != Page.Puzzle || x.rest > 0 || x.energy <= 0 || a.Work(x) <= 0 || !a.Assign(x,1)) return;
-                Save();
+                if (page != Page.Puzzle || a.CurrentEnergy(x) <= 0 || a.Work(x) <= 0) return;
+                double before=a.Income().Net;
+                if(puzzleSeat!=null)
+                {
+                    if(!ApplySeat(puzzleSeat))return;
+                }
+                else if(!a.Assign(x,1))return;
+                bool saved=TrySave();
                 world.Refresh();
                 Go(puzzleOrigin);
-                Notify(x.name+" 외주 시작   ·   분당 보수 "+Cash(a.Work(x))+"원");
-            });
+                if(saved)TransferNotice(x,before);
+                else Notify("저장에 실패했어요. 기기의 여유 공간을 확인해 주세요.",8);
+            },outgoing:puzzleSeat?.previous);
         }
 
         void Go(Page p)
@@ -220,8 +243,14 @@ namespace MusicTycoon.ArtistOn
                 focusRoom=focus>=0?focus:a.artists[0].Room;
                 focusPinned=focusQuiet=false;
             }
+            if(p==Page.Auction && page!=Page.Auction)
+                auctionOrigin=page==Page.Scout || page==Page.Alerts ? page : Page.Home;
             if(p==Page.Puzzle && page!=Page.Puzzle)
                 puzzleOrigin=page==Page.Room || page==Page.People ? page : Page.PuzzleRoster;
+            if(p!=Page.Puzzle) puzzleSeat=null;
+            if(p!=Page.Money)ledgerHistory=false;
+            refreshPracticeQuote=null;
+            seatPanel=null;
             refreshRoom=null;
             roomTimer=null;
             // Music keeps playing while the focus controls belong to a single page.
@@ -237,7 +266,7 @@ namespace MusicTycoon.ArtistOn
                 if(Application.isPlaying)Destroy(view.gameObject);
                 else DestroyImmediate(view.gameObject);
             }
-            if(toast)Destroy(toast.gameObject);
+            ClearToast();
             page=p;
             touched=Time.unscaledTime;
             wallet=null;clockLabel=null;nameField=null;review=null;
@@ -262,7 +291,8 @@ namespace MusicTycoon.ArtistOn
                 case Page.Room: RoomControls();break;
                 case Page.PuzzleRoster: PuzzleRoster();break;
                 case Page.Puzzle:
-                    Puzzles.Show(view,a,artist,Save,()=>Go(puzzleOrigin),openMix,BeginContractFromPuzzle);
+                    Puzzles.Show(view,a,artist,Save,()=>Go(puzzleOrigin),openMix,BeginContractFromPuzzle,
+                        x=>"순수익 "+SignedRate(a.Income(x,1,puzzleSeat?.previous).Net-a.Income().Net)+"/분");
                     openMix=false;
                     break;
                 case Page.Mail: Inbox(false);break;
@@ -298,7 +328,7 @@ namespace MusicTycoon.ArtistOn
         void Notify(string msg,float seconds=3.5f)
         {
             if(!safe||string.IsNullOrEmpty(msg))return;
-            if(toast)Destroy(toast.gameObject);
+            ClearToast();
             float width=Math.Min(w-44,800);
             toast=Plate(safe,"Notice",(w-width)/2,92,width,62,Theme.Hex(0x35425B));
             Txt(toast,msg,21,Color.white,12,0,width-24,62,true,true);
@@ -310,9 +340,13 @@ namespace MusicTycoon.ArtistOn
         }
         void Header(string title,Page back=Page.Home)
         {
-            Btn(view,"‹  돌아가기",Pad,13,130,62,()=>Go(back));
-            Txt(view,title,30,Theme.Ink,172,12,w-395,64,true);
-            wallet=Txt(view,Cash(a.money)+" 원",24,Theme.Amber,w-220,12,198,64,true,true);
+            Plate(view,"Header",0,0,w,84,Theme.Hex(0x0F141F),0);
+            var arrow=Btn(view,"",18,10,68,64,()=>Go(back));
+            arrow.name="돌아가기";
+            Ui.Icon(arrow.transform,"back",30,Theme.Ink,19,17);
+            Txt(view,title,30,Theme.Ink,108,10,w-344,64,true);
+            wallet=Txt(view,Cash(a.money)+" 원",24,Theme.AmberTop,w-230,10,208,64,true);
+            wallet.alignment=TextAnchor.MiddleRight;
         }
         void Title()
         {

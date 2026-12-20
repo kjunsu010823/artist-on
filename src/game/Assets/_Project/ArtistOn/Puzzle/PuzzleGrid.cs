@@ -111,6 +111,7 @@ namespace MusicTycoon.ArtistOn
         public static void Smoke()
         {
 #if UNITY_EDITOR
+            VerifyUpgrades();
             GestureChecks(1460,720);
             GestureChecks(720,1460);
             GestureChecks(720,900);

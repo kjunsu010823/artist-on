@@ -29,6 +29,7 @@ namespace MusicTycoon.ArtistOn
 
         internal void RestoreProgress()
         {
+            RestoreRecovery();
             // Original saves tracked only the first and last stop of the tour.
             if (!Founding && guided && artists.Count > 0)
             {

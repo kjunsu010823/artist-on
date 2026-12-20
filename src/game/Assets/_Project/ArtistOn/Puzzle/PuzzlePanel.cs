@@ -72,6 +72,7 @@ namespace MusicTycoon.ArtistOn
             {
                 if (dragging) {CancelDrag();return true;}
                 if (dialog!=Dialog.None) {
+                    if (dialog==Dialog.MixResult) { CloseMixResult(); return true; }
                     if (dialog==Dialog.Manager && CancelMixSelection()) return true;
                     dialog=dialog is Dialog.Sell or Dialog.Mix or Dialog.Manager ? Dialog.Bag : Dialog.None;
                     Message();
@@ -82,12 +83,16 @@ namespace MusicTycoon.ArtistOn
                 return true;
             }
 
+            bool BoardChanged => version!=State.revision || (artist!=null &&
+                (oldRank!=artist.Rank || oldQualifications!=Qualifications() ||
+                 lastJob!=artist.Room || lastAvailable!=(agency.CurrentEnergy(artist)>0)));
+
             public void Update()
             {
                 bool resized=root.rect.size!=bounds;
-                if (resized || (!dragging && (version!=State.revision ||
-                    (artist!=null && (oldRank!=artist.Rank || oldQualifications!=Qualifications() ||
-                        lastJob!=artist.Room || lastAvailable!=(agency.CurrentEnergy(artist)>0))))))
+                // 阅读结果时保留正在滑动的列表。关闭时再刷新背后的实时库存。
+                if(!resized && dialog==Dialog.MixResult && modal){AnimateMixResult();return;}
+                if (resized || (!dragging && BoardChanged))
                 {
                     dragging=false;
                     Draw();
@@ -170,8 +175,7 @@ namespace MusicTycoon.ArtistOn
                 // A filter tap must not also recreate the board and its entire
                 // scrollable inventory. Supply ticks and a resize still rebind both.
                 if(dialog!=Dialog.None && modal && modal.gameObject.activeSelf && page &&
-                    bounds==root.rect.size && State.revision==version && artist!=null &&
-                    oldRank==artist.Rank && oldQualifications==Qualifications())
+                    bounds==root.rect.size && artist!=null && !BoardChanged)
                 {
                     Dispose(modal);
                     Overlay(page.rect.width,page.rect.height);

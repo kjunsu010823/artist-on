@@ -10,6 +10,20 @@ namespace MusicTycoon.ArtistOn
     public static partial class Puzzles
     {
         internal const int SageTopRight=Origin+4;
+        internal static void SeedMix(Agency a,string label)
+        {
+            a.staff[0]=3;
+            a.puzzle.autoMix=-1;
+            a.puzzle.blocks.RemoveAll(b=>b.owner<0);
+            int[] quantities=label switch {
+                "MixMany" or "MixTail"=>new[]{30,30,33,36},
+                "MixFour"=>new[]{0,0,0,3},
+                "MixPair"=>new[]{9},
+                _=>new[]{3}
+            };
+            for(int g=0;g<quantities.Length;g++)
+                for(int i=0;i<quantities[g];i++)Issue(a.puzzle,g,i%6,i%20,i%5);
+        }
         internal static (PuzzleBlock vertical,PuzzleBlock horizontal,PuzzleBlock upper) SeedExchange(Agency a)
         {
             var sage=a.Find(1);
@@ -26,7 +40,8 @@ namespace MusicTycoon.ArtistOn
     public sealed partial class ArtistOnApp
     {
         static readonly string[] PuzzleShots={"PuzzleMembers","PuzzleEligible","PuzzleHold","PuzzleExchange","PuzzleDone",
-            "PuzzleOverlap","PuzzleMoved","PuzzleFull","PuzzleChoice","PuzzleMix","PuzzleFit","PuzzleAlert"};
+            "PuzzleOverlap","PuzzleMoved","PuzzleFull","PuzzleChoice","PuzzleMix","PuzzleFit","PuzzleAlert",
+            "MixSingle","MixPair","MixMany","MixFour","MixTail"};
 
         void PuzzleReview(string label)
         {
@@ -35,6 +50,61 @@ namespace MusicTycoon.ArtistOn
                 if(!ok)throw new InvalidOperationException($"Puzzle view {label} {w}x{h}");
             }
             int Count(string name)=>view.GetComponentsInChildren<RectTransform>().Count(t=>t.name==name);
+            if(label.StartsWith("Mix",StringComparison.Ordinal))
+            {
+                Puzzles.SeedMix(a,label);
+                int n=a.puzzle.blocks.Count(b=>b.owner<0);
+                int first=a.puzzle.nextId;
+                OpenMix();
+                if(label=="MixSingle")
+                {
+                    TapSeat("보관함 · 직접 선택");
+                    foreach(int id in a.puzzle.blocks.Where(b=>b.owner<0).Select(b=>b.uid).ToArray())TapSeat("Block "+id);
+                    TapSeat("조합");
+                }
+                else
+                {
+                    if(label is "MixMany" or "MixFour" or "MixTail")TapSeat("4★");
+                    TapSeat("일괄 선택    "+n+"개");
+                }
+                a.seed=10047;
+                TapSeat(label=="MixSingle"?"조합 확정":"조합하기   "+n/3+"회");
+                Check(a.puzzle.blocks.Count(b=>b.uid>=first)==n/3);
+                Check(Count("Mix result")==1);
+                Canvas.ForceUpdateCanvases();
+                var result=view.GetComponentsInChildren<RectTransform>().Single(t=>t.name=="Mix result");
+                var accept=result.GetComponentsInChildren<Button>().Single(b=>b.name=="확인");
+                var awarded=a.puzzle.blocks.Where(b=>b.uid>=first).OrderByDescending(b=>b.grade).ThenBy(b=>b.uid).ToArray();
+                var cards=result.GetComponentsInChildren<RectTransform>().Where(t=>t.name.StartsWith("Award ") &&
+                    int.TryParse(t.name.Substring(6),out _)).ToArray();
+                Check(cards.Select(t=>t.name).SequenceEqual(awarded.Select(b=>"Award "+b.uid)));
+                foreach(var group in awarded.GroupBy(b=>b.grade))
+                {
+                    var header=result.GetComponentsInChildren<RectTransform>().Single(t=>t.name=="Award grade "+group.Key);
+                    string status=header.GetComponentInChildren<Text>().text;
+                    Check(status.StartsWith(new string('★',group.Key+1)+" ",StringComparison.Ordinal));
+                    Check(status.Contains(label=="MixSingle"?"승급":label=="MixFour"?"재추첨":group.Count()+"개"));
+                }
+                Check(accept.GetComponent<RectTransform>().rect.height>=60 && !accept.GetComponentInParent<ScrollRect>());
+                if(label is "MixMany" or "MixTail")
+                {
+                    var list=result.GetComponentInChildren<ScrollRect>();
+                    var position=accept.transform.position;
+                    Check(list.content.rect.height>list.viewport.rect.height);
+                    if(label=="MixTail")
+                    {
+                        list.verticalNormalizedPosition=0;
+                        // 离线截图没有 LateUpdate，手动同步滚动条的位置。
+                        list.onValueChanged.Invoke(list.normalizedPosition);
+                    }
+                    Canvas.ForceUpdateCanvases();
+                    var edge=label=="MixTail"?cards.Last():cards.First();
+                    var local=RectTransformUtility.CalculateRelativeRectTransformBounds(list.viewport,edge);
+                    Check(position==accept.transform.position && local.min.y>=list.viewport.rect.yMin-1 && local.max.y<=list.viewport.rect.yMax+1);
+                }
+                Debug.Log($"PUZZLE RESULT PASS {label} size={w}x{h} inputs={n} awards={cards.Length}");
+                return;
+            }
             if(label is "PuzzleFull" or "PuzzleChoice" or "PuzzleMix" or "PuzzleFit" or "PuzzleAlert")
             {
                 a.puzzle.autoMix=-1;

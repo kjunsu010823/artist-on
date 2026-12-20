@@ -11,7 +11,7 @@ namespace MusicTycoon.ArtistOn
     {
         sealed partial class Panel
         {
-            enum Dialog { None, Bag, Mix, Sell, Effects, Encore, Manager, CompletionInfo, RecallAll }
+            enum Dialog { None, Bag, Mix, MixResult, Sell, Effects, Encore, Manager, CompletionInfo, RecallAll }
             Dialog dialog;
             ScrollRect inventoryScroll, bagScroll;
             RectTransform modal, blockCard;
@@ -183,6 +183,7 @@ namespace MusicTycoon.ArtistOn
             {
                 var shade=modal=Box(page,"Modal",0,0,w,h,Theme.Alpha(Theme.Track,.82f));
                 shade.GetComponent<Image>().raycastTarget=true;
+                if(dialog==Dialog.MixResult){MixResultView(shade,w,h);return;}
                 if(dialog==Dialog.CompletionInfo){CompletionInfo(shade,w,h);return;}
                 if(dialog==Dialog.RecallAll){RecallPrompt(shade,w,h);return;}
                 if(dialog==Dialog.Manager){MixView(shade,w,h);return;}
@@ -341,8 +342,9 @@ namespace MusicTycoon.ArtistOn
                     } else {
                         var b=Combine(agency,picked[0].grade,picked[0],picked.ToArray());
                         if (b==null) {Message("조합 재료를 다시 확인해 주세요");return;}
-                        picked.Clear(); inspected=b; bagScroll=null; bagGrades=15;
-                        Sfx.Play("unlock");Message(Stars(b.grade)+"  "+Sessions[b.session]+" 블록을 얻었어요",true);
+                        var inputs=new int[4];
+                        inputs[picked[0].grade]=3;
+                        ShowMixResult(inputs,new List<PuzzleBlock>{b});
                     }
                 },false,true,true);
             }

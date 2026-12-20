@@ -29,11 +29,13 @@ Windows의 이 저장소 루트에서 실행한다. Unity 6000.6.11f1과 Android
 
 ## 외주 퍼즐 교체와 보관함 검사
 
-`./tools/artist-on-harness/Review.ps1 -PuzzleUX`는 메모리에서 세이지의 C판에 가로와 세로 1성 블록을 장착하고 공용 보관함에 2성 블록을 추가한다. 12개 장면을 다섯 크기에서 캡처한다. 결과는 `screens/states.csv`와 같은 폴더의 PNG 60장이다.
+`./tools/artist-on-harness/Review.ps1 -PuzzleUX`는 메모리에서 세이지의 C판에 가로와 세로 1성 블록을 장착하고 공용 보관함에 2성 블록을 추가한다. 17개 장면을 다섯 크기에서 캡처한다. 결과는 `screens/states.csv`와 같은 폴더의 PNG 85장이다.
 
 - `PuzzleMembers`, `PuzzleEligible`, `PuzzleHold`, `PuzzleExchange`, `PuzzleDone`에서 멤버와 판, 블록의 배지, 길게 누른 동안의 기존 성급, 교체 미리보기와 확정 후 회수 상태를 확인한다.
 - `PuzzleOverlap`, `PuzzleMoved`에서 선택한 블록이 완전히 겹쳐도 두 번째 칸을 잡고 즉시 빈자리로 옮길 수 있어야 한다. 이동을 확정하기 전까지 저장 상태가 같아야 한다.
 - `PuzzleFull`, `PuzzleChoice`, `PuzzleMix`, `PuzzleFit`, `PuzzleAlert`는 공용 보관함을 채운 뒤 홈과 알림함에서 선택창을 연다. 닫거나 화면을 이동해도 블록이 소모되지 않아야 한다.
+- `MixSingle`, `MixPair`, `MixFour`는 직접 조합, 두 성급이 나온 일괄 조합, 4성 재추첨 결과를 확인한다. `MixMany`와 `MixTail`은 129개를 43개로 조합한 목록의 처음과 끝이다. 표시 순서와 수량은 실제 지급한 블록과 일치해야 하고 스크롤해도 확인 버튼은 고정된다.
+- `PUZZLE RECEIPT PASS`와 `PUZZLE RESULT PASS`에서 중복 확정, 화면 회전, 재료 변경과 결과 표시를 확인한다. `screens/type.tsv`는 조합 결과창의 최종 글자 크기와 줄 수를 기록한다. 자동 수급 중 조합은 결과창을 열지 않는다.
 - `unity.log`에서 `PUZZLE UPGRADE PASS`, `PUZZLE DRAG PASS`, `PUZZLE EXCHANGE PASS`, `PUZZLE OVERLAP PASS`, `PUZZLE STORAGE PASS`를 확인한다. 에디터에서 uGUI 포인터 이벤트를 재현한다. 실제 기기 입력이나 사용자 저장 파일은 사용하지 않는다.
 
 ## 분당 손익과 잔액 예측 검사

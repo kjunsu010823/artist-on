@@ -15,6 +15,11 @@ namespace MusicTycoon.Core.UI.Kit
         public const int Caption = 20, Body = 24, Title = 26, Heading = 32;
         public const float Gap = 12, Pad = 20, Hud = 84, ButtonHeight = 72, MinTouch = 82, MinTouchWidth = 76; // 48dp, 45dp (450dpi)
 
+        public static readonly Color Card = Hex(0x212C41), CardTop = Hex(0x303F59), CardEdge = Hex(0x45516A),
+            CardActive = Hex(0x393344), Backdrop = Hex(0x0D1421,.81f);
+        public const int CardRadius = 16, Label = 18, CardTitle = 22;
+        public const float CompactGap = 8, PressTime = .07f, ReleaseTime = .12f, EnterTime = .20f, GaugeTime = .35f;
+
         private static Font regular, bold, display;
         public static Font Regular => regular != null ? regular : regular = Load("Regular");
         public static Font Bold => bold != null ? bold : bold = Load("Bold");

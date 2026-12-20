@@ -250,6 +250,22 @@ namespace MusicTycoon.ArtistOn
 
         void CheckHomeControls(string label)
         {
+            if(label=="HQLoungeChoice")
+            {
+                var member=seatPanel.selected;
+                int expected=a.RestDuration(member);
+                TapSeat("Seat back");
+                if(seatPanel.pos!=-1 || member.Room==4)throw new InvalidOperationException("Back assigned a seat");
+                TapSeat("Room slot 1");
+                TapSeat("Candidate 2");
+                TapSeat("Apply seat");
+                if(member.Room!=4 || a.RestSecondsLeft(member)!=expected || SeatOf(member)!=1)
+                    throw new InvalidOperationException("Lounge forecast or assignment mismatch");
+                TapSeat("Room slot 1");
+                TapSeat("Apply seat");
+                if(member.Room==4)throw new InvalidOperationException("Lounge release failed");
+                return;
+            }
             if(label.StartsWith("HQFloor",StringComparison.Ordinal))
             {
                 overview.onClick.Invoke();

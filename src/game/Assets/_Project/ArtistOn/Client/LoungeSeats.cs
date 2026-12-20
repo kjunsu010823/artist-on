@@ -1,3 +1,4 @@
+using LitMotion;
 using MusicTycoon.Core.UI;
 using MusicTycoon.Core.UI.Kit;
 using UnityEngine;
@@ -30,20 +31,29 @@ namespace MusicTycoon.ArtistOn
             int thick=large?12:8;
             var track=Ui.Place(Ui.Bar(group,0,Mint,thick),0,line+(large?3:1),width,thick);
             var fill=track.GetChild(0).GetComponent<Image>();
+            int last=-1;
+            MotionHandle tween=default;
             seatPanel.updateValues+=()=>{
                 int value=a.CurrentEnergy(member);
+                if(value==last)return;
                 float fraction=value/120f;
                 number.text=compact?$"{value}/120":$"{value} / 120";
                 number.color=fraction<.25f?Theme.Coral:LoungeGauges.EnergyColor(fraction);
                 fill.color=LoungeGauges.EnergyColor(fraction);
-                fill.rectTransform.anchorMax=new Vector2(fraction,1);
+                if(last<0 && (!large || !seatPanel.revealChoice))fill.rectTransform.anchorMax=new Vector2(fraction,1);
+                else
+                {
+                    tween.TryCancel();
+                    tween=UiMotion.Fill(fill.rectTransform,fraction);
+                }
+                last=value;
             };
         }
 
         void DrawLoungeSeat(RectTransform node,Artist member,float width,float height)
         {
-            Plate(node,"Card",0,0,width,height,Theme.Hex(0x39455B));
-            Plate(node,"Face",2,2,width-4,height-4,Theme.Hex(0x232E43),14);
+            Plate(node,"Card",0,0,width,height,Theme.CardEdge);
+            Plate(node,"Face",2,2,width-4,height-4,Theme.Card,14);
             bool compact=height<225;
             float artHeight=height-(compact?82:111);
             LoungePortrait(node,member,3,3,width-6,artHeight-3);
@@ -54,10 +64,16 @@ namespace MusicTycoon.ArtistOn
             }
             else
             {
-                Txt(node,member.name,22,Theme.Ink,2,artHeight+3,width-4,31,true,true);
+                Txt(node,member.name,Theme.CardTitle,Theme.Ink,2,artHeight+3,width-4,31,true,true);
                 Caption(node,Rooms[member.Room],JobIcons[member.Room],width,artHeight+32,JobColors[member.Room]);
             }
             float pad=width<144?6:10;
+            if(artHeight>=54)
+            {
+                var badge=Plate(node,"Rest timer",9,artHeight-36,77,29,Theme.Hex(0x101928,.94f),10);
+                var time=Txt(badge,"",Theme.Label,Mint,0,0,77,29,true,true);
+                seatPanel.updateValues+=()=>time.text=RemainingTime(a.RestSecondsLeft(member));
+            }
             LoungeEnergy(node,member,pad,height-48,width-2*pad);
         }
 
@@ -66,7 +82,7 @@ namespace MusicTycoon.ArtistOn
             var sheet=(RectTransform)s.host.parent;
             float left=sheet.anchoredPosition.x;
             bool side=left>0;
-            float gap=side?12:8;
+            float gap=side?Theme.Gap:Theme.CompactGap;
             float column=side?Mathf.Min(a.artists.Count>4?908:410,left-40):Mathf.Floor((width-16)*.49f);
             RectTransform list=s.body;
             float listHeight=height-12;
@@ -74,7 +90,7 @@ namespace MusicTycoon.ArtistOn
             {
                 // 横屏把列表放在左侧原画上，遮挡原来整块的关闭按钮。窄屏在下方并列显示。
                 var shade=Plate(s.body,"Lounge picker backdrop",-left-s.host.anchoredPosition.x,
-                    s.host.anchoredPosition.y,left,h,Theme.Hex(0x0D1421,.81f),0);
+                    s.host.anchoredPosition.y,left,h,Theme.Backdrop,0);
                 shade.GetComponent<Image>().raycastTarget=true;
                 listHeight=Mathf.Min(h-48,720);
                 list=Ui.Place(Ui.Node(shade,"Lounge roster"),(left-column)/2,(h-listHeight)/2,column,listHeight);
@@ -82,9 +98,11 @@ namespace MusicTycoon.ArtistOn
             float heading=side?column:width;
             var back=Btn(list,"",0,0,58,54,()=>CancelSeatSelection());
             back.name="Seat back";
+            UiMotion.Attach(back);
             Ui.Icon(back.transform,"back",24,Theme.Ink,17,15);
-            Txt(list,"멤버 선택",25,Theme.Ink,72,0,heading-194,54,true);
-            Txt(list,(s.pos+1)+"번 자리",20,Theme.Muted,heading-120,0,120,54,true).alignment=TextAnchor.MiddleRight;
+            Txt(list,"멤버 선택",Theme.Title,Theme.Ink,72,0,heading-194,54,true);
+            var seat=Plate(list,"Seat number",heading-100,8,100,38,Theme.CardTop,19);
+            Txt(seat,(s.pos+1)+"번 자리",Theme.Caption,Mint,0,0,100,38,true,true);
 
             float top=side?76:64;
             int count=a.artists.Count+(a.artists.Count<Capacity?1:0);
@@ -106,7 +124,8 @@ namespace MusicTycoon.ArtistOn
             {
                 bool blocked=member!=s.previous && InRoom(member);
                 var card=CardButton(roster,"Candidate "+member.id,(i%cols)*(cw+gap),(i/cols)*(row+gap),cw,row,
-                    blocked?null:()=>{s.selected=member;RefreshSeats();});
+                    blocked?null:()=>{if(s.selected==member)return;s.revealChoice=true;s.selected=member;RefreshSeats();});
+                UiMotion.Attach(card.GetComponent<Button>());
                 LoungeCandidate(card,member,cw,row,member==s.selected,member==suggested,blocked);
                 i++;
             }
@@ -121,6 +140,9 @@ namespace MusicTycoon.ArtistOn
             float detailHeight=side?height-22:listHeight-top;
             var info=Ui.Place(Ui.Node(s.body,"Lounge selection"),width-detailWidth,side?0:top,detailWidth,detailHeight);
             DrawLoungeSelection(info,s,detailWidth,detailHeight,suggested);
+            if(s.openPicker)UiMotion.Reveal(roster);
+            if(s.revealChoice)UiMotion.Reveal(info);
+            s.openPicker=false;
         }
 
         RectTransform MemberScroll(SeatPanel state,RectTransform parent,float top,float width,float height,float full)
@@ -152,9 +174,9 @@ namespace MusicTycoon.ArtistOn
 
         void LoungeCandidate(RectTransform card,Artist member,float width,float height,bool selected,bool suggested,bool blocked)
         {
-            Plate(card,"Outline",0,0,width,height,selected?Theme.AmberTop:Theme.Hex(0x45516A));
+            Plate(card,"Outline",0,0,width,height,selected?Theme.AmberTop:Theme.CardEdge);
             float edge=selected?4:2;
-            Plate(card,"Row",edge,edge,width-2*edge,height-2*edge,selected?Theme.Hex(0x343344):Theme.Hex(0x232E43),13);
+            Plate(card,"Row",edge,edge,width-2*edge,height-2*edge,selected?Theme.CardActive:Theme.Card,13);
             float foot=height-113;
             LoungePortrait(card,member,edge,edge,width-2*edge,foot-edge);
             if(blocked)card.GetComponentInChildren<Picture>().color=new Color(.70f,.73f,.8f);
@@ -171,7 +193,7 @@ namespace MusicTycoon.ArtistOn
             }
             if(selected)
             {
-                var tick=Plate(card,"Selected",width-38,foot-36,30,30,Theme.AmberTop,15);
+                var tick=Plate(card,"Selected",width-40,10,30,30,Theme.AmberTop,15);
                 Ui.Icon(tick,"check",20,Theme.AmberInk,5,5);
             }
         }
@@ -198,19 +220,33 @@ namespace MusicTycoon.ArtistOn
             bool stacked=width<460 && cardHeight>=356;
             float artHeight=cardHeight-(big?134:87)-pad-(stacked?52:0);
             float artWidth=stacked?width-2*pad:Mathf.Min(width*.4f,artHeight*.95f);
-            var card=Plate(panel,"Artist card",0,0,width,cardHeight,Theme.Hex(0x232E43));
+            var card=Plate(panel,"Artist card",0,0,width,cardHeight,Theme.Card);
+            var gradient=card.gameObject.AddComponent<VerticalGradient>();
+            card.GetComponent<Image>().color=Color.white;
+            gradient.Top=Theme.CardTop;
+            gradient.Bottom=Theme.Card;
             LoungePortrait(card,chosen,pad,pad,artWidth,artHeight);
             int room=chosen.Room;
             float tx=stacked?pad:artWidth+pad*2,tw=width-tx-pad;
             float center=pad+artHeight*.5f;
-            float nameY=stacked?pad+artHeight+8:center-(big?51:34);
+            bool showTime=stacked || (artHeight>=139 && tw>=190);
+            float nameY=stacked?pad+artHeight+8:center-(big?51:34)-(showTime?22:0);
             Txt(card,chosen.name,big?30:24,Theme.Ink,tx,nameY,stacked?tw-178:tw,big?51:35,true);
             float placeX=stacked?width-pad-167:tx;
-            float placeY=stacked?nameY+6:center+(big?6:1);
+            float placeY=stacked?nameY+6:center+(big?6:1)-(showTime?22:0);
             int icon=big?23:18;
             Ui.Icon(card,JobIcons[room],icon,JobColors[room],placeX,placeY+(big?9:7));
             Txt(card,Rooms[room]+" · "+ShortJobs[room]+" 중",big?21:18,JobColors[room],
                 placeX+icon+6,placeY,width-pad-placeX-icon-6,big?40:33,true);
+            if(showTime)
+            {
+                float y=stacked?pad+artHeight-45:placeY+(big?49:36);
+                var pill=Plate(card,"Recovery estimate",stacked?tx+9:tx,y,Mathf.Min(tw,218),36,Theme.Hex(0x152438),12);
+                Ui.Icon(pill,"clock",18,Mint,11,9);
+                var eta=Txt(pill,"",Theme.Label,Mint,37,0,pill.rect.width-42,36,true);
+                s.updateValues+=()=>eta.text=a.CurrentEnergy(chosen)>=120?"회복 완료":
+                    (same?"남은 시간 ":"완전 회복까지 ")+RemainingTime(a.RestDuration(chosen));
+            }
             LoungeEnergy(card,chosen,pad,cardHeight-(big?111:81),width-2*pad,big);
             var reason=Txt(card,"",big?20:18,Theme.Muted,pad,cardHeight-(big?51:42),width-2*pad,big?39:36);
             string note=full?"이미 체력이 가득 찼어요.":PickReason(chosen,chosen==suggested);
@@ -218,13 +254,16 @@ namespace MusicTycoon.ArtistOn
             if(same)
             {
                 string target=a.Automated && chosen.job>0?Rooms[chosen.job]+" 복귀":"기획실 대기";
-                s.updateValues+=()=>reason.text=RemainingTime(a.RestSecondsLeft(chosen))+" 후 "+target;
+                s.updateValues+=()=>reason.text=showTime?"회복 후 "+target:RemainingTime(a.RestSecondsLeft(chosen))+" 후 "+target;
             }
-            else reason.text=note;
+            else s.updateValues+=()=>reason.text=showTime || full ? note :
+                "회복 "+RemainingTime(a.RestDuration(chosen))+"  ·  "+note;
             if(!full)s.updateValues+=IncomeBand(panel,cardHeight+10,width,chosen,same?0:4,s.previous,false);
             else Txt(panel,"체력을 소모하면 쉴 수 있어요.",19,Theme.Muted,0,cardHeight+10,width,77,false,true);
             string caption=full?"회복 완료":same?"배정 해제":swap?s.previous.name+" → "+chosen.name+" 교체":chosen.name+" 휴식 배정";
-            Btn(panel,caption,0,actionY,width,actionHeight,full?null:()=>SubmitSeat(s,chosen),same?0:1).name="Apply seat";
+            var apply=Btn(panel,caption,0,actionY,width,actionHeight,full?null:()=>SubmitSeat(s,chosen),same?0:1);
+            apply.name="Apply seat";
+            UiMotion.Attach(apply);
         }
     }
 }

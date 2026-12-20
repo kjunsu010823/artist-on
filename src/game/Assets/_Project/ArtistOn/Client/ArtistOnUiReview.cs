@@ -50,8 +50,10 @@ namespace MusicTycoon.ArtistOn
                         "RestQuiet","RestOverview","RestZoom","RestEmpty"};
             bool readability=Environment.GetCommandLineArgs().Contains("-artistReadability");
             bool slots=Environment.GetCommandLineArgs().Contains("-artistSlots");
+            bool puzzleUx=Environment.GetCommandLineArgs().Contains("-artistPuzzleUX");
             bool income=Environment.GetCommandLineArgs().Contains("-artistIncome");
-            if(income){Agency.VerifyIncome();Agency.VerifyRunway();readability=true;pages=IncomeShots;}
+            if(puzzleUx){readability=true;pages=PuzzleShots;}
+            else if(income){Agency.VerifyIncome();Agency.VerifyRunway();readability=true;pages=IncomeShots;}
             else if(slots){readability=true;pages=SlotShots;}
             else if(readability)pages=ReadabilityShots;
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
@@ -82,7 +84,7 @@ namespace MusicTycoon.ArtistOn
                 index.WriteLine($"{name},{size.x},{size.y},{app.page},{buttons},{labels},{app.a.rewards.focus},{app.RewardsOpen}");
                 app.VerifyReviewAction(label);
                 if(income)app.CheckIncomeView(label);
-                else if(readability)app.CheckMenuInteraction(label);
+                else if(readability && !puzzleUx)app.CheckMenuInteraction(label);
                 // Each app owns a stage outside its canvas. Isolate the next frame, then exit the editor.
                 root.SetActive(false);
                 GameObject.Find("ARTIST ON • Diorama")?.SetActive(false);
@@ -447,6 +449,7 @@ namespace MusicTycoon.ArtistOn
                     }
                 }
                 ReviewMenu(label);
+                if(PuzzleShots.Contains(label))PuzzleReview(label);
                 if(IncomeShots.Contains(label)){a.clock=a.recoveryClock=Now;IncomeMenu(label);}
                 if (Story(label)) StoryOpen(label);
                 if(BandShot(label))track=a.music.current;

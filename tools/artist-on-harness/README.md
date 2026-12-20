@@ -27,6 +27,15 @@ Windows의 이 저장소 루트에서 실행한다. Unity 6000.6.11f1과 Android
 - `SeatChange`, `Work`, `Practice`, `Lounge`에서는 취소와 교체 확정, 예약이나 업무 변경 후 재조회, 체력 갱신 중 버튼 유지, 퍼즐에서 돌아오기 등을 확인한다. 검사 결과는 `unity.log`의 `SEAT PICK PASS`, `RECORDING SEATS PASS`, `STAFF CARDS PASS`, `LIVE SEATS PASS`에서 찾는다.
 - 슬롯 위치는 실행 중에만 유지한다. 저장 파일에는 기존 업무와 예약 상태가 남는다. 테스트는 에디터의 메모리 안에서 진행하며 실기기 터치나 네트워크를 측정하지 않는다.
 
+## 외주 퍼즐 교체와 보관함 검사
+
+`./tools/artist-on-harness/Review.ps1 -PuzzleUX`는 메모리에서 세이지의 C판에 가로와 세로 1성 블록을 장착하고 공용 보관함에 2성 블록을 추가한다. 12개 장면을 다섯 크기에서 캡처한다. 결과는 `screens/states.csv`와 같은 폴더의 PNG 60장이다.
+
+- `PuzzleMembers`, `PuzzleEligible`, `PuzzleHold`, `PuzzleExchange`, `PuzzleDone`에서 멤버와 판, 블록의 배지, 길게 누른 동안의 기존 성급, 교체 미리보기와 확정 후 회수 상태를 확인한다.
+- `PuzzleOverlap`, `PuzzleMoved`에서 선택한 블록이 완전히 겹쳐도 두 번째 칸을 잡고 즉시 빈자리로 옮길 수 있어야 한다. 이동을 확정하기 전까지 저장 상태가 같아야 한다.
+- `PuzzleFull`, `PuzzleChoice`, `PuzzleMix`, `PuzzleFit`, `PuzzleAlert`는 공용 보관함을 채운 뒤 홈과 알림함에서 선택창을 연다. 닫거나 화면을 이동해도 블록이 소모되지 않아야 한다.
+- `unity.log`에서 `PUZZLE UPGRADE PASS`, `PUZZLE DRAG PASS`, `PUZZLE EXCHANGE PASS`, `PUZZLE OVERLAP PASS`, `PUZZLE STORAGE PASS`를 확인한다. 에디터에서 uGUI 포인터 이벤트를 재현한다. 실제 기기 입력이나 사용자 저장 파일은 사용하지 않는다.
+
 ## 분당 손익과 잔액 예측 검사
 
 `./tools/artist-on-harness/Review.ps1 -Income`은 로컬 기획사의 실제 화면 15종을 슬롯 검사와 같은 크기 5종으로 그린다. `screens/states.csv`의 75장과 `screens/type.tsv`의 글자 크기 및 줄 수를 확인한다. 비교할 때는 변경 전후의 같은 파일명을 사용한다. 메모리에서만 테스트하며 기기 저장 파일이나 서버를 사용하지 않는다.

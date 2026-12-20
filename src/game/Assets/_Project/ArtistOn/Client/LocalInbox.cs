@@ -47,7 +47,7 @@ namespace MusicTycoon.ArtistOn
                 if(a.NextShow!=null)rows.Add(("●  공연 초대  ·  "+a.invitations.Count+"건",a.NextShow.PairName+"   /   "+AlbumPlayer.TitleOf(a.NextShow.track),BeginShow));
                 if(!string.IsNullOrEmpty(a.settlement))rows.Add(("경매 종료",a.settlement,()=>Go(Page.Auction)));
                 Item(4,"기획사 승급","상위 랭크 멤버가 있어요. 승급 조건을 확인하세요.",()=>Go(Page.Profile));
-                Item(32,"보관함이 가득 찼어요","블록을 조합해 새 외주를 받을 공간을 만드세요.",OpenMix);
+                Item(32,"퍼즐 보관함이 가득 찼어요","블록을 배치하거나 조합해 빈칸을 만드세요.",StorageChoice);
                 Item(8,"외주 도착","공용 보관함에 블록 "+a.puzzle.blocks.Count(b=>b.owner<0)+"개가 있어요.",()=>Go(Page.PuzzleRoster));
                 Item(2,"회복 중",string.Join(", ",a.artists.Where(x=>x.rest>0).Select(x=>x.name))+" · 휴게실을 확인하세요.",()=>OpenRoom(4));
                 Item(16,"배정 대기","사옥에서 멤버를 누르면 업무를 정할 수 있어요.",()=>{focus=0;Go(Page.Home);});
@@ -72,6 +72,7 @@ namespace MusicTycoon.ArtistOn
                 var b=Btn(view,"",22,96+i*gap,w-44,gap-9,row.open);
                 if(alerts && i==0 && a.HasMoment)b.name="멤버 이야기";
                 if(alerts && a.NextShow!=null && i==(a.HasMoment?1:0))b.name="예약 공연";
+                if(row.open==(Action)StorageChoice)b.name="Storage alert";
                 Txt(b.transform,row.title,22,Mint,21,4,w-142,(gap-12)/2,true);
                 Txt(b.transform,row.note,20,Theme.Ink,21,(gap-12)/2,w-142,(gap-12)/2);
                 Txt(b.transform,"›",34,Theme.Muted,w-104,0,51,gap-9,false,true);

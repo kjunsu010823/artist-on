@@ -12,6 +12,7 @@ param(
     [switch]$Readability,
     [switch]$Slots,
     [switch]$Income,
+    [switch]$PuzzleUX,
     [switch]$Motion,
     [ValidateSet("all","Recording","Workshop","Office","Lounge")][string]$RoomPixels
 )
@@ -59,6 +60,7 @@ try {
         $launch += '-artistMotion'
     }
     if ($BandRewards) { $launch += "-artistBandRewards" }
+    if ($PuzzleUX) { $launch += "-artistPuzzleUX" }
     if ($Income) { $launch += "-artistIncome" }
     if ($Slots) { $launch += "-artistSlots" }
     if ($Readability) { $launch += "-artistReadability" }
@@ -108,7 +110,7 @@ try {
     if ($errors.logs.Count) { throw "Unity errors detected. Inspect $run/errors.json" }
     $pass = (Select-String -LiteralPath $log -SimpleMatch 'LOCAL_TEST PASS checks=' | Select-Object -Last 1).Line
     $rows = @(Import-Csv -LiteralPath "$shots/states.csv")
-    $expected = if ($Income) { 75 } elseif ($Slots) { 80 } elseif ($Readability) { 217 } elseif ($Recovery) { 30 } elseif ($BandRewards) { 18 } elseif ($Facilities) { 42 } elseif ($Studio -or $Rooms) { 30 } else { 174 }
+    $expected = if ($PuzzleUX) { 60 } elseif ($Income) { 75 } elseif ($Slots) { 80 } elseif ($Readability) { 217 } elseif ($Recovery) { 30 } elseif ($BandRewards) { 18 } elseif ($Facilities) { 42 } elseif ($Studio -or $Rooms) { 30 } else { 174 }
     if (!$pass -or $check.returnValue -ne $expected -or $rows.Count -ne $check.returnValue -or
         @($rows.image | Sort-Object -Unique).Count -ne $rows.Count) { throw "Incomplete checks or captures. Inspect $log" }
     foreach ($row in $rows) {

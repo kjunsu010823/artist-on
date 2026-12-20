@@ -17,6 +17,8 @@ namespace MusicTycoon.ArtistOn
         Vector2 homeSize;
         Button fullNotice, overview;
         Text nextAction;
+        RectTransform storageBanner;
+        Text storageCount;
         int recommended;
         int lastRoom=-1;
         bool openMix;
@@ -44,11 +46,22 @@ namespace MusicTycoon.ArtistOn
             hud.Refresh(info,false,false);
             var net=a.Income().Net;
             hud.ShowIncome("예상 순수익  "+SignedRate(net)+"/분",RateColor(net));
-            if(fullNotice && nextAction)
+            if(fullNotice!=null && nextAction!=null)
             {
-                recommended=Puzzles.IsFull(a)?1:a.HasMoment?3:a.published==0 && a.rooms[3]>0?2:0;
+                bool full=Puzzles.IsFull(a);
+                recommended=full?1:a.HasMoment?3:a.published==0 && a.rooms[3]>0?2:0;
                 fullNotice.gameObject.SetActive(recommended>0);
-                nextAction.text=recommended==3?a.MomentLead.name+"의 이야기   ›":recommended==1?"보관함 가득 참   ·   조합하기  ›":"첫 앨범   ·   내 파트 들어보기  ›";
+                bool inHud=Wide && w>=1200;
+                // 窄屏把满仓提示放在全景和专注模式之间，避免遮住一楼的角色。
+                float left=(w-NoticeWidth)/2;
+                float top=inHud?11:full?Theme.Hud+14:h-HomeDockHeight-(h>w*1.6f?190:78);
+                Ui.Place((RectTransform)fullNotice.transform,full && !inHud?left-11:left,top,NoticeWidth,62);
+                fullNotice.image.color=full?Theme.Hex(0x342820):inHud?Theme.Hex(0x352D23):Theme.Amber;
+                storageBanner.gameObject.SetActive(full);
+                nextAction.gameObject.SetActive(!full);
+                if(full)
+                    storageCount.text=a.puzzle.blocks.Count(b=>b.owner<0)+" / "+Puzzles.StorageCapacity(a,Math.Max(1,a.rooms[0]));
+                else nextAction.text=recommended==3?a.MomentLead.name+"의 이야기   ›":"첫 앨범   ·   내 파트 들어보기  ›";
             }
         }
 
@@ -158,6 +171,37 @@ namespace MusicTycoon.ArtistOn
             hud=reuse?cachedHud:null;
             return reuse;
         }
+        void StorageChoice()
+        {
+            if(review!=null || Guiding || RewardsOpen)return;
+            var mask=review=Plate(view,"Storage choice",0,0,w,h,Theme.Hex(0x030919,.72f),0);
+            void Close()
+            {
+                review=null;
+                mask.gameObject.SetActive(false);
+                if(Application.isPlaying)Destroy(mask.gameObject);else DestroyImmediate(mask.gameObject);
+            }
+            Ui.Touch(Ui.Fill(Ui.Node(mask,"Dismiss storage")),Close);
+            float width=Math.Min(w-44,660);
+            const float height=366;
+            var card=Plate(mask,"Puzzle storage",(w-width)/2,(h-height)/2,width,height,Theme.Hex(0x161F30),24);
+            card.GetComponent<Image>().raycastTarget=true;
+            Txt(card,"퍼즐 보관함 정리",28,Theme.Ink,24,16,width-156,52,true);
+            Btn(card,"닫기",width-108,14,88,58,Close);
+            Txt(card,"빈칸을 만들면 새 블록을 받을 수 있어요.",21,Theme.Muted,24,68,width-48,38);
+            void Option(string title,string note,string icon,float y,bool place,Action open)
+            {
+                var b=Btn(card,title,22,y,width-44,104,open,place?2:3);
+                var label=b.GetComponentInChildren<Text>();
+                label.alignment=TextAnchor.MiddleLeft;
+                Ui.Place(label.rectTransform,76,9,width-174,43);
+                Ui.Icon(b.transform,icon,34,label.color,21,35);
+                Txt(b.transform,note,20,Theme.Ink,76,51,width-174,40);
+                Txt(b.transform,"›",34,label.color,width-106,0,48,104,false,true);
+            }
+            Option("퍼즐 맞추기","멤버를 골라 퍼즐판에 블록을 놓아요.","console",122,true,()=>Go(Page.PuzzleRoster));
+            Option("조합하기","같은 성급의 블록 3개를 1개로 합쳐요.","link",240,false,OpenMix);
+        }
         void OpenMix()
         {
             if(Guiding || RewardsOpen)return;
@@ -165,7 +209,7 @@ namespace MusicTycoon.ArtistOn
             openMix=true;
             Go(Page.Puzzle);
         }
-        const float HomeDockHeight=94;
+        const float HomeDockHeight=94, NoticeWidth=346;
         void Home(bool resume)
         {
             homeSize=new Vector2(w,h);
@@ -210,20 +254,20 @@ namespace MusicTycoon.ArtistOn
                 Txt(n,names[i],21,tint,3,49,cell-6,37,true,true);
                 if(i==1)Txt(n,a.music.Count+"/6",18,Mint,cell/2+22,10,56,32,true);
             }
-            bool inHud=Wide && w>=1200;
-            float actionY=inHud?11:y-(h>w*1.6f?190:78);
-            fullNotice=Btn(view,"",(w-346)/2,actionY,346,62,()=>{
-                if(recommended==1)OpenMix();
+            fullNotice=Btn(view,"",0,0,NoticeWidth,62,()=>{
+                if(recommended==1)StorageChoice();
                 else if(recommended==3)Go(Page.Moment);
                 else if(recommended==2){Go(Page.Studio);player.PreviewLineup();}
             },1);
             fullNotice.name="Next action";
             nextAction=fullNotice.GetComponentInChildren<Text>();
-            if(inHud)
-            {
-                fullNotice.image.color=Theme.Hex(0x352D23);
-                nextAction.color=Theme.Amber;
-            }
+            if(Wide && w>=1200)nextAction.color=Theme.Amber;
+            storageBanner=Ui.Fill(Ui.Node(fullNotice.transform,"Full puzzle storage"));
+            Ui.Icon(storageBanner,"alert",27,Theme.AmberTop,14,18);
+            Txt(storageBanner,"퍼즐 보관함 가득",21,Theme.Ink,51,0,149,62,true);
+            var counter=Plate(storageBanner,"Storage counter",205,12,99,38,Theme.AmberTop,12);
+            storageCount=Txt(counter,"",19,Theme.AmberInk,2,0,95,38,true,true);
+            Txt(storageBanner,"›",30,Theme.AmberTop,307,0,32,62,true,true);
             RefreshHud();
         }
 

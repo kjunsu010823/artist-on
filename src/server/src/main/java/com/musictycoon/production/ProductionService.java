@@ -182,11 +182,11 @@ public class ProductionService {
         KeyHolder keys = new GeneratedKeyHolder();
         jdbc.sql("""
                         INSERT INTO `release` (production_id, agency_id, genre_id, cover_key, filled_sessions, score, revenue,
-                                               unlock_passed, released_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                               streak_penalty_percent, unlock_passed, released_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """)
-                .params(productionId, agencyId, production.genreId(), cover, slots.size(), score, revenue, passed,
-                        Timestamp.from(now))
+                .params(productionId, agencyId, production.genreId(), cover, slots.size(), score, revenue,
+                        penalty.movePointRight(2).intValue(), passed, Timestamp.from(now))
                 .update(keys);
         long releaseId = keys.getKey().longValue();
         int changed = jdbc.sql("UPDATE production SET status = 'RELEASED' WHERE id = ? AND status IN ('IN_PROGRESS', 'DONE')")

@@ -13,6 +13,7 @@ enum Domain {
     AUCTION("경매", "입찰 · 반환금 수령", "/api/v1/auctions"),
     FACILITY("시설", "시설 개선", "/api/v1/facilities"),
     MAIL("우편·알림", "우편 수령", "/api/v1/mail", "/api/v1/notifications"),
+    AI("AI 매니저", "AI 질문", "/api/v1/ai"),
     OTHER("기타", null);
 
     final String label;

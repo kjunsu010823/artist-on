@@ -1,0 +1,7381 @@
+{
+ "split": "dev",
+ "n": 50,
+ "golden_sha256": "50f8ede6f179a4a4",
+ "corpus_version": "47c2a026ae1d",
+ "git": "d57eb20",
+ "models": "BAAI/bge-m3 + BAAI/bge-reranker-v2-m3 (CPU)",
+ "k": 4,
+ "summary": {
+  "v1": {
+   "recall": 0.88,
+   "all_found": 0.88,
+   "mrr": 0.7016666666666665,
+   "ndcg": 0.7392066405167812,
+   "context_tokens": 1799.84,
+   "recall_proper_noun": 0.8571428571428571,
+   "latency_p50_ms": 33.64091610161514,
+   "latency_p95_ms": 33.712301101661716
+  },
+  "v2": {
+   "recall": 0.94,
+   "all_found": 0.94,
+   "mrr": 0.785,
+   "ndcg": 0.8164337028397167,
+   "context_tokens": 605.32,
+   "recall_proper_noun": 0.9285714285714286,
+   "latency_p50_ms": 33.67941610191584,
+   "latency_p95_ms": 33.737611101662615
+  },
+  "v3": {
+   "recall": 0.94,
+   "all_found": 0.94,
+   "mrr": 0.7666666666666666,
+   "ndcg": 0.8030573618211073,
+   "context_tokens": 637.88,
+   "recall_proper_noun": 0.9285714285714286,
+   "latency_p50_ms": 34.454016102029264,
+   "latency_p95_ms": 34.57021110153865
+  },
+  "v4": {
+   "recall": 1.0,
+   "all_found": 1.0,
+   "mrr": 0.865,
+   "ndcg": 0.8918252355882104,
+   "context_tokens": 723.78,
+   "recall_proper_noun": 1.0,
+   "latency_p50_ms": 29873.780616101398,
+   "latency_p95_ms": 30776.497381102592
+  },
+  "v2+alias": {
+   "recall": 0.94,
+   "all_found": 0.94,
+   "mrr": 0.7683333333333334,
+   "ndcg": 0.8042894880540044,
+   "context_tokens": 611.72,
+   "recall_proper_noun": 0.9285714285714286,
+   "latency_p50_ms": 33.67406610210556,
+   "latency_p95_ms": 33.826451102106795
+  },
+  "v3-sparse-only": {
+   "recall": 0.88,
+   "all_found": 0.88,
+   "mrr": 0.7266666666666667,
+   "ndcg": 0.7584488945696007,
+   "context_tokens": 662.86,
+   "recall_proper_noun": 0.7857142857142857,
+   "latency_p50_ms": 33.78321610194936,
+   "latency_p95_ms": 33.835581102050774
+  },
+  "v4-c10": {
+   "recall": 0.98,
+   "all_found": 0.98,
+   "mrr": 0.8583333333333333,
+   "ndcg": 0.8818252355882104,
+   "context_tokens": 704.56,
+   "recall_proper_noun": 0.9285714285714286,
+   "latency_p50_ms": 14953.711916101622,
+   "latency_p95_ms": 15405.089821101898
+  },
+  "v4-c8": {
+   "recall": 0.98,
+   "all_found": 0.98,
+   "mrr": 0.8583333333333333,
+   "ndcg": 0.8818252355882104,
+   "context_tokens": 696.78,
+   "recall_proper_noun": 0.9285714285714286,
+   "latency_p50_ms": 11969.82317610251,
+   "latency_p95_ms": 12331.023646102005
+  },
+  "v4-c5": {
+   "recall": 0.96,
+   "all_found": 0.96,
+   "mrr": 0.8516666666666667,
+   "ndcg": 0.8718252355882103,
+   "context_tokens": 649.54,
+   "recall_proper_noun": 0.9285714285714286,
+   "latency_p50_ms": 7493.618116100618,
+   "latency_p95_ms": 7719.337963602038
+  }
+ },
+ "hypotheses": {
+  "H2": {
+   "compare": "v1 -> v2",
+   "metric": "recall@4",
+   "n": 50,
+   "a": 0.88,
+   "b": 0.94,
+   "diff": 0.06,
+   "ci95": [
+    -0.04,
+    0.16
+   ],
+   "p_one_sided": 0.22858857057147142,
+   "min_meaningful": 0.05,
+   "meets_min": false,
+   "p_holm": 0.45717714114294283,
+   "significant": false
+  },
+  "H3": {
+   "compare": "v2 -> v3",
+   "metric": "recall@4 (proper noun)",
+   "n": 14,
+   "a": 0.9285714285714286,
+   "b": 0.9285714285714286,
+   "diff": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "p_one_sided": 1.0,
+   "min_meaningful": 0.1,
+   "meets_min": false,
+   "p_holm": 1.0,
+   "significant": false
+  },
+  "H4": {
+   "compare": "v3 -> v4",
+   "metric": "ndcg@4",
+   "n": 50,
+   "a": 0.8030573618211073,
+   "b": 0.8918252355882104,
+   "diff": 0.08876787376710299,
+   "ci95": [
+    0.028010127819922577,
+    0.16229855739134766
+   ],
+   "p_one_sided": 0.004349782510874456,
+   "min_meaningful": 0.05,
+   "meets_min": true,
+   "p_holm": 0.013049347532623368,
+   "significant": true
+  }
+ },
+ "v4_top1_score_quantiles": {
+  "0.0": 0.0020894432190202944,
+  "0.05": 0.3382321395658558,
+  "0.1": 0.4115896280661036,
+  "0.25": 0.5523898789744195,
+  "0.5": 0.8796488512600176
+ },
+ "per_item": {
+  "v1": [
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1858.0,
+    "id": "R-003",
+    "proper_noun": false,
+    "top1_score": 0.576136539480467,
+    "top": [
+     "rules-release.md #0",
+     "glossary.md #0",
+     "rules-artist.md #0",
+     "rules-agency.md #2"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 2044.0,
+    "id": "R-006",
+    "proper_noun": false,
+    "top1_score": 0.6035484104772902,
+    "top": [
+     "rules-release.md #0",
+     "rules-release.md #1",
+     "rules-release.md #2",
+     "config.md #0"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1858.0,
+    "id": "R-009",
+    "proper_noun": false,
+    "top1_score": 0.5543900017134105,
+    "top": [
+     "config.md #0",
+     "rules-agency.md #1",
+     "rules-release.md #0",
+     "rules-agency.md #2"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 1858.0,
+    "id": "R-012",
+    "proper_noun": false,
+    "top1_score": 0.568381355740566,
+    "top": [
+     "config.md #0",
+     "rules-release.md #0",
+     "rules-agency.md #1",
+     "rules-agency.md #2"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 1978.0,
+    "id": "R-015",
+    "proper_noun": false,
+    "top1_score": 0.6465703112257002,
+    "top": [
+     "rules-release.md #1",
+     "config.md #0",
+     "glossary.md #1",
+     "rules-release.md #0"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 2044.0,
+    "id": "R-018",
+    "proper_noun": false,
+    "top1_score": 0.5572096593132656,
+    "top": [
+     "rules-release.md #1",
+     "config.md #0",
+     "rules-etc.md #0",
+     "config.md #1"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 1858.0,
+    "id": "R-021",
+    "proper_noun": false,
+    "top1_score": 0.5317904030067397,
+    "top": [
+     "rules-artist.md #0",
+     "rules-release.md #1",
+     "config.md #0",
+     "rules-agency.md #2"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1863.0,
+    "id": "R-024",
+    "proper_noun": false,
+    "top1_score": 0.5080802974288545,
+    "top": [
+     "rules-release.md #1",
+     "config.md #0",
+     "glossary.md #0",
+     "rules-auction.md #1"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 1858.0,
+    "id": "R-027",
+    "proper_noun": false,
+    "top1_score": 0.5764610641419761,
+    "top": [
+     "config.md #0",
+     "rules-release.md #1",
+     "rules-release.md #2",
+     "rules-agency.md #2"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 1704.0,
+    "id": "R-030",
+    "proper_noun": false,
+    "top1_score": 0.45996462336840793,
+    "top": [
+     "rules-release.md #2",
+     "rules-release.md #1",
+     "config.md #0",
+     "rules-release.md #3"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 2044.0,
+    "id": "R-033",
+    "proper_noun": false,
+    "top1_score": 0.6261151201619402,
+    "top": [
+     "rules-artist.md #0",
+     "config.md #1",
+     "rules-release.md #1",
+     "rules-agency.md #1"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 1978.0,
+    "id": "R-036",
+    "proper_noun": false,
+    "top1_score": 0.5655583063884737,
+    "top": [
+     "rules-release.md #1",
+     "rules-release.md #2",
+     "config.md #0",
+     "glossary.md #1"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1383.0,
+    "id": "R-039",
+    "proper_noun": true,
+    "top1_score": 0.5922317339874585,
+    "top": [
+     "rules-release.md #2",
+     "screens.md #1",
+     "rules-release.md #3",
+     "rules-release.md #1"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 1704.0,
+    "id": "R-042",
+    "proper_noun": true,
+    "top1_score": 0.5588790576904245,
+    "top": [
+     "rules-release.md #3",
+     "rules-agency.md #1",
+     "rules-release.md #2",
+     "rules-artist.md #0"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 0.6131471927654584,
+    "context_tokens": 1704.0,
+    "id": "R-045",
+    "proper_noun": true,
+    "top1_score": 0.5852410566775849,
+    "top": [
+     "rules-release.md #2",
+     "rules-release.md #0",
+     "rules-release.md #3",
+     "glossary.md #0"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1704.0,
+    "id": "R-048",
+    "proper_noun": false,
+    "top1_score": 0.6269115039965287,
+    "top": [
+     "rules-release.md #3",
+     "rules-release.md #2",
+     "rules-release.md #1",
+     "rules-release.md #0"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1017.0,
+    "id": "R-051",
+    "proper_noun": false,
+    "top1_score": 0.5507774634010271,
+    "top": [
+     "rules-release.md #3",
+     "glossary.md #1",
+     "rules-artist.md #2",
+     "rules-etc.md #1"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 2044.0,
+    "id": "R-054",
+    "proper_noun": false,
+    "top1_score": 0.7227340673704618,
+    "top": [
+     "rules-artist.md #0",
+     "rules-agency.md #1",
+     "config.md #1",
+     "rules-artist.md #1"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 2044.0,
+    "id": "R-057",
+    "proper_noun": false,
+    "top1_score": 0.669747376027708,
+    "top": [
+     "rules-artist.md #0",
+     "config.md #1",
+     "rules-agency.md #1",
+     "rules-artist.md #1"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 2044.0,
+    "id": "R-060",
+    "proper_noun": false,
+    "top1_score": 0.5425588512579582,
+    "top": [
+     "rules-artist.md #0",
+     "config.md #1",
+     "rules-agency.md #1",
+     "config.md #0"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 2044.0,
+    "id": "R-063",
+    "proper_noun": false,
+    "top1_score": 0.5947520976976763,
+    "top": [
+     "rules-artist.md #1",
+     "config.md #1",
+     "rules-artist.md #0",
+     "rules-agency.md #1"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 2044.0,
+    "id": "R-066",
+    "proper_noun": true,
+    "top1_score": 0.5903457383989954,
+    "top": [
+     "rules-artist.md #1",
+     "rules-artist.md #0",
+     "config.md #1",
+     "rules-agency.md #1"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 1648.0,
+    "id": "R-069",
+    "proper_noun": true,
+    "top1_score": 0.40953552625596795,
+    "top": [
+     "screens.md #0",
+     "config.md #1",
+     "rules-artist.md #1",
+     "rules-artist.md #2"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 2044.0,
+    "id": "R-072",
+    "proper_noun": false,
+    "top1_score": 0.4667658214007956,
+    "top": [
+     "config.md #1",
+     "rules-artist.md #1",
+     "rules-agency.md #1",
+     "rules-release.md #1"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 1648.0,
+    "id": "R-075",
+    "proper_noun": true,
+    "top1_score": 0.45179912977004116,
+    "top": [
+     "config.md #1",
+     "rules-artist.md #1",
+     "rules-agency.md #1",
+     "rules-artist.md #2"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 1858.0,
+    "id": "R-078",
+    "proper_noun": true,
+    "top1_score": 0.5253045816047414,
+    "top": [
+     "rules-agency.md #1",
+     "config.md #1",
+     "rules-artist.md #1",
+     "rules-agency.md #2"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 1648.0,
+    "id": "R-081",
+    "proper_noun": true,
+    "top1_score": 0.5116866009425682,
+    "top": [
+     "rules-artist.md #2",
+     "rules-artist.md #0",
+     "rules-agency.md #1",
+     "rules-artist.md #1"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1973.0,
+    "id": "R-084",
+    "proper_noun": false,
+    "top1_score": 0.5438512934581362,
+    "top": [
+     "rules-agency.md #0",
+     "config.md #2",
+     "rules-agency.md #1",
+     "screens.md #0"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 1357.0,
+    "id": "R-087",
+    "proper_noun": false,
+    "top1_score": 0.5956030882708778,
+    "top": [
+     "rules-etc.md #1",
+     "rules-etc.md #0",
+     "rules-artist.md #2",
+     "glossary.md #1"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 2044.0,
+    "id": "R-090",
+    "proper_noun": false,
+    "top1_score": 0.46233852151525634,
+    "top": [
+     "rules-release.md #1",
+     "config.md #1",
+     "glossary.md #0",
+     "config.md #0"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 1973.0,
+    "id": "R-093",
+    "proper_noun": true,
+    "top1_score": 0.6363267887528115,
+    "top": [
+     "config.md #1",
+     "rules-agency.md #1",
+     "rules-agency.md #0",
+     "config.md #2"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 2044.0,
+    "id": "R-096",
+    "proper_noun": false,
+    "top1_score": 0.5181960339324895,
+    "top": [
+     "rules-agency.md #1",
+     "rules-release.md #0",
+     "rules-release.md #2",
+     "rules-release.md #1"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 2044.0,
+    "id": "R-099",
+    "proper_noun": false,
+    "top1_score": 0.6068100622812854,
+    "top": [
+     "rules-agency.md #1",
+     "config.md #1",
+     "rules-artist.md #0",
+     "rules-agency.md #0"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 2044.0,
+    "id": "R-102",
+    "proper_noun": false,
+    "top1_score": 0.5285209894496402,
+    "top": [
+     "rules-agency.md #1",
+     "rules-artist.md #0",
+     "glossary.md #0",
+     "rules-release.md #1"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 1787.0,
+    "id": "R-105",
+    "proper_noun": true,
+    "top1_score": 0.632516640483786,
+    "top": [
+     "rules-agency.md #2",
+     "config.md #0",
+     "rules-agency.md #1",
+     "config.md #2"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1858.0,
+    "id": "R-108",
+    "proper_noun": false,
+    "top1_score": 0.5911951333505887,
+    "top": [
+     "rules-agency.md #2",
+     "rules-artist.md #0",
+     "rules-agency.md #1",
+     "rules-agency.md #0"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1462.0,
+    "id": "R-111",
+    "proper_noun": false,
+    "top1_score": 0.5423518026789267,
+    "top": [
+     "rules-agency.md #2",
+     "rules-agency.md #0",
+     "rules-agency.md #1",
+     "rules-artist.md #2"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1978.0,
+    "id": "R-114",
+    "proper_noun": true,
+    "top1_score": 0.45338182333442856,
+    "top": [
+     "rules-auction.md #0",
+     "glossary.md #0",
+     "glossary.md #1",
+     "rules-etc.md #0"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1146.0,
+    "id": "R-117",
+    "proper_noun": false,
+    "top1_score": 0.5953981095808447,
+    "top": [
+     "rules-auction.md #0",
+     "screens.md #1",
+     "rules-auction.md #1",
+     "rules-artist.md #2"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1652.0,
+    "id": "R-120",
+    "proper_noun": true,
+    "top1_score": 0.5404898422836173,
+    "top": [
+     "rules-auction.md #0",
+     "config.md #1",
+     "config.md #2",
+     "screens.md #1"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1792.0,
+    "id": "R-123",
+    "proper_noun": false,
+    "top1_score": 0.5184703095374683,
+    "top": [
+     "rules-auction.md #0",
+     "config.md #1",
+     "rules-auction.md #1",
+     "config.md #2"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.25,
+    "ndcg": 0.43067655807339306,
+    "context_tokens": 1467.0,
+    "id": "R-126",
+    "proper_noun": false,
+    "top1_score": 0.5463145666756944,
+    "top": [
+     "rules-auction.md #1",
+     "rules-artist.md #2",
+     "rules-artist.md #1",
+     "rules-auction.md #0"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1471.0,
+    "id": "R-129",
+    "proper_noun": false,
+    "top1_score": 0.6112082262135755,
+    "top": [
+     "rules-auction.md #1",
+     "rules-auction.md #0",
+     "config.md #2",
+     "screens.md #1"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1633.0,
+    "id": "R-132",
+    "proper_noun": true,
+    "top1_score": 0.5475435584874206,
+    "top": [
+     "rules-etc.md #0",
+     "rules-agency.md #1",
+     "rules-etc.md #1",
+     "rules-agency.md #2"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 2044.0,
+    "id": "R-135",
+    "proper_noun": false,
+    "top1_score": 0.5397960041989456,
+    "top": [
+     "rules-agency.md #0",
+     "rules-agency.md #1",
+     "rules-artist.md #1",
+     "config.md #1"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1572.0,
+    "id": "R-138",
+    "proper_noun": false,
+    "top1_score": 0.5565568699402298,
+    "top": [
+     "rules-etc.md #1",
+     "rules-etc.md #0",
+     "glossary.md #1",
+     "rules-auction.md #1"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 2044.0,
+    "id": "R-141",
+    "proper_noun": true,
+    "top1_score": 0.49276141872924784,
+    "top": [
+     "rules-artist.md #0",
+     "rules-agency.md #0",
+     "rules-artist.md #1",
+     "config.md #1"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1723.0,
+    "id": "R-144",
+    "proper_noun": false,
+    "top1_score": 0.5268920695645921,
+    "top": [
+     "screens.md #0",
+     "screens.md #1",
+     "rules-auction.md #0",
+     "rules-etc.md #0"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1723.0,
+    "id": "R-147",
+    "proper_noun": false,
+    "top1_score": 0.5061742427156931,
+    "top": [
+     "rules-etc.md #0",
+     "screens.md #1",
+     "rules-release.md #2",
+     "screens.md #0"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1638.0,
+    "id": "R-150",
+    "proper_noun": false,
+    "top1_score": 0.393107407208496,
+    "top": [
+     "rules-etc.md #1",
+     "rules-release.md #1",
+     "rules-auction.md #1",
+     "rules-release.md #0"
+    ]
+   }
+  ],
+  "v2": [
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 908.0,
+    "id": "R-003",
+    "proper_noun": false,
+    "top1_score": 0.5965263190597284,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "제작 · 발매 · 해금 규칙 > 제작 순서",
+     "용어집 > 게임 용어",
+     "아티스트 · 영입 · 훈련 규칙 > 세션과 숙련도"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 565.0,
+    "id": "R-006",
+    "proper_noun": false,
+    "top1_score": 0.6230386968158768,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작 순서",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간",
+     "제작 · 발매 · 해금 규칙 > 진엔딩"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 458.0,
+    "id": "R-009",
+    "proper_noun": false,
+    "top1_score": 0.6005523208106501,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간",
+     "현재 수치표 > 제작",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 614.0,
+    "id": "R-012",
+    "proper_noun": false,
+    "top1_score": 0.6659559004318375,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간",
+     "현재 수치표 > 제작",
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 335.0,
+    "id": "R-015",
+    "proper_noun": false,
+    "top1_score": 0.7350936929117916,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작 취소",
+     "제작 · 발매 · 해금 규칙 > 첫 제작 (튜토리얼)",
+     "현재 수치표 > 제작",
+     "스토브리그 경매 규칙 > 상회와 반환"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 452.0,
+    "id": "R-018",
+    "proper_noun": false,
+    "top1_score": 0.6462669605575522,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 첫 제작 (튜토리얼)",
+     "계정 · 우편 · 알림 · 설정 규칙 > 튜토리얼",
+     "현재 수치표 > 제작",
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 659.0,
+    "id": "R-021",
+    "proper_noun": false,
+    "top1_score": 0.670866089244417,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "현재 수치표 > 평점·매출",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 560.0,
+    "id": "R-024",
+    "proper_noun": false,
+    "top1_score": 0.6379240634654948,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "현재 수치표 > 평점·매출",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "제작 · 발매 · 해금 규칙 > 매출 계산"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 642.0,
+    "id": "R-027",
+    "proper_noun": false,
+    "top1_score": 0.642843911135077,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 매출 계산",
+     "현재 수치표 > 평점·매출",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 498.0,
+    "id": "R-030",
+    "proper_noun": false,
+    "top1_score": 0.6557001386348467,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "현재 수치표 > 평점·매출",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건",
+     "제작 · 발매 · 해금 규칙 > 매출 계산"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 479.0,
+    "id": "R-033",
+    "proper_noun": false,
+    "top1_score": 0.7979114665066567,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 발매 경험치",
+     "현재 수치표 > 성장",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 642.0,
+    "id": "R-036",
+    "proper_noun": false,
+    "top1_score": 0.6221079611722632,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 매출 계산",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "현재 수치표 > 평점·매출"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 664.0,
+    "id": "R-039",
+    "proper_noun": true,
+    "top1_score": 0.5973972521347279,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "제작 · 발매 · 해금 규칙 > 해금 보상"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 427.0,
+    "id": "R-042",
+    "proper_noun": true,
+    "top1_score": 0.5493282460070137,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 해금 보상",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 0.6131471927654584,
+    "context_tokens": 742.0,
+    "id": "R-045",
+    "proper_noun": true,
+    "top1_score": 0.6262580639486096,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "화면 안내 > 녹음실 화면 흐름",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.25,
+    "ndcg": 0.43067655807339306,
+    "context_tokens": 484.0,
+    "id": "R-048",
+    "proper_noun": false,
+    "top1_score": 0.6181185112771623,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건",
+     "제작 · 발매 · 해금 규칙 > 해금 보상",
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "제작 · 발매 · 해금 규칙 > 곡 목록"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 454.0,
+    "id": "R-051",
+    "proper_noun": false,
+    "top1_score": 0.6567088936059734,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "계정 · 우편 · 알림 · 설정 규칙 > BGM",
+     "현재 수치표 > 경매"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 381.0,
+    "id": "R-054",
+    "proper_noun": false,
+    "top1_score": 0.6964799305711423,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 세션과 숙련도",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "현재 수치표 > 훈련"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 496.0,
+    "id": "R-057",
+    "proper_noun": false,
+    "top1_score": 0.7069554273242349,
+    "top": [
+     "현재 수치표 > 훈련",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "아티스트 · 영입 · 훈련 규칙 > 세션과 숙련도"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 524.0,
+    "id": "R-060",
+    "proper_noun": false,
+    "top1_score": 0.6822526158484021,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "현재 수치표 > 성장"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 767.0,
+    "id": "R-063",
+    "proper_noun": false,
+    "top1_score": 0.6693489872085162,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 훈련",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 720.0,
+    "id": "R-066",
+    "proper_noun": true,
+    "top1_score": 0.6351771183672621,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 훈련",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "아티스트 · 영입 · 훈련 규칙 > 계약금"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 530.0,
+    "id": "R-069",
+    "proper_noun": true,
+    "top1_score": 0.5186263090569074,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입",
+     "계정 · 우편 · 알림 · 설정 규칙 > 튜토리얼",
+     "현재 수치표 > 영입",
+     "아티스트 · 영입 · 훈련 규칙 > 아티스트 상태"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 510.0,
+    "id": "R-072",
+    "proper_noun": false,
+    "top1_score": 0.49289622459818055,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력",
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "현재 수치표 > 성장"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 564.0,
+    "id": "R-075",
+    "proper_noun": true,
+    "top1_score": 0.5249098622289237,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "현재 수치표 > 영입",
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 780.0,
+    "id": "R-078",
+    "proper_noun": true,
+    "top1_score": 0.667454447670331,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 계약금",
+     "현재 수치표 > 영입",
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 629.0,
+    "id": "R-081",
+    "proper_noun": true,
+    "top1_score": 0.602108031415959,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 정원",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "현재 수치표 > 시설",
+     "아티스트 · 영입 · 훈련 규칙 > 세션과 숙련도"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 973.0,
+    "id": "R-084",
+    "proper_noun": false,
+    "top1_score": 0.573669881196293,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 건물",
+     "현재 수치표 > 시설",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "화면 안내 > 허브"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 358.0,
+    "id": "R-087",
+    "proper_noun": false,
+    "top1_score": 0.5732140386425157,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "계정 · 우편 · 알림 · 설정 규칙 > 계정",
+     "계정 · 우편 · 알림 · 설정 규칙 > 알림",
+     "아티스트 · 영입 · 훈련 규칙 > 아티스트 상태"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 450.0,
+    "id": "R-090",
+    "proper_noun": false,
+    "top1_score": 0.5224047395091669,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 시작 자금",
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때",
+     "현재 수치표 > 평점·매출",
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 1015.0,
+    "id": "R-093",
+    "proper_noun": true,
+    "top1_score": 0.7090144768183501,
+    "top": [
+     "현재 수치표 > 시설",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 523.0,
+    "id": "R-096",
+    "proper_noun": false,
+    "top1_score": 0.6003911112039177,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 401.0,
+    "id": "R-099",
+    "proper_noun": false,
+    "top1_score": 0.6896171124390501,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 발매 경험치",
+     "현재 수치표 > 성장",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "현재 수치표 > 일감"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 609.0,
+    "id": "R-102",
+    "proper_noun": false,
+    "top1_score": 0.5360314330965394,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 685.0,
+    "id": "R-105",
+    "proper_noun": true,
+    "top1_score": 0.6198120891089708,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "제작 · 발매 · 해금 규칙 > 평점 계산"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 696.0,
+    "id": "R-108",
+    "proper_noun": false,
+    "top1_score": 0.6874315031533016,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 583.0,
+    "id": "R-111",
+    "proper_noun": false,
+    "top1_score": 0.6087205334893331,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때",
+     "현재 수치표 > 일감"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 850.0,
+    "id": "R-114",
+    "proper_noun": true,
+    "top1_score": 0.5674285350334238,
+    "top": [
+     "스토브리그 경매 규칙 > 경매란",
+     "화면 안내 > 어디서 무엇을 하나",
+     "용어집 > 같은 뜻의 다른 말",
+     "용어집 > 게임 용어"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 643.0,
+    "id": "R-117",
+    "proper_noun": false,
+    "top1_score": 0.6552569743360299,
+    "top": [
+     "스토브리그 경매 규칙 > 출품",
+     "용어집 > 게임 용어",
+     "화면 안내 > 경매 화면",
+     "현재 수치표 > 경매"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.25,
+    "ndcg": 0.43067655807339306,
+    "context_tokens": 718.0,
+    "id": "R-120",
+    "proper_noun": true,
+    "top1_score": 0.6679559815048869,
+    "top": [
+     "현재 수치표 > 경매",
+     "스토브리그 경매 규칙 > 최소 입찰가",
+     "현재 수치표 > 영입",
+     "스토브리그 경매 규칙 > 출품"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 718.0,
+    "id": "R-123",
+    "proper_noun": false,
+    "top1_score": 0.6025032622394769,
+    "top": [
+     "스토브리그 경매 규칙 > 최소 입찰가",
+     "현재 수치표 > 경매",
+     "스토브리그 경매 규칙 > 출품",
+     "현재 수치표 > 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 544.0,
+    "id": "R-126",
+    "proper_noun": false,
+    "top1_score": 0.557037231459832,
+    "top": [
+     "스토브리그 경매 규칙 > 입찰과 묶인 재화",
+     "아티스트 · 영입 · 훈련 규칙 > 정원",
+     "스토브리그 경매 규칙 > 출품",
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 511.0,
+    "id": "R-129",
+    "proper_noun": false,
+    "top1_score": 0.724567165057133,
+    "top": [
+     "스토브리그 경매 규칙 > 마감 연장",
+     "현재 수치표 > 경매",
+     "스토브리그 경매 규칙 > 여는 시간",
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 725.0,
+    "id": "R-132",
+    "proper_noun": true,
+    "top1_score": 0.565871276063538,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 계정",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "화면 안내 > 어디서 무엇을 하나",
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 765.0,
+    "id": "R-135",
+    "proper_noun": false,
+    "top1_score": 0.7342101693669365,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 기획사 이름",
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입",
+     "현재 수치표 > 시설",
+     "기획사 · 시설 · 일감 규칙 > 건물"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 491.0,
+    "id": "R-138",
+    "proper_noun": false,
+    "top1_score": 0.6364571332662643,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 알림",
+     "스토브리그 경매 규칙 > 경매 알림",
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "화면 안내 > 어디서 무엇을 하나"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.25,
+    "ndcg": 0.43067655807339306,
+    "context_tokens": 868.0,
+    "id": "R-141",
+    "proper_noun": true,
+    "top1_score": 0.55494674391856,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 훈련",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "화면 안내 > 어디서 무엇을 하나"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 588.0,
+    "id": "R-144",
+    "proper_noun": false,
+    "top1_score": 0.5395872946590168,
+    "top": [
+     "화면 안내 > 허브",
+     "화면 안내 > AI 매니저",
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "화면 안내 > 어디서 무엇을 하나"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 460.0,
+    "id": "R-147",
+    "proper_noun": false,
+    "top1_score": 0.7325081092630736,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "화면 안내 > AI 매니저",
+     "화면 안내 > 허브",
+     "현재 수치표 > 평점·매출"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 608.0,
+    "id": "R-150",
+    "proper_noun": false,
+    "top1_score": 0.5153235733518939,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "스토브리그 경매 규칙 > 여는 시간"
+    ]
+   }
+  ],
+  "v3": [
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 885.0,
+    "id": "R-003",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "용어집 > 게임 용어",
+     "제작 · 발매 · 해금 규칙 > 제작 순서",
+     "제작 · 발매 · 해금 규칙 > 진엔딩"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 565.0,
+    "id": "R-006",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작 순서",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 495.0,
+    "id": "R-009",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "현재 수치표 > 제작",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 534.0,
+    "id": "R-012",
+    "proper_noun": false,
+    "top1_score": 0.03252247488101534,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간",
+     "현재 수치표 > 제작",
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때",
+     "현재 수치표 > 평점·매출"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 741.0,
+    "id": "R-015",
+    "proper_noun": false,
+    "top1_score": 0.03252247488101534,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작 취소",
+     "현재 수치표 > 제작",
+     "제작 · 발매 · 해금 규칙 > 첫 제작 (튜토리얼)",
+     "용어집 > 게임 용어"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 452.0,
+    "id": "R-018",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 첫 제작 (튜토리얼)",
+     "계정 · 우편 · 알림 · 설정 규칙 > 튜토리얼",
+     "현재 수치표 > 제작",
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 659.0,
+    "id": "R-021",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "현재 수치표 > 평점·매출",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 560.0,
+    "id": "R-024",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "현재 수치표 > 평점·매출",
+     "제작 · 발매 · 해금 규칙 > 매출 계산",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 642.0,
+    "id": "R-027",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 매출 계산",
+     "현재 수치표 > 평점·매출",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 498.0,
+    "id": "R-030",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "현재 수치표 > 평점·매출",
+     "제작 · 발매 · 해금 규칙 > 매출 계산",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 479.0,
+    "id": "R-033",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 발매 경험치",
+     "현재 수치표 > 성장",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 654.0,
+    "id": "R-036",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 매출 계산",
+     "현재 수치표 > 성장",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 921.0,
+    "id": "R-039",
+    "proper_noun": true,
+    "top1_score": 0.032266458495966696,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "용어집 > 같은 뜻의 다른 말"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 901.0,
+    "id": "R-042",
+    "proper_noun": true,
+    "top1_score": 0.032266458495966696,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "제작 · 발매 · 해금 규칙 > 해금 보상",
+     "용어집 > 같은 뜻의 다른 말",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 0.6131471927654584,
+    "context_tokens": 686.0,
+    "id": "R-045",
+    "proper_noun": true,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "화면 안내 > 녹음실 화면 흐름",
+     "제작 · 발매 · 해금 규칙 > 제작 순서"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.25,
+    "ndcg": 0.43067655807339306,
+    "context_tokens": 484.0,
+    "id": "R-048",
+    "proper_noun": false,
+    "top1_score": 0.032266458495966696,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건",
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "제작 · 발매 · 해금 규칙 > 해금 보상",
+     "제작 · 발매 · 해금 규칙 > 곡 목록"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 546.0,
+    "id": "R-051",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "계정 · 우편 · 알림 · 설정 규칙 > BGM"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 469.0,
+    "id": "R-054",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 세션과 숙련도",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "현재 수치표 > 성장"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 510.0,
+    "id": "R-057",
+    "proper_noun": false,
+    "top1_score": 0.03252247488101534,
+    "top": [
+     "현재 수치표 > 훈련",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 550.0,
+    "id": "R-060",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "스토브리그 경매 규칙 > 출품",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 824.0,
+    "id": "R-063",
+    "proper_noun": false,
+    "top1_score": 0.03252247488101534,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 훈련",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "현재 수치표 > 경매"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 596.0,
+    "id": "R-066",
+    "proper_noun": true,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "아티스트 · 영입 · 훈련 규칙 > 계약금",
+     "현재 수치표 > 훈련",
+     "제작 · 발매 · 해금 규칙 > 제작 순서"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 530.0,
+    "id": "R-069",
+    "proper_noun": true,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입",
+     "계정 · 우편 · 알림 · 설정 규칙 > 튜토리얼",
+     "현재 수치표 > 영입",
+     "아티스트 · 영입 · 훈련 규칙 > 아티스트 상태"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 449.0,
+    "id": "R-072",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력",
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "계정 · 우편 · 알림 · 설정 규칙 > 설정"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 564.0,
+    "id": "R-075",
+    "proper_noun": true,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "현재 수치표 > 영입",
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 840.0,
+    "id": "R-078",
+    "proper_noun": true,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 계약금",
+     "현재 수치표 > 영입",
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입",
+     "현재 수치표 > 시설"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.25,
+    "ndcg": 0.43067655807339306,
+    "context_tokens": 854.0,
+    "id": "R-081",
+    "proper_noun": true,
+    "top1_score": 0.032018442622950824,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "현재 수치표 > 시설",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "아티스트 · 영입 · 훈련 규칙 > 정원"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 973.0,
+    "id": "R-084",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 건물",
+     "화면 안내 > 허브",
+     "현재 수치표 > 시설",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 582.0,
+    "id": "R-087",
+    "proper_noun": false,
+    "top1_score": 0.032266458495966696,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "기획사 · 시설 · 일감 규칙 > 건물",
+     "계정 · 우편 · 알림 · 설정 규칙 > 계정",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 764.0,
+    "id": "R-090",
+    "proper_noun": false,
+    "top1_score": 0.03200204813108039,
+    "top": [
+     "용어집 > 게임 용어",
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때",
+     "현재 수치표 > 시작",
+     "현재 수치표 > 평점·매출"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 976.0,
+    "id": "R-093",
+    "proper_noun": true,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "현재 수치표 > 시설",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 훈련"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 494.0,
+    "id": "R-096",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 401.0,
+    "id": "R-099",
+    "proper_noun": false,
+    "top1_score": 0.03252247488101534,
+    "top": [
+     "현재 수치표 > 성장",
+     "제작 · 발매 · 해금 규칙 > 발매 경험치",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "현재 수치표 > 일감"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 635.0,
+    "id": "R-102",
+    "proper_noun": false,
+    "top1_score": 0.03252247488101534,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 707.0,
+    "id": "R-105",
+    "proper_noun": true,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 696.0,
+    "id": "R-108",
+    "proper_noun": false,
+    "top1_score": 0.03252247488101534,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 976.0,
+    "id": "R-111",
+    "proper_noun": false,
+    "top1_score": 0.032018442622950824,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "용어집 > 같은 뜻의 다른 말",
+     "제작 · 발매 · 해금 규칙 > 제작 순서"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 697.0,
+    "id": "R-114",
+    "proper_noun": true,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "스토브리그 경매 규칙 > 경매란",
+     "용어집 > 게임 용어",
+     "용어집 > 같은 뜻의 다른 말",
+     "스토브리그 경매 규칙 > 최소 입찰가"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 491.0,
+    "id": "R-117",
+    "proper_noun": false,
+    "top1_score": 0.032266458495966696,
+    "top": [
+     "스토브리그 경매 규칙 > 출품",
+     "스토브리그 경매 규칙 > 마감 연장",
+     "용어집 > 게임 용어",
+     "스토브리그 경매 규칙 > 경매란"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 718.0,
+    "id": "R-120",
+    "proper_noun": true,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "현재 수치표 > 경매",
+     "스토브리그 경매 규칙 > 출품",
+     "현재 수치표 > 영입",
+     "스토브리그 경매 규칙 > 최소 입찰가"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 612.0,
+    "id": "R-123",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "스토브리그 경매 규칙 > 최소 입찰가",
+     "스토브리그 경매 규칙 > 출품",
+     "현재 수치표 > 경매",
+     "화면 안내 > 경매 화면"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 496.0,
+    "id": "R-126",
+    "proper_noun": false,
+    "top1_score": 0.03252247488101534,
+    "top": [
+     "스토브리그 경매 규칙 > 입찰과 묶인 재화",
+     "화면 안내 > 경매 화면",
+     "아티스트 · 영입 · 훈련 규칙 > 정원",
+     "스토브리그 경매 규칙 > 출품"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 511.0,
+    "id": "R-129",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "스토브리그 경매 규칙 > 마감 연장",
+     "스토브리그 경매 규칙 > 여는 시간",
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "현재 수치표 > 경매"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 715.0,
+    "id": "R-132",
+    "proper_noun": true,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 계정",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "계정 · 우편 · 알림 · 설정 규칙 > 설정",
+     "화면 안내 > 어디서 무엇을 하나"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 734.0,
+    "id": "R-135",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 기획사 이름",
+     "기획사 · 시설 · 일감 규칙 > 건물",
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입",
+     "용어집 > 같은 뜻의 다른 말"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 301.0,
+    "id": "R-138",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 알림",
+     "스토브리그 경매 규칙 > 경매 알림",
+     "스토브리그 경매 규칙 > 여는 시간",
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 868.0,
+    "id": "R-141",
+    "proper_noun": true,
+    "top1_score": 0.032266458495966696,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 훈련",
+     "화면 안내 > 어디서 무엇을 하나",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 588.0,
+    "id": "R-144",
+    "proper_noun": false,
+    "top1_score": 0.03252247488101534,
+    "top": [
+     "화면 안내 > 허브",
+     "화면 안내 > 어디서 무엇을 하나",
+     "화면 안내 > AI 매니저",
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 460.0,
+    "id": "R-147",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "화면 안내 > AI 매니저",
+     "화면 안내 > 허브",
+     "현재 수치표 > 평점·매출"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 611.0,
+    "id": "R-150",
+    "proper_noun": false,
+    "top1_score": 0.03278688524590164,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "스토브리그 경매 규칙 > 상회와 반환",
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙"
+    ]
+   }
+  ],
+  "v4": [
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1005.0,
+    "id": "R-003",
+    "proper_noun": false,
+    "top1_score": 0.9186655637466888,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "용어집 > 게임 용어",
+     "제작 · 발매 · 해금 규칙 > 제작 순서",
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 521.0,
+    "id": "R-006",
+    "proper_noun": false,
+    "top1_score": 0.843548732676183,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작 순서",
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 523.0,
+    "id": "R-009",
+    "proper_noun": false,
+    "top1_score": 0.5877217412921364,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간",
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "현재 수치표 > 제작"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 710.0,
+    "id": "R-012",
+    "proper_noun": false,
+    "top1_score": 0.8066072008685802,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간",
+     "현재 수치표 > 제작",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 741.0,
+    "id": "R-015",
+    "proper_noun": false,
+    "top1_score": 0.7342523673097009,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작 취소",
+     "현재 수치표 > 제작",
+     "제작 · 발매 · 해금 규칙 > 첫 제작 (튜토리얼)",
+     "용어집 > 게임 용어"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 515.0,
+    "id": "R-018",
+    "proper_noun": false,
+    "top1_score": 0.8720569448884076,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 첫 제작 (튜토리얼)",
+     "계정 · 우편 · 알림 · 설정 규칙 > 튜토리얼",
+     "현재 수치표 > 제작",
+     "현재 수치표 > 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 659.0,
+    "id": "R-021",
+    "proper_noun": false,
+    "top1_score": 0.9850491366529983,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "현재 수치표 > 평점·매출",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 668.0,
+    "id": "R-024",
+    "proper_noun": false,
+    "top1_score": 0.9847298181999242,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 매출 계산"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 635.0,
+    "id": "R-027",
+    "proper_noun": false,
+    "top1_score": 0.49789238758703275,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 매출 계산",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 862.0,
+    "id": "R-030",
+    "proper_noun": false,
+    "top1_score": 0.9629299021736308,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "현재 수치표 > 평점·매출",
+     "용어집 > 게임 용어",
+     "제작 · 발매 · 해금 규칙 > 매출 계산"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 479.0,
+    "id": "R-033",
+    "proper_noun": false,
+    "top1_score": 0.9989841242850807,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 발매 경험치",
+     "현재 수치표 > 성장",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 991.0,
+    "id": "R-036",
+    "proper_noun": false,
+    "top1_score": 0.4421797709594985,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "용어집 > 게임 용어",
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.25,
+    "ndcg": 0.43067655807339306,
+    "context_tokens": 1063.0,
+    "id": "R-039",
+    "proper_noun": true,
+    "top1_score": 0.5406125915351806,
+    "top": [
+     "용어집 > 게임 용어",
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 951.0,
+    "id": "R-042",
+    "proper_noun": true,
+    "top1_score": 0.8168634972598423,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "용어집 > 게임 용어"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 0.6131471927654584,
+    "context_tokens": 1078.0,
+    "id": "R-045",
+    "proper_noun": true,
+    "top1_score": 0.8409944026583903,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "용어집 > 게임 용어"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 484.0,
+    "id": "R-048",
+    "proper_noun": false,
+    "top1_score": 0.9395247370412745,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "제작 · 발매 · 해금 규칙 > 해금 보상",
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 682.0,
+    "id": "R-051",
+    "proper_noun": false,
+    "top1_score": 0.9474680497193206,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "용어집 > 게임 용어",
+     "용어집 > 같은 뜻의 다른 말",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 568.0,
+    "id": "R-054",
+    "proper_noun": false,
+    "top1_score": 0.7547002753161463,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 세션과 숙련도",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 성장"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 510.0,
+    "id": "R-057",
+    "proper_noun": false,
+    "top1_score": 0.8809129794016268,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "현재 수치표 > 훈련"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 920.0,
+    "id": "R-060",
+    "proper_noun": false,
+    "top1_score": 0.943703999929132,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력",
+     "스토브리그 경매 규칙 > 출품",
+     "용어집 > 게임 용어",
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 480.0,
+    "id": "R-063",
+    "proper_noun": false,
+    "top1_score": 0.8162543976838841,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 훈련",
+     "아티스트 · 영입 · 훈련 규칙 > 세션과 숙련도",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 754.0,
+    "id": "R-066",
+    "proper_noun": true,
+    "top1_score": 0.8947402536389303,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "아티스트 · 영입 · 훈련 규칙 > 정원",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "아티스트 · 영입 · 훈련 규칙 > 계약금"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 550.0,
+    "id": "R-069",
+    "proper_noun": true,
+    "top1_score": 0.8783847231184082,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입",
+     "계정 · 우편 · 알림 · 설정 규칙 > 튜토리얼",
+     "스토브리그 경매 규칙 > 경매란",
+     "현재 수치표 > 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 920.0,
+    "id": "R-072",
+    "proper_noun": false,
+    "top1_score": 0.0020894432190202944,
+    "top": [
+     "용어집 > 게임 용어",
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입",
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력",
+     "스토브리그 경매 규칙 > 출품"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 625.0,
+    "id": "R-075",
+    "proper_noun": true,
+    "top1_score": 0.5027879057239764,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입",
+     "현재 수치표 > 영입",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "스토브리그 경매 규칙 > 출품"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 616.0,
+    "id": "R-078",
+    "proper_noun": true,
+    "top1_score": 0.8985948019220321,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 계약금",
+     "현재 수치표 > 영입",
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입",
+     "현재 수치표 > 성장"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 854.0,
+    "id": "R-081",
+    "proper_noun": true,
+    "top1_score": 0.8838684752071835,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "아티스트 · 영입 · 훈련 규칙 > 정원",
+     "현재 수치표 > 시설"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 925.0,
+    "id": "R-084",
+    "proper_noun": false,
+    "top1_score": 0.4122269671314941,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 건물",
+     "화면 안내 > 허브",
+     "화면 안내 > 어디서 무엇을 하나",
+     "현재 수치표 > 시설"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 592.0,
+    "id": "R-087",
+    "proper_noun": false,
+    "top1_score": 0.9172709469072032,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 건물",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "화면 안내 > 허브"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1048.0,
+    "id": "R-090",
+    "proper_noun": false,
+    "top1_score": 0.010797832262852563,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 시작 자금",
+     "용어집 > 게임 용어",
+     "용어집 > 같은 뜻의 다른 말",
+     "현재 수치표 > 평점·매출"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 976.0,
+    "id": "R-093",
+    "proper_noun": true,
+    "top1_score": 0.9616816463678052,
+    "top": [
+     "현재 수치표 > 시설",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 훈련"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 843.0,
+    "id": "R-096",
+    "proper_noun": false,
+    "top1_score": 0.8860466862354068,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "용어집 > 게임 용어"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 609.0,
+    "id": "R-099",
+    "proper_noun": false,
+    "top1_score": 0.972221098018,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 발매 경험치",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "현재 수치표 > 성장"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 1058.0,
+    "id": "R-102",
+    "proper_noun": false,
+    "top1_score": 0.40585357647758896,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "용어집 > 게임 용어"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 960.0,
+    "id": "R-105",
+    "proper_noun": true,
+    "top1_score": 0.7711784756778948,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "용어집 > 게임 용어"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1031.0,
+    "id": "R-108",
+    "proper_noun": false,
+    "top1_score": 0.9911901985100987,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "용어집 > 게임 용어",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 848.0,
+    "id": "R-111",
+    "proper_noun": false,
+    "top1_score": 0.3126429861625227,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "용어집 > 같은 뜻의 다른 말"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 819.0,
+    "id": "R-114",
+    "proper_noun": true,
+    "top1_score": 0.9861231510964505,
+    "top": [
+     "스토브리그 경매 규칙 > 경매란",
+     "화면 안내 > 어디서 무엇을 하나",
+     "용어집 > 같은 뜻의 다른 말",
+     "스토브리그 경매 규칙 > 최소 입찰가"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 450.0,
+    "id": "R-117",
+    "proper_noun": false,
+    "top1_score": 0.9941145250126532,
+    "top": [
+     "스토브리그 경매 규칙 > 출품",
+     "스토브리그 경매 규칙 > 낙찰과 유찰",
+     "스토브리그 경매 규칙 > 마감 연장",
+     "화면 안내 > 경매 화면"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 718.0,
+    "id": "R-120",
+    "proper_noun": true,
+    "top1_score": 0.9267575393074748,
+    "top": [
+     "현재 수치표 > 경매",
+     "스토브리그 경매 규칙 > 출품",
+     "현재 수치표 > 영입",
+     "스토브리그 경매 규칙 > 최소 입찰가"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 765.0,
+    "id": "R-123",
+    "proper_noun": false,
+    "top1_score": 0.9900619205517481,
+    "top": [
+     "스토브리그 경매 규칙 > 최소 입찰가",
+     "스토브리그 경매 규칙 > 출품",
+     "현재 수치표 > 경매",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 502.0,
+    "id": "R-126",
+    "proper_noun": false,
+    "top1_score": 0.3695077715032629,
+    "top": [
+     "스토브리그 경매 규칙 > 입찰과 묶인 재화",
+     "스토브리그 경매 규칙 > 낙찰과 유찰",
+     "아티스트 · 영입 · 훈련 규칙 > 정원",
+     "스토브리그 경매 규칙 > 출품"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 511.0,
+    "id": "R-129",
+    "proper_noun": false,
+    "top1_score": 0.9927330197629066,
+    "top": [
+     "스토브리그 경매 규칙 > 마감 연장",
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "스토브리그 경매 규칙 > 여는 시간",
+     "현재 수치표 > 경매"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 555.0,
+    "id": "R-132",
+    "proper_noun": true,
+    "top1_score": 0.4916726284336462,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 계정",
+     "계정 · 우편 · 알림 · 설정 규칙 > 설정",
+     "스토브리그 경매 규칙 > 경매란",
+     "화면 안내 > 어디서 무엇을 하나"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 678.0,
+    "id": "R-135",
+    "proper_noun": false,
+    "top1_score": 0.9959298062298049,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 기획사 이름",
+     "용어집 > 같은 뜻의 다른 말",
+     "스토브리그 경매 규칙 > 낙찰과 유찰",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 565.0,
+    "id": "R-138",
+    "proper_noun": false,
+    "top1_score": 0.42039457894791304,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 알림",
+     "화면 안내 > 어디서 무엇을 하나",
+     "화면 안내 > 허브",
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 846.0,
+    "id": "R-141",
+    "proper_noun": true,
+    "top1_score": 0.6274099178202837,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "화면 안내 > 어디서 무엇을 하나",
+     "기획사 · 시설 · 일감 규칙 > 건물",
+     "제작 · 발매 · 해금 규칙 > 제작 순서"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 588.0,
+    "id": "R-144",
+    "proper_noun": false,
+    "top1_score": 0.9233448228300433,
+    "top": [
+     "화면 안내 > 허브",
+     "화면 안내 > 어디서 무엇을 하나",
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "화면 안내 > AI 매니저"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 437.0,
+    "id": "R-147",
+    "proper_noun": false,
+    "top1_score": 0.993670586173789,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "화면 안내 > 허브",
+     "화면 안내 > AI 매니저",
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 501.0,
+    "id": "R-150",
+    "proper_noun": false,
+    "top1_score": 0.44208275538047165,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "스토브리그 경매 규칙 > 상회와 반환",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "스토브리그 경매 규칙 > 여는 시간"
+    ]
+   }
+  ],
+  "v2+alias": [
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 908.0,
+    "id": "R-003",
+    "proper_noun": false,
+    "top1_score": 0.5965263190597284,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "제작 · 발매 · 해금 규칙 > 제작 순서",
+     "용어집 > 게임 용어",
+     "아티스트 · 영입 · 훈련 규칙 > 세션과 숙련도"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 565.0,
+    "id": "R-006",
+    "proper_noun": false,
+    "top1_score": 0.6230386968158768,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작 순서",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간",
+     "제작 · 발매 · 해금 규칙 > 진엔딩"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 458.0,
+    "id": "R-009",
+    "proper_noun": false,
+    "top1_score": 0.6005523208106501,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간",
+     "현재 수치표 > 제작",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 614.0,
+    "id": "R-012",
+    "proper_noun": false,
+    "top1_score": 0.6659559004318375,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간",
+     "현재 수치표 > 제작",
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 335.0,
+    "id": "R-015",
+    "proper_noun": false,
+    "top1_score": 0.7220385602545742,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작 취소",
+     "제작 · 발매 · 해금 규칙 > 첫 제작 (튜토리얼)",
+     "현재 수치표 > 제작",
+     "스토브리그 경매 규칙 > 상회와 반환"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 452.0,
+    "id": "R-018",
+    "proper_noun": false,
+    "top1_score": 0.6462669605575522,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 첫 제작 (튜토리얼)",
+     "계정 · 우편 · 알림 · 설정 규칙 > 튜토리얼",
+     "현재 수치표 > 제작",
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 659.0,
+    "id": "R-021",
+    "proper_noun": false,
+    "top1_score": 0.670866089244417,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "현재 수치표 > 평점·매출",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 560.0,
+    "id": "R-024",
+    "proper_noun": false,
+    "top1_score": 0.6379240634654948,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "현재 수치표 > 평점·매출",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "제작 · 발매 · 해금 규칙 > 매출 계산"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 642.0,
+    "id": "R-027",
+    "proper_noun": false,
+    "top1_score": 0.642843911135077,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 매출 계산",
+     "현재 수치표 > 평점·매출",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 498.0,
+    "id": "R-030",
+    "proper_noun": false,
+    "top1_score": 0.6557001386348467,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "현재 수치표 > 평점·매출",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건",
+     "제작 · 발매 · 해금 규칙 > 매출 계산"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 479.0,
+    "id": "R-033",
+    "proper_noun": false,
+    "top1_score": 0.7979114665066567,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 발매 경험치",
+     "현재 수치표 > 성장",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 642.0,
+    "id": "R-036",
+    "proper_noun": false,
+    "top1_score": 0.6221079611722632,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 매출 계산",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "현재 수치표 > 평점·매출"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 664.0,
+    "id": "R-039",
+    "proper_noun": true,
+    "top1_score": 0.5973972521347279,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "제작 · 발매 · 해금 규칙 > 해금 보상"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 620.0,
+    "id": "R-042",
+    "proper_noun": true,
+    "top1_score": 0.6006119978602356,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "제작 · 발매 · 해금 규칙 > 해금 보상"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 0.6131471927654584,
+    "context_tokens": 742.0,
+    "id": "R-045",
+    "proper_noun": true,
+    "top1_score": 0.6262580639486096,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "화면 안내 > 녹음실 화면 흐름",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.25,
+    "ndcg": 0.43067655807339306,
+    "context_tokens": 484.0,
+    "id": "R-048",
+    "proper_noun": false,
+    "top1_score": 0.6181185112771623,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건",
+     "제작 · 발매 · 해금 규칙 > 해금 보상",
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "제작 · 발매 · 해금 규칙 > 곡 목록"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 454.0,
+    "id": "R-051",
+    "proper_noun": false,
+    "top1_score": 0.6567088936059734,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "계정 · 우편 · 알림 · 설정 규칙 > BGM",
+     "현재 수치표 > 경매"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 381.0,
+    "id": "R-054",
+    "proper_noun": false,
+    "top1_score": 0.6964799305711423,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 세션과 숙련도",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "현재 수치표 > 훈련"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 496.0,
+    "id": "R-057",
+    "proper_noun": false,
+    "top1_score": 0.7069554273242349,
+    "top": [
+     "현재 수치표 > 훈련",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "아티스트 · 영입 · 훈련 규칙 > 세션과 숙련도"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 524.0,
+    "id": "R-060",
+    "proper_noun": false,
+    "top1_score": 0.6822526158484021,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "현재 수치표 > 성장"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 767.0,
+    "id": "R-063",
+    "proper_noun": false,
+    "top1_score": 0.6693489872085162,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 훈련",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 720.0,
+    "id": "R-066",
+    "proper_noun": true,
+    "top1_score": 0.6351771183672621,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 훈련",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "아티스트 · 영입 · 훈련 규칙 > 계약금"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 530.0,
+    "id": "R-069",
+    "proper_noun": true,
+    "top1_score": 0.5186263090569074,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입",
+     "계정 · 우편 · 알림 · 설정 규칙 > 튜토리얼",
+     "현재 수치표 > 영입",
+     "아티스트 · 영입 · 훈련 규칙 > 아티스트 상태"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 510.0,
+    "id": "R-072",
+    "proper_noun": false,
+    "top1_score": 0.49289622459818055,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력",
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "현재 수치표 > 성장"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 564.0,
+    "id": "R-075",
+    "proper_noun": true,
+    "top1_score": 0.5249098622289237,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "현재 수치표 > 영입",
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 840.0,
+    "id": "R-078",
+    "proper_noun": true,
+    "top1_score": 0.6546114955858251,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 계약금",
+     "현재 수치표 > 영입",
+     "현재 수치표 > 시설",
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 854.0,
+    "id": "R-081",
+    "proper_noun": true,
+    "top1_score": 0.6140805617592874,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "아티스트 · 영입 · 훈련 규칙 > 정원",
+     "현재 수치표 > 시설",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 973.0,
+    "id": "R-084",
+    "proper_noun": false,
+    "top1_score": 0.573669881196293,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 건물",
+     "현재 수치표 > 시설",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "화면 안내 > 허브"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 358.0,
+    "id": "R-087",
+    "proper_noun": false,
+    "top1_score": 0.5732140386425157,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "계정 · 우편 · 알림 · 설정 규칙 > 계정",
+     "계정 · 우편 · 알림 · 설정 규칙 > 알림",
+     "아티스트 · 영입 · 훈련 규칙 > 아티스트 상태"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 700.0,
+    "id": "R-090",
+    "proper_noun": false,
+    "top1_score": 0.5365306392641852,
+    "top": [
+     "현재 수치표 > 시작",
+     "기획사 · 시설 · 일감 규칙 > 시작 자금",
+     "용어집 > 게임 용어",
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 976.0,
+    "id": "R-093",
+    "proper_noun": true,
+    "top1_score": 0.6981684429494504,
+    "top": [
+     "현재 수치표 > 시설",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 훈련"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 523.0,
+    "id": "R-096",
+    "proper_noun": false,
+    "top1_score": 0.6003911112039177,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 401.0,
+    "id": "R-099",
+    "proper_noun": false,
+    "top1_score": 0.6896171124390501,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 발매 경험치",
+     "현재 수치표 > 성장",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "현재 수치표 > 일감"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 635.0,
+    "id": "R-102",
+    "proper_noun": false,
+    "top1_score": 0.5984851976074002,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 707.0,
+    "id": "R-105",
+    "proper_noun": true,
+    "top1_score": 0.6591385462668122,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 696.0,
+    "id": "R-108",
+    "proper_noun": false,
+    "top1_score": 0.6874315031533016,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 583.0,
+    "id": "R-111",
+    "proper_noun": false,
+    "top1_score": 0.6087205334893331,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때",
+     "현재 수치표 > 일감"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 433.0,
+    "id": "R-114",
+    "proper_noun": true,
+    "top1_score": 0.7251327194535536,
+    "top": [
+     "스토브리그 경매 규칙 > 경매란",
+     "용어집 > 게임 용어",
+     "스토브리그 경매 규칙 > 최소 입찰가",
+     "스토브리그 경매 규칙 > 상회와 반환"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 643.0,
+    "id": "R-117",
+    "proper_noun": false,
+    "top1_score": 0.6552569743360299,
+    "top": [
+     "스토브리그 경매 규칙 > 출품",
+     "용어집 > 게임 용어",
+     "화면 안내 > 경매 화면",
+     "현재 수치표 > 경매"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.25,
+    "ndcg": 0.43067655807339306,
+    "context_tokens": 718.0,
+    "id": "R-120",
+    "proper_noun": true,
+    "top1_score": 0.6679559815048869,
+    "top": [
+     "현재 수치표 > 경매",
+     "스토브리그 경매 규칙 > 최소 입찰가",
+     "현재 수치표 > 영입",
+     "스토브리그 경매 규칙 > 출품"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 718.0,
+    "id": "R-123",
+    "proper_noun": false,
+    "top1_score": 0.6025032622394769,
+    "top": [
+     "스토브리그 경매 규칙 > 최소 입찰가",
+     "현재 수치표 > 경매",
+     "스토브리그 경매 규칙 > 출품",
+     "현재 수치표 > 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 544.0,
+    "id": "R-126",
+    "proper_noun": false,
+    "top1_score": 0.557037231459832,
+    "top": [
+     "스토브리그 경매 규칙 > 입찰과 묶인 재화",
+     "아티스트 · 영입 · 훈련 규칙 > 정원",
+     "스토브리그 경매 규칙 > 출품",
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 511.0,
+    "id": "R-129",
+    "proper_noun": false,
+    "top1_score": 0.724567165057133,
+    "top": [
+     "스토브리그 경매 규칙 > 마감 연장",
+     "현재 수치표 > 경매",
+     "스토브리그 경매 규칙 > 여는 시간",
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 725.0,
+    "id": "R-132",
+    "proper_noun": true,
+    "top1_score": 0.565871276063538,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 계정",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "화면 안내 > 어디서 무엇을 하나",
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 765.0,
+    "id": "R-135",
+    "proper_noun": false,
+    "top1_score": 0.7342101693669365,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 기획사 이름",
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입",
+     "현재 수치표 > 시설",
+     "기획사 · 시설 · 일감 규칙 > 건물"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 491.0,
+    "id": "R-138",
+    "proper_noun": false,
+    "top1_score": 0.6364571332662643,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 알림",
+     "스토브리그 경매 규칙 > 경매 알림",
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "화면 안내 > 어디서 무엇을 하나"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.25,
+    "ndcg": 0.43067655807339306,
+    "context_tokens": 868.0,
+    "id": "R-141",
+    "proper_noun": true,
+    "top1_score": 0.55494674391856,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 훈련",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "화면 안내 > 어디서 무엇을 하나"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 588.0,
+    "id": "R-144",
+    "proper_noun": false,
+    "top1_score": 0.5395872946590168,
+    "top": [
+     "화면 안내 > 허브",
+     "화면 안내 > AI 매니저",
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "화면 안내 > 어디서 무엇을 하나"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 460.0,
+    "id": "R-147",
+    "proper_noun": false,
+    "top1_score": 0.7325081092630736,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "화면 안내 > AI 매니저",
+     "화면 안내 > 허브",
+     "현재 수치표 > 평점·매출"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 608.0,
+    "id": "R-150",
+    "proper_noun": false,
+    "top1_score": 0.5153235733518939,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "스토브리그 경매 규칙 > 여는 시간"
+    ]
+   }
+  ],
+  "v3-sparse-only": [
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 941.0,
+    "id": "R-003",
+    "proper_noun": false,
+    "top1_score": 0.27839863300323486,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "용어집 > 게임 용어",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 646.0,
+    "id": "R-006",
+    "proper_noun": false,
+    "top1_score": 0.20658211410045624,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작 순서",
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 535.0,
+    "id": "R-009",
+    "proper_noun": false,
+    "top1_score": 0.2771459221839905,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "제작 · 발매 · 해금 규칙 > 평점 계산"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 809.0,
+    "id": "R-012",
+    "proper_noun": false,
+    "top1_score": 0.352309912443161,
+    "top": [
+     "현재 수치표 > 제작",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간",
+     "현재 수치표 > 평점·매출",
+     "현재 수치표 > 시설"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 741.0,
+    "id": "R-015",
+    "proper_noun": false,
+    "top1_score": 0.3341972231864929,
+    "top": [
+     "현재 수치표 > 제작",
+     "제작 · 발매 · 해금 규칙 > 제작 취소",
+     "용어집 > 게임 용어",
+     "제작 · 발매 · 해금 규칙 > 첫 제작 (튜토리얼)"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 515.0,
+    "id": "R-018",
+    "proper_noun": false,
+    "top1_score": 0.3727857768535614,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 첫 제작 (튜토리얼)",
+     "계정 · 우편 · 알림 · 설정 규칙 > 튜토리얼",
+     "현재 수치표 > 제작",
+     "현재 수치표 > 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 659.0,
+    "id": "R-021",
+    "proper_noun": false,
+    "top1_score": 0.5770213007926941,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "현재 수치표 > 평점·매출",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 656.0,
+    "id": "R-024",
+    "proper_noun": false,
+    "top1_score": 0.527538537979126,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "현재 수치표 > 평점·매출",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 매출 계산"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 527.0,
+    "id": "R-027",
+    "proper_noun": false,
+    "top1_score": 0.1918133795261383,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 매출 계산",
+     "현재 수치표 > 평점·매출",
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 456.0,
+    "id": "R-030",
+    "proper_noun": false,
+    "top1_score": 0.4245474934577942,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "현재 수치표 > 평점·매출",
+     "제작 · 발매 · 해금 규칙 > 매출 계산",
+     "스토브리그 경매 규칙 > 상회와 반환"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 465.0,
+    "id": "R-033",
+    "proper_noun": false,
+    "top1_score": 0.3232850432395935,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 발매 경험치",
+     "현재 수치표 > 성장",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 653.0,
+    "id": "R-036",
+    "proper_noun": false,
+    "top1_score": 0.3436111807823181,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "현재 수치표 > 성장",
+     "제작 · 발매 · 해금 규칙 > 매출 계산",
+     "화면 안내 > 녹음실 화면 흐름"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 1160.0,
+    "id": "R-039",
+    "proper_noun": true,
+    "top1_score": 0.67842698097229,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "용어집 > 같은 뜻의 다른 말",
+     "용어집 > 게임 용어",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 954.0,
+    "id": "R-042",
+    "proper_noun": true,
+    "top1_score": 0.41528820991516113,
+    "top": [
+     "용어집 > 같은 뜻의 다른 말",
+     "제작 · 발매 · 해금 규칙 > 해금 보상",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "제작 · 발매 · 해금 규칙 > 곡 목록"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 0.6131471927654584,
+    "context_tokens": 1022.0,
+    "id": "R-045",
+    "proper_noun": true,
+    "top1_score": 0.35372912883758545,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "제작 · 발매 · 해금 규칙 > 제작 순서",
+     "용어집 > 게임 용어"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 527.0,
+    "id": "R-048",
+    "proper_noun": false,
+    "top1_score": 0.24570319056510925,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "제작 · 발매 · 해금 규칙 > 해금 보상",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 653.0,
+    "id": "R-051",
+    "proper_noun": false,
+    "top1_score": 0.4952470660209656,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "용어집 > 게임 용어",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 568.0,
+    "id": "R-054",
+    "proper_noun": false,
+    "top1_score": 0.4602488577365875,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 세션과 숙련도",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "현재 수치표 > 성장",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 428.0,
+    "id": "R-057",
+    "proper_noun": false,
+    "top1_score": 0.33682501316070557,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "현재 수치표 > 훈련",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1006.0,
+    "id": "R-060",
+    "proper_noun": false,
+    "top1_score": 0.4173889756202698,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력",
+     "스토브리그 경매 규칙 > 출품",
+     "용어집 > 게임 용어",
+     "현재 수치표 > 경매"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 884.0,
+    "id": "R-063",
+    "proper_noun": false,
+    "top1_score": 0.17918753623962402,
+    "top": [
+     "현재 수치표 > 훈련",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 경매",
+     "현재 수치표 > 시설"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 908.0,
+    "id": "R-066",
+    "proper_noun": true,
+    "top1_score": 0.22013701498508453,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "제작 · 발매 · 해금 규칙 > 제작 순서",
+     "아티스트 · 영입 · 훈련 규칙 > 계약금",
+     "현재 수치표 > 시설"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 557.0,
+    "id": "R-069",
+    "proper_noun": true,
+    "top1_score": 0.1869530826807022,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입",
+     "현재 수치표 > 영입",
+     "계정 · 우편 · 알림 · 설정 규칙 > 튜토리얼",
+     "아티스트 · 영입 · 훈련 규칙 > 정원"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 489.0,
+    "id": "R-072",
+    "proper_noun": false,
+    "top1_score": 0.2471291720867157,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력",
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입",
+     "계정 · 우편 · 알림 · 설정 규칙 > 설정",
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 567.0,
+    "id": "R-075",
+    "proper_noun": true,
+    "top1_score": 0.42358696460723877,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "현재 수치표 > 영입",
+     "아티스트 · 영입 · 훈련 규칙 > 계약금"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 528.0,
+    "id": "R-078",
+    "proper_noun": true,
+    "top1_score": 0.6478573083877563,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 계약금",
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입",
+     "현재 수치표 > 영입",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 947.0,
+    "id": "R-081",
+    "proper_noun": true,
+    "top1_score": 0.3226747214794159,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "현재 수치표 > 시설",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 669.0,
+    "id": "R-084",
+    "proper_noun": false,
+    "top1_score": 0.40786266326904297,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 건물",
+     "화면 안내 > 허브",
+     "화면 안내 > 어디서 무엇을 하나",
+     "아티스트 · 영입 · 훈련 규칙 > 계약금"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 518.0,
+    "id": "R-087",
+    "proper_noun": false,
+    "top1_score": 0.33448949456214905,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 건물",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "스토브리그 경매 규칙 > 경매 알림"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 1073.0,
+    "id": "R-090",
+    "proper_noun": false,
+    "top1_score": 0.2586568593978882,
+    "top": [
+     "현재 수치표 > 평점·매출",
+     "용어집 > 게임 용어",
+     "용어집 > 같은 뜻의 다른 말",
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 1033.0,
+    "id": "R-093",
+    "proper_noun": true,
+    "top1_score": 0.5245999097824097,
+    "top": [
+     "현재 수치표 > 시설",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 494.0,
+    "id": "R-096",
+    "proper_noun": false,
+    "top1_score": 0.2764278054237366,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 401.0,
+    "id": "R-099",
+    "proper_noun": false,
+    "top1_score": 0.30349645018577576,
+    "top": [
+     "현재 수치표 > 성장",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "제작 · 발매 · 해금 규칙 > 발매 경험치",
+     "현재 수치표 > 일감"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 737.0,
+    "id": "R-102",
+    "proper_noun": false,
+    "top1_score": 0.27785205841064453,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "기획사 · 시설 · 일감 규칙 > 건물"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 661.0,
+    "id": "R-105",
+    "proper_noun": true,
+    "top1_score": 0.2843376398086548,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 645.0,
+    "id": "R-108",
+    "proper_noun": false,
+    "top1_score": 0.3224063515663147,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 976.0,
+    "id": "R-111",
+    "proper_noun": false,
+    "top1_score": 0.15019170939922333,
+    "top": [
+     "용어집 > 같은 뜻의 다른 말",
+     "제작 · 발매 · 해금 규칙 > 제작 순서",
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 850.0,
+    "id": "R-114",
+    "proper_noun": true,
+    "top1_score": 0.49671074748039246,
+    "top": [
+     "스토브리그 경매 규칙 > 경매란",
+     "용어집 > 같은 뜻의 다른 말",
+     "화면 안내 > 어디서 무엇을 하나",
+     "용어집 > 게임 용어"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 446.0,
+    "id": "R-117",
+    "proper_noun": false,
+    "top1_score": 0.2754208743572235,
+    "top": [
+     "스토브리그 경매 규칙 > 마감 연장",
+     "스토브리그 경매 규칙 > 경매란",
+     "스토브리그 경매 규칙 > 출품",
+     "스토브리그 경매 규칙 > 낙찰과 유찰"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 723.0,
+    "id": "R-120",
+    "proper_noun": true,
+    "top1_score": 0.2923051714897156,
+    "top": [
+     "현재 수치표 > 경매",
+     "스토브리그 경매 규칙 > 출품",
+     "아티스트 · 영입 · 훈련 규칙 > 계약금",
+     "현재 수치표 > 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 636.0,
+    "id": "R-123",
+    "proper_noun": false,
+    "top1_score": 0.553520143032074,
+    "top": [
+     "스토브리그 경매 규칙 > 최소 입찰가",
+     "스토브리그 경매 규칙 > 출품",
+     "화면 안내 > 경매 화면",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 411.0,
+    "id": "R-126",
+    "proper_noun": false,
+    "top1_score": 0.16662989556789398,
+    "top": [
+     "화면 안내 > 경매 화면",
+     "스토브리그 경매 규칙 > 입찰과 묶인 재화",
+     "스토브리그 경매 규칙 > 최소 입찰가",
+     "스토브리그 경매 규칙 > 마감 연장"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 427.0,
+    "id": "R-129",
+    "proper_noun": false,
+    "top1_score": 0.3854479193687439,
+    "top": [
+     "스토브리그 경매 규칙 > 마감 연장",
+     "스토브리그 경매 규칙 > 여는 시간",
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "현재 수치표 > 평점·매출"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 358.0,
+    "id": "R-132",
+    "proper_noun": true,
+    "top1_score": 0.1784677654504776,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 계정",
+     "계정 · 우편 · 알림 · 설정 규칙 > 설정",
+     "스토브리그 경매 규칙 > 경매란",
+     "아티스트 · 영입 · 훈련 규칙 > 아티스트 상태"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 706.0,
+    "id": "R-135",
+    "proper_noun": false,
+    "top1_score": 0.30560651421546936,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 기획사 이름",
+     "용어집 > 같은 뜻의 다른 말",
+     "기획사 · 시설 · 일감 규칙 > 건물",
+     "화면 안내 > 허브"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 498.0,
+    "id": "R-138",
+    "proper_noun": false,
+    "top1_score": 0.3500085175037384,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 알림",
+     "스토브리그 경매 규칙 > 여는 시간",
+     "현재 수치표 > 경매",
+     "계정 · 우편 · 알림 · 설정 규칙 > 계정"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 673.0,
+    "id": "R-141",
+    "proper_noun": true,
+    "top1_score": 0.21877937018871307,
+    "top": [
+     "화면 안내 > 어디서 무엇을 하나",
+     "현재 수치표 > 훈련",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 588.0,
+    "id": "R-144",
+    "proper_noun": false,
+    "top1_score": 0.38576948642730713,
+    "top": [
+     "화면 안내 > 어디서 무엇을 하나",
+     "화면 안내 > 허브",
+     "화면 안내 > AI 매니저",
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 382.0,
+    "id": "R-147",
+    "proper_noun": false,
+    "top1_score": 0.5483065247535706,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "화면 안내 > 허브",
+     "화면 안내 > AI 매니저",
+     "계정 · 우편 · 알림 · 설정 규칙 > 아이템"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 437.0,
+    "id": "R-150",
+    "proper_noun": false,
+    "top1_score": 0.6601890325546265,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "스토브리그 경매 규칙 > 상회와 반환",
+     "아티스트 · 영입 · 훈련 규칙 > 정원",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간"
+    ]
+   }
+  ],
+  "v4-c10": [
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 984.0,
+    "id": "R-003",
+    "proper_noun": false,
+    "top1_score": 0.9186655637466888,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "용어집 > 게임 용어",
+     "제작 · 발매 · 해금 규칙 > 제작 순서",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 521.0,
+    "id": "R-006",
+    "proper_noun": false,
+    "top1_score": 0.843548732676183,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작 순서",
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 523.0,
+    "id": "R-009",
+    "proper_noun": false,
+    "top1_score": 0.5877217412921364,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간",
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "현재 수치표 > 제작"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 710.0,
+    "id": "R-012",
+    "proper_noun": false,
+    "top1_score": 0.8066072008685802,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간",
+     "현재 수치표 > 제작",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 741.0,
+    "id": "R-015",
+    "proper_noun": false,
+    "top1_score": 0.7342523673097009,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작 취소",
+     "현재 수치표 > 제작",
+     "제작 · 발매 · 해금 규칙 > 첫 제작 (튜토리얼)",
+     "용어집 > 게임 용어"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 515.0,
+    "id": "R-018",
+    "proper_noun": false,
+    "top1_score": 0.8720569448884076,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 첫 제작 (튜토리얼)",
+     "계정 · 우편 · 알림 · 설정 규칙 > 튜토리얼",
+     "현재 수치표 > 제작",
+     "현재 수치표 > 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 659.0,
+    "id": "R-021",
+    "proper_noun": false,
+    "top1_score": 0.9850491366529983,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "현재 수치표 > 평점·매출",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 668.0,
+    "id": "R-024",
+    "proper_noun": false,
+    "top1_score": 0.9847298181999242,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 매출 계산"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 635.0,
+    "id": "R-027",
+    "proper_noun": false,
+    "top1_score": 0.49789238758703275,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 매출 계산",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 862.0,
+    "id": "R-030",
+    "proper_noun": false,
+    "top1_score": 0.9629299021736308,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "현재 수치표 > 평점·매출",
+     "용어집 > 게임 용어",
+     "제작 · 발매 · 해금 규칙 > 매출 계산"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 479.0,
+    "id": "R-033",
+    "proper_noun": false,
+    "top1_score": 0.9989841242850807,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 발매 경험치",
+     "현재 수치표 > 성장",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 630.0,
+    "id": "R-036",
+    "proper_noun": false,
+    "top1_score": 0.4421797709594985,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.25,
+    "ndcg": 0.43067655807339306,
+    "context_tokens": 1063.0,
+    "id": "R-039",
+    "proper_noun": true,
+    "top1_score": 0.5406125915351806,
+    "top": [
+     "용어집 > 게임 용어",
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 634.0,
+    "id": "R-042",
+    "proper_noun": true,
+    "top1_score": 0.8168634972598423,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "제작 · 발매 · 해금 규칙 > 매출 계산",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 0.6131471927654584,
+    "context_tokens": 1078.0,
+    "id": "R-045",
+    "proper_noun": true,
+    "top1_score": 0.8409944026583903,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "용어집 > 게임 용어"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 484.0,
+    "id": "R-048",
+    "proper_noun": false,
+    "top1_score": 0.9395247370412745,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "제작 · 발매 · 해금 규칙 > 해금 보상",
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 682.0,
+    "id": "R-051",
+    "proper_noun": false,
+    "top1_score": 0.9474680497193206,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "용어집 > 게임 용어",
+     "용어집 > 같은 뜻의 다른 말",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 568.0,
+    "id": "R-054",
+    "proper_noun": false,
+    "top1_score": 0.7547002753161463,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 세션과 숙련도",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 성장"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 510.0,
+    "id": "R-057",
+    "proper_noun": false,
+    "top1_score": 0.8809129794016268,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "현재 수치표 > 훈련"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 920.0,
+    "id": "R-060",
+    "proper_noun": false,
+    "top1_score": 0.943703999929132,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력",
+     "스토브리그 경매 규칙 > 출품",
+     "용어집 > 게임 용어",
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 721.0,
+    "id": "R-063",
+    "proper_noun": false,
+    "top1_score": 0.8162543976838841,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 훈련",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 754.0,
+    "id": "R-066",
+    "proper_noun": true,
+    "top1_score": 0.8947402536389303,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "아티스트 · 영입 · 훈련 규칙 > 정원",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "아티스트 · 영입 · 훈련 규칙 > 계약금"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 550.0,
+    "id": "R-069",
+    "proper_noun": true,
+    "top1_score": 0.8783847231184082,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입",
+     "계정 · 우편 · 알림 · 설정 규칙 > 튜토리얼",
+     "스토브리그 경매 규칙 > 경매란",
+     "현재 수치표 > 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 920.0,
+    "id": "R-072",
+    "proper_noun": false,
+    "top1_score": 0.0020894432190202944,
+    "top": [
+     "용어집 > 게임 용어",
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입",
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력",
+     "스토브리그 경매 규칙 > 출품"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 625.0,
+    "id": "R-075",
+    "proper_noun": true,
+    "top1_score": 0.5027879057239764,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입",
+     "현재 수치표 > 영입",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "스토브리그 경매 규칙 > 출품"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 642.0,
+    "id": "R-078",
+    "proper_noun": true,
+    "top1_score": 0.8985948019220321,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 계약금",
+     "현재 수치표 > 영입",
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입",
+     "스토브리그 경매 규칙 > 출품"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 854.0,
+    "id": "R-081",
+    "proper_noun": true,
+    "top1_score": 0.8838684752071835,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "아티스트 · 영입 · 훈련 규칙 > 정원",
+     "현재 수치표 > 시설"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 925.0,
+    "id": "R-084",
+    "proper_noun": false,
+    "top1_score": 0.4122269671314941,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 건물",
+     "화면 안내 > 허브",
+     "화면 안내 > 어디서 무엇을 하나",
+     "현재 수치표 > 시설"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 568.0,
+    "id": "R-087",
+    "proper_noun": false,
+    "top1_score": 0.9172709469072032,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 건물",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "계정 · 우편 · 알림 · 설정 규칙 > 알림"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1048.0,
+    "id": "R-090",
+    "proper_noun": false,
+    "top1_score": 0.010797832262852563,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 시작 자금",
+     "용어집 > 게임 용어",
+     "용어집 > 같은 뜻의 다른 말",
+     "현재 수치표 > 평점·매출"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 976.0,
+    "id": "R-093",
+    "proper_noun": true,
+    "top1_score": 0.9616816463678052,
+    "top": [
+     "현재 수치표 > 시설",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 훈련"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 843.0,
+    "id": "R-096",
+    "proper_noun": false,
+    "top1_score": 0.8860466862354068,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "용어집 > 게임 용어"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 609.0,
+    "id": "R-099",
+    "proper_noun": false,
+    "top1_score": 0.972221098018,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 발매 경험치",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "현재 수치표 > 성장"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 697.0,
+    "id": "R-102",
+    "proper_noun": false,
+    "top1_score": 0.40585357647758896,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 960.0,
+    "id": "R-105",
+    "proper_noun": true,
+    "top1_score": 0.7711784756778948,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "용어집 > 게임 용어"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1031.0,
+    "id": "R-108",
+    "proper_noun": false,
+    "top1_score": 0.9911901985100987,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "용어집 > 게임 용어",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 848.0,
+    "id": "R-111",
+    "proper_noun": false,
+    "top1_score": 0.3126429861625227,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "용어집 > 같은 뜻의 다른 말"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 819.0,
+    "id": "R-114",
+    "proper_noun": true,
+    "top1_score": 0.9861231510964505,
+    "top": [
+     "스토브리그 경매 규칙 > 경매란",
+     "화면 안내 > 어디서 무엇을 하나",
+     "용어집 > 같은 뜻의 다른 말",
+     "스토브리그 경매 규칙 > 최소 입찰가"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 450.0,
+    "id": "R-117",
+    "proper_noun": false,
+    "top1_score": 0.9941145250126532,
+    "top": [
+     "스토브리그 경매 규칙 > 출품",
+     "스토브리그 경매 규칙 > 낙찰과 유찰",
+     "스토브리그 경매 규칙 > 마감 연장",
+     "화면 안내 > 경매 화면"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 718.0,
+    "id": "R-120",
+    "proper_noun": true,
+    "top1_score": 0.9267575393074748,
+    "top": [
+     "현재 수치표 > 경매",
+     "스토브리그 경매 규칙 > 출품",
+     "현재 수치표 > 영입",
+     "스토브리그 경매 규칙 > 최소 입찰가"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 765.0,
+    "id": "R-123",
+    "proper_noun": false,
+    "top1_score": 0.9900619205517481,
+    "top": [
+     "스토브리그 경매 규칙 > 최소 입찰가",
+     "스토브리그 경매 규칙 > 출품",
+     "현재 수치표 > 경매",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 502.0,
+    "id": "R-126",
+    "proper_noun": false,
+    "top1_score": 0.3695077715032629,
+    "top": [
+     "스토브리그 경매 규칙 > 입찰과 묶인 재화",
+     "스토브리그 경매 규칙 > 낙찰과 유찰",
+     "아티스트 · 영입 · 훈련 규칙 > 정원",
+     "스토브리그 경매 규칙 > 출품"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 511.0,
+    "id": "R-129",
+    "proper_noun": false,
+    "top1_score": 0.9927330197629066,
+    "top": [
+     "스토브리그 경매 규칙 > 마감 연장",
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "스토브리그 경매 규칙 > 여는 시간",
+     "현재 수치표 > 경매"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 555.0,
+    "id": "R-132",
+    "proper_noun": true,
+    "top1_score": 0.4916726284336462,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 계정",
+     "계정 · 우편 · 알림 · 설정 규칙 > 설정",
+     "스토브리그 경매 규칙 > 경매란",
+     "화면 안내 > 어디서 무엇을 하나"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 692.0,
+    "id": "R-135",
+    "proper_noun": false,
+    "top1_score": 0.9959298062298049,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 기획사 이름",
+     "용어집 > 같은 뜻의 다른 말",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "화면 안내 > 허브"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 528.0,
+    "id": "R-138",
+    "proper_noun": false,
+    "top1_score": 0.42039457894791304,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 알림",
+     "화면 안내 > 어디서 무엇을 하나",
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "스토브리그 경매 규칙 > 여는 시간"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 725.0,
+    "id": "R-141",
+    "proper_noun": true,
+    "top1_score": 0.6274099178202837,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "화면 안내 > 어디서 무엇을 하나",
+     "기획사 · 시설 · 일감 규칙 > 건물",
+     "아티스트 · 영입 · 훈련 규칙 > 아티스트 상태"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 588.0,
+    "id": "R-144",
+    "proper_noun": false,
+    "top1_score": 0.9233448228300433,
+    "top": [
+     "화면 안내 > 허브",
+     "화면 안내 > 어디서 무엇을 하나",
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "화면 안내 > AI 매니저"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 437.0,
+    "id": "R-147",
+    "proper_noun": false,
+    "top1_score": 0.993670586173789,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "화면 안내 > 허브",
+     "화면 안내 > AI 매니저",
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 501.0,
+    "id": "R-150",
+    "proper_noun": false,
+    "top1_score": 0.44208275538047165,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "스토브리그 경매 규칙 > 상회와 반환",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "스토브리그 경매 규칙 > 여는 시간"
+    ]
+   }
+  ],
+  "v4-c8": [
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 984.0,
+    "id": "R-003",
+    "proper_noun": false,
+    "top1_score": 0.9186655637466888,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "용어집 > 게임 용어",
+     "제작 · 발매 · 해금 규칙 > 제작 순서",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 521.0,
+    "id": "R-006",
+    "proper_noun": false,
+    "top1_score": 0.843548732676183,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작 순서",
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 523.0,
+    "id": "R-009",
+    "proper_noun": false,
+    "top1_score": 0.5877217412921364,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간",
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "현재 수치표 > 제작"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 710.0,
+    "id": "R-012",
+    "proper_noun": false,
+    "top1_score": 0.8066072008685802,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간",
+     "현재 수치표 > 제작",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 741.0,
+    "id": "R-015",
+    "proper_noun": false,
+    "top1_score": 0.7342523673097009,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작 취소",
+     "현재 수치표 > 제작",
+     "제작 · 발매 · 해금 규칙 > 첫 제작 (튜토리얼)",
+     "용어집 > 게임 용어"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 515.0,
+    "id": "R-018",
+    "proper_noun": false,
+    "top1_score": 0.8720569448884076,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 첫 제작 (튜토리얼)",
+     "계정 · 우편 · 알림 · 설정 규칙 > 튜토리얼",
+     "현재 수치표 > 제작",
+     "현재 수치표 > 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 659.0,
+    "id": "R-021",
+    "proper_noun": false,
+    "top1_score": 0.9850491366529983,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "현재 수치표 > 평점·매출",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 668.0,
+    "id": "R-024",
+    "proper_noun": false,
+    "top1_score": 0.9847298181999242,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 매출 계산"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 635.0,
+    "id": "R-027",
+    "proper_noun": false,
+    "top1_score": 0.49789238758703275,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 매출 계산",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 862.0,
+    "id": "R-030",
+    "proper_noun": false,
+    "top1_score": 0.9629299021736308,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "현재 수치표 > 평점·매출",
+     "용어집 > 게임 용어",
+     "제작 · 발매 · 해금 규칙 > 매출 계산"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 479.0,
+    "id": "R-033",
+    "proper_noun": false,
+    "top1_score": 0.9989841242850807,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 발매 경험치",
+     "현재 수치표 > 성장",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 606.0,
+    "id": "R-036",
+    "proper_noun": false,
+    "top1_score": 0.4421797709594985,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "제작 · 발매 · 해금 규칙 > 매출 계산"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.25,
+    "ndcg": 0.43067655807339306,
+    "context_tokens": 1063.0,
+    "id": "R-039",
+    "proper_noun": true,
+    "top1_score": 0.5406125915351806,
+    "top": [
+     "용어집 > 게임 용어",
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 634.0,
+    "id": "R-042",
+    "proper_noun": true,
+    "top1_score": 0.8168634972598423,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "제작 · 발매 · 해금 규칙 > 매출 계산",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 0.6131471927654584,
+    "context_tokens": 1078.0,
+    "id": "R-045",
+    "proper_noun": true,
+    "top1_score": 0.8409944026583903,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "용어집 > 게임 용어"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 484.0,
+    "id": "R-048",
+    "proper_noun": false,
+    "top1_score": 0.9395247370412745,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "제작 · 발매 · 해금 규칙 > 해금 보상",
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 442.0,
+    "id": "R-051",
+    "proper_noun": false,
+    "top1_score": 0.9474680497193206,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "용어집 > 게임 용어",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 568.0,
+    "id": "R-054",
+    "proper_noun": false,
+    "top1_score": 0.7547002753161463,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 세션과 숙련도",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 성장"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 510.0,
+    "id": "R-057",
+    "proper_noun": false,
+    "top1_score": 0.8809129794016268,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "현재 수치표 > 훈련"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 983.0,
+    "id": "R-060",
+    "proper_noun": false,
+    "top1_score": 0.943703999929132,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력",
+     "스토브리그 경매 규칙 > 출품",
+     "용어집 > 게임 용어",
+     "현재 수치표 > 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 721.0,
+    "id": "R-063",
+    "proper_noun": false,
+    "top1_score": 0.8162543976838841,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 훈련",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 754.0,
+    "id": "R-066",
+    "proper_noun": true,
+    "top1_score": 0.8947402536389303,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "아티스트 · 영입 · 훈련 규칙 > 정원",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "아티스트 · 영입 · 훈련 규칙 > 계약금"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 727.0,
+    "id": "R-069",
+    "proper_noun": true,
+    "top1_score": 0.8783847231184082,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입",
+     "계정 · 우편 · 알림 · 설정 규칙 > 튜토리얼",
+     "현재 수치표 > 영입",
+     "화면 안내 > 어디서 무엇을 하나"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 894.0,
+    "id": "R-072",
+    "proper_noun": false,
+    "top1_score": 0.0020894432190202944,
+    "top": [
+     "용어집 > 게임 용어",
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입",
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력",
+     "현재 수치표 > 성장"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 625.0,
+    "id": "R-075",
+    "proper_noun": true,
+    "top1_score": 0.5027879057239764,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입",
+     "현재 수치표 > 영입",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "스토브리그 경매 규칙 > 출품"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 528.0,
+    "id": "R-078",
+    "proper_noun": true,
+    "top1_score": 0.8985948019220321,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 계약금",
+     "현재 수치표 > 영입",
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 854.0,
+    "id": "R-081",
+    "proper_noun": true,
+    "top1_score": 0.8838684752071835,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "아티스트 · 영입 · 훈련 규칙 > 정원",
+     "현재 수치표 > 시설"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 925.0,
+    "id": "R-084",
+    "proper_noun": false,
+    "top1_score": 0.4122269671314941,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 건물",
+     "화면 안내 > 허브",
+     "화면 안내 > 어디서 무엇을 하나",
+     "현재 수치표 > 시설"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 568.0,
+    "id": "R-087",
+    "proper_noun": false,
+    "top1_score": 0.9172709469072032,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 건물",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "계정 · 우편 · 알림 · 설정 규칙 > 알림"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1048.0,
+    "id": "R-090",
+    "proper_noun": false,
+    "top1_score": 0.010797832262852563,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 시작 자금",
+     "용어집 > 게임 용어",
+     "용어집 > 같은 뜻의 다른 말",
+     "현재 수치표 > 평점·매출"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 976.0,
+    "id": "R-093",
+    "proper_noun": true,
+    "top1_score": 0.9616816463678052,
+    "top": [
+     "현재 수치표 > 시설",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 훈련"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 843.0,
+    "id": "R-096",
+    "proper_noun": false,
+    "top1_score": 0.8860466862354068,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "용어집 > 게임 용어"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 609.0,
+    "id": "R-099",
+    "proper_noun": false,
+    "top1_score": 0.972221098018,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 발매 경험치",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "현재 수치표 > 성장"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 723.0,
+    "id": "R-102",
+    "proper_noun": false,
+    "top1_score": 0.40585357647758896,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "현재 수치표 > 성장"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 661.0,
+    "id": "R-105",
+    "proper_noun": true,
+    "top1_score": 0.7711784756778948,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 1031.0,
+    "id": "R-108",
+    "proper_noun": false,
+    "top1_score": 0.9911901985100987,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "용어집 > 게임 용어",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 848.0,
+    "id": "R-111",
+    "proper_noun": false,
+    "top1_score": 0.3126429861625227,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "용어집 > 같은 뜻의 다른 말"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 819.0,
+    "id": "R-114",
+    "proper_noun": true,
+    "top1_score": 0.9861231510964505,
+    "top": [
+     "스토브리그 경매 규칙 > 경매란",
+     "화면 안내 > 어디서 무엇을 하나",
+     "용어집 > 같은 뜻의 다른 말",
+     "스토브리그 경매 규칙 > 최소 입찰가"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 450.0,
+    "id": "R-117",
+    "proper_noun": false,
+    "top1_score": 0.9941145250126532,
+    "top": [
+     "스토브리그 경매 규칙 > 출품",
+     "스토브리그 경매 규칙 > 낙찰과 유찰",
+     "스토브리그 경매 규칙 > 마감 연장",
+     "화면 안내 > 경매 화면"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 718.0,
+    "id": "R-120",
+    "proper_noun": true,
+    "top1_score": 0.9267575393074748,
+    "top": [
+     "현재 수치표 > 경매",
+     "스토브리그 경매 규칙 > 출품",
+     "현재 수치표 > 영입",
+     "스토브리그 경매 규칙 > 최소 입찰가"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 765.0,
+    "id": "R-123",
+    "proper_noun": false,
+    "top1_score": 0.9900619205517481,
+    "top": [
+     "스토브리그 경매 규칙 > 최소 입찰가",
+     "스토브리그 경매 규칙 > 출품",
+     "현재 수치표 > 경매",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 502.0,
+    "id": "R-126",
+    "proper_noun": false,
+    "top1_score": 0.3695077715032629,
+    "top": [
+     "스토브리그 경매 규칙 > 입찰과 묶인 재화",
+     "스토브리그 경매 규칙 > 낙찰과 유찰",
+     "아티스트 · 영입 · 훈련 규칙 > 정원",
+     "스토브리그 경매 규칙 > 출품"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 511.0,
+    "id": "R-129",
+    "proper_noun": false,
+    "top1_score": 0.9927330197629066,
+    "top": [
+     "스토브리그 경매 규칙 > 마감 연장",
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "스토브리그 경매 규칙 > 여는 시간",
+     "현재 수치표 > 경매"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 555.0,
+    "id": "R-132",
+    "proper_noun": true,
+    "top1_score": 0.4916726284336462,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 계정",
+     "계정 · 우편 · 알림 · 설정 규칙 > 설정",
+     "스토브리그 경매 규칙 > 경매란",
+     "화면 안내 > 어디서 무엇을 하나"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 720.0,
+    "id": "R-135",
+    "proper_noun": false,
+    "top1_score": 0.9959298062298049,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 기획사 이름",
+     "용어집 > 같은 뜻의 다른 말",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 528.0,
+    "id": "R-138",
+    "proper_noun": false,
+    "top1_score": 0.42039457894791304,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 알림",
+     "화면 안내 > 어디서 무엇을 하나",
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "스토브리그 경매 규칙 > 여는 시간"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 745.0,
+    "id": "R-141",
+    "proper_noun": true,
+    "top1_score": 0.6274099178202837,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "화면 안내 > 어디서 무엇을 하나",
+     "기획사 · 시설 · 일감 규칙 > 건물",
+     "계정 · 우편 · 알림 · 설정 규칙 > 알림"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 588.0,
+    "id": "R-144",
+    "proper_noun": false,
+    "top1_score": 0.9233448228300433,
+    "top": [
+     "화면 안내 > 허브",
+     "화면 안내 > 어디서 무엇을 하나",
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "화면 안내 > AI 매니저"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 437.0,
+    "id": "R-147",
+    "proper_noun": false,
+    "top1_score": 0.993670586173789,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "화면 안내 > 허브",
+     "화면 안내 > AI 매니저",
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 501.0,
+    "id": "R-150",
+    "proper_noun": false,
+    "top1_score": 0.44208275538047165,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "스토브리그 경매 규칙 > 상회와 반환",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "스토브리그 경매 규칙 > 여는 시간"
+    ]
+   }
+  ],
+  "v4-c5": [
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 984.0,
+    "id": "R-003",
+    "proper_noun": false,
+    "top1_score": 0.9186655637466888,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "용어집 > 게임 용어",
+     "제작 · 발매 · 해금 규칙 > 제작 순서",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 646.0,
+    "id": "R-006",
+    "proper_noun": false,
+    "top1_score": 0.843548732676183,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작 순서",
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 523.0,
+    "id": "R-009",
+    "proper_noun": false,
+    "top1_score": 0.5877217412921364,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간",
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "현재 수치표 > 제작"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 614.0,
+    "id": "R-012",
+    "proper_noun": false,
+    "top1_score": 0.8066072008685802,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간",
+     "현재 수치표 > 제작",
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 741.0,
+    "id": "R-015",
+    "proper_noun": false,
+    "top1_score": 0.7342523673097009,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 제작 취소",
+     "현재 수치표 > 제작",
+     "제작 · 발매 · 해금 규칙 > 첫 제작 (튜토리얼)",
+     "용어집 > 게임 용어"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 515.0,
+    "id": "R-018",
+    "proper_noun": false,
+    "top1_score": 0.8720569448884076,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 첫 제작 (튜토리얼)",
+     "계정 · 우편 · 알림 · 설정 규칙 > 튜토리얼",
+     "현재 수치표 > 제작",
+     "현재 수치표 > 영입"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 659.0,
+    "id": "R-021",
+    "proper_noun": false,
+    "top1_score": 0.9850491366529983,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "현재 수치표 > 평점·매출",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 668.0,
+    "id": "R-024",
+    "proper_noun": false,
+    "top1_score": 0.9847298181999242,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 매출 계산"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 635.0,
+    "id": "R-027",
+    "proper_noun": false,
+    "top1_score": 0.49789238758703275,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 매출 계산",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 498.0,
+    "id": "R-030",
+    "proper_noun": false,
+    "top1_score": 0.9629299021736308,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "현재 수치표 > 평점·매출",
+     "제작 · 발매 · 해금 규칙 > 매출 계산",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 479.0,
+    "id": "R-033",
+    "proper_noun": false,
+    "top1_score": 0.9989841242850807,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 발매 경험치",
+     "현재 수치표 > 성장",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 642.0,
+    "id": "R-036",
+    "proper_noun": false,
+    "top1_score": 0.17061952640668188,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 매출 계산",
+     "현재 수치표 > 성장",
+     "현재 수치표 > 평점·매출"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.25,
+    "ndcg": 0.43067655807339306,
+    "context_tokens": 1063.0,
+    "id": "R-039",
+    "proper_noun": true,
+    "top1_score": 0.5406125915351806,
+    "top": [
+     "용어집 > 게임 용어",
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건",
+     "제작 · 발매 · 해금 규칙 > 해금 기준"
+    ]
+   },
+   {
+    "recall": 0.0,
+    "all_found": 0.0,
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "context_tokens": 620.0,
+    "id": "R-042",
+    "proper_noun": true,
+    "top1_score": 0.8168634972598423,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "제작 · 발매 · 해금 규칙 > 해금 보상"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 0.6131471927654584,
+    "context_tokens": 783.0,
+    "id": "R-045",
+    "proper_noun": true,
+    "top1_score": 0.8409944026583903,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "제작 · 발매 · 해금 규칙 > 해금 기준",
+     "제작 · 발매 · 해금 규칙 > 장르와 세션",
+     "제작 · 발매 · 해금 규칙 > 제작 순서"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 484.0,
+    "id": "R-048",
+    "proper_noun": false,
+    "top1_score": 0.9395247370412745,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 곡 목록",
+     "제작 · 발매 · 해금 규칙 > 해금 보상",
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "제작 · 발매 · 해금 규칙 > 곡 해금 조건"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 635.0,
+    "id": "R-051",
+    "proper_noun": false,
+    "top1_score": 0.9474680497193206,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 진엔딩",
+     "용어집 > 게임 용어",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 469.0,
+    "id": "R-054",
+    "proper_noun": false,
+    "top1_score": 0.7547002753161463,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 세션과 숙련도",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "현재 수치표 > 성장",
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 510.0,
+    "id": "R-057",
+    "proper_noun": false,
+    "top1_score": 0.8809129794016268,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 경험치를 얻는 방법",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "현재 수치표 > 훈련"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 934.0,
+    "id": "R-060",
+    "proper_noun": false,
+    "top1_score": 0.943703999929132,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력",
+     "스토브리그 경매 규칙 > 출품",
+     "용어집 > 게임 용어",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 767.0,
+    "id": "R-063",
+    "proper_noun": false,
+    "top1_score": 0.8162543976838841,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 훈련",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 848.0,
+    "id": "R-066",
+    "proper_noun": true,
+    "top1_score": 0.8947402536389303,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "아티스트 · 영입 · 훈련 규칙 > 계약금",
+     "제작 · 발매 · 해금 규칙 > 제작 순서"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 557.0,
+    "id": "R-069",
+    "proper_noun": true,
+    "top1_score": 0.8783847231184082,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입",
+     "계정 · 우편 · 알림 · 설정 규칙 > 튜토리얼",
+     "현재 수치표 > 영입",
+     "아티스트 · 영입 · 훈련 규칙 > 정원"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 498.0,
+    "id": "R-072",
+    "proper_noun": false,
+    "top1_score": 0.001413439625126056,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 첫 아티스트 무료 영입",
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력",
+     "현재 수치표 > 성장",
+     "계정 · 우편 · 알림 · 설정 규칙 > 설정"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 564.0,
+    "id": "R-075",
+    "proper_noun": true,
+    "top1_score": 0.5027879057239764,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입",
+     "현재 수치표 > 영입",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "아티스트 · 영입 · 훈련 규칙 > 성장 한계와 잠재력"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 528.0,
+    "id": "R-078",
+    "proper_noun": true,
+    "top1_score": 0.8985948019220321,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 계약금",
+     "현재 수치표 > 영입",
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg": 0.5,
+    "context_tokens": 854.0,
+    "id": "R-081",
+    "proper_noun": true,
+    "top1_score": 0.8838684752071835,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "아티스트 · 영입 · 훈련 규칙 > 정원",
+     "현재 수치표 > 시설"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 721.0,
+    "id": "R-084",
+    "proper_noun": false,
+    "top1_score": 0.4122269671314941,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 건물",
+     "화면 안내 > 허브",
+     "현재 수치표 > 시설",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 568.0,
+    "id": "R-087",
+    "proper_noun": false,
+    "top1_score": 0.9172709469072032,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 건물",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "계정 · 우편 · 알림 · 설정 규칙 > 알림"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 739.0,
+    "id": "R-090",
+    "proper_noun": false,
+    "top1_score": 0.010797832262852563,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 시작 자금",
+     "용어집 > 게임 용어",
+     "현재 수치표 > 평점·매출",
+     "현재 수치표 > 시작"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 976.0,
+    "id": "R-093",
+    "proper_noun": true,
+    "top1_score": 0.9616816463678052,
+    "top": [
+     "현재 수치표 > 시설",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "현재 수치표 > 훈련"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 523.0,
+    "id": "R-096",
+    "proper_noun": false,
+    "top1_score": 0.8860466862354068,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문",
+     "제작 · 발매 · 해금 규칙 > 평점 계산",
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "제작 · 발매 · 해금 규칙 > 제작비와 제작 시간"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 401.0,
+    "id": "R-099",
+    "proper_noun": false,
+    "top1_score": 0.972221098018,
+    "top": [
+     "제작 · 발매 · 해금 규칙 > 발매 경험치",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "현재 수치표 > 성장",
+     "현재 수치표 > 일감"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 635.0,
+    "id": "R-102",
+    "proper_noun": false,
+    "top1_score": 0.40585357647758896,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "기획사 · 시설 · 일감 규칙 > 레벨이 여는 것",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨",
+     "기획사 · 시설 · 일감 규칙 > 첫 해금의 관문"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 706.0,
+    "id": "R-105",
+    "proper_noun": true,
+    "top1_score": 0.7711784756778948,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 돈이 모자랄 때",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "제작 · 발매 · 해금 규칙 > 평점 계산"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 696.0,
+    "id": "R-108",
+    "proper_noun": false,
+    "top1_score": 0.9911901985100987,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "아티스트 · 영입 · 훈련 규칙 > 랭크 기준",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "기획사 · 시설 · 일감 규칙 > 기획사 레벨"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 976.0,
+    "id": "R-111",
+    "proper_noun": false,
+    "top1_score": 0.3126429861625227,
+    "top": [
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "용어집 > 같은 뜻의 다른 말",
+     "제작 · 발매 · 해금 규칙 > 제작 순서"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 819.0,
+    "id": "R-114",
+    "proper_noun": true,
+    "top1_score": 0.9861231510964505,
+    "top": [
+     "스토브리그 경매 규칙 > 경매란",
+     "화면 안내 > 어디서 무엇을 하나",
+     "용어집 > 같은 뜻의 다른 말",
+     "스토브리그 경매 규칙 > 최소 입찰가"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 440.0,
+    "id": "R-117",
+    "proper_noun": false,
+    "top1_score": 0.9941145250126532,
+    "top": [
+     "스토브리그 경매 규칙 > 출품",
+     "스토브리그 경매 규칙 > 마감 연장",
+     "화면 안내 > 경매 화면",
+     "스토브리그 경매 규칙 > 경매란"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 718.0,
+    "id": "R-120",
+    "proper_noun": true,
+    "top1_score": 0.9267575393074748,
+    "top": [
+     "현재 수치표 > 경매",
+     "스토브리그 경매 규칙 > 출품",
+     "현재 수치표 > 영입",
+     "스토브리그 경매 규칙 > 최소 입찰가"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 612.0,
+    "id": "R-123",
+    "proper_noun": false,
+    "top1_score": 0.9900619205517481,
+    "top": [
+     "스토브리그 경매 규칙 > 최소 입찰가",
+     "스토브리그 경매 규칙 > 출품",
+     "현재 수치표 > 경매",
+     "화면 안내 > 경매 화면"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 496.0,
+    "id": "R-126",
+    "proper_noun": false,
+    "top1_score": 0.3695077715032629,
+    "top": [
+     "스토브리그 경매 규칙 > 입찰과 묶인 재화",
+     "아티스트 · 영입 · 훈련 규칙 > 정원",
+     "스토브리그 경매 규칙 > 출품",
+     "화면 안내 > 경매 화면"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 511.0,
+    "id": "R-129",
+    "proper_noun": false,
+    "top1_score": 0.9927330197629066,
+    "top": [
+     "스토브리그 경매 규칙 > 마감 연장",
+     "제작 · 발매 · 해금 규칙 > 연속 발매 감소",
+     "스토브리그 경매 규칙 > 여는 시간",
+     "현재 수치표 > 경매"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 555.0,
+    "id": "R-132",
+    "proper_noun": true,
+    "top1_score": 0.4916726284336462,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 계정",
+     "계정 · 우편 · 알림 · 설정 규칙 > 설정",
+     "스토브리그 경매 규칙 > 경매란",
+     "화면 안내 > 어디서 무엇을 하나"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 734.0,
+    "id": "R-135",
+    "proper_noun": false,
+    "top1_score": 0.9959298062298049,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 기획사 이름",
+     "용어집 > 같은 뜻의 다른 말",
+     "아티스트 · 영입 · 훈련 규칙 > 일반 영입",
+     "기획사 · 시설 · 일감 규칙 > 건물"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 484.0,
+    "id": "R-138",
+    "proper_noun": false,
+    "top1_score": 0.42039457894791304,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 알림",
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "스토브리그 경매 규칙 > 여는 시간",
+     "현재 수치표 > 경매"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 0.5,
+    "ndcg": 0.6309297535714575,
+    "context_tokens": 868.0,
+    "id": "R-141",
+    "proper_noun": true,
+    "top1_score": 0.6274099178202837,
+    "top": [
+     "아티스트 · 영입 · 훈련 규칙 > 훈련",
+     "화면 안내 > 어디서 무엇을 하나",
+     "기획사 · 시설 · 일감 규칙 > 시설 개선",
+     "현재 수치표 > 훈련"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 588.0,
+    "id": "R-144",
+    "proper_noun": false,
+    "top1_score": 0.9233448228300433,
+    "top": [
+     "화면 안내 > 허브",
+     "화면 안내 > 어디서 무엇을 하나",
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "화면 안내 > AI 매니저"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 382.0,
+    "id": "R-147",
+    "proper_noun": false,
+    "top1_score": 0.993670586173789,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 다음 목표 카드",
+     "화면 안내 > 허브",
+     "화면 안내 > AI 매니저",
+     "계정 · 우편 · 알림 · 설정 규칙 > 아이템"
+    ]
+   },
+   {
+    "recall": 1.0,
+    "all_found": 1.0,
+    "mrr": 1.0,
+    "ndcg": 1.0,
+    "context_tokens": 611.0,
+    "id": "R-150",
+    "proper_noun": false,
+    "top1_score": 0.44208275538047165,
+    "top": [
+     "계정 · 우편 · 알림 · 설정 규칙 > 자리 비운 사이 요약",
+     "스토브리그 경매 규칙 > 상회와 반환",
+     "기획사 · 시설 · 일감 규칙 > 일감 종류",
+     "기획사 · 시설 · 일감 규칙 > 일감 규칙"
+    ]
+   }
+  ]
+ }
+}

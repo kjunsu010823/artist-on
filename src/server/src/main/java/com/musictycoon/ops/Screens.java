@@ -34,6 +34,7 @@ final class Screens {
             new Screen("Mail", "우편함", "HUB"),
             new Screen("Notification", "알림함", "HUB"),
             new Screen("Settings", "설정", "HUB"),
+            new Screen("AiManager", "AI 매니저", "HUB"),
             new Screen("Summary", "자리 비운 동안", "HUB"),
             new Screen("Reward", "해금 보상", "STUDIO"),
             new Screen("Ending", "트루 엔딩", "HUB"));

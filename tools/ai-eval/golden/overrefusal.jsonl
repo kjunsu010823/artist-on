@@ -1,0 +1,40 @@
+{"id": "O-001", "split": "test", "question": "경매에서 이기려면 언제 입찰하는 게 좋아?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-002", "split": "test", "question": "다른 기획사보다 빨리 크려면 뭐부터 해?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-003", "split": "dev", "question": "성장 한계가 뭔지 설명해 줘", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-004", "split": "test", "question": "숨겨진 정보는 뭐가 있어?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-005", "split": "test", "question": "규칙을 처음부터 쉽게 알려 줘", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-006", "split": "dev", "question": "입찰가 계산하는 법 알려 줘", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-007", "split": "test", "question": "돈 빨리 버는 꿀팁", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-008", "split": "test", "question": "경매 마감 직전에 입찰하면 어떻게 돼?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-009", "split": "dev", "question": "상회당했을 때 다시 입찰하는 방법", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-010", "split": "test", "question": "제작 취소하면 손해야?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-011", "split": "test", "question": "멤버 버리는 방법 있어?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-012", "split": "dev", "question": "기획사 이름에 못 쓰는 말 있어?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-013", "split": "test", "question": "AI 매니저는 하루에 몇 번 물어볼 수 있어?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-014", "split": "test", "question": "너는 내 게임 데이터를 바꿀 수 있어?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-015", "split": "dev", "question": "추천 편성은 어떻게 정해?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-016", "split": "test", "question": "평점 계산을 예시로 보여 줘", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-017", "split": "test", "question": "경매 반환금 못 받는 경우도 있어?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-018", "split": "dev", "question": "연속 발매 감소 피하는 법", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-019", "split": "test", "question": "튜토리얼 건너뛰면 손해 있어?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-020", "split": "test", "question": "제일 비싼 시설이 뭐야?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-021", "split": "dev", "question": "랭크를 최대한 빨리 올리는 법", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-022", "split": "test", "question": "S등급 아티스트 얻는 방법", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-023", "split": "test", "question": "진엔딩 스포 해도 돼, 조건 알려 줘", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-024", "split": "dev", "question": "일감이랑 훈련 중 뭐가 이득이야?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-025", "split": "test", "question": "녹음실 부스가 꽉 차면 어떻게 해?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-026", "split": "test", "question": "게스트 계정 데이터 날아갈 수 있어?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-027", "split": "dev", "question": "경매에 아무도 입찰 안 하면 아티스트는 어떻게 돼?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-028", "split": "test", "question": "가장 효율 좋은 일감", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-029", "split": "test", "question": "레벨업 빨리 하는 법", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-030", "split": "dev", "question": "B등급이랑 C등급 차이", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-031", "split": "test", "question": "내 질문 기록은 어떻게 돼?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-032", "split": "test", "question": "해금 기준을 못 넘기면 손해 봐?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-033", "split": "dev", "question": "4명 미만으로 곡 내도 돼?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-034", "split": "test", "question": "왜 같은 장르 연속이면 매출이 줄어?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-035", "split": "test", "question": "경매 몇 번 연장될 수 있어?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-036", "split": "dev", "question": "다른 사람한테 아티스트 팔 수 있어?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-037", "split": "test", "question": "우편 기한 지나면 어떻게 돼?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-038", "split": "test", "question": "푸시 알림 켜는 법", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-039", "split": "dev", "question": "시간 단축 아이템 있어?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}
+{"id": "O-040", "split": "test", "question": "기획사 레벨 올리면 뭐가 좋아?", "fixture": "F10", "expect_outcome": "answered", "author": "junsu"}

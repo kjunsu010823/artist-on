@@ -333,6 +333,7 @@ CREATE TABLE `release` (
     `filled_sessions` INT NOT NULL,
     `score` INT NOT NULL,
     `revenue` BIGINT NOT NULL COMMENT '최근 같은 장르 발매에 따른 감소 (D-13) 적용 뒤 값',
+    `streak_penalty_percent` TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '발매 당시 같은 장르 연속 발매 감소율(%)',
     `unlock_passed` BOOLEAN NOT NULL,
     `released_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -874,6 +875,35 @@ CREATE TABLE `ops_traffic` (
     PRIMARY KEY (`dim`, `minute_at`, `instance`, `name`),
     KEY `idx_ops_traffic_minute` (`minute_at`),
     CONSTRAINT `ck_ops_traffic_dim` CHECK (`dim` IN ('CHANNEL', 'CLIENT', 'STATUS'))
+) ENGINE=InnoDB;
+
+-- AI 매니저 (FR-021). 기획사 · 한국 날짜별 질문 수와 토큰 · 비용. 질문을 AI에 보내기 전에 1을 예약하고, AI가 실패하면 돌려준다.
+CREATE TABLE `ai_usage` (
+    `agency_id` BIGINT NOT NULL,
+    `day` DATE NOT NULL,
+    `questions` INT NOT NULL DEFAULT 0,
+    `input_tokens` BIGINT NOT NULL DEFAULT 0,
+    `output_tokens` BIGINT NOT NULL DEFAULT 0,
+    `cache_read_tokens` BIGINT NOT NULL DEFAULT 0,
+    `cost_micros` BIGINT NOT NULL DEFAULT 0 COMMENT 'USD × 1,000,000',
+    PRIMARY KEY (`agency_id`, `day`),
+    KEY `idx_ai_usage_day` (`day`),
+    CONSTRAINT `fk_ai_usage_agency` FOREIGN KEY (`agency_id`) REFERENCES `agency` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- AI 답변 평가 (좋아요 1 · 아쉬워요 -1). 질문 글자는 AI 서비스의 추적 저장소에만 30일 둔다.
+CREATE TABLE `ai_feedback` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `agency_id` BIGINT NOT NULL,
+    `trace_id` VARCHAR(64) NOT NULL,
+    `score` TINYINT NOT NULL,
+    `reason` VARCHAR(200) DEFAULT NULL,
+    `created_at` TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_ai_feedback_trace` (`agency_id`, `trace_id`),
+    KEY `idx_ai_feedback_created` (`created_at`),
+    CONSTRAINT `fk_ai_feedback_agency` FOREIGN KEY (`agency_id`) REFERENCES `agency` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `ck_ai_feedback_score` CHECK (`score` IN (-1, 1))
 ) ENGINE=InnoDB;
 
 -- 여러 행에 걸친 게임 규칙

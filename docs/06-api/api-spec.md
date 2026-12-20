@@ -361,6 +361,8 @@ POST의 모든 필드는 필수이며 숫자는 양의 정수다. `expectedCost`
 | `POST /api/v1/productions` | `{"genreId":1,"slots":[{"sessionId":1,"artistId":5}]}` → 201 `{"productionId","current"}` |
 | `POST /api/v1/productions/{id}/release` | 끝난 제작을 발매. 평점 · 매출 · 연속 발매 감소 · 잔액 · 해금 · 진엔딩 |
 | `POST /api/v1/productions/{id}/cancel` | 진행 중인 제작 취소. 제작비 절반 환불 `{"refund","balance"}`, 아티스트는 대기실로. 끝난 제작은 409 `CANNOT_CANCEL` |
+| `GET /api/v1/productions/advice?genreId=1` | 읽기 전용 편성 추천 (FR-021, AI 매니저 도구). 지금 쉬는 멤버로 만든 최고 편성 `now`(평점 · 매출 · 연속 발매 감소 · 제작비 · `passes` · 모자란 만큼 `shortBy`)과 모두 쉬고 있다면의 편성 `ifAllFree`(`busyArtists`). 실제 발매와 같은 계산이다. 없는 장르는 404 `GENRE_UNAVAILABLE` |
+| `GET /api/v1/productions/releases?limit=5` | 최근 발매 (1~10건): 곡 · 평점 · 매출 · 발매 당시 연속 발매 감소율(`streakPenaltyPercent`) · 해금 여부 · 시각 |
 
 발매 응답 예시
 
@@ -387,6 +389,29 @@ POST의 모든 필드는 필수이며 숫자는 양의 정수다. `expectedCost`
 - 기기 타이머가 0초가 되면 `GET /api/v1/productions/current`로 같은 제작 ID를 확인한다. `IN_PROGRESS`이면 서버의 `secondsLeft`로 시간을 다시 맞춘다. `DONE`이고 `secondsLeft`가 0일 때 발매 버튼을 연다.
 - `current`와 `board`는 마감된 제작의 완료를 저장한 뒤 응답한다. 완료를 저장한 제작은 서버 시각이 뒤로 조정돼도 0초를 유지하며 취소할 수 없다. 조회하지 않으면 기존 15초 주기 작업이 완료 처리한다. 직접 발매와 조회가 겹쳐도 `PRODUCTION_DONE` 알림은 한 번만 생성한다.
 - `NO_PRODUCTION`이거나 제작 ID가 바뀌면 제작판을 새로 읽는다. 발매 요청이 `PRODUCTION_NOT_DONE`으로 거절되면 최신 상태를 조회한다. 발매 요청은 자동으로 다시 보내지 않는다.
+
+## AI 매니저 (준수, FR-021 · SCR-030)
+
+게임 규칙과 내 기획사 상태를 묻는 도우미. 앱은 이 서버만 부르고, 서버가 AI 서비스(`src/ai`)를 내부 토큰으로 부른다. Claude 키는 AI 서비스에만 있다. 설계는 [AI 매니저 기획](../07-tech/ai-manager.md).
+
+| 메서드·경로 | 하는 일 |
+| --- | --- |
+| `GET /api/v1/ai/suggestions` | 지금 다음 목표에 맞춘 추천 질문 3개, 오늘 남은 질문 수, 하루 한도, 보관 안내 `{"questions":[...],"remaining":20,"dailyLimit":20,"notice":"..."}`. LLM을 부르지 않는다 |
+| `POST /api/v1/ai/chat` | `{"conversationId":"","message":"다음 곡 해금하려면 뭐가 모자라?","entry":"Hub"}` → 200 `{"conversationId","answer","outcome","action":{"label","target"},"evidence":[{"id","section"}],"traceId","remaining"}`. 처음 질문은 `conversationId`를 비워 보내고 응답의 값을 다음 질문에 쓴다 |
+| `POST /api/v1/ai/feedback` | `{"traceId":"...","score":1,"reason":""}` (1 · -1) → 204. 같은 답에 두 번째 평가는 무시 |
+
+- `outcome`: `answered` · `refused`(게임과 상관없는 질문) · `no_evidence`(문서에 근거가 없음) · `fallback`(검증 실패 · 시간 초과로 정해진 문구) · `unavailable`. `unavailable`은 남은 질문 수를 돌려준다
+- `action.target`은 Unity `UIRouter` 경로 이름이다 (`Production` · `Training` · `Facilities` · `Recruit` · `Gig` · `Auction` · `Showcase` · `Mail`). 화면만 열고 행동은 하지 않는다
+- 질문마다 서버가 2분짜리 읽기 전용 토큰(`scope=ai-read`)을 만들어 AI 서비스에 넘긴다. 이 토큰은 도구가 쓰는 GET 9개만 부를 수 있고 나머지는 403 `AI_SCOPE_DENIED`
+- 하루 질문 수(`ai.daily.questions`, 기본 20)는 기획사마다 한국 날짜로 센다. 하루 전체 비용이 `ai.daily.cost.usd`를 넘으면 운영 콘솔의 AI 채널을 잠그고 경보를 보낸다
+- 질문 글자는 30일 보관한다 (Langfuse 추적, 사용자는 해시로만)
+
+| 오류 | 코드 | 상황 |
+| --- | --- | --- |
+| 400 | `AI_MESSAGE_INVALID` | 비었거나 200자 초과, 금칙어 |
+| 429 | `AI_DAILY_LIMIT` | 오늘 질문을 모두 씀 |
+| 503 | `AI_UNAVAILABLE` | AI 서비스 주소가 없음, 연결 실패 · 시간 초과 · 회로 차단 (5번 실패하면 30초) |
+| 503 | `FEATURE_LOCKED` | 운영 콘솔에서 AI 채널을 잠금 (비용 한도 포함) |
 
 ## 진열장 · BGM · 진엔딩 (준수)
 

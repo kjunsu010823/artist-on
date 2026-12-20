@@ -1,0 +1,80 @@
+# Entry point (deploy-cicd 5.4, ADR-005/012/013/027). The live api color is in /etc/caddy/upstream.caddy,
+# rewritten by bin/deploy.sh and applied with `caddy reload` (open connections stay up).
+{
+	order rate_limit before basic_auth
+	servers {
+		protocols h1 h2 h3
+	}
+}
+
+(api) {
+	import /etc/caddy/upstream.caddy
+}
+
+(common) {
+	encode zstd gzip # ADR-013: JSON shrinks about 80 %
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+	}
+}
+
+{$DOMAIN} {
+	import common
+	request_body {
+		max_size 1MB
+	}
+
+	# ADR-027: the ARTIST ON AI API has no login. These limits stop floods before they reach the server, which has
+	# its own second wall (20 tokens per address per hour, 10 questions per install per day, the daily cost cap).
+	rate_limit {
+		zone ai_session {
+			match {
+				path /api/v1/ai/artiston/session
+			}
+			key {remote_host}
+			events 5
+			window 1m
+		}
+		zone ai_all {
+			match {
+				path /api/v1/ai/*
+			}
+			key {remote_host}
+			events 30
+			window 1m
+		}
+	}
+
+	@actuator path /actuator/*
+	handle @actuator {
+		@health path /actuator/health /actuator/health/*
+		handle @health {
+			import api
+		}
+		respond 404
+	}
+	# The operations console lives on admin.{$DOMAIN} only; Swagger stays off the internet.
+	@hidden path /admin/* /swagger-ui* /v3/api-docs*
+	handle @hidden {
+		respond 404
+	}
+	handle {
+		import api
+	}
+}
+
+admin.{$DOMAIN} {
+	import common
+	@team remote_ip {$ADMIN_ALLOW}
+	handle @team {
+		reverse_proxy admin:80
+	}
+	respond 403
+}
+
+# Internal only (not published): the console's nginx sends /admin/api here, so it follows the live color too.
+:8088 {
+	import api
+}

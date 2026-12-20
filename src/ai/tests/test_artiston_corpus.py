@@ -69,9 +69,8 @@ def test_session_rank_and_grade_thresholds():
     src = code("Simulation/Agency.cs")
     text = doc("rules-members.md")
     skill = re.search(r"public int Skill\(int s\) => ([^;]+);", src).group(1)
-    rank = re.search(r"public int Rank => ([^;]+);", src).group(1)
     assert_all_written(text, [int(x) for x in re.findall(r">= ?(\d+)", skill)], "session rank xp")
-    assert_all_written(text, [int(x) for x in re.findall(r">= ?(\d+)", rank)], "member grade score")
+    assert_all_written(text, array(src, "Milestones")[1:], "member grade score")
 
 
 def test_tuition_is_half_the_table():

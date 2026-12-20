@@ -25,7 +25,6 @@ namespace MusicTycoon.ArtistOn
         int constructionRoom;
         RectTransform[] highlights;
         bool CanExplore => (page==Page.Home || page==Page.Build) && !Guiding && !RewardsOpen && !review && !StaffInfoOpen && !recordingWarning;
-        static readonly int[] Milestones = {0,750,15800,108000};
 
         void DrawHud()
         {

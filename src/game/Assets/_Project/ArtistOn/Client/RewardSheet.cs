@@ -179,7 +179,13 @@ namespace MusicTycoon.ArtistOn
                 float art=height-(details?112:78);
                 var frame=Plate(parent,"Reward artist "+id,left+i*(cardWidth+gap),y,cardWidth,height,Theme.Hex(0x233149),15);
                 LoungePortrait(frame,x,3,3,cardWidth-6,art-3);
-                Txt(frame,x.name,22,Theme.Ink,6,art+3,cardWidth-12,33,true,true);
+                int start=r.startLevel[id];
+                string lv=start>0 && start<x.Level?$"{start}→{x.Level}":x.Level.ToString();
+                string summary=cardWidth<180 && start>0 && start<x.Level?$"{x.name}  {lv}":$"{x.name}  Lv.{lv}";
+                var line=Txt(frame,summary,20,Theme.Ink,4,art+3,cardWidth-8,33,true,true);
+                line.resizeTextForBestFit=true;
+                line.resizeTextMinSize=13;
+                line.resizeTextMaxSize=20;
                 Txt(frame,Received(r.xp[id])+" EXP",20,r.xp[id]>0?Lilac:Theme.Muted,4,art+36,cardWidth-8,33,true,true);
                 if(!details)continue;
                 long amount=r.workByArtist[id]+r.studioByArtist[id];

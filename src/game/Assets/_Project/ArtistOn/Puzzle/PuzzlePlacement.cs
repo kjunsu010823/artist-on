@@ -168,7 +168,7 @@ namespace MusicTycoon.ArtistOn
                 var lockIcon=Ui.Shape(field,"Lock",Shapes.Circle,Theme.Hex(0x101A2B,.94f),Image.Type.Simple);
                 Ui.Place(lockIcon,map.w*unit/2-48,map.h*unit/2-48,96,96);
                 Ui.Icon(lockIcon.transform,"lock",50,Theme.Muted,23,23);
-                int threshold=rank==1?750:rank==2?15800:108000;
+                int threshold=Agency.Milestones[rank];
                 Label(panel,Grades[rank]+" 랭크에 열려요",12,height-111,width-24,45,25,Gold,true,TextAnchor.MiddleCenter);
                 Label(panel,"현재 종합 "+artist.Score.ToString("N0")+"  /  "+threshold.ToString("N0"),12,height-66,width-24,39,
                     21,Theme.Muted,false,TextAnchor.MiddleCenter);

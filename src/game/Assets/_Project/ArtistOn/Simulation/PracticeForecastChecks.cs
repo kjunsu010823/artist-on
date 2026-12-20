@@ -9,6 +9,18 @@ namespace MusicTycoon.ArtistOn
         public static void VerifyPracticeForecast()
         {
             const long start=10000;
+            int previousLevel=1;
+            for(int score=0;score<=117001;score++)
+            {
+                int level=Artist.LevelAt(score);
+                float fill=Artist.LevelFill(score,level);
+                if(level<previousLevel || level>previousLevel+1 || fill<0 || fill>1 ||
+                   level!=previousLevel && level<100 && fill!=0)
+                    throw new InvalidOperationException("Level continuity "+score);
+                previousLevel=level;
+            }
+            if(previousLevel!=100 || Artist.LevelAt(460)!=21 || Artist.LevelAt(1200)!=41 || Artist.LevelAt(108000)!=71)
+                throw new InvalidOperationException("Level gates");
             Agency Base()
             {
                 var a=new Agency{clock=start,recoveryClock=start,guided=false,money=200};
@@ -53,13 +65,38 @@ namespace MusicTycoon.ArtistOn
                 return plan;
             }
 
+            // Exercise the actual founding handoff, starting cash, equipped pieces and rest.
+            for(int id=0;id<Names.Length;id++)
+            {
+                var game=new Agency();
+                game.BeginFounding(start);
+                game.NextFounding(start,true);
+                var pupil=game.Find(id);
+                if(pupil.Rank!=0 || !game.Assign(pupil,2))throw new InvalidOperationException("Debut assignment");
+                for(int grade=1;grade<=2;grade++)
+                {
+                    var plan=game.PlanPractice(pupil,pupil.Main,true,game.clock);
+                    if(plan.goal!=PracticeGoal.Rank || (grade==1 ? plan.seconds!=600 : plan.seconds<1800 || plan.seconds>3600))
+                        throw new InvalidOperationException($"MVP pacing {id} {Grades[grade]} {plan.seconds}s");
+                    long finish=game.clock+plan.seconds;
+                    game.Accrue(finish-1,true,out _);
+                    if(pupil.Rank!=grade-1 || Puzzles.BoardProgress(game,pupil,grade).cells!=0)
+                        throw new InvalidOperationException("Premature rank or board");
+                    game.Accrue(finish,true,out _);
+                    if(pupil.Rank!=grade || Puzzles.BoardProgress(game,pupil,grade).cells==0 || game.rank!=0)
+                        throw new InvalidOperationException($"MVP settlement {id} {Grades[grade]} cash={game.money}");
+                    Debug.Log($"MVP PACE {id} {Grades[grade]} seconds={plan.seconds} lessons={plan.lessons} rest={plan.restSeconds} tuition={plan.cost} score={pupil.Score}");
+                    ++checks;
+                }
+            }
+
             var tired=Base();
             tired.artists[0].xp[0]=60;
             tired.artists[0].energy=1;
             tired.artists[0].progress=4;
             tired.Advance(start+13);
             var result=Check(tired,0,true,PracticeGoal.Rank);
-            if(result.seconds!=1607 || result.stamina!=55 || result.cost!=9200 || result.breaks!=1 || result.restSeconds!=240 || result.levelSeconds!=377)
+            if(result.seconds!=977 || result.stamina!=29 || result.cost!=5000 || result.breaks!=1 || result.restSeconds!=240 || result.levelSeconds!=377)
                 throw new InvalidOperationException($"Stamina carry {result.seconds}s {result.stamina} points {result.breaks} breaks");
             tired.artists[0].energy=0;
             Check(tired,0,true,PracticeGoal.Unavailable);
@@ -78,7 +115,7 @@ namespace MusicTycoon.ArtistOn
             manual.artists[0].ticks=7;
             if(Check(manual,3,true,PracticeGoal.ManualStop).lessons!=3)throw new InvalidOperationException("Session change reset");
             var upper=Base();
-            upper.artists[0].xp[0]=15680;
+            upper.artists[0].xp[0]=Milestones[2]-120;
             Check(upper,0,true,PracticeGoal.Rank);
             var intensive=Base();
             intensive.rank=3;

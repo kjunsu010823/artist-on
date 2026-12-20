@@ -798,6 +798,7 @@ namespace MusicTycoon.ArtistOn
                 {
                     bool recordingNow=person.Room==3 && show==null;
                     float timing=recordingNow?recording.Beat:person.Room==2 && show==null?rehearsalBeat:songBeat;
+                    person.HideActivityBadge=person.Room is 1 or 2 && !agency.Touring && (roomView || Interactive && ArtistTapped!=null);
                     person.Pose(now,Quaternion.identity,idle,timing,recordingNow?default:cues[person.Room],strength);
                     if(person.Moving || person.Crossing)nextFrame=now;
                 }

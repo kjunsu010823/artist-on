@@ -152,7 +152,7 @@ namespace MusicTycoon.ArtistOn
             return roomId switch {
                 1=>"바로 시작 가능  ·  분당 "+Cash(a.Work(x))+"원",
                 2=>"30초마다 +"+a.LessonXp(x).ToString("0.##")+" EXP  ·  "+Cash(a.LessonCost(x))+"원",
-                3=>Sessions[RecordingPart(seatPanel.pos)]+" Lv."+(x.Skill(RecordingPart(seatPanel.pos))+1)+"  ·  바로 합류 가능",
+                3=>Sessions[RecordingPart(seatPanel.pos)]+" "+Skills[x.Skill(RecordingPart(seatPanel.pos))]+"  ·  바로 합류 가능",
                 _=>"체력이 가장 낮은 대기 멤버예요."
             };
         }
@@ -263,7 +263,7 @@ namespace MusicTycoon.ArtistOn
             if(dim)picture.color=new Color(1,1,1,.46f);
             if(selected)Ui.Icon(node,"check",22,Theme.AmberTop,width/2-47,artHeight+10);
             float pad=selected?21:0;
-            Txt(node,x.name,22,dim?Theme.Muted:Theme.Ink,pad,artHeight+2,width-pad,40,true,true);
+            Txt(node,width>=140?$"{x.name}  Lv.{x.Level}":x.name,width>=140?18:22,dim?Theme.Muted:Theme.Ink,pad,artHeight+2,width-pad,40,true,true);
         }
         void Caption(RectTransform node,string text,string icon,float width,float top,Color color)
         {
@@ -323,7 +323,7 @@ namespace MusicTycoon.ArtistOn
             string name=(swapping?s.previous.name+" → ":"")+chosen.name;
             string reason=same ? s.booked?"취소해도 원래 업무는 유지돼요.":roomId switch {
                 1=>"분당 수입  "+Cash(a.Work(chosen))+"원",
-                2=>Sessions[chosen.session]+"   Lv."+(chosen.Skill(chosen.session)+1)+"   ·   "+SessionProgress(chosen,chosen.session,out _),
+                2=>Sessions[chosen.session]+"   "+Skills[chosen.Skill(chosen.session)]+"   ·   "+SessionProgress(chosen,chosen.session,out _),
                 _=>"해제하면 대기 상태가 돼요."
             } : PickReason(chosen,chosen==suggested);
             string caption=same?(s.booked?"예약 취소":"배정 해제"):puzzle?"퍼즐 배치":roomId==2?"세션 선택":swapping?"멤버 교체":chosen.name+" 배정";

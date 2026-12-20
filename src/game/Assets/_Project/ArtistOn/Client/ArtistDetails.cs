@@ -187,7 +187,7 @@ namespace MusicTycoon.ArtistOn
             var d=details;
             var x=d.member;
             d.name.text=x.name;
-            d.grade.text=Grades[x.Rank]+" 랭크   ·   잠재 "+Grades[x.potential];
+            d.grade.text=$"Lv.{x.Level}  {Grades[x.Rank]}  ·  잠재 {Grades[x.potential]}";
             BindStamina(d);
             d.score.text="종합 "+x.Score.ToString("N0")+"   ·   "+Rooms[x.Room];
             for(int i=0;i<6;i++)
@@ -199,7 +199,7 @@ namespace MusicTycoon.ArtistOn
                 line.face.color=selected?Theme.Hex(0x21403E):Theme.Raised;
                 line.icon.color=line.title.color=line.level.color=selected?Mint:Theme.Ink;
                 line.title.text=(x.Main==i?"★ ":"")+Sessions[i];
-                line.level.text="Lv."+(skill+1)+" "+Skills[skill];
+                line.level.text=Skills[skill];
                 line.xp.text=limit?"MAX  ·  "+cap.ToString("N0"):((int)x.xp[i]).ToString("N0")+" / "+end.ToString("N0")+" EXP";
                 line.xp.color=selected?Mint:Theme.Muted;
                 line.fill.color=selected?Mint:Lilac;
@@ -260,7 +260,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 float left=compact?artWidth+20:15,inner=width-left-15;
                 float top=compact?(height-242)*.5f:height-257;
-                Txt(tile,x.name+"   "+Grades[x.Rank],24,Theme.Ink,left,top,inner,39,true,true);
+                Txt(tile,$"{x.name}  Lv.{x.Level}  {Grades[x.Rank]}",inner<210?18:22,Theme.Ink,left,top,inner,39,true,true);
                 var pay=Plate(tile,"Workshop rate",left,top+41,inner,34,Theme.Alpha(Theme.Amber,.1f),11);
                 Txt(pay,"외주  "+Cash(a.Work(x))+"원/분",19,Theme.Amber,4,0,inner-8,34,true,true);
                 for(int grade=0;grade<Grades.Length;grade++)

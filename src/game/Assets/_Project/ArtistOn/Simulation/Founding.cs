@@ -81,7 +81,12 @@ namespace MusicTycoon.ArtistOn
                     case FounderRelease: PublishDebut(now); break;
                     case FounderScenes-1:
                         if(published!=1 || !music.Available(1))throw new InvalidOperationException("첫 음반 기록을 확인해 주세요.");
-                        foreach(var member in artists)Assign(member,0);
+                        foreach(var member in artists)
+                        {
+                            // Complete the late joiners' training only after scoring the debut.
+                            member.xp[member.Main]=Math.Max(120,member.xp[member.Main]);
+                            Assign(member,0);
+                        }
                         music.studioRoster[0]=0;
                         var lead=Find(0);
                         if(Work(lead)>0)Assign(lead,1);

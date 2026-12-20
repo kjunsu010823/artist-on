@@ -51,7 +51,7 @@ namespace MusicTycoon.ArtistOn
             bool readability=Environment.GetCommandLineArgs().Contains("-artistReadability");
             bool slots=Environment.GetCommandLineArgs().Contains("-artistSlots");
             bool income=Environment.GetCommandLineArgs().Contains("-artistIncome");
-            if(income){readability=true;pages=IncomeShots;}
+            if(income){Agency.VerifyIncome();readability=true;pages=IncomeShots;}
             else if(slots){readability=true;pages=SlotShots;}
             else if(readability)pages=ReadabilityShots;
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };

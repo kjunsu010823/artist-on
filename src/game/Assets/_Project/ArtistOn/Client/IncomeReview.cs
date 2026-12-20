@@ -60,6 +60,11 @@ namespace MusicTycoon.ArtistOn
             if(label=="EarnBreak")Check(a.Find(0).Room==4);
             if(label=="EarnStop")Check(a.Find(0).Room==0);
             if(label=="EarnLedger")Check(page==Page.Money);
+            if(page==Page.Room || page==Page.Home)
+            {
+                var rate=view.GetComponentsInChildren<Text>().Single(t=>t.name=="Net per minute");
+                Check(rate.text.Contains(SignedRate(a.Income().Net)+"/분"));
+            }
             Debug.Log("INCOME UI PASS "+label+" width="+w);
         }
     }

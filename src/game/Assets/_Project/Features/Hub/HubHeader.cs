@@ -15,6 +15,14 @@ namespace MusicTycoon.Features.Hub
         private const double CountSeconds = .4;
         private readonly RectTransform root, agency, emblem, progress, money, coin, mail, alerts, settings;
         private readonly Text agencyName, level, title, balance, mailCount, unreadCount, disconnected;
+        private Text localRate;
+        internal void ShowIncome(string label,Color tint)
+        {
+            if(localRate==null)return;
+            localRate.text=label;
+            localRate.color=tint;
+        }
+
         private readonly RectTransform earned, warning;
         private readonly Image settingsIcon;
         private readonly Sprite preferences, login;
@@ -30,6 +38,11 @@ namespace MusicTycoon.Features.Hub
         internal void BindLocal(Texture portrait, UnityAction openLedger, bool locked)
         {
             local = true;
+            if(!locked)
+            {
+                localRate=Ui.Shrink(Ui.Label(money,"",19,Theme.Teal,true,TextAnchor.MiddleCenter),18);
+                localRate.name="Net per minute";
+            }
             mail.gameObject.SetActive(false);
             settings.gameObject.SetActive(false);
             Ui.Place(alerts, width - Inset - Side, 10, Side, Side);
@@ -186,9 +199,20 @@ namespace MusicTycoon.Features.Hub
             float right = width - Inset - (local ? 1 : 3) * Step;
             int chars = Math.Max(balance.text.Length, Format(target ?? 0).Length);
             float w = Mathf.Min(Mathf.Max(127, 62 + chars * 14), Mathf.Max(100, right - 204));
-            Ui.Place(money, right - w, 10, w, Side);
-            Ui.Place(coin, 13, 16, 32, 32);
-            Ui.Place(balance, 49, 0, w - 60, Side);
+            if(localRate!=null)
+            {
+                w=Mathf.Clamp(w,238,304);
+                Ui.Place(money,right-w,5,w,74);
+                Ui.Place(coin,17,11,28,28);
+                Ui.Place(balance,50,4,w-71,39);
+                Ui.Place(localRate,15,39,w-30,30);
+            }
+            else
+            {
+                Ui.Place(money, right - w, 10, w, Side);
+                Ui.Place(coin, 13, 16, 32, 32);
+                Ui.Place(balance, 49, 0, w - 60, Side);
+            }
             float left = right - w - 12;
             Ui.Place(title, 96, 10, left - 96, Side);
             if (!string.IsNullOrEmpty(currentTitle)) Fit(title, currentTitle);

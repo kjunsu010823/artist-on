@@ -97,18 +97,7 @@ namespace MusicTycoon.ArtistOn
             if(debt==0) interestRemainder=0;
             return pay;
         }
-        public long DailyBill
-        {
-            get
-            {
-                if(Touring)return 0;
-                long value=0;
-                foreach(int grade in staff) if(grade>=0)value+=Salary[grade];
-                value+=Rent[rank];
-                foreach(int lv in rooms) if(lv>0)value+=Maintenance[rank];
-                return PayrollSupported ? value - Salary[0]*3 : value;
-            }
-        }
+        public long DailyBill=>Touring?0:DailyPay()+Rent[rank]+DailyUpkeep();
         static readonly long[] Salary = {30000,450000,5000000,50000000};
         static readonly long[] Rent = {45000,500000,5000000,50000000};
         static readonly long[] Maintenance = {5000,50000,500000,5000000};
@@ -230,7 +219,7 @@ namespace MusicTycoon.ArtistOn
                 gross+=10*SessionPay[part]*Cut(a)*(1+Bonus(a,3)+Math.Max(0,staff[3])*.03);
             }
             double fee=RecordingFee(baseSum,team.Count);
-            double volume=formal?1:rooms[3]>=3?.6:rooms[3]==2?.825:1;
+            double volume=formal?1:StudioScale;
             return (long)((gross-fee)*volume*(1+rank*.1));
         }
         public long EstimateReleaseProfit(int[] ids)
@@ -338,9 +327,7 @@ namespace MusicTycoon.ArtistOn
             if(group.Count>0 && ++studioTicks>=Cycle)
             {
                 studioTicks=0;
-                double cuts=0;
-                foreach(var a in group)cuts+=Cut(a);
-                long fee=(long)(RecordingFee(cuts,group.Count)*(rooms[3]>=3?.6:rooms[3]==2?.825:1));
+                long fee=StudioCost(group);
                 if(Spend(fee))
                 {
                     long gross=fee+Margin(group);
@@ -379,7 +366,7 @@ namespace MusicTycoon.ArtistOn
                 }
             }
             // No bankruptcy loop while the studio is empty. No late charges or forced debt.
-            if(Automated && rooms[1]>0 && rooms[2]>0 && rooms[3]>0 && rooms[4]>0)
+            if(ChargesOperatingCosts)
             {
                 payrollRemainder+=DailyBill/2880d;
                 if(PayrollSupported && --founderPayTicks==0)

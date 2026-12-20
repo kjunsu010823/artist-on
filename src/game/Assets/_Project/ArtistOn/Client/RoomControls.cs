@@ -40,7 +40,10 @@ namespace MusicTycoon.ArtistOn
             Ui.Icon(close.transform,"close",28,Theme.Ink,18,18);
             Txt(sheet,Rooms[roomId],32,Theme.Ink,pad,8,110,62,true);
             Txt(sheet,"Lv."+a.rooms[roomId],22,Mint,135,9,80,62,true);
-            wallet=Txt(sheet,Cash(a.money)+" 원",21,Theme.AmberTop,width-322,9,218,62,true);
+            wallet=Txt(sheet,Cash(a.money)+" 원",22,Theme.AmberTop,width-337,3,234,38,true);
+            var rate=Txt(sheet,"",19,Theme.Muted,width-353,39,250,32,true);
+            rate.alignment=TextAnchor.MiddleRight;
+            rate.name="Net per minute";
             wallet.alignment=TextAnchor.MiddleRight;
 
             // 进度、计时和全队收益只在列表上方显示一次。
@@ -56,6 +59,9 @@ namespace MusicTycoon.ArtistOn
                 studioFill=(RectTransform)bar.GetChild(0);
             }
             refreshRoom=()=>{
+                var net=a.Income().Net;
+                rate.color=RateColor(net);
+                rate.text="예상 순수익  "+SignedRate(net)+"/분";
                 var active=a.artists.Where(x=>x.Room==roomId).ToArray();
                 int n=active.Length;
                 summary.text=roomId switch {

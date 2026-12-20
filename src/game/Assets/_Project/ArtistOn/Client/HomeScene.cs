@@ -42,6 +42,8 @@ namespace MusicTycoon.ArtistOn
             var info=new HubHudSnapshot(a.money,0,UnreadLetters+UnreadAlerts,a.title,a.rank+1,peak,
                 Milestones[a.rank],a.rank==3?(int?)null:Milestones[a.rank+1],a.artists.Count,4);
             hud.Refresh(info,false,false);
+            var net=a.Income().Net;
+            hud.ShowIncome("예상 순수익  "+SignedRate(net)+"/분",RateColor(net));
             if(fullNotice && nextAction)
             {
                 recommended=Puzzles.IsFull(a)?1:a.HasMoment?3:a.published==0 && a.rooms[3]>0?2:0;

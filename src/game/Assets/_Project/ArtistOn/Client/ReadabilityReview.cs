@@ -276,7 +276,7 @@ namespace MusicTycoon.ArtistOn
         {
             int minimum=screen.StartsWith("Online",StringComparison.Ordinal) || screen is
                 "Local" or "Scout" or "Locked" or "Held" or "Offers" or "LowCash" or "CoolDown" ? 20 :
-                SlotShots.Contains(screen) || screen is "Office" or "Work" or "Practice" or "Recording" or "Lounge" or "Rookie" or "OfficeFull" ? 18 : 0;
+                SlotShots.Contains(screen) || IncomeShots.Contains(screen) || screen is "Office" or "Work" or "Practice" or "Recording" or "Lounge" or "Rookie" or "OfficeFull" ? 18 : 0;
             using var log=new StreamWriter(Path.Combine(Path.GetDirectoryName(file),"type.tsv"),true);
             foreach(var item in safe.GetComponentsInChildren<Text>())
             {

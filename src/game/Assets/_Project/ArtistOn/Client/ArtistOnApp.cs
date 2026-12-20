@@ -86,7 +86,6 @@ namespace MusicTycoon.ArtistOn
             Puzzles.Init(a);
             world=gameObject.AddComponent<AgencyWorld>();
             world.Init(scene,a);
-            world.RoomTapped=OnRoomTapped;
             player=gameObject.AddComponent<AlbumPlayer>();
             world.Playback=player;
             draftName=a.title;
@@ -171,6 +170,7 @@ namespace MusicTycoon.ArtistOn
             if(Input.GetKeyDown(KeyCode.Escape))
             {
                 if(DismissRewards())return;
+                if(CloseStaffInfo())return;
                 if(DismissRecordingWarning())return;
                 if(page==Page.Idle && (player.CloseFocusQueue() || CloseFocusRooms()))return;
                 if(page==Page.Idle && focusQuiet){QuietFocus(false);return;}
@@ -186,6 +186,7 @@ namespace MusicTycoon.ArtistOn
                     return;
                 }
                 if(page==Page.Room && CancelSeatSelection())return;
+                if(page==Page.Home && world.IsZoomed){FitBuilding();return;}
                 if(page==Page.Auction)Go(auctionOrigin);
                 else if(page==Page.Moment)Go(Page.Alerts);
                 else if(page==Page.Idle)Go(Page.Home);
@@ -238,6 +239,7 @@ namespace MusicTycoon.ArtistOn
             if(Guiding && p!=Page.Home)return;
             if(page==Page.Live && p!=Page.Live){world.Concert(null);player.EndSong();}
             if(p==Page.Idle && RewardsOpen)return;
+            CloseStaffInfo();
             if(p==Page.Idle && page!=Page.Idle)
             {
                 focusRoom=focus>=0?focus:a.artists[0].Room;
@@ -272,6 +274,9 @@ namespace MusicTycoon.ArtistOn
             wallet=null;clockLabel=null;nameField=null;review=null;
             view=resumeHome?cachedHome:Ui.Fill(Ui.Node(safe,p.ToString()));
             scene.gameObject.SetActive(p==Page.Home||p==Page.Build||p==Page.People||p==Page.Idle||p==Page.Room||p==Page.Live);
+            world.HomeInsets();
+            world.RoomTapped=p==Page.Home || p==Page.Build ? OnWorldRoomTapped : null;
+            world.StaffTapped=p==Page.Home && !Guiding ? OnHomeStaffTapped : null;
             world.ArtistTapped=p==Page.Home?OnArtistTapped:null;
             world.Interactive=CanExplore;
             world.ReduceStage=false;

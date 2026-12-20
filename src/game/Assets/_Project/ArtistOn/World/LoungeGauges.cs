@@ -36,7 +36,7 @@ namespace MusicTycoon.ArtistOn
         void UpdateLoungeGauges(Rect area)
         {
             // Home (including pinch and pan), or the whole building in focus mode.
-            bool building = idle ? focus < 0 : Interactive && ArtistTapped != null;
+            bool building = idle ? focus < 0 : Interactive && ArtistTapped != null && (SelectedRoom<0 || SelectedRoom==4);
             if (!building || roomView || RainVisible || show != null || assigned[4] == 0 ||
                 !TryRoomRect(4, out var bounds))
             {

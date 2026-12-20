@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.Rendering;
 using Unity.Profiling;
+using MusicTycoon.Core.UI.Kit;
 
 namespace MusicTycoon.ArtistOn
 {
@@ -82,6 +83,58 @@ namespace MusicTycoon.ArtistOn
         }
 
         public bool IsZoomed => manual || focus >= 0;
+        internal int SelectedRoom => manual || roomView || follow >= 0 ? -1 : focus;
+
+        // 主界面铺满安全区；只给建筑构图预留浮动按钮的空间，天空和地面仍铺到屏幕边缘。
+        float homeTop, homeSide, homeBottom;
+        RectTransform dimLayer;
+        readonly RectTransform[] outside=new RectTransform[4];
+        Rect lastBoundary;
+
+        // 竖屏会同时露出相邻楼层，只压暗选中房间以外的部分。覆盖层不拦截捏合或滑动。
+        void DrawHomeFocus(Rect area)
+        {
+            if(homeTop<=0 || SelectedRoom<0 || !TryRoomRect(SelectedRoom,out var rect))
+            {
+                if(dimLayer && dimLayer.gameObject.activeSelf)dimLayer.gameObject.SetActive(false);
+                return;
+            }
+            if(!dimLayer)
+            {
+                dimLayer=Ui.Isolate(Ui.Fill(Ui.Node(image.rectTransform,"Room spotlight")));
+                dimLayer.SetAsFirstSibling();
+                for(int i=0;i<outside.Length;i++)
+                    outside[i]=Ui.Shape(dimLayer,"Surround",null,new Color(.02f,.04f,.09f,.56f),Image.Type.Simple).rectTransform;
+            }
+            if(!dimLayer.gameObject.activeSelf)dimLayer.gameObject.SetActive(true);
+            float left=Mathf.Round(Mathf.Clamp01(rect.xMin)*area.width);
+            float right=Mathf.Round(Mathf.Clamp01(rect.xMax)*area.width);
+            float top=Mathf.Round(Mathf.Clamp01(1-rect.yMax)*area.height);
+            float bottom=Mathf.Round(Mathf.Clamp01(1-rect.yMin)*area.height);
+            var box=Rect.MinMaxRect(left,top,right,bottom);
+            if(lastBoundary==box)return;
+            lastBoundary=box;
+            Ui.Place(outside[0],0,0,area.width,top);
+            Ui.Place(outside[1],0,bottom,area.width,area.height-bottom);
+            Ui.Place(outside[2],0,top,left,box.height);
+            Ui.Place(outside[3],right,top,area.width-right,box.height);
+        }
+        internal void HomeInsets(float top=0, float side=0, float bottom=0)
+        {
+            if (homeTop==top && homeSide==side && homeBottom==bottom) return;
+            homeTop=top;
+            homeSide=side;
+            homeBottom=bottom;
+            dirty=true;
+        }
+
+        float FrameHome(Vector2 span,float bottom,ref Vector2 midpoint)
+        {
+            Vector2 area=image.rectTransform.rect.size;
+            float scale=Mathf.Min((area.x-2*homeSide)/span.x, (area.y-homeTop-bottom)/span.y);
+            midpoint.y+=(homeTop-bottom)*.5f/scale;
+            return area.y/scale;
+        }
 
         public void ResetView()
         {
@@ -160,7 +213,7 @@ namespace MusicTycoon.ArtistOn
         {
             int requested = Mathf.Clamp(room, -1, 4);
             bool preview = requested>=0 && (roomSheet || idle);
-            if (focus == requested && this.idle == idle && roomView == preview) return;
+            if (focus == requested && this.idle == idle && roomView == preview && !(homeTop>0 && follow>=0)) return;
             roomView = preview;
             this.idle = idle;
             focus = requested;
@@ -367,11 +420,19 @@ namespace MusicTycoon.ArtistOn
 
             fit = Fit(slots, aspect, out buildingCentre, out buildingSize);
             sky.SetVector(RoofId, new Vector4(buildingCentre.x, buildingSize.y - .45f, buildingSize.x, 0));
+            bool home=homeTop>0 && !idle && !roomView && show==null;
+            if(home)fit=FrameHome(buildingSize+new Vector2(.5f,.65f),16,ref buildingCentre);
 
             if (manual)
             {
                 height = plannedHeight = Mathf.Clamp(height, MinHeight, fit);
                 centre = planned = ClampToBounds(centre, height);
+            }
+            else if (home && Built(focus) && follow<0)
+            {
+                // 人员站位不会改变整间房的取景。两边员工和最外侧乐器始终留在画面内。
+                planned=(Vector2)rooms[focus].localPosition+new Vector2(0,2.07f);
+                plannedHeight=FrameHome(new Vector2(12.88f,5.32f),homeBottom,ref planned);
             }
             else if (Built(focus))
             {
@@ -440,16 +501,21 @@ namespace MusicTycoon.ArtistOn
             nextFrame = 0;
         }
 
+        // 暗下来的相邻房间仍可切换，但不要从当前焦点直接进去查看别人的资料。
+        float ActorDistance(WorldPerformer actor,Vector2 uv,Vector2 size)
+            => SelectedRoom>=0 && actor.Room!=SelectedRoom?float.PositiveInfinity:actor.TapDistance(lens,uv,size);
+
         internal void Pick(Vector2 uv)
         {
             if (!Interactive || height <= 0) return;
+            if (StaffTapped!=null && PickStaff(uv)) return;
             if (ArtistTapped != null)
             {
                 float best = float.PositiveInfinity;
                 WorldPerformer found = null;
                 foreach (var p in people)
                 {
-                    float score = p.TapDistance(lens, uv, image.rectTransform.rect.size);
+                    float score = ActorDistance(p,uv,image.rectTransform.rect.size);
                     if (score < best) { found = p; best = score; }
                 }
                 if (found != null)
@@ -669,6 +735,7 @@ namespace MusicTycoon.ArtistOn
             {
                 // Keep gauges smooth while the building view reuses its last frame.
                 UpdateLoungeGauges(rect);
+                UpdateStaffMarkers(rect);
                 return;
             }
             frameTime=now;
@@ -775,7 +842,9 @@ namespace MusicTycoon.ArtistOn
                 finally { Shader.SetGlobalVector(FocusLightId,Vector4.zero); }
             }
             else if(!RainVisible) using (RenderWorld.Auto()) lens.Render();
+            DrawHomeFocus(rect);
             UpdateLoungeGauges(rect);
+            UpdateStaffMarkers(rect);
             image.enabled = true;
 #if ARTIST_ON_STAGE
             if (StageProbe.Active) StageProbe.Rendered(songBeat, strength, lens.orthographicSize * 2f, focus, idle);
@@ -825,7 +894,7 @@ namespace MusicTycoon.ArtistOn
             }
             if(agency.founderStep!=step ||
                step==0 && (count!=1 || staff.Visible()!=1 || agency.artists.Count!=0) ||
-               step==14 && (count!=5 || staff.Visible()!=(agency.rooms[3]>=2?4:3) || agency.artists.Count!=4 || agency.published!=1))
+               step==14 && (count!=5 || staff.Visible()!=4 || agency.artists.Count!=4 || agency.published!=1))
                 throw new System.InvalidOperationException("Founding state "+step);
             Debug.Log($"FOUNDING PASS step={step} rooms={count} staff={staff.Visible()} band={agency.artists.Count} releases={agency.published}");
         }

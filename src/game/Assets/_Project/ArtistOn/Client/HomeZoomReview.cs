@@ -1,0 +1,224 @@
+#if UNITY_EDITOR
+using System;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace MusicTycoon.ArtistOn
+{
+    public sealed partial class ArtistOnApp
+    {
+        // 使用实际投影位置点选，不通过详情页直接伪造缩放后的状态。
+        public static int CaptureHomeZoom(string path,int width,int height,string pages)
+        {
+            if(!Application.isBatchMode || Application.isPlaying)throw new InvalidOperationException("Use a dedicated review editor");
+            Directory.CreateDirectory(path);
+            int count=0;
+            foreach(string label in pages.Split(','))
+            {
+                if(!label.StartsWith("HQ",StringComparison.Ordinal))throw new ArgumentException(label);
+                var root=new GameObject("Review "+label,typeof(RectTransform),typeof(Canvas),typeof(GraphicRaycaster));
+                var app=root.AddComponent<ArtistOnApp>();
+                app.enabled=false;
+                try
+                {
+                    string file=Path.Combine(path,$"{label}-{width}x{height}.png");
+                    app.ReviewPage(width,height,label,file);
+                    app.CheckHomeLayout(file);
+                    app.CheckHomeControls(label);
+                    count++;
+                }
+                finally
+                {
+                    root.SetActive(false);
+                    var stage=GameObject.Find("ARTIST ON • Diorama");
+                    if(stage)stage.SetActive(false);
+                }
+            }
+            return count;
+        }
+
+        void SeedHomeReview(string label)
+        {
+            a.staff=new[]{0,0,0,0};
+            for(int r=0;r<5;r++)a.rooms[r]=label=="HQFirst"?1:2;
+            if(label.StartsWith("HQStaff",StringComparison.Ordinal) || label.StartsWith("HQManage",StringComparison.Ordinal) ||
+                label is "HQCards" or "HQInfo" or "HQOffice")
+            {
+                a.rank=3;
+                a.staff=new[]{0,1,2,3};
+            }
+            if(label=="HQFirst")a.staff=new[]{0,-1,-1,-1};
+            if(label=="HQLevel1")for(int r=0;r<5;r++)a.rooms[r]=1;
+            if(label=="HQHigh")a.rank=3;
+            if(label.StartsWith("HQStaffMax",StringComparison.Ordinal))
+            {
+                a.staff=new[]{3,3,3,3};
+                for(int r=0;r<5;r++)a.rooms[r]=3;
+            }
+            if(label=="HQEmpty")a.staff=new[]{0,-1,0,0};
+            if(label=="HQOffice")foreach(var x in a.artists){x.job=0;x.rest=0;}
+        }
+
+        void CheckHomeFrame(string label)
+        {
+            void Require(bool ok,string reason)
+            {
+                if(!ok)throw new InvalidOperationException($"{label} {w}x{h}: {reason}");
+            }
+            Require(page==Page.Home && world.Interactive && Mathf.Approximately(scene.rect.height,h),"home extent");
+            Require(view.Find("Shortcuts/관리") && view.Find("Shortcuts/앨범") &&
+                !view.Find("Shortcuts").GetComponent<Image>(),"floating shortcuts");
+            if(label is "HQHome" or "HQHigh" or "HQFirst" or "HQLevel1")
+            {
+                for(int i=0;i<4;i++)
+                {
+                    var mark=scene.Find("Agency view/Staff markers/Staff tag "+i);
+                    Require((mark && mark.gameObject.activeInHierarchy)==(a.staff[i]>=0),"tag "+i);
+                }
+                return;
+            }
+            if(label is "HQMenu" or "HQAlbum" or "HQFocus")
+            {
+                string target=label=="HQMenu"?"관리":label=="HQAlbum"?"앨범":"집중 모드";
+                view.Find("Shortcuts/"+target).GetComponent<Button>().onClick.Invoke();
+                Require(label=="HQMenu"?review!=null:label=="HQAlbum"?page==Page.Studio || page==Page.Music:page==Page.Idle,"shortcut "+target);
+                Canvas.ForceUpdateCanvases();
+                if(scene.gameObject.activeSelf)world.RenderFrame(12);
+                return;
+            }
+            bool manage=label.StartsWith("HQManage",StringComparison.Ordinal) || label.StartsWith("HQHire",StringComparison.Ordinal);
+            if(manage || label.StartsWith("HQStaff",StringComparison.Ordinal) || label.StartsWith("HQBase",StringComparison.Ordinal))
+            {
+                int k=label[label.Length-1]-'0';
+                world.Pick(world.ReviewStaffPoint(k));
+                Require(StaffInfoOpen && staffInfo.Find("Staff profile/Staff tier S") &&
+                    staffInfo.Find("Staff profile/Staff tier "+Agency.Grades[a.staff[k]]+"/Active"),"NPC pick "+k);
+                if(manage)CheckStaffManagement(k);
+                return;
+            }
+            bool detail=label.StartsWith("HQDetail",StringComparison.Ordinal);
+            int id=label.StartsWith("HQRoom",StringComparison.Ordinal) || detail ? label[label.Length-1]-'0':0;
+            Require(world.TryRoomRect(id,out var before),"missing room");
+            // 办公室选左侧书架，其它房间选后墙，避开可点击的职员名牌。
+            var blank=id==0?new Vector2(.045f,.52f):new Vector2(.50f,.90f);
+            world.Pick(Rect.NormalizedToPoint(before,blank));
+            Require(page==Page.Home && !StaffInfoOpen && selectedRoom==id && world.IsZoomed,"room tap");
+            Canvas.ForceUpdateCanvases();
+            world.RenderFrame(10.05f);
+            Require(world.TryRoomRect(id,out var halfway) && halfway.width>before.width,"zoom transition");
+            world.RenderFrame(12);
+            Require(!world.RainVisible && world.TryRoomRect(id,out var after) && after.width>before.width*1.1f &&
+                after.width>halfway.width && after.xMin>=0 && after.xMax<=1 && after.yMin>=0 &&
+                after.yMax<=1 && roomEntry.gameObject.activeInHierarchy,"zoom frame");
+            if(id==0)Require(staffStrip && staffStrip.childCount==4,"four staff");
+            if(label=="HQEmpty")staffStrip.GetChild(1).GetComponent<Button>().onClick.Invoke();
+            if(label=="HQCards" || label=="HQInfo" || detail)
+            {
+                roomEntry.onClick.Invoke();
+                Require(page==Page.Room && roomId==id,"detail");
+                Canvas.ForceUpdateCanvases();
+                world.RenderFrame(14);
+                if(label=="HQInfo")
+                    view.GetComponentsInChildren<Button>().First(b=>b.name.StartsWith("Staff info ",StringComparison.Ordinal)).onClick.Invoke();
+            }
+        }
+
+        // 记录投影和按钮范围，检查可交互区没有落在安全区外。
+        void CheckHomeLayout(string file)
+        {
+            using var output=new StreamWriter(Path.ChangeExtension(file,"tsv"));
+            var corners=new Vector3[4];
+            void Record(string key,RectTransform rect)
+            {
+                rect.GetWorldCorners(corners);
+                var p=(Vector2)safe.InverseTransformPoint(corners[1]);
+                var q=(Vector2)safe.InverseTransformPoint(corners[3]);
+                float x=p.x-safe.rect.xMin,y=safe.rect.yMax-p.y;
+                if(x<-.5f || y<-.5f || x+q.x-p.x>w+.5f || y+p.y-q.y>h+.5f)
+                    throw new InvalidOperationException("Button clipped "+key);
+                output.WriteLine($"{key}\t{x:F0}\t{y:F0}\t{q.x-p.x:F0}\t{p.y-q.y:F0}");
+            }
+            if(StaffInfoOpen)
+            {
+                Record("Profile",(RectTransform)staffInfo.Find("Staff profile"));
+                foreach(var b in staffInfo.GetComponentsInChildren<Button>())Record(b.name,(RectTransform)b.transform);
+                return;
+            }
+            if(page!=Page.Home && page!=Page.Room && page!=Page.Office)return;
+            foreach(var b in view.GetComponentsInChildren<Button>())
+                if(b.IsInteractable())Record(b.name,(RectTransform)b.transform);
+            if(page!=Page.Home || review)return;
+            for(int i=0;i<Agency.Rooms.Length;i++)
+                if(world.TryRoomRect(i,out var r) && !world.IsZoomed)
+                    output.WriteLine($"Room {i}\t{r.xMin*w:F0}\t{(1-r.yMax)*h:F0}\t{r.width*w:F0}\t{r.height*h:F0}");
+            for(int i=0;i<Agency.Staff.Length;i++)
+            {
+                var mark=(RectTransform)scene.Find("Agency view/Staff markers/Staff tag "+i);
+                if(!mark || !mark.gameObject.activeInHierarchy)continue;
+                Record(mark.name,mark);
+                var pt=world.ReviewStaffPoint(i);
+                output.WriteLine($"Face {i}\t{pt.x*w:F0}\t{(1-pt.y)*h:F0}");
+            }
+        }
+
+        void CheckStaffManagement(int id)
+        {
+            staffInfo.GetComponentsInChildren<Button>().Single(b=>b.name=="Manage staff").onClick.Invoke();
+            if(page!=Page.Office || StaffInfoOpen || !view.GetComponentsInChildren<Button>().Any(b=>b.name=="Staff info "+id))
+                throw new InvalidOperationException("Selected employee lost");
+        }
+
+        void CheckHomeControls(string label)
+        {
+            if(label is "HQHome" or "HQHigh" or "HQLevel1")
+            {
+                for(int i=0;i<4;i++)
+                {
+                    var tag=(RectTransform)scene.Find("Agency view/Staff markers/Staff tag "+i);
+                    var p=tag.anchoredPosition+new Vector2(tag.rect.width,-tag.rect.height)*.5f;
+                    world.Pick(new Vector2(p.x/w,1+p.y/h));
+                    if(!StaffInfoOpen || !staffInfo.GetComponentsInChildren<Text>().Any(t=>t.text==Agency.Staff[i]))
+                        throw new InvalidOperationException($"Tag {i} picked another target");
+                    CloseStaffInfo();
+                    world.Pick(world.ReviewStaffPoint(i));
+                    if(!StaffInfoOpen || !staffInfo.GetComponentsInChildren<Text>().Any(t=>t.text==Agency.Staff[i]))
+                        throw new InvalidOperationException($"NPC {i} picked another target");
+                    CloseStaffInfo();
+                }
+                world.CheckPicks();
+                return;
+            }
+            if(label.StartsWith("HQRoom",StringComparison.Ordinal))
+            {
+                int id=selectedRoom;
+                if(id==0)for(int i=0;i<4;i++)
+                {
+                    staffStrip.GetChild(i).GetComponent<Button>().onClick.Invoke();
+                    if(!CloseStaffInfo())throw new InvalidOperationException("Staff chip "+i);
+                }
+                roomEntry.onClick.Invoke();
+                if(page!=Page.Room || roomId!=id)throw new InvalidOperationException("Missing room details");
+                view.GetComponentsInChildren<Button>().Single(b=>b.name=="Close room").onClick.Invoke();
+                if(page!=Page.Home || selectedRoom!=id)throw new InvalidOperationException("Lost room selection");
+                overview.onClick.Invoke();
+                if(world.IsZoomed || selectedRoom!=-1)throw new InvalidOperationException("Overview failed");
+            }
+            if(label.StartsWith("HQStaff",StringComparison.Ordinal) || label.StartsWith("HQBase",StringComparison.Ordinal))
+            {
+                CheckStaffManagement(label[label.Length-1]-'0');
+            }
+        }
+    }
+
+    public sealed partial class AgencyWorld
+    {
+        internal Vector2 ReviewStaffPoint(int id)
+        {
+            if(!staff.TryFigure(id,out var top,out var foot))throw new InvalidOperationException("No staff "+id);
+            return lens.WorldToViewportPoint(Vector3.Lerp(foot,top,.70f));
+        }
+    }
+}
+#endif

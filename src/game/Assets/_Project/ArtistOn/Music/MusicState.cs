@@ -71,7 +71,7 @@ namespace MusicTycoon.ArtistOn
 
         // Kept separate from cash payouts, which scale with the contract price.
         internal static int Index(int score, int rank, int producer, int penalty) =>
-            score * 10 * (100 + Mathf.Clamp(rank,0,3)*5 + Mathf.Clamp(producer,0,3)*3) * (100-penalty) / 10000;
+            score * 10 * (100 + Mathf.Clamp(rank,0,3)*5 + Agency.ProducerPercent(Mathf.Clamp(producer,0,3))) * (100-penalty) / 10000;
 
         internal static readonly int[] RequiredScore = { 66,78,90 };
         internal static readonly int[] RequiredIndex = { 650,900,1050 };

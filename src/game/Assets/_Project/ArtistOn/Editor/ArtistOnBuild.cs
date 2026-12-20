@@ -45,20 +45,28 @@ namespace MusicTycoon.ArtistOn.Editor
         {
             bool qa=Environment.GetCommandLineArgs().Contains("-artistQA");
             bool dev=!qa && Environment.GetCommandLineArgs().Contains("-artistDev");
+            bool review=!dev && !qa && Environment.GetCommandLineArgs().Contains("-artistReview");
+            bool studio=Environment.GetCommandLineArgs().Contains("-artistStudio");
+            bool encore=Environment.GetCommandLineArgs().Contains("-artistEncore");
+            bool stage=Environment.GetCommandLineArgs().Contains("-artistStage");
+            if(studio && (encore || stage || qa || dev || review))throw new BuildFailedException("Use -artistStudio alone");
+            if(encore && (stage || qa || dev || review))throw new BuildFailedException("Use -artistEncore alone");
+            if(stage && (qa || dev || review)) throw new BuildFailedException("Use -artistStage alone");
             string previous=PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
             string product=PlayerSettings.productName;
             bool bundle=EditorUserBuildSettings.buildAppBundle;
-            string path=Path.GetFullPath(Path.Combine(Application.dataPath,"..","Builds",qa?"ArtistOn-QA.apk":dev?"ArtistOn-Dev.apk":"ArtistOn.apk"));
+            string path=Path.GetFullPath(Path.Combine(Application.dataPath,"..","Builds",studio?"ArtistOn-Studio.apk":encore?"ArtistOn-Encore.apk":stage?"ArtistOn-Moments.apk":review?"ArtistOn-Review.apk":qa?"ArtistOn-QA.apk":dev?"ArtistOn-Dev.apk":"ArtistOn.apk"));
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             try
             {
                 building=true;
-                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.musictycoon.game.artiston"+(qa?"qa":""));
-                PlayerSettings.productName=qa?"ARTIST ON QA":"ARTIST ON";
+                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.musictycoon.game.artiston"+(studio?"studio":encore?"encore":stage?"moments":review?"review":qa?"qa":""));
+                PlayerSettings.productName=studio?"ARTIST ON Studio":encore?"ARTIST ON Encore":stage?"ARTIST ON Moments":review?"ARTIST ON Preview":qa?"ARTIST ON QA":"ARTIST ON";
                 EditorUserBuildSettings.buildAppBundle=false;
                 var options=new BuildPlayerOptions{
                     scenes=new[]{"Assets/_Project/Scenes/Hub.unity"}, locationPathName=path, target=BuildTarget.Android,
-                    extraScriptingDefines=qa?new[]{"ARTIST_ON_LOCAL","ARTIST_ON_QA"}:
+                    extraScriptingDefines=(stage || studio)?new[]{"ARTIST_ON_LOCAL","ARTIST_ON_STAGE"}:
+                        qa?new[]{"ARTIST_ON_LOCAL","ARTIST_ON_QA"}:
                         dev?new[]{"ARTIST_ON_LOCAL","ARTIST_ON_DEV"}:new[]{"ARTIST_ON_LOCAL"},
                     options=BuildOptions.None
                 };

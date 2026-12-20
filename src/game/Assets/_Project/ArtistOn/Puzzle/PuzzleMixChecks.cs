@@ -31,8 +31,9 @@ namespace MusicTycoon.ArtistOn
             int before=s.blocks.Count;
             var plan=new MixPlan(a,7,1<<20);
             Check(plan.count.SequenceEqual(new[]{21,3,3,0}),"input counts by grade");
-            var results=new int[4];
-            Check(plan.Apply(a,results) && results.Sum()==9 && s.blocks.Count==before-18,"snapshot output");
+            var results=new System.Collections.Generic.List<PuzzleBlock>();
+            Check(plan.Apply(a,results) && results.Count==9 && s.blocks.Count==before-18 &&
+                results.SequenceEqual(s.blocks.Skip(before-27)),"snapshot output");
             Check(s.blocks.Contains(newest) && !s.blocks.Contains(first),"FIFO regardless of UI order");
             Check(s.blocks.Contains(excluded) && s.blocks.Contains(locked) && s.blocks.Contains(equipped),"safety filters");
             Check(!plan.Apply(a),"no replay");
@@ -174,8 +175,29 @@ namespace MusicTycoon.ArtistOn
                     Click("일괄 선택    3개");
                     Check(TryBack(frame) && saves==0 && Stock(game.puzzle)==3,"back cancels selection");
                     Click("일괄 선택    3개");
-                    Click("조합하기   1회");
-                    Check(saves==1 && Stock(game.puzzle)==1,"batch confirm once");
+                    var submit=Find("조합하기   1회").onClick;
+                    submit.Invoke();
+                    submit.Invoke();
+                    Check(saves==1 && Stock(game.puzzle)==1 && Modal().Find("Mix result")!=null,"batch confirm once");
+                    int awarded=game.puzzle.blocks.Single(b=>b.owner<0).uid;
+                    var panel=frame.GetComponentInChildren<PuzzlePanel>();
+                    frame.sizeDelta=new Vector2(size.y,size.x);
+                    panel.refresh();
+                    Check(Modal().GetComponentsInChildren<RectTransform>().Any(t=>t.name=="Award "+awarded),
+                        "rotation preserves actual award");
+                    frame.sizeDelta=size;
+                    panel.refresh();
+                    var accept=Find("확인");
+                    var member=game.Find(0);
+                    member.rest=5;
+                    panel.refresh();panel.refresh();
+                    Check(accept && accept==Find("확인"),"preserve the gesture target while player rests");
+                    Click("확인");
+                    Check(saves==1 && Stock(game.puzzle)==1,"receipt returns to bag without saving again");
+                    var open=Find("일괄 · 자동 조합");
+                    panel.refresh();
+                    Check(open && open==Find("일괄 · 자동 조합"),"bag resumes without repeated refresh");
+                    member.rest=0;
                     game.staff[0]=3;
                     for(int g=0;g<4;g++)
                         for(int j=0;j<3;j++)Issue(game.puzzle,g,0,1,0);
@@ -199,8 +221,38 @@ namespace MusicTycoon.ArtistOn
                     var names=singles.Select(b=>b.name).Take(3).ToArray();
                     foreach(var id in names)Click(id);
                     int beforeManual=Stock(game.puzzle);
-                    Click("조합"); Click("조합 확정");
+                    Click("조합");
+                    var confirm=Find("조합 확정").onClick;
+                    confirm.Invoke();
+                    confirm.Invoke();
                     Check(saves==3 && Stock(game.puzzle)==beforeManual-2,"three manual inputs return one block");
+                    int last=game.puzzle.blocks.Last().uid;
+                    game.puzzle.blocks.RemoveAt(game.puzzle.blocks.Count-1);
+                    game.puzzle.revision++;
+                    panel.refresh();
+                    Check(Modal().GetComponentsInChildren<RectTransform>().Any(t=>t.name=="Award "+last),
+                        "supply change cannot replace the displayed result");
+                    Check(TryBack(frame) && saves==3 && Stock(game.puzzle)==beforeManual-3,"back dismisses receipt without replay");
+                    Click("일괄 · 자동 조합");
+                    Click("일괄 선택    6개");
+                    game.puzzle.blocks.First(b=>b.grade==2 && b.owner<0).locked=true;
+                    int stock=Stock(game.puzzle);
+                    Click("조합하기   2회");
+                    Check(Modal().Find("Mix sheet")!=null && Modal().Find("Mix result")==null &&
+                        stock==Stock(game.puzzle) && saves==3,"stale batch has no receipt or charge");
+                    Check(TryBack(frame),"back from invalid batch");
+                    game.puzzle.blocks.RemoveAll(b=>b.owner<0);
+                    for(int j=0;j<3;j++)Issue(game.puzzle,0,0,1,0);
+                    game.puzzle.revision++;
+                    panel.refresh();
+                    Click("일괄 · 자동 조합");Click("일괄 선택    3개");
+                    game.seed=15000;
+                    Click("조합하기   1회");
+                    Check(Modal().GetComponentsInChildren<Text>().Any(t=>t.text.Contains("성급 유지")),
+                        "same-grade award has distinct copy");
+                    Click("Dismiss result");
+                    Check(saves==4 && Stock(game.puzzle)==1 && Modal().Find("Mix result")==null,"outside tap to bag");
+                    Debug.Log($"PUZZLE RECEIPT PASS size={size} doubleSubmit=manual,batch rotation=ok stale=ok saves={saves}");
 
                     // The equipped starter also has shape 0. Only the three held
                     // copies count, even when none can enter the current batch.

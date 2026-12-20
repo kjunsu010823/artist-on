@@ -1,0 +1,222 @@
+#if ARTIST_ON_STAGE && UNITY_ANDROID
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace MusicTycoon.ArtistOn
+{
+    public sealed partial class ArtistOnApp
+    {
+        bool TryStudioSmoke()
+        {
+            if(Application.identifier!="com.musictycoon.game.artistonstudio" ||
+               !StageProbe.Active || StageProbe.Legacy || StageProbe.Soak || StageProbe.Mix || StageProbe.BudgetTest)return false;
+            using var unity=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var activity=unity.GetStatic<AndroidJavaObject>("currentActivity");
+            using var intent=activity.Call<AndroidJavaObject>("getIntent");
+            string run=intent.Call<string>("getStringExtra","studioSmoke");
+            if(string.IsNullOrEmpty(run) || run.Length!=13 || !run.All(c=>c>='0' && c<='9'))return false;
+            bool rooms=intent.Call<bool>("getBooleanExtra","studioRooms",false);
+            gameObject.AddComponent<StudioSmoke>().Arm(this,run,rooms || intent.Call<bool>("getBooleanExtra","studioImages",false),rooms);
+            return true;
+        }
+
+        internal IEnumerator StudioSequence(StudioSmoke guard)
+        {
+            // Stay on StageProbe's transient instance. Neither load nor write a normal save.
+            JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(new Agency{clock=Now}),a);
+            a.puzzle.cache=null;
+            Puzzles.Init(a);
+            a.music.paused=true;
+            player.Init(a,Save);
+            draftName=a.title;
+            Go(Page.Title);
+            yield return new WaitForSecondsRealtime(.85f);
+            guard.Begin();
+            void Click(string caption)
+            {
+                var target=view.GetComponentsInChildren<Button>().Single(b=>b.name==caption && b.IsInteractable());
+                target.onClick.Invoke();
+            }
+            if(page!=Page.Title || nameField==null)throw new InvalidOperationException("title");
+            guard.Note("TITLE");
+            Click("첫 사옥으로   ›");
+            for(int i=0;i<Agency.FounderScenes;i++)
+            {
+                yield return new WaitForSecondsRealtime(.5f);
+                yield return new WaitForEndOfFrame();
+                if(!a.Founding || page!=Page.Home || a.founderStep!=i || !scene.gameObject.activeInHierarchy)
+                    throw new InvalidOperationException("step");
+                int open=a.rooms.Count(r=>r>0),staff=a.staff.Count(g=>g>=0);
+                if(i==0 && (a.artists.Count!=0 || staff!=0 || open!=1 || a.rooms[0]!=1))
+                    throw new InvalidOperationException("first");
+                if(i==14 && (a.artists.Count!=4 || staff!=4 || open!=5 || a.published!=1 ||
+                    !a.music.Available(1) || a.music.releases!=1 || a.money!=192500))
+                    throw new InvalidOperationException("debut");
+                guard.Note($"SCENE step={i} members={a.artists.Count} staff={staff} rooms={open} published={a.published} cash={a.money}");
+                if(i==0 || i==1 || i==9 || i==14)guard.Capture("scene"+i);
+                Click(DebutScenes[i].action);
+            }
+            if(a.Touring || a.founderPayTicks<=0 || a.DailyBill!=100000)throw new InvalidOperationException("handoff");
+            // The focus shot is an explicit fixture; it is not an unattended side effect of debut.
+            foreach(var member in a.artists)
+            {
+                member.session=member.Main;
+                if(!a.Assign(member,2) || member.Room!=2)throw new InvalidOperationException("roster");
+            }
+            a.music.current=0;
+            a.music.paused=true;
+            player.Init(a,Save);
+            Go(Page.Idle);
+            SetFocusRoom(2,true);
+            var song=player.StageSource;
+            if(song==null || song.clip==null)throw new InvalidOperationException("audio");
+            if(song.clip.loadState==AudioDataLoadState.Unloaded)song.clip.LoadAudioData();
+            while(song.clip.loadState==AudioDataLoadState.Loading)yield return null;
+            if(song.clip.loadState!=AudioDataLoadState.Loaded)throw new InvalidOperationException("loading");
+            yield return new WaitForSecondsRealtime(.8f);
+            song.mute=true;
+            song.timeSamples=60*song.clip.frequency;
+            a.music.paused=false;
+            song.Play();
+            StageProbe.Start(song);
+            int first=song.timeSamples;
+            yield return new WaitForSecondsRealtime(7f);
+            yield return new WaitForEndOfFrame();
+            if(page!=Page.Idle || !focusPinned || focusRoom!=2 || !world.RainVisible || !song.isPlaying || !song.mute ||
+               song.timeSamples-first<song.clip.frequency*5 || !a.artists.TrueForAll(m=>m.Room==2) ||
+               a.artists.Count!=4 || guard.Windows<5)throw new InvalidOperationException("ensemble");
+            guard.Note("BAND members=4 room=2 pinned=1 playing=1 muted=1");
+            guard.Capture("band");
+            if(guard.BeginReel())
+            {
+                // Performance sampling ends before capturing in-app frames.
+                double start=Time.realtimeSinceStartupAsDouble;
+                for(int i=0;i<48;i++)
+                {
+                    while(Time.realtimeSinceStartupAsDouble<start+i/8d)yield return null;
+                    if(i%16==0){a.rooms[2]=1+i/16;world.Refresh();}
+                    yield return new WaitForEndOfFrame();
+                    guard.WriteFrame();
+                }
+            }
+            guard.Finish();
+        }
+    }
+
+    [DefaultExecutionOrder(-250)]
+    internal sealed class StudioSmoke : MonoBehaviour
+    {
+        string prefix,log;
+        bool active,watchSize,images;
+        double expires;
+        int width,height;
+        internal int Windows {get;private set;}
+
+        internal void Arm(ArtistOnApp app,string id,bool capture,bool rooms)
+        {
+            prefix=Path.Combine(Application.persistentDataPath,"studio-"+id);
+            log=prefix+".txt";
+            if(File.Exists(log))return;
+            images=capture;
+            AudioListener.volume=0;
+            active=true;
+            expires=Time.realtimeSinceStartupAsDouble+75;
+            Application.logMessageReceived+=OnLog;
+            Note("START run="+id+" package="+Application.identifier);
+            StartCoroutine(Guarded(rooms?app.StudioRooms(this):app.StudioSequence(this)));
+        }
+
+        IEnumerator Guarded(IEnumerator sequence)
+        {
+            while(active)
+            {
+                bool moved=false;
+                try{Check();moved=sequence.MoveNext();}
+                catch(Exception e)
+                {
+                    if(active && e is InvalidOperationException)Note("STATE "+e.Message.Replace('\n',' '));
+                    Abort(e is InvalidOperationException ? "state" : "runtime");
+                }
+                if(!moved || !active)yield break;
+                yield return sequence.Current;
+            }
+        }
+
+        internal void Begin()
+        {
+            width=Screen.width;height=Screen.height;watchSize=true;
+            Note($"DISPLAY width={width} height={height}");
+        }
+        internal void Note(string text){if(active)File.AppendAllText(log,text+"\n");}
+        internal void Capture(string label)
+        {
+            if(!images)return;
+            Check();
+            var frame=new Texture2D(width,height,TextureFormat.RGB24,false);
+            try
+            {
+                frame.ReadPixels(new Rect(0,0,width,height),0,0,false);
+                frame.Apply(false);
+                Check();
+                File.WriteAllBytes(prefix+"-"+label+".png",frame.EncodeToPNG());
+            }
+            finally{Destroy(frame);}
+        }
+        Texture2D snapshot;
+        internal bool BeginReel()
+        {
+            if(!images)return false;
+            snapshot=new Texture2D(width,height,TextureFormat.RGB24,false);
+            return true;
+        }
+        internal void WriteFrame()
+        {
+            Check();
+            snapshot.ReadPixels(new Rect(0,0,width,height),0,0,false);
+            snapshot.Apply(false);
+            var jpg=snapshot.EncodeToJPG(88);
+            Check();
+            using var stream=new FileStream(prefix+".mjpg",FileMode.Append,FileAccess.Write);
+            stream.Write(jpg,0,jpg.Length);
+        }
+        void OnLog(string message,string stack,LogType type)
+        {
+            if(!active)return;
+            if(type==LogType.Exception || type==LogType.Assert){Abort("exception");return;}
+            if(snapshot!=null || !message.StartsWith("ON_STAGE RUN variant=after ",StringComparison.Ordinal))return;
+            if(!message.Contains("playing=1")){Abort("playback");return;}
+            Windows++;
+            Note(message);
+        }
+        void Check()
+        {
+            Update();
+            if(!active)throw new InvalidOperationException("aborted");
+        }
+        void Update()
+        {
+            if(!active)return;
+            if(!Application.isFocused || AudioListener.pause)Abort("focus");
+            else if(Input.touchCount>0 || Input.GetMouseButton(0) || Input.GetKeyDown(KeyCode.Escape))Abort("touch");
+            else if(watchSize && (width!=Screen.width || height!=Screen.height))Abort("resize");
+            else if(Time.realtimeSinceStartupAsDouble>=expires)Abort("timeout");
+        }
+        void OnApplicationPause(bool paused){if(paused)Abort("pause");}
+        void OnApplicationFocus(bool focus){if(!focus)Abort("focus");}
+        void OnDestroy(){Abort("destroy");}
+        void Abort(string reason){if(active){End("ABORT "+reason);Application.Quit();}}
+        internal void Finish(){Check();End("PASS");Application.Quit();}
+        void End(string state)
+        {
+            Application.logMessageReceived-=OnLog;
+            if(snapshot!=null)Destroy(snapshot);
+            active=false;
+            File.AppendAllText(log,state+"\n");
+        }
+    }
+}
+#endif

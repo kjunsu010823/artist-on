@@ -10,6 +10,9 @@ namespace MusicTycoon.ArtistOn
         public int id, potential, job, session, energy = 120, rest, progress, ticks;
         public string name;
         public bool intensive, follow = true;
+        // Absent (false) on existing format-1 saves. Consumed at the next settlement.
+        public bool joinNextRecording;
+        public int halfEnergy; // Half a point carried between level 1 recovery seconds.
         public double[] xp = new double[6];
         public int Room => rest > 0 ? 4 : job;
         public int Main => id == 2 ? 3 : id == 3 ? 2 : id;
@@ -94,23 +97,13 @@ namespace MusicTycoon.ArtistOn
             if(debt==0) interestRemainder=0;
             return pay;
         }
-        public long DailyBill
-        {
-            get
-            {
-                if(Touring)return 0;
-                long value=0;
-                foreach(int grade in staff) if(grade>=0)value+=Salary[grade];
-                value+=Rent[rank];
-                foreach(int lv in rooms) if(lv>0)value+=Maintenance[rank];
-                return value;
-            }
-        }
+        public long DailyBill=>Touring?0:DailyPay()+Rent[rank]+DailyUpkeep();
         static readonly long[] Salary = {30000,450000,5000000,50000000};
         static readonly long[] Rent = {45000,500000,5000000,50000000};
         static readonly long[] Maintenance = {5000,50000,500000,5000000};
         static readonly long[] Tuition = {400,4000,40000,400000};
         static readonly int[] SessionPay = {15,18,21,25};
+        internal static readonly int[] PartPoints = {15,18,21,25};
         internal static readonly int[][] Parts = { new[] {0,1,2,3}, new[] {0,4,5,3} };
         public static long StaffCost(int from) => from switch {-1=>100000,0=>200000,1=>2000000,2=>20000000,_=>0};
         public long RoomCost(int i)
@@ -130,6 +123,12 @@ namespace MusicTycoon.ArtistOn
         }
         public string Hire(int i)
         {
+            if(Founding)
+            {
+                if((uint)i>=staff.Length || i!=FoundingHire || staff[i]>=0)return "창립 계약 순서를 확인해 주세요.";
+                staff[i]=0;
+                return "";
+            }
             if(artists.Count==0)return "첫 아티스트를 먼저 선택해 주세요.";
             if(staff[i]>=rank)return "기획사를 먼저 승급해 주세요.";
             if(staff[i]<0 && i!=0 && rank<1)return "기획사 B부터 채용할 수 있어요.";
@@ -146,27 +145,42 @@ namespace MusicTycoon.ArtistOn
             if(!Spend(Permit))return "승급 비용이 부족해요.";
             rank++; return "";
         }
+        public bool BookRecording(Artist member)
+        {
+            if(studioTicks<=0 || member.job==3 || member.rest>0 || member.energy<=0 ||
+               member.joinNextRecording || !artists.Contains(member))return false;
+            member.joinNextRecording=true;
+            return true;
+        }
+        void ResetRecording()
+        {
+            studioTicks=0;
+            foreach(var member in artists)member.joinNextRecording=false;
+        }
         public bool Assign(Artist a,int job)
         {
             if(job<0||job>4||(job>0 && rooms[job]==0))return false;
+            if(job==3 && a.Room==3)return true;
+            if(a.rest>0 && job>0 && job<4 && a.energy<=0)return false;
             if(job==4){if(a.energy>=120||a.rest>0)return false; Rest(a);return true;}
             if(job==2 && a.xp[a.session]>=a.Cap(a.session) && !a.SelectNext()) return false;
-            if(a.job==3 || job==3)studioTicks=0;
+            if(a.Room==3 || job==3)ResetRecording();
+            a.rest=0; // Keep any half point already earned before a manual move.
+            a.joinNextRecording=false;
             a.job=job;a.ticks=0;return true;
         }
         void Rest(Artist a)
         {
             if(a.rest>0)return;
-            int n=rooms[4]<=1?60:rooms[4]==2?40:30;
-            a.rest=Math.Max(1, (n*(120-a.energy)+119)/120);
+            recoveryClock=Math.Max(clock,recoveryClock);
+            UpdateRestTicks(a);
+            a.joinNextRecording=false;
+            if(a.job==3 && studioTicks>0)ResetRecording();
             if(!Automated) a.job=0;
-            if(a.job==3)studioTicks=0;
         }
-        public long Work(Artist a)
-        {
-            double rate=Bonus(a,5);
-            return (long)(rate*(1L<<(rank*2))*(1+Bonus(a,0)+.1*(rooms[1]-1)+.04*Math.Max(0,staff[0]))*(1+.1*rank));
-        }
+        public long Work(Artist a) => WorkRate(Bonus(a,5),Bonus(a,0));
+        internal long WorkRate(double rate,double bonus) =>
+            (long)(rate*(1L<<(rank*2))*(1+bonus+.1*(rooms[1]-1)+.04*Math.Max(0,staff[0]))*(1+.1*rank));
         public long LessonCost(Artist a) => Touring ? 0 : (long)Math.Ceiling(Tuition[a.Rank]*.5*(1-Bonus(a,2))*(Intensive&&a.intensive?2:1));
         public double LessonXp(Artist a) => (a.Rank==0?12.5:8.5)*(1+Bonus(a,1)+.1*Math.Max(0,rooms[2]-1)+.05*Math.Max(0,staff[2]))*(Intensive&&a.intensive?2:1);
         public int Cycle => rooms[3]>=3 ? 10 : rooms[3]==2 ? 15 : 20;
@@ -205,10 +219,17 @@ namespace MusicTycoon.ArtistOn
                 gross+=10*SessionPay[part]*Cut(a)*(1+Bonus(a,3)+Math.Max(0,staff[3])*.03);
             }
             double fee=RecordingFee(baseSum,team.Count);
-            double volume=formal?1:rooms[3]>=3?.6:rooms[3]==2?.825:1;
+            double volume=formal?1:StudioScale;
             return (long)((gross-fee)*volume*(1+rank*.1));
         }
+        public long EstimateReleaseProfit(int[] ids)
+        {
+            return QuoteRelease(ids,clock).profit;
+        }
         public bool Release(int[] ids,out long profit,out string reason)
+            => ReleaseAt(ids,clock,out profit,out reason,out _);
+
+        bool SettleRelease(int[] ids,bool sponsored,out long profit,out string reason)
         {
             profit=0;reason="";
             if(rooms[3]==0){reason="녹음실을 먼저 지어 주세요.";return false;}
@@ -216,9 +237,21 @@ namespace MusicTycoon.ArtistOn
             if(fee==0){reason="서로 다른 멤버를 1~4명 배정해 주세요.";return false;}
             var team=artists.FindAll(x=>Array.IndexOf(ids,x.id)>=0);
             if(team.Any(x=>x.energy<20||x.rest>0)){reason="참여 멤버는 휴식을 마치고 체력 20 이상이 필요해요.";return false;}
-            if(!Spend(fee)){reason="제작비가 부족해요.";return false;}
-            profit=Margin(team,ids);Give(fee+profit);published++;
-            if(team.Any(x=>x.job==3))studioTicks=0;
+            if(!sponsored && !Spend(fee)){reason="제작비가 부족해요.";return false;}
+            profit=ReleaseNet(team,ids,out long extra,sponsored);
+            LastDuetBonus=extra;
+            // The first production fee is paid directly by the grant. Never reimburse it as income.
+            Give(sponsored ? profit : fee+profit);published++;
+            int participants=0;
+            foreach(var member in team)participants|=1<<member.id;
+            if(team.Count==2)
+            {
+                Invite(ids,Duet(ids,out _,out _),fee);
+                Together(participants,6);
+            }
+            else if(team.Count==4 && !sponsored)InviteBand(ids,fee);
+            OfferMoment(participants);
+            if(team.Any(x=>x.job==3))ResetRecording();
             foreach(var a in team){a.energy-=20;if(a.energy==0)Rest(a);}
             return true;
         }
@@ -226,29 +259,37 @@ namespace MusicTycoon.ArtistOn
         public int Advance(long now) => Advance(now,null);
         int Advance(long now, RewardLedger report)
         {
-            if(clock==0){clock=now;return 0;}
-            if(now<=clock)return 0;
-            // Tutorial is a guided preview. No charge, debt accrual or unattended farming.
-            if(Touring){clock=now;return 0;}
+            restCompleted=false;
+            if(clock==0){clock=recoveryClock=now;return 0;}
+            if(now<=Math.Max(clock,recoveryClock))return 0;
+            if(Touring){clock=recoveryClock=now;return 0;}
             int steps=(int)Math.Min(2880L*30,(now-clock)/30);
-            if(steps==0)return 0;
-            clock=now-(now-clock)%30;
-            if(artists.Count>0)
+            int partial=(int)((now-clock)%30);
+            int consumed=(int)Math.Clamp(recoveryClock-clock,0L,29L);
+            if(steps>0 && artists.Count>0)
             {
                 report?.Stock(puzzle,-1);
-                for(int i=0;i<steps;i++) Tick(report);
+                for(int i=0;i<steps;i++) Tick(report,i==0 ? 30-consumed : 30);
                 report?.Stock(puzzle,1);
             }
+            int remaining=partial-(steps==0 ? consumed : 0);
+            if(remaining>0)
+                foreach(var member in artists)if(member.rest>0)Recover(member,remaining);
+            clock=now-partial;
+            recoveryClock=now;
             return steps;
         }
-        void Tick(RewardLedger report)
+        string Tick(RewardLedger report,int restSeconds,bool forecast=false)
         {
-            Supply(30);
+            // Inventory drops do not change the equipped puzzle or the cash flow.
+            if(!forecast)Supply(30);
+            string missedPayment=null;
             group??=new List<Artist>(4);
             group.Clear();
+            int learners=0,workers=0;
             foreach(var a in artists)
             {
-                if(a.rest>0){if(--a.rest==0){a.energy=120;a.progress=0;} continue;}
+                if(a.rest>0 && Recover(a,restSeconds))continue;
                 if(a.job==0)continue;
                 if(a.energy<=0){Rest(a);continue;}
                 if(a.job==3){group.Add(a);continue;}
@@ -258,6 +299,7 @@ namespace MusicTycoon.ArtistOn
                     if(rate<=0){a.job=0;continue;}
                     long payment=(rate+(a.ticks%2))/2;
                     Give(payment);
+                    workers|=1<<a.id;
                     if(report!=null)report.work+=payment;
                     // Five half-minute ticks consume four points of stamina.
                     a.progress+=4;
@@ -266,7 +308,7 @@ namespace MusicTycoon.ArtistOn
                 {
                     if(a.xp[a.session]>=a.Cap(a.session)&&(!a.follow||!a.SelectNext())){a.job=0;continue;}
                     long cost=LessonCost(a);
-                    if(!Spend(cost)){a.job=0;continue;}
+                    if(!Spend(cost)){missedPayment??="연습비";a.job=0;continue;}
                     double before=a.xp[a.session];
                     a.xp[a.session]=Math.Min(a.Cap(a.session),before+LessonXp(a));
                     if(report!=null)
@@ -274,6 +316,7 @@ namespace MusicTycoon.ArtistOn
                         report.tuition+=cost;
                         report.xp[a.id]+=a.xp[a.session]-before;
                     }
+                    learners |= 1<<a.id;
                     a.progress+=6;
                 }
                 a.energy=Math.Max(0,a.energy-a.progress/5);
@@ -281,16 +324,20 @@ namespace MusicTycoon.ArtistOn
                 if(++a.ticks>=10&&!Automated)a.job=0;
                 if(a.energy==0)Rest(a);
             }
+            Together(learners,1);
+            MomentTick(learners|workers);
             if(group.Count>0 && ++studioTicks>=Cycle)
             {
                 studioTicks=0;
-                double cuts=0;
-                foreach(var a in group)cuts+=Cut(a);
-                long fee=(long)(RecordingFee(cuts,group.Count)*(rooms[3]>=3?.6:rooms[3]==2?.825:1));
+                long fee=StudioCost(group);
                 if(Spend(fee))
                 {
                     long gross=fee+Margin(group);
                     Give(gross); contracts++;
+                    int band=0;
+                    foreach(var artist in group) band |= 1<<artist.id;
+                    Together(band,6);
+                    OfferMoment(band);
                     if(report!=null)
                     {
                         report.studio+=gross;
@@ -304,12 +351,29 @@ namespace MusicTycoon.ArtistOn
                         if(a.energy==0)Rest(a);
                     }
                 }
-                else foreach(var a in group)a.job=0;
+                else
+                {
+                    missedPayment??="녹음 제작비";
+                    foreach(var a in group)a.job=0;
+                    ResetRecording();
+                }
+                // Settle the existing team's fee, payout and stamina first. The
+                // booked members only take part from the next tick, also offline.
+                foreach(var member in artists)
+                {
+                    if(!member.joinNextRecording)continue;
+                    member.joinNextRecording=false;
+                    if(member.rest>0 || member.energy<=0)continue;
+                    member.job=3;
+                    member.ticks=0;
+                }
             }
             // No bankruptcy loop while the studio is empty. No late charges or forced debt.
-            if(Automated && rooms[1]>0 && rooms[2]>0 && rooms[3]>0 && rooms[4]>0)
+            if(ChargesOperatingCosts)
             {
                 payrollRemainder+=DailyBill/2880d;
+                if(PayrollSupported && --founderPayTicks==0)
+                    payrollRemainder=Math.Round(payrollRemainder,9);
                 long bill=(long)payrollRemainder;
                 payrollRemainder-=bill;
                 long paid=Math.Min(money,bill);
@@ -319,6 +383,7 @@ namespace MusicTycoon.ArtistOn
             interestRemainder+=principal*.02/2880;
             if(report!=null)report.interest+=(long)interestRemainder;
             debt+=(long)interestRemainder;interestRemainder-=(long)interestRemainder;
+            return missedPayment;
         }
     }
 }

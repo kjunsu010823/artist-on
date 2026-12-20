@@ -27,6 +27,16 @@ namespace MusicTycoon.Features.Playback
         public int Missing { get; private set; }
         public bool IsPlaying => startDsp > 0;
 
+        internal double PlaybackBeat
+        {
+            get
+            {
+                double elapsed = System.Math.Max(0, AudioSettings.dspTime - startDsp);
+                double position = loopSeconds > 0 ? elapsed % loopSeconds : elapsed;
+                return (position - firstBar) * 4 / barSeconds;
+            }
+        }
+
         public static StemPlayer Create(Transform parent)
         {
             var go = new GameObject("Stem player");

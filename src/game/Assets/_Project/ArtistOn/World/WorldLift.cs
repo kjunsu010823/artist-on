@@ -129,9 +129,12 @@ namespace MusicTycoon.ArtistOn
             }
             else
             {
-                for (int i = 0; i < 3; i++) Band(-.416f,3.457f+i*.184f,-.24f,.325f,.068f,led);
-                Band(-.168f,3.67f,-.24f,.077f,.21f,led);
-                Band(floor==2?-.416f:-.168f,3.47f,-.24f,.077f,.21f,led);
+                for(int i=0;i<3;i++)
+                    if(floor!=4 || i==1)Band(-.416f,3.457f+i*.184f,-.24f,.325f,.068f,led);
+                if(floor<=4)Band(-.168f,3.67f,-.24f,.077f,.21f,led);
+                if(floor>=4)Band(-.416f,3.67f,-.24f,.077f,.21f,led);
+                if(floor!=2)Band(-.168f,3.47f,-.24f,.077f,.21f,led);
+                if(floor==2 || floor==6)Band(-.416f,3.47f,-.24f,.077f,.21f,led);
             }
             Band(.066f,3.457f,-.24f,.076f,.436f,led);
             Band(.066f,3.825f,-.24f,.31f,.068f,led);

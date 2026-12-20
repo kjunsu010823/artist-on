@@ -12,6 +12,10 @@ Windows의 이 저장소 루트에서 실행한다. Unity 6000.6.11f1과 Android
 
 `./tools/artist-on-harness/Review.ps1 -Recovery`로 세 화면 크기에서 휴게실과 수동 이동을 확인한다. `screens/slide`에 LV3의 10초 구간을 초당 12장씩 저장한다. 네 명의 실제 체력과 게이지 길이를 매 프레임 대조하고, 휴식을 중단한 멤버의 체력바가 사라지는지 검사한다.
 
+## 풀 세션 정산과 공연 검사
+
+`./tools/artist-on-harness/Review.ps1 -BandRewards`로 발매 전 예상 금액, 신곡 해금, 발라드와 R&B의 4인 공연, 공연 정산, 추가 해금이 없는 발매를 세 가지 크기로 확인한다. `unity.log`의 `BAND COMPARISON PASS`에서 체력 80을 쓴 듀오 두 팀과 비교하고 `BAND UI PASS`에서 네 파트의 재생과 팬 증가를 확인한다.
+
 ## 연결과 역할
 
 1. [AIBridge 1.6.1](https://github.com/liyingsong99/AIBridge/tree/c2ca7820d1bb0dcdeda899d7c55240f81b9a5f95)은 Unity 패키지로 설치했다. Unity에서 처음 로드하면 `src/game/.aibridge`에 CLI와 스킬이 생성된다. 현재 Windows의 에디터에서 로컬 C# 실행을 사용한다. 신뢰할 수 있는 코드만 실행한다. 플레이어 자동 삽입, 런타임 브리지, HTTP, LAN 탐색과 Code Index는 꺼져 있다. 설정은 `src/game/ProjectSettings/AIBridgeSettings.asset`에 있다.

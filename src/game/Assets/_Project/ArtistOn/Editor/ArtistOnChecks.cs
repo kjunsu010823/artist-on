@@ -245,7 +245,7 @@ namespace MusicTycoon.ArtistOn.Editor
                 var stamina=a.artists.Select(x=>x.energy).ToArray();
                 Require(a.RecordCost(slots)==fees[count-1],"production quote for "+count);
                 Require(a.Release(slots,out long profit,out _) && a.published==count &&
-                    profit==18750*count-fees[count-1] && a.money==funds+profit && a.spent-paid==fees[count-1],
+                    profit==(count==4 ? 45500 : 18750*count-fees[count-1]) && a.money==funds+profit && a.spent-paid==fees[count-1],
                     "production settlement for "+count);
                 Require(a.artists.All(x=>x.energy==stamina[x.id]-(x.id<count?20:0)),"participants only "+count);
             }
@@ -267,6 +267,7 @@ namespace MusicTycoon.ArtistOn.Editor
                 music.Penalty(0,Epoch+1,out _)==10 && music.Penalty(1,Epoch+1,out _)==0,"trio earns but cannot unlock");
             Require(music.Commit(0,4,75,900,Epoch+1200) && music.Count==1,"quartet still unlocks");
 
+            int previousReleases=a.music.releases;
             var host=new GameObject("Recording controls",typeof(RectTransform));
             try
             {
@@ -294,11 +295,11 @@ namespace MusicTycoon.ArtistOn.Editor
                 Require(a.music.lineup[3]==2 && Find("미리듣기").interactable,"manual solo preserved");
                 before=a.money;
                 Press("발매 진행");Press("제작 및 발매");
-                Require(a.money==before+solo && a.music.releases==1 && a.music.Count==0,"solo payment through UI");
+                Require(a.money==before+solo && a.music.releases==previousReleases+1 && a.music.Count==0,"solo payment through UI");
                 var restored=JsonUtility.FromJson<MusicState>(JsonUtility.ToJson(a.music));
                 restored.Validate();
                 Require(restored.lineup.SequenceEqual(a.music.lineup) && restored.studioRoster.SequenceEqual(a.music.studioRoster)
-                    && restored.releases==1 && restored.recent[0]>0,"solo release save and reload");
+                    && restored.releases==previousReleases+1 && restored.recent[0]>0,"solo release save and reload");
             }
             finally { UnityEngine.Object.DestroyImmediate(host); }
         }

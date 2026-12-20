@@ -9,8 +9,25 @@ namespace MusicTycoon.ArtistOn
     {
         public long number, income;
         public int a,b,partA,partB,track,newFans;
-        internal int Role(int id) => id==a ? partA : id==b ? partB : -1;
-        internal string PairName => Agency.Names[a]+" × "+Agency.Names[b];
+        // Older saves have only a and b. Band invitations store all four IDs by part.
+        public int[] band;
+        internal bool IsBand => band!=null && band.Length==4;
+        internal int Count => IsBand ? 4 : 2;
+        internal int MemberAt(int index) => IsBand ? band[index] : index==0 ? a : b;
+        internal int PartAt(int index) => IsBand ? Agency.Parts[track<=3?0:1][index] : index==0 ? partA : partB;
+        internal int Role(int id)
+        {
+            if(!IsBand)return id==a?partA:id==b?partB:-1;
+            int slot=Array.IndexOf(band,id);
+            return slot<0 ? -1 : PartAt(slot);
+        }
+        internal float StageX(int id)
+        {
+            if(!IsBand)return id==a ? -1.57f : 1.57f;
+            // Keep the original order on stage, even after a genre or lineup change.
+            return Array.IndexOf(band,id) switch { 1=>-3.6f,0=>-1.2f,3=>1.2f,_=>3.6f };
+        }
+        internal string PairName => IsBand ? "4인 풀 세션" : Agency.Names[a]+" × "+Agency.Names[b];
     }
 
     public sealed partial class Agency
@@ -30,6 +47,16 @@ namespace MusicTycoon.ArtistOn
             invitations??=new List<Encore>();
             invitations.Add(new Encore{number=published,a=x,b=y,track=music.Target(music.genre),
                 partA=left,partB=right,newFans=growth,income=Math.Min(fee/10,growth*60L*(1L<<(rank*2)))});
+        }
+
+        void InviteBand(int[] ids,long fee)
+        {
+            const int baseFans=60, fansPerLevel=2;
+            int growth=baseFans;
+            for(int i=0;i<4;i++)growth+=fansPerLevel*Find(ids[i]).Skill(Parts[music.genre][i]);
+            invitations??=new List<Encore>();
+            invitations.Add(new Encore{number=published,band=(int[])ids.Clone(),track=music.Target(music.genre),
+                newFans=growth,income=Math.Min(fee/8,growth*60L*(1L<<(rank*2)))});
         }
 
         internal bool CompleteShow(long number)
@@ -68,6 +95,7 @@ namespace MusicTycoon.ArtistOn
             var again=JsonUtility.FromJson<Agency>(JsonUtility.ToJson(restored));
             if(again.CompleteShow(first.number) || !again.CompleteShow(t.published) || again.NextShow!=null)
                 throw new InvalidOperationException("Repeated show claim");
+            VerifyBandReleases();
             Debug.Log("LIVE PASS queue=2 order=ok postSaveReplay=blocked fans=ok ledger=ok");
         }
 #endif

@@ -43,6 +43,8 @@ namespace MusicTycoon.ArtistOn
             if (Environment.GetCommandLineArgs().Contains("-artistStudio")) pages=StudioPages;
             if (Environment.GetCommandLineArgs().Contains("-artistRooms")) pages=RoomPages;
             if (Environment.GetCommandLineArgs().Contains("-artistFacilities")) pages=RoomPages.Concat(FacilityPages).ToArray();
+            if(Environment.GetCommandLineArgs().Contains("-artistBandRewards"))
+                pages=new[]{"BandOffer","BandResult","BandStage","BandReceipt","BandRnb","BandReplay"};
             if(Environment.GetCommandLineArgs().Contains("-artistRecovery"))
                 pages=new[]{"RestFull","RestSingle","RestColor","RestControl","RestMove","RestIdle"};
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
@@ -357,6 +359,7 @@ namespace MusicTycoon.ArtistOn
                     }
                 }
                 if (Story(label)) StoryOpen(label);
+                if(BandShot(label))track=a.music.current;
                 if(roomShot){Go(Page.Idle);SetFocusRoom(ShotRoom(label),true);if(FacilityShot(label))QuietFocus(true);}
                 else if(studioShot)OpenStudioShot(label);
                 if (clockLabel) clockLabel.text = "10:30";

@@ -235,11 +235,10 @@ namespace MusicTycoon.ArtistOn
         }
         public long EstimateReleaseProfit(int[] ids)
         {
-            if(ids==null || ids.Length!=4 || RecordCost(ids)==0)return 0;
-            return ReleaseNet(artists.FindAll(x=>Array.IndexOf(ids,x.id)>=0),ids,out _);
+            return QuoteRelease(ids,clock).profit;
         }
         public bool Release(int[] ids,out long profit,out string reason)
-            => SettleRelease(ids,false,out profit,out reason);
+            => ReleaseAt(ids,clock,out profit,out reason,out _);
 
         bool SettleRelease(int[] ids,bool sponsored,out long profit,out string reason)
         {
@@ -250,7 +249,7 @@ namespace MusicTycoon.ArtistOn
             var team=artists.FindAll(x=>Array.IndexOf(ids,x.id)>=0);
             if(team.Any(x=>x.energy<20||x.rest>0)){reason="참여 멤버는 휴식을 마치고 체력 20 이상이 필요해요.";return false;}
             if(!sponsored && !Spend(fee)){reason="제작비가 부족해요.";return false;}
-            profit=ReleaseNet(team,ids,out long extra);
+            profit=ReleaseNet(team,ids,out long extra,sponsored);
             LastDuetBonus=extra;
             // The first production fee is paid directly by the grant. Never reimburse it as income.
             Give(sponsored ? profit : fee+profit);published++;
@@ -261,6 +260,7 @@ namespace MusicTycoon.ArtistOn
                 Invite(ids,Duet(ids,out _,out _),fee);
                 Together(participants,6);
             }
+            else if(team.Count==4 && !sponsored)InviteBand(ids,fee);
             OfferMoment(participants);
             if(team.Any(x=>x.job==3))ResetRecording();
             foreach(var a in team){a.energy-=20;if(a.energy==0)Rest(a);}

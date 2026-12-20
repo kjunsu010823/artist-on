@@ -16,7 +16,7 @@ namespace MusicTycoon.ArtistOn
         const string EncoreQuote="“이 조합으로 한 곡 더 부탁해요!”";
         readonly RectTransform[] comments=new RectTransform[3];
         static string Line(Encore s,int line) => line==0 ? "“"+s.PairName+", 기다렸어요!”" :
-            line==1 ? (s.track<=3?"“둘이 눈 맞추는 순간, 소름 돋았어요.”":"“이 리듬에 가만히 있을 수가 없어요!”") :
+            line==1 ? (s.IsBand?"“네 파트가 하나로 모일 때 소름 돋았어요!”":s.track<=3?"“둘이 눈 맞추는 순간, 소름 돋았어요.”":"“이 리듬에 가만히 있을 수가 없어요!”") :
             EncoreQuote;
 
         internal void BeginShow()
@@ -35,6 +35,12 @@ namespace MusicTycoon.ArtistOn
             float baseHeight=Wide?122:Mathf.Clamp(h*.23f,176,300);
             bool feed=h>w*1.52f;
             if(feed)baseHeight=h-bar-w*.87f;
+            if(s.IsBand && !Wide)
+            {
+                // Hide neighboring floors and use the extra portrait space for the audience.
+                baseHeight=Mathf.Max(baseHeight,h-bar-w*.46f);
+                feed=baseHeight>=450;
+            }
             stageBottom=h-baseHeight;
             Ui.Place(scene,0,bar,w,stageBottom-bar);
             world.Concert(s);
@@ -55,6 +61,7 @@ namespace MusicTycoon.ArtistOn
                 var wand=wands[i]=Plate(view,"Light stick",x-5,stageBottom-52,10,97,navy,5);
                 Plate(wand,"Glow",0,0,10,31,i%3==0?Mint:i%3==1?Lilac:Theme.Amber,5);
             }
+            strip.SetAsLastSibling(); // Keep the swinging handles behind the audience text.
             Plate(view,"Track",0,stageBottom-4,w,4,Theme.Track,0);
             showProgress=Plate(view,"Music progress",0,stageBottom-4,w,4,Mint,0);
             if(feed)
@@ -121,8 +128,9 @@ namespace MusicTycoon.ArtistOn
             float art=height-431;
             var photo=Plate(box,"Artists",24,75,width-48,art,Theme.Hex(0x2A2843),16);
             float cx=(width-48)/2;
-            for(int i=0;i<2;i++)
-                Portraits.Draw(Ui.Place(Ui.Node(photo,"Cast"),cx+(i-1)*art,2,art,art-2),Agency.Names[i==0?s.a:s.b]);
+            float size=Mathf.Min(art,(width-48)/s.Count);
+            for(int i=0;i<s.Count;i++)
+                Portraits.Draw(Ui.Place(Ui.Node(photo,"Cast"),cx+(i-s.Count*.5f)*size,(art-size)*.5f+2,size,size-2),Agency.Names[s.MemberAt(i)]);
             float y=art+86;
             Txt(box,s.PairName,25,Theme.Ink,24,y,width-48,45,true,true);
             Txt(box,EncoreQuote,21,Lilac,20,y+47,width-40,43,false,true);

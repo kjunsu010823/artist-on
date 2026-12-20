@@ -13,11 +13,25 @@ namespace MusicTycoon.ArtistOn
             "TakeLetter" or "LetterHaram" => 0, "LetterSage" => 1,
             "LetterPlum" => 2, "LetterNavy" => 3, _ => -1
         };
-        static bool Story(string label) => LetterLead(label)>=0 || label is
+        static bool BandShot(string label) => label is "BandOffer" or "BandResult" or "BandStage" or "BandReceipt" or "BandRnb" or "BandReplay";
+        static bool Story(string label) => BandShot(label) || LetterLead(label)>=0 || label is
             "TakeDuet" or "TakeLive" or "LineupPairs" or "PairConfirm" or "PairRecord" or "FanStage" or "FanReceipt";
 
         void StorySeed(string label)
         {
+            if(BandShot(label))
+            {
+                a=Agency.TestBand(30);
+                a.clock=Now;
+                if(label=="BandRnb")
+                {
+                    a.music.genre=1;
+                    a.Find(1).xp[4]=120;
+                    a.Find(3).xp[5]=120;
+                }
+                if(label=="BandReplay")a.music.unlocked[0]=1;
+                return;
+            }
             int lead=LetterLead(label);
             a.studioTicks=0;
             foreach(var member in a.artists)
@@ -47,6 +61,31 @@ namespace MusicTycoon.ArtistOn
             GetComponent<AudioSource>().mute=true;
             if(LetterLead(label)<0) Go(Page.Studio);
             Canvas.ForceUpdateCanvases();
+            if(BandShot(label))
+            {
+                long cash=a.money;
+                TapStory("발매 진행");
+                if(label=="BandOffer")return;
+                TapStory("제작 및 발매");
+                long net=label=="BandReplay"?70000:75000;
+                var invitation=a.NextShow;
+                if(a.published!=1 || a.money-cash!=net || a.music.Count!=1 || invitation==null || !invitation.IsBand)
+                    throw new InvalidOperationException("Full session release summary");
+                if(label is "BandResult" or "BandReplay")return;
+                TapStory("공연 시작");
+                if(page!=Page.Live || !player.CheckShowChannels(invitation) || invitation.Count!=4)
+                    throw new InvalidOperationException("Band concert channels");
+                ShowFrame(1.9f);
+                if(label=="BandReceipt")
+                {
+                    ShowFrame(AlbumPlayer.ShowLength);
+                    if(page!=Page.Receipt || a.money-cash!=net+4080 || a.fans!=68 || a.NextShow!=null ||
+                       a.CompleteShow(invitation.number))
+                        throw new InvalidOperationException("Band concert receipt");
+                }
+                Debug.Log($"BAND UI PASS {label} net={net} channels={invitation.Count} fans={a.fans}");
+                return;
+            }
             int last=label switch
             {
                 "LineupPairs"=>5, "PairConfirm"=>24, "PairRecord"=>38,

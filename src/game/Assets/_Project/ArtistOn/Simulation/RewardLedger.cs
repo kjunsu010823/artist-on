@@ -12,6 +12,7 @@ namespace MusicTycoon.ArtistOn
         public long ticks, work, studio, production, tuition, fixedCosts, interest, refund, recordings;
         public string auction;
         public double[] xp = new double[4];
+        public int[] startLevel=new int[4];
         public long[] workByArtist = new long[4], studioByArtist = new long[4];
         public int firstBlockId;
         public List<PuzzleBlock> pieces=new();
@@ -58,6 +59,7 @@ namespace MusicTycoon.ArtistOn
             if (rewards?.xp?.Length != 4 || rewards.blocks?.Length != 4 || Touring || artists.Count == 0)
                 rewards = new RewardLedger();
             if(rewards.workByArtist?.Length!=4)rewards.workByArtist=new long[4];
+            if(rewards.startLevel?.Length!=4)rewards.startLevel=new int[4];
             if(rewards.studioByArtist?.Length!=4)rewards.studioByArtist=new long[4];
             rewards.pieces??=new List<PuzzleBlock>();
             if(rewards.firstBlockId==0 && rewards.ticks>0)rewards.firstBlockId=-1;

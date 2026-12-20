@@ -16,7 +16,47 @@ namespace MusicTycoon.ArtistOn
         public double[] xp = new double[6];
         public int Room => rest > 0 ? 4 : job;
         public int Main => id == 2 ? 3 : id == 3 ? 2 : id;
-        public int Score => (int)xp.Sum() + (int)(Math.Min(480, xp[Main]) / 4);
+        public int Score
+        {
+            get
+            {
+                double total=0;
+                foreach(double part in xp)total+=part;
+                return (int)total+(int)(Math.Min(480,xp[Main])/4);
+            }
+        }
+        // Scores are authoritative, including legacy saves. Debut starts at 150 points.
+        static readonly int[] LevelStarts=BuildLevels();
+        static int[] BuildLevels()
+        {
+            var points=new int[101];
+            void Span(int start,int end,int low,int high,bool ramp=false)
+            {
+                for(int level=start+1;level<=end;level++)
+                {
+                    double t=(level-start)/(double)(end-start);
+                    points[level]=low+(int)Math.Floor((high-low)*(ramp?t*t:t));
+                }
+            }
+            Span(1,21,150,Agency.Milestones[1]);
+            Span(21,41,Agency.Milestones[1],Agency.Milestones[2]);
+            Span(41,71,Agency.Milestones[2],Agency.Milestones[3],true);
+            // Even a C-potential member can reach 117,000 across all six parts.
+            Span(71,100,Agency.Milestones[3],117000);
+            return points;
+        }
+        internal static int LevelAt(int score)
+        {
+            int index=Array.BinarySearch(LevelStarts,1,100,score);
+            return index>=0?index:Math.Max(1,~index-1);
+        }
+        internal static float LevelFill(int score,int level)
+        {
+            if(level>=100)return 1;
+            int from=level==1?150:LevelStarts[level];
+            return Math.Max(0,score-from)/(float)(LevelStarts[level+1]-from);
+        }
+        public int Level=>LevelAt(Score);
         public int Rank
         {
             get
@@ -331,6 +371,8 @@ namespace MusicTycoon.ArtistOn
                     long cost=LessonCost(a);
                     if(!Spend(cost)){missedPayment??="연습비";a.job=0;continue;}
                     double before=a.xp[a.session];
+                    if(live!=null && live.xp[a.id]==0)live.startScore[a.id]=a.Score;
+                    if(report!=null && report.xp[a.id]==0)report.startLevel[a.id]=a.Level;
                     a.xp[a.session]=Math.Min(a.Cap(a.session),before+LessonXp(a));
                     if(live!=null)live.xp[a.id]+=a.xp[a.session]-before;
                     if(report!=null)
@@ -355,6 +397,7 @@ namespace MusicTycoon.ArtistOn
                 if(Spend(fee))
                 {
                     long gross=fee+Margin(group);
+                    if(live!=null)live.recorded=true;
                     Give(gross); contracts++;
                     int band=0;
                     foreach(var artist in group) band |= 1<<artist.id;

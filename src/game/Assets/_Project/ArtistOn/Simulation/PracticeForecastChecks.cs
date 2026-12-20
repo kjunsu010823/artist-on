@@ -9,6 +9,18 @@ namespace MusicTycoon.ArtistOn
         public static void VerifyPracticeForecast()
         {
             const long start=10000;
+            int previousLevel=1;
+            for(int score=0;score<=117001;score++)
+            {
+                int level=Artist.LevelAt(score);
+                float fill=Artist.LevelFill(score,level);
+                if(level<previousLevel || level>previousLevel+1 || fill<0 || fill>1 ||
+                   level!=previousLevel && level<100 && fill!=0)
+                    throw new InvalidOperationException("Level continuity "+score);
+                previousLevel=level;
+            }
+            if(previousLevel!=100 || Artist.LevelAt(460)!=21 || Artist.LevelAt(1200)!=41 || Artist.LevelAt(108000)!=71)
+                throw new InvalidOperationException("Level gates");
             Agency Base()
             {
                 var a=new Agency{clock=start,recoveryClock=start,guided=false,money=200};

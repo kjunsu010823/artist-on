@@ -452,7 +452,7 @@ namespace MusicTycoon.ArtistOn
             var active=Visit(ref elapsed,ref grip,ref step,out float seatWeight);
             if(PoseWalk())
             {
-                bool show=!idle && room!=4;
+                bool show=!idle && room!=4 && !HideActivityBadge;
                 if(tag.gameObject.activeSelf!=show)tag.gameObject.SetActive(show);
                 if(show)tag.localPosition=new Vector3(.44f,2.81f,-.065f);
                 return;
@@ -595,10 +595,11 @@ namespace MusicTycoon.ArtistOn
             rig.TrackPose(points,head,step,desk);
             rig.Sample(identity, part, time, new Vector2(sway, sit-lift), foot, Singing, phrase, pause,gear,grip,room==4 && seat.z>0,active,elapsed);
             // The overhead stamina bar is the only status marker for the lounge.
-            bool showActivity = !idle && room != 4;
+            bool showActivity = !idle && room != 4 && !HideActivityBadge;
             if (tag.gameObject.activeSelf != showActivity) tag.gameObject.SetActive(showActivity);
             if (showActivity) tag.localPosition = new Vector3(.44f, (atDesk && sit>0 ? 2.54f : 2.81f) + .045f * breath, -.065f);
         }
+        internal bool HideActivityBadge { get; set; }
 
 #if UNITY_EDITOR
         internal void VerifyStation()

@@ -19,7 +19,7 @@ namespace MusicTycoon.ArtistOn
             float width=Mathf.Min(676,w-36);
             float height=change!=null?686:648;
             var p=Plate(mask,"Practice settings",(w-width)/2,(h-height)/2,width,height,Theme.Hex(0x171F30),22);
-            Txt(p,x.name+"  ·  세션 선택",28,Theme.Ink,24,9,width-234,46,true);
+            var title=Txt(p,"",26,Theme.Ink,24,9,width-234,46,true);
             var energy=Txt(p,"",21,Theme.Ink,width-205,12,181,43,true);
             energy.alignment=TextAnchor.MiddleRight;
             var cost=Txt(p,"",19,Mint,24,52,width-48,34,true);
@@ -99,7 +99,7 @@ namespace MusicTycoon.ArtistOn
                     buttons[i].image.color=i==part?Theme.Hex(0x1F4846):Theme.Raised;
                     faces[i].color=i==part?Mint:Theme.Ink;
                     ticks[i].gameObject.SetActive(i==part);
-                    levels[i].text="Lv."+(x.Skill(i)+1);
+                    levels[i].text=Skills[x.Skill(i)];
                     numbers[i].text=SessionProgress(x,i,out float fraction);
                     bars[i].anchorMax=new Vector2(fraction,1);
                 }
@@ -116,6 +116,7 @@ namespace MusicTycoon.ArtistOn
                     quote.color=RateColor(after.Net-before.Net);
                 }
                 var forecast=a.PlanPractice(x,part,follow,Now);
+                title.text=$"{x.name}  Lv.{x.Level}  ·  세션 선택";
                 SetPracticePlan(x,part,forecast,goal,level,estimate,tuition,summary);
                 SetOption(toggle,follow?"만렙 시 다음 파트로 전환   ·   켜짐":"만렙 시 다음 파트로 전환   ·   꺼짐",follow,true);
                 string blocked=x.xp[part]>=x.Cap(part)?"숙련도 최대":stamina<1?"체력 부족":a.money<fee?"잔액 부족":null;
@@ -139,7 +140,7 @@ namespace MusicTycoon.ArtistOn
             bool shortfall=plan.cost>a.money;
             level.color=shortfall?Theme.Coral:Theme.Muted;
             level.text=shortfall?$"잔액 대비 {Cash(plan.cost-a.money)}원 부족":
-                plan.levelSeconds>0?$"{Sessions[part]} Lv.{x.Skill(part)+2}  ·  {TimeUntil(plan.levelSeconds)}":"";
+                plan.levelSeconds>0?$"{Sessions[part]} {Skills[x.Skill(part)+1]}  ·  {TimeUntil(plan.levelSeconds)}":"";
             bool valid=plan.goal!=PracticeGoal.Unavailable;
             eta.text=valid?"약 "+TimeUntil(plan.seconds):"";
             fee.text=valid?$"연습비 {plan.cost:N0}원":"";

@@ -23,6 +23,12 @@ namespace MusicTycoon.ArtistOn
                 x.session=x.Main;
                 if(label=="HQGrowthDepleted"){x.energy=1;x.progress=4;}
                 if(label=="HQGrowthPractice")x.job=2;
+                if(label=="HQGrowthBars")
+                {
+                    x.job=x.id==0?1:x.id==3?3:2;
+                    x.xp[x.Main]=225;
+                    a.studioTicks=8;
+                }
                 if(label is "HQGrowthPieces" or "HQGrowthSummary" or "HQGrowthDetail")x.job=x.id>1?3:x.job;
                 if(label=="HQGrowthRoster")x.job=x.id==3?0:x.job;
             }
@@ -30,6 +36,16 @@ namespace MusicTycoon.ArtistOn
 
         void ReviewGrowth(string label)
         {
+            if(label=="HQGrowthBars")
+            {
+                a.recoveryClock=a.clock+19;
+                world.RenderFrame(12);
+                if(scene.GetComponentsInChildren<RectTransform>().Count(t=>t.name.StartsWith("Activity bar ",StringComparison.Ordinal))!=4)
+                    throw new Exception("Activity meters missing");
+                var fill=scene.GetComponentsInChildren<RectTransform>().Single(t=>t.name=="Activity bar 0").Find("Track/Fill") as RectTransform;
+                if(!fill || Mathf.Abs(fill.anchorMax.x-19f/30f)>.001f)throw new Exception("Incorrect income timer");
+                return;
+            }
             if(label=="HQGrowthRoster")
             {
                 OnRoomTapped(4);

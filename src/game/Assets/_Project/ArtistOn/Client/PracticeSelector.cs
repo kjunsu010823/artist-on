@@ -8,7 +8,7 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp
     {
-        void ChoosePractice(Artist x)
+        void ChoosePractice(Artist x,SeatChange change=null)
         {
             if(review || page!=Page.Room || roomId!=2 || RewardsOpen)return;
             int part=x.session;
@@ -38,10 +38,11 @@ namespace MusicTycoon.ArtistOn
                 if(a.money<a.LessonCost(x)){Notify("연습비가 부족해요.");return;}
                 int old=x.session;
                 x.session=part;
-                if(x.Room!=2 && !a.Assign(x,2)){x.session=old;Notify("연습에 배정할 수 없어요.");return;}
+                if(change!=null ? !ApplySeat(change) : x.Room!=2 && !a.Assign(x,2))
+                { x.session=old;Notify("연습에 배정할 수 없어요.");return; }
                 x.follow=follow;
                 Close();Save();world.Refresh();refreshRoom();
-            }),1);
+            },replacing:change?.previous!=null),1);
             start.name="Apply practice";
             Button toggle=null;
             toggle=Btn(p,"",24,448,width-48,55,()=>{follow=!follow;Refresh();});

@@ -175,6 +175,7 @@ namespace MusicTycoon.ArtistOn
                 if(Guiding){if(review)Destroy(review.gameObject);else SkipTour();return;}
                 if(page==Page.Puzzle){if(!Puzzles.TryBack(view))Go(puzzleOrigin);return;}
                 if(review){Destroy(review.gameObject);return;}
+                if(page==Page.Room && CancelSeatSelection())return;
                 if(page==Page.Auction)Go(auctionOrigin);
                 else if(page==Page.Moment)Go(Page.Alerts);
                 else if(page==Page.Idle)Go(Page.Home);
@@ -206,7 +207,12 @@ namespace MusicTycoon.ArtistOn
             }
             if(x.Room==1){Go(puzzleOrigin);return;}
             WithRecordingWarning(x,1,()=>{
-                if (page != Page.Puzzle || a.CurrentEnergy(x) <= 0 || a.Work(x) <= 0 || !a.Assign(x,1)) return;
+                if (page != Page.Puzzle || a.CurrentEnergy(x) <= 0 || a.Work(x) <= 0) return;
+                if(puzzleSeat!=null)
+                {
+                    if(!ApplySeat(puzzleSeat))return;
+                }
+                else if(!a.Assign(x,1))return;
                 Save();
                 world.Refresh();
                 Go(puzzleOrigin);
@@ -228,6 +234,8 @@ namespace MusicTycoon.ArtistOn
                 auctionOrigin=page==Page.Scout || page==Page.Alerts ? page : Page.Home;
             if(p==Page.Puzzle && page!=Page.Puzzle)
                 puzzleOrigin=page==Page.Room || page==Page.People ? page : Page.PuzzleRoster;
+            if(p!=Page.Puzzle) puzzleSeat=null;
+            seatPanel=null;
             refreshRoom=null;
             roomTimer=null;
             // Music keeps playing while the focus controls belong to a single page.

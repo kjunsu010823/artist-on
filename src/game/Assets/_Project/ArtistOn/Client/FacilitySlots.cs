@@ -1,0 +1,287 @@
+using System;
+using System.Linq;
+using MusicTycoon.Core.UI.Kit;
+using UnityEngine;
+using UnityEngine.UI;
+using static MusicTycoon.ArtistOn.Agency;
+
+namespace MusicTycoon.ArtistOn
+{
+    public sealed partial class ArtistOnApp
+    {
+        const int Capacity=4;
+        static readonly string[] CardArt={"Cartoons/Haram","Cartoons/Sage","Cartoons/Plum","Cartoons/Navy"};
+        static readonly int[] CardTints={0x684639,0x494B39,0x603A51,0x364564};
+        static readonly string[] ShortJobs={"대기","외주","연습","녹음","휴식"};
+        static readonly string[] JobIcons={"clock","briefcase","music","mic","pause"};
+        static readonly Color[] JobColors={Theme.Muted,Theme.Hex(0x91CDFF),Theme.Hex(0x7BE2C3),Theme.AmberTop,Theme.Hex(0xC8B6FF)};
+
+        // 只记住菜单顺序。房间归属由模拟状态决定，不改存档或场景站位。
+        readonly Artist[,] roomSeats=new Artist[5,Capacity];
+        sealed class SeatPanel
+        {
+            public RectTransform host,body;
+            public int pos=-1;
+            public Artist previous,selected;
+            public bool booked;
+            public string key;
+        }
+        sealed class SeatChange
+        {
+            public int room,pos,source;
+            public Artist previous,member;
+            public bool booked;
+        }
+        SeatPanel seatPanel;
+        SeatChange puzzleSeat;
+
+        bool InRoom(Artist x)=>x.Room==roomId || (roomId==3 && x.joinNextRecording);
+        int SeatOf(Artist x)
+        {
+            for(int i=0;i<Capacity;i++)if(roomSeats[roomId,i]==x)return i;
+            return -1;
+        }
+        void SyncSeats()
+        {
+            for(int i=0;i<Capacity;i++)
+            {
+                var x=roomSeats[roomId,i];
+                if(x!=null && (!a.artists.Contains(x) || !InRoom(x)))roomSeats[roomId,i]=null;
+            }
+            foreach(var x in a.artists)
+            {
+                if(!InRoom(x) || SeatOf(x)>=0)continue;
+                int pos=SeatOf(null);
+                if(pos>=0)roomSeats[roomId,pos]=x;
+            }
+        }
+        void ShowSeatPanel(RectTransform parent,float pad,float width,float height)
+        {
+            seatPanel=new SeatPanel{host=Ui.Place(Ui.Node(parent,"Roster"),pad,176,width,height-176)};
+            refreshRoom+=RefreshSeats;
+        }
+        void RefreshSeats()
+        {
+            var s=seatPanel;
+            if(s==null || s.host==null)return;
+            SyncSeats();
+            if(s.pos>=0 && (s.previous!=roomSeats[roomId,s.pos] ||
+                s.booked!=(roomId==3 && s.previous!=null && s.previous.joinNextRecording)))
+                s.pos=-1;
+            if(s.pos>=0 && s.selected!=null && s.selected!=s.previous && InRoom(s.selected))s.selected=null;
+            // 计时器每秒更新；只有卡片数据变化才重建按钮，保留手指下的点击目标。
+            string key=s.pos+"/"+s.selected?.id;
+            for(int i=0;i<Capacity;i++)key+=":"+roomSeats[roomId,i]?.id;
+            foreach(var x in a.artists)
+            {
+                if(s.pos<0 && !InRoom(x))continue;
+                key+=$"|{x.id}/{x.Room}/{x.joinNextRecording}/{x.session}/{x.job}";
+                if(s.pos>=0 || roomId==4)key+=$"/{x.energy}/{a.RestSecondsLeft(x)}";
+                if(s.pos>=0 && roomId==2)key+=$"/{a.money>=a.LessonCost(x)}/{x.xp.Sum()}";
+            }
+            if(s.key==key)return;
+            s.key=key;
+            if(s.body!=null)
+            {
+                var go=s.body.gameObject;
+                go.SetActive(false);
+                if(Application.isPlaying)Destroy(go);else DestroyImmediate(go);
+            }
+            float width=s.host.rect.width,hgt=s.host.rect.height;
+            s.body=Ui.Place(Ui.Node(s.host,"Seat content"),0,0,width,hgt);
+            if(s.pos<0)DrawSeats(s.body,width,hgt);
+            else DrawPicker(s,width,hgt);
+        }
+        void SelectSeat(int pos)
+        {
+            var s=seatPanel;
+            s.pos=pos;
+            s.previous=roomSeats[roomId,pos];
+            s.booked=roomId==3 && s.previous!=null && s.previous.joinNextRecording;
+            s.selected=s.previous;
+            RefreshSeats();
+        }
+        bool CancelSeatSelection()
+        {
+            if(seatPanel==null || seatPanel.pos<0)return false;
+            seatPanel.pos=-1;
+            seatPanel.selected=null;
+            RefreshSeats();
+            return true;
+        }
+        void RoomShortcut(RectTransform sheet,float width,float height,float pad=22)
+        {
+            var label=roomId switch {0=>"아티스트 영입",1=>"외주 퍼즐",2=>"트레이너 관리",3=>"정식 발매",_=>"시설 관리"};
+            string tip=roomId switch {
+                0=>"새 멤버를 찾아보세요.",
+                1=>"멤버를 누르면 퍼즐을 편집할 수 있어요.",
+                2=>"멤버를 눌러 연습할 파트를 바꿔 보세요.",
+                3=>"정식 발매에서는 네 파트를 직접 정해요.",
+                _=>"휴식 중에도 다른 방으로 옮길 수 있어요."
+            };
+            Txt(sheet,tip,19,Theme.Muted,pad,height-82,width-204,72);
+            Btn(sheet,label+"   ›",pad+width-192,height-79,192,66,()=>{
+                if(roomId==4){Construction(4);return;}
+                Go(roomId switch {0=>Page.Scout,1=>Page.PuzzleRoster,2=>Page.Office,_=>Page.Studio});
+            },roomId==3?1:0);
+        }
+        void DrawSeats(RectTransform parent,float width,float height)
+        {
+            float cw=(width-36)/4, ch=Math.Min(cw+60,height-162);
+            float y=Math.Max(52,(height-92-ch)*.40f);
+            Txt(parent,"참여 멤버",22,Theme.Ink,0,y-48,width-155,40,true);
+            if(a.artists.Count<Capacity)
+                Btn(parent,"영입하기",width-138,Math.Max(0,y-62),138,54,()=>Go(Page.Scout),2);
+            for(int i=0;i<Capacity;i++)
+            {
+                int pos=i;
+                var x=roomSeats[roomId,i];
+                var node=CardButton(parent,"Room slot "+i,i*(cw+12),y,cw,ch,()=>SelectSeat(pos));
+                if(x==null)
+                {
+                    EmptySeat(node,i,cw,ch);
+                    continue;
+                }
+                bool booked=roomId==3 && x.joinNextRecording;
+                float foot=roomId==1 || roomId==3 && !booked?49:78;
+                DrawMember(node,x,cw,ch,foot,false,false);
+                if(foot>49)
+                {
+                    string line=booked?"다음 합류":roomId==2?Sessions[x.session]:a.CurrentEnergy(x)+" / 120";
+                    Caption(node,line,booked?"clock":roomId==2?SessionIcons[x.session]:"",cw,ch-36,booked?Theme.AmberTop:Mint);
+                }
+            }
+            RoomShortcut(parent,width,height,0);
+        }
+        void EmptySeat(RectTransform node,int pos,float width,float height)
+        {
+            Plate(node,"Edge",0,0,width,height,Theme.Hex(0x46516A));
+            Plate(node,"Empty",2,2,width-4,height-4,Theme.Hex(0x1C2435),14);
+            Ui.Icon(node,"plus",38,Theme.Muted,(width-38)/2,(height-38)/2);
+        }
+        RectTransform CardButton(RectTransform parent,string name,float x,float y,float width,float height,Action tap)
+        {
+            var node=Ui.Place(Ui.Node(parent,name),x,y,width,height);
+            var b=Ui.Touch(node,()=>{if(node!=null && node.gameObject.activeInHierarchy && !RewardsOpen)tap?.Invoke();});
+            b.interactable=tap!=null;
+            return node;
+        }
+        void DrawMember(RectTransform node,Artist x,float width,float height,float foot,bool selected,bool dim)
+        {
+            Plate(node,"Card",0,0,width,height,selected?Theme.AmberTop:Theme.Hex(0x39455B));
+            float inset=selected?4:2, artHeight=height-foot;
+            Plate(node,"Face",inset,inset,width-2*inset,height-2*inset,Theme.Hex(0x273044),14);
+            Plate(node,"Tint",inset,inset,width-2*inset,artHeight-inset,Theme.Hex(CardTints[x.id]),14);
+            var portrait=Ui.Place(Ui.Portrait(node,Resources.Load<Texture2D>(CardArt[x.id]),12),inset,inset,width-2*inset,artHeight-inset);
+            var picture=portrait.GetComponentInChildren<Picture>();
+            picture.FocusY=1;
+            if(dim)picture.color=new Color(1,1,1,.46f);
+            if(selected)Ui.Icon(node,"check",22,Theme.AmberTop,width/2-47,artHeight+10);
+            float pad=selected?21:0;
+            Txt(node,x.name,22,dim?Theme.Muted:Theme.Ink,pad,artHeight+2,width-pad,40,true,true);
+        }
+        void Caption(RectTransform node,string text,string icon,float width,float top,Color color)
+        {
+            float pad=icon.Length>0?23:0;
+            if(pad>0)Ui.Icon(node,icon,19,color,Mathf.Max(4,(width-pad-19*text.Length)/2),top+5);
+            Txt(node,text,19,color,pad,top,width-pad,29,true,true);
+        }
+        void DrawPicker(SeatPanel s,float width,float height)
+        {
+            var parent=s.body;
+            var back=Btn(parent,"",0,0,60,56,()=>CancelSeatSelection());
+            back.name="Seat back";
+            Ui.Icon(back.transform,"back",24,Theme.Ink,18,16);
+            Txt(parent,"멤버 선택",24,Theme.Ink,76,0,width-207,56,true);
+            Txt(parent,(s.pos+1)+"번 자리",20,Theme.Muted,width-130,0,130,56,true).alignment=TextAnchor.MiddleRight;
+            float cw=(width-36)/4, ch=Math.Min(cw+76,height-181), y=72;
+            int i=0;
+            foreach(var x in a.artists)
+            {
+                bool current=x==s.previous,blocked=InRoom(x) && !current;
+                var node=CardButton(parent,"Candidate "+x.id,i++*(cw+12),y,cw,ch,blocked?null:()=>{s.selected=x;RefreshSeats();});
+                DrawMember(node,x,cw,ch,78,x==s.selected,blocked);
+                string status=current?"현재 자리":blocked?(x.joinNextRecording && roomId==3?"예약됨":"배정됨"):ShortJobs[x.Room];
+                Caption(node,status,blocked?"check":current?"":JobIcons[x.Room],cw,ch-37,blocked?Theme.Muted:current?Mint:JobColors[x.Room]);
+            }
+            if(i<Capacity)
+            {
+                var hire=CardButton(parent,"Scout slot",i*(cw+12),y,cw,ch,()=>Go(Page.Scout));
+                Plate(hire,"Recruit",0,0,cw,ch,Theme.Hex(0x213A3D));
+                Ui.Icon(hire,"userplus",34,Mint,(cw-34)/2,ch/2-34);
+                Txt(hire,"영입하기",20,Mint,0,ch/2+5,cw,38,true,true);
+            }
+            float top=y+ch+16;
+            var chosen=s.selected;
+            if(chosen==null)
+            {
+                Txt(parent,"함께할 멤버를 선택하세요.",21,Theme.Muted,0,top,width,68,true,true);
+                return;
+            }
+            bool same=chosen==s.previous, swapping=!same && s.previous!=null;
+            bool puzzle=roomId==1 && a.Work(chosen)<=0;
+            string name=(swapping?s.previous.name+" → ":"")+chosen.name;
+            string reason=same ? s.booked?"취소해도 원래 업무는 유지돼요.":roomId switch {
+                1=>"분당 수입  "+Cash(a.Work(chosen))+"원",
+                2=>Sessions[chosen.session]+"   Lv."+(chosen.Skill(chosen.session)+1)+"   ·   "+SessionProgress(chosen,chosen.session,out _),
+                4=>RemainingTime(a.RestSecondsLeft(chosen))+" 후 "+(a.Automated && chosen.job>0?ShortJobs[chosen.job]+" 복귀":"대기"),
+                _=>"해제하면 대기 상태가 돼요."
+            } : puzzle?"외주 블록을 먼저 배치하세요.":chosen.Room==0?"대기 중이라 바로 합류할 수 있어요.":ShortJobs[chosen.Room]+"을 멈추고 이동해요.";
+            if(!same && chosen.joinNextRecording)reason="이동하면 다음 녹음 예약이 취소돼요.";
+            string caption=same?(s.booked?"예약 취소":"배정 해제"):puzzle?"퍼즐 배치":roomId==2?"세션 선택":swapping?"멤버 교체":chosen.name+" 배정";
+            bool enabled=true;
+            if(!same && (roomId==4 ? chosen.energy>=120 : chosen.energy<1))
+            {
+                enabled=false;
+                caption=roomId==4?"회복 완료":"체력 부족";
+                reason=roomId==4?"이미 체력이 가득 찼어요.":"체력이 1 이상이어야 해요.";
+            }
+            bool edit=same && (roomId==1 || roomId==2);
+            float right=edit?280:180;
+            Txt(parent,name+"   ·   체력 "+chosen.energy,21,Theme.Ink,0,top,width-right-8,35,true);
+            Txt(parent,reason,19,Theme.Muted,0,top+34,width-right-8,40);
+            if(edit)Btn(parent,roomId==2?"세션 변경":"퍼즐 편집",width-139,top+5,139,65,()=>{if(roomId==2)ChoosePractice(chosen);else OpenPuzzle(chosen);},2).name="Edit member";
+            Btn(parent,caption,width-right,top+5,edit?130:180,65,enabled?()=>SubmitSeat(s,chosen):null,same?0:1).name="Apply seat";
+        }
+
+        void SubmitSeat(SeatPanel s,Artist x)
+        {
+            var c=new SeatChange{room=roomId,pos=s.pos,previous=s.previous,member=x,source=x.Room,booked=x.joinNextRecording};
+            bool remove=x==s.previous;
+            if(!remove && roomId==2){ChoosePractice(x,c);return;}
+            if(!remove && roomId==1 && a.Work(x)<=0){puzzleSeat=c;OpenPuzzle(x);return;}
+            void Confirm()
+            {
+                if(!ApplySeat(c))return;
+                Save();world.Refresh();refreshRoom();
+            }
+            if(roomId==3 && x.joinNextRecording && remove){Confirm();return;}
+            WithRecordingWarning(x,remove?0:roomId,Confirm,s.previous!=null,()=>{
+                roomSeats[roomId,c.pos]=x;
+                CancelSeatSelection();
+            });
+        }
+        bool ApplySeat(SeatChange c)
+        {
+            var x=c.member;
+            var old=c.previous;
+            SyncSeats();
+            if(c.room!=roomId || x.Room!=c.source || x.joinNextRecording!=c.booked ||
+               roomSeats[roomId,c.pos]!=old || !a.artists.Contains(x))
+            { Notify("배정 상태가 바뀌었어요. 다시 선택하세요.");return false; }
+            bool remove=x==old;
+            if(roomId==3 && remove && c.booked)x.joinNextRecording=false;
+            else
+            {
+                if(!remove && (roomId<4 && x.energy<=0 || roomId==1 && a.Work(x)<=0))
+                {Notify("현재 배정할 수 없어요.");return false;}
+                if(!a.Assign(x,remove?0:roomId)){Notify("현재 배정할 수 없어요.");return false;}
+                // 新成员成功入场后才解除旧成员；取消选择或条件不满足时保留原任务。
+                if(!remove && old!=null && old.Room==roomId)a.Assign(old,0);
+            }
+            roomSeats[roomId,c.pos]=remove?null:x;
+            if(seatPanel!=null)seatPanel.pos=-1;
+            return true;
+        }
+    }
+}

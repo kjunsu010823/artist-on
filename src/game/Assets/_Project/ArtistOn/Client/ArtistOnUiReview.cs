@@ -49,7 +49,9 @@ namespace MusicTycoon.ArtistOn
                 pages=new[]{"RestFull","RestSingle","RestColor","RestControl","RestMove","RestIdle",
                         "RestQuiet","RestOverview","RestZoom","RestEmpty"};
             bool readability=Environment.GetCommandLineArgs().Contains("-artistReadability");
-            if(readability) pages=ReadabilityShots;
+            bool slots=Environment.GetCommandLineArgs().Contains("-artistSlots");
+            if(slots){readability=true;pages=SlotShots;}
+            else if(readability)pages=ReadabilityShots;
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             if(readability)sizes=sizes.Concat(new[] {
                 new Vector2Int(1000,720),new Vector2Int(820,720),new Vector2Int(1412,652),new Vector2Int(652,1412)
@@ -382,10 +384,10 @@ namespace MusicTycoon.ArtistOn
                         OnRoomTapped(1);
                         OpenPuzzle(a.artists[0]);
                         break;
-                    case "Warning": OnRoomTapped(3); ChangeAssignment(a.artists[0]); break;
+                    case "Warning": OnRoomTapped(3); ReviewSeatJoin(); break;
                     case "Booked":
                         OnRoomTapped(3);
-                        ChangeAssignment(a.artists[0]);
+                        ReviewSeatJoin();
                         view.GetComponentsInChildren<Button>().First(b=>b.name=="다음 녹음에 합류 예약").onClick.Invoke();
                         if(!a.artists[0].joinNextRecording || a.studioTicks!=6)throw new InvalidOperationException("Reservation interrupted session");
                         break;
@@ -462,7 +464,7 @@ namespace MusicTycoon.ArtistOn
                 tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 tex.Apply();
                 File.WriteAllBytes(file, tex.EncodeToPNG());
-                if(Environment.GetCommandLineArgs().Contains("-artistReadability")) ReviewType(file,label);
+                if(Environment.GetCommandLineArgs().Any(k=>k=="-artistReadability" || k=="-artistSlots")) ReviewType(file,label);
                 if(recovering)
                 {
                     int expected=label switch {

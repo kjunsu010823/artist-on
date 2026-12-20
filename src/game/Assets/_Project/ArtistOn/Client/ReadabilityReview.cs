@@ -18,6 +18,22 @@ namespace MusicTycoon.ArtistOn
             "OnlineStart", "OnlineFirst", "OnlineFull", "CoolDown", "StaffFull", "OfficeFull", "LowCash"
         };
 
+        static readonly string[] SlotShots={
+            "Office","OfficeFull","Work","Practice","Recording","Lounge","Rookie",
+            "PickWork","PickPractice","PickRecording","PickLounge","Single","SeatChange","Booked","FullTeam","NoIdle"
+        };
+        void TapSeat(string key)
+        {
+            var b=view.GetComponentsInChildren<Button>().SingleOrDefault(t=>t.name==key && t.IsInteractable());
+            if(b==null)throw new InvalidOperationException("Missing active control "+key);
+            b.onClick.Invoke();
+        }
+        void ReviewSeatJoin()
+        {
+            TapSeat("Room slot "+SeatOf(null));
+            TapSeat("Candidate 0");
+            TapSeat("Apply seat");
+        }
         void ReviewMenu(string label)
         {
             if(label.StartsWith("Online",StringComparison.Ordinal))
@@ -29,6 +45,23 @@ namespace MusicTycoon.ArtistOn
             }
             switch(label)
             {
+                case "PickWork":case "PickPractice":case "PickRecording":case "PickLounge":
+                case "Single":case "SeatChange":case "FullTeam":case "NoIdle":
+                    int room=label switch {"PickWork"=>1,"PickPractice"=>2,"PickLounge"=>4,_=>3};
+                    a.studioTicks=0;
+                    foreach(var x in a.artists)
+                    {
+                        x.rest=0;
+                        x.energy=100-x.id*18;
+                        x.job=x.id switch {0=>room,1=>2,2=>1,_=>0};
+                        if(room==4 && x.id==0){x.job=2;x.rest=10;}
+                        if(label=="FullTeam")x.job=3;
+                        if(label=="NoIdle" && x.id==3)x.job=2;
+                    }
+                    OnRoomTapped(room);
+                    if(label=="SeatChange")TapSeat("Room slot 0");
+                    else if(label!="Single" && label!="FullTeam")TapSeat("Room slot "+SeatOf(null));
+                    break;
                 case "People": Go(Page.People); break;
                 case "Build": Construction(); break;
                 case "Staff": Go(Page.Office); break;
@@ -102,7 +135,7 @@ namespace MusicTycoon.ArtistOn
         {
             int minimum=screen.StartsWith("Online",StringComparison.Ordinal) || screen is
                 "Local" or "Scout" or "Locked" or "Held" or "Offers" or "LowCash" or "CoolDown" ? 20 :
-                screen is "Office" or "Work" or "Practice" or "Recording" or "Lounge" or "Rookie" or "OfficeFull" ? 18 : 0;
+                SlotShots.Contains(screen) || screen is "Office" or "Work" or "Practice" or "Recording" or "Lounge" or "Rookie" or "OfficeFull" ? 18 : 0;
             using var log=new StreamWriter(Path.Combine(Path.GetDirectoryName(file),"type.tsv"),true);
             foreach(var item in safe.GetComponentsInChildren<Text>())
             {

@@ -76,38 +76,24 @@ namespace MusicTycoon.ArtistOn
                 UpdateRoomTimer();
             };
 
+            if(roomId>0)
+            {
+                ShowSeatPanel(sheet,pad,inner,height);
+                refreshRoom();
+                return;
+            }
             float pitch=(height-268)/4;
             var list=Ui.Place(Ui.Node(sheet,"Roster"),pad,176,inner,4*pitch);
-            int rows=roomId==0?(a.rank==0?1:4):Math.Min(4,a.artists.Count+1);
+            int rows=a.rank==0?1:4;
             Plate(list,"Members",0,0,inner,pitch*rows,Theme.Hex(0x1C2332),18);
             for(int i=0;i<rows;i++)
             {
                 if(i>0)Plate(list,"Divider",14,i*pitch-1,inner-28,1,Theme.Hex(0x343D4D),0);
                 var row=Ui.Place(Ui.Node(list,"Room slot "+i),0,i*pitch,inner,pitch);
-                if(roomId==0)StaffSlot(row,i);
-                else if(i<a.artists.Count)ArtistSlot(row,a.artists[i]);
-                else
-                {
-                    float mid=pitch/2;
-                    Ui.Icon(row,"userplus",30,Theme.Muted,30,mid-15);
-                    Txt(row,"빈자리  "+(4-i)+"명",21,Theme.Muted,91,mid-23,inner-245,46,true);
-                    Btn(row,"영입하기",inner-144,mid-32,130,64,()=>Go(Page.Scout),2);
-                }
+                StaffSlot(row,i);
             }
-            if(roomId==0 && a.rank==0)StaffUnlock(list,0,pitch+12,inner,Math.Min(pitch*1.4f,174));
-            var label=roomId switch {0=>"아티스트 영입",1=>"외주 퍼즐",2=>"트레이너 관리",3=>"정식 발매",_=>"시설 관리"};
-            string tip=roomId switch {
-                0=>"새 멤버를 찾아보세요.",
-                1=>"블록을 놓으면 외주를 시작할 수 있어요.",
-                2=>"파트를 눌러 연습 설정을 바꾸세요.",
-                3=>"곡을 해금하려면 네 파트가 필요해요.",
-                _=>"쉬는 중에도 다른 방으로 옮길 수 있어요."
-            };
-            Txt(sheet,tip,19,Theme.Muted,pad,height-82,width-248,72);
-            Btn(sheet,label+"   ›",width-214,height-79,192,66,()=>{
-                if(roomId==4){Construction(4);return;}
-                Go(roomId switch {0=>Page.Scout,1=>Page.PuzzleRoster,2=>Page.Office,_=>Page.Studio});
-            },roomId==3?1:0);
+            if(a.rank==0)StaffUnlock(list,0,pitch+12,inner,Math.Min(pitch*1.4f,174));
+            RoomShortcut(sheet,inner,height);
             refreshRoom();
         }
 
@@ -130,13 +116,11 @@ namespace MusicTycoon.ArtistOn
             if(!roomTimer)return;
             if(roomId==0){roomTimer.text=a.Automated?"자동 운영 중":"수동 운영";return;}
             long seconds=0;
-            int resting=0;
             foreach(var x in a.artists)
             {
                 if(x.Room!=roomId)continue;
                 if(roomId==4)
                 {
-                    resting++;
                     int left=a.RestSecondsLeft(x);
                     seconds=seconds==0?left:Math.Min(seconds,left);
                 }
@@ -147,7 +131,7 @@ namespace MusicTycoon.ArtistOn
                     break;
                 }
             }
-            if(seconds==0 || (roomId==4 && resting<2)){roomTimer.text="";return;}
+            if(seconds==0){roomTimer.text="";return;}
             roomTimer.text=(roomId==4?"다음 회복까지 ":roomId==3?"완료까지 ":"정산 ")+RemainingTime(seconds);
         }
 
@@ -179,91 +163,6 @@ namespace MusicTycoon.ArtistOn
             },grade<0?1:2);
         }
 
-        void ArtistSlot(RectTransform row,Artist x)
-        {
-            float width=row.rect.width,mid=row.rect.height/2;
-            const float left=183;
-            float body=width-left-153;
-            bool editable=roomId==2 || roomId==1;
-            float textWidth=body-(editable?28:10);
-            bool compact=editable && textWidth<210;
-            float side=compact?51:61;
-            float nameX=side+27;
-            Ui.Place(Ui.Portrait(row,Portraits.Find(x.name),12),14,mid-side/2,side,side);
-            Txt(row,x.name,23,Theme.Ink,nameX,mid-34,104,37,true);
-            var state=Txt(row,"",19,Theme.Muted,nameX,mid+3,193-nameX,31);
-            var middle=Ui.Place(Ui.Node(row,"Room assignment"),left,mid-37,body,74);
-            var title=Txt(middle,"",21,Theme.Ink,5,3,textWidth,32,true);
-            var energyLabel=editable && !compact?Txt(middle,"",18,Theme.Muted,textWidth-69,4,74,32):null;
-            if(energyLabel!=null)energyLabel.alignment=TextAnchor.MiddleRight;
-            var line=Txt(middle,"",18,Theme.Muted,5,35,textWidth,29);
-            var progress=Ui.Place(Ui.Bar(middle,0,Mint,4),5,66,textWidth,4);
-            var fill=(RectTransform)progress.GetChild(0);
-            Text arrow=null;
-            if(editable)
-            {
-                var hit=Ui.Place(Ui.Node(middle,"Choose "+x.id),0,0,body,74);
-                Ui.Touch(hit,()=>{if(roomId==2)ChoosePractice(x);else OpenPuzzle(x);});
-                arrow=Txt(middle,"›",29,Theme.Muted,body-25,6,20,60,true,true);
-            }
-            var action=Btn(row,"",width-143,mid-32,129,64,()=>ChangeAssignment(x));
-            action.name="Assign "+x.id;
-            refreshRoom+=()=>{
-                bool here=x.Room==roomId;
-                bool booked=roomId==3 && x.joinNextRecording;
-                int energy=a.CurrentEnergy(x);
-                state.color=here || booked ? Mint : Theme.Muted;
-                state.text=x.rest>0?"휴식 중":x.job switch {1=>"외주 중",2=>"연습 중",3=>"녹음 중",_=>"대기"};
-                string stamina="체력 "+energy+" / 120";
-                float ratio=energy/120f;
-                bool showBar=true, empty=false;
-                switch(roomId)
-                {
-                    case 1:
-                        var (filled,cells)=Puzzles.Progress(a,x);
-                        empty=filled==0;
-                        title.text=empty?stamina:Cash(a.Work(x))+"원 / 분";
-                        line.text=empty?"":"퍼즐 "+filled+" / "+cells+"칸";
-                        showBar=empty;
-                        break;
-                    case 2:
-                        int s=x.session;
-                        title.text=Sessions[s]+"   Lv."+(x.Skill(s)+1);
-                        line.text=SessionProgress(x,s,out ratio);
-                        break;
-                    case 3:
-                        title.text=stamina;
-                        line.text=booked?"다음 녹음 합류 예약":energy<1?"체력 1 필요":"";
-                        break;
-                    default:
-                        title.text=stamina;
-                        line.text=here?RemainingTime(a.RestSecondsLeft(x))+" 후 "+
-                            (a.Automated && x.job>0 && x.job<4?Jobs[x.job]+" 복귀":"대기"):"";
-                        break;
-                }
-                if(arrow!=null)arrow.gameObject.SetActive(!empty);
-                if(energyLabel!=null)energyLabel.text=empty?"":"체력 "+energy;
-                if(compact && !empty)
-                {
-                    if(here)state.text="체력 "+energy;
-                    else state.text=(x.Room==3?"녹음":Jobs[x.Room])+" "+energy+"/120";
-                }
-                bool single=line.text.Length==0;
-                float span=empty?body-10:textWidth;
-                Ui.Place(title.rectTransform,5,single?12:3,energyLabel!=null && !empty?span-78:span,32);
-                Ui.Place(progress,5,single?52:66,span,4);
-                progress.gameObject.SetActive(showBar);
-                fill.anchorMax=new Vector2(ratio,1);
-                bool on=here||booked;
-                action.interactable=roomId!=4 || here || energy<120;
-                string verb=roomId==4?(here?"휴식 중지":energy==120?"회복 완료":"휴식 시작"):
-                    roomId==1 && !on && a.Work(x)<=0?"퍼즐 배치":
-                    booked?"예약 취소":here?"중지":roomId==2?"연습 시작":roomId==1?"외주 시작":"녹음 시작";
-                SetOption(action,verb,!on,true);
-                if(on) action.image.color=Theme.Hex(0x31394A);
-            };
-        }
-
         static string SessionProgress(Artist x,int session,out float ratio)
         {
             int level=x.Skill(session),cap=x.Cap(session);
@@ -273,25 +172,6 @@ namespace MusicTycoon.ArtistOn
         }
 
         void OpenPuzzle(Artist x){artist=x.id;Go(Page.Puzzle);}
-
-        void ChangeAssignment(Artist x)
-        {
-            if(roomId==3 && x.joinNextRecording)
-            {
-                x.joinNextRecording=false;
-                Save();refreshRoom();return;
-            }
-            if(roomId==2 && x.Room!=2){ChoosePractice(x);return;}
-            if(roomId==1 && x.Room!=1 && a.Work(x)<=0)
-            {
-                OpenPuzzle(x);Notify("퍼즐에 외주 블록을 먼저 배치하세요.");return;
-            }
-            int next=x.Room==roomId?0:roomId;
-            WithRecordingWarning(x,next,()=>{
-                if(!a.Assign(x,next)){Notify("현재 배정할 수 없어요.");return;}
-                Save();world.Refresh();refreshRoom();
-            });
-        }
 
         // Keep this layer separate from the underlying practice selector so cancel
         // returns to that exact selection, without committing the proposed job.
@@ -305,7 +185,7 @@ namespace MusicTycoon.ArtistOn
             return true;
         }
 
-        void WithRecordingWarning(Artist x,int next,Action perform)
+        void WithRecordingWarning(Artist x,int next,Action perform,bool replacing=false,Action reserved=null)
         {
             if(recordingWarning!=null || RewardsOpen)return;
             if(next>0 && next<4 && a.CurrentEnergy(x)<1)
@@ -323,7 +203,7 @@ namespace MusicTycoon.ArtistOn
             recordingWarning=Plate(view,"Recording warning",0,0,w,h,Theme.Hex(0x050812,.81f),0);
             recordingWarning.GetComponent<Image>().raycastTarget=true;
             float width=Mathf.Min(w-44,640);
-            bool canBook=next==3 && x.Room!=3 && x.rest==0 && !x.joinNextRecording;
+            bool canBook=!replacing && next==3 && x.Room!=3 && x.rest==0 && !x.joinNextRecording;
             float height=canBook?424:302;
             var card=Plate(recordingWarning,"Recording change",(w-width)/2,(h-height)/2,width,height,Theme.Surface,22);
             int ticks=a.studioTicks;
@@ -341,7 +221,7 @@ namespace MusicTycoon.ArtistOn
                     if(a.contracts!=completed || !a.BookRecording(x))
                     { Notify("녹음 상태가 바뀌었어요. 다시 선택하세요.");return; }
                     Save();
-                    if(page==Page.Room)refreshRoom();
+                    if(page==Page.Room){reserved?.Invoke();refreshRoom();}
                     else if(page==Page.People)OpenRoom(3);
                 },2);
                 if(booked)Txt(card,"지금 초기화하면 "+reset,18,Theme.Amber,24,283,width-48,36);
@@ -353,7 +233,7 @@ namespace MusicTycoon.ArtistOn
                 if(!DismissRecordingWarning())return;
                 // If the simulation advanced, show the new amount at risk.
                 if(a.contracts!=completed){ Notify("이번 녹음이 끝났어요. 다시 선택하세요.");return; }
-                if(a.studioTicks!=ticks){WithRecordingWarning(x,next,perform);return;}
+                if(a.studioTicks!=ticks){WithRecordingWarning(x,next,perform,replacing,reserved);return;}
                 perform();
             });
         }
@@ -409,12 +289,21 @@ namespace MusicTycoon.ArtistOn
                 Check(button.interactable,key);
                 button.onClick.Invoke();
             }
+            void Assign(int id)
+            {
+                if(seatPanel.pos>=0)Click("Seat back");
+                var x=a.Find(id);
+                int seat=SeatOf(InRoom(x)?x:null);
+                Click("Room slot "+seat);
+                if(!InRoom(x))Click("Candidate "+id);
+                Click("Apply seat");
+            }
             var home=view;
             for(int r=0;r<5;r++)
             {
                 OnRoomTapped(r);
                 Check(page==Page.Room && roomId==r && scene.gameObject.activeSelf &&
-                    view.GetComponentsInChildren<RectTransform>().Count(t=>t.name.StartsWith("Room slot "))==(r==0?1:2) &&
+                    view.GetComponentsInChildren<RectTransform>().Count(t=>t.name.StartsWith("Room slot "))==(r==0?1:4) &&
                     view.GetComponentsInChildren<Button>().Count(b=>b.name=="영입하기")==(r==0?0:1),
                     "open "+r);
                 Click("Close room");
@@ -422,55 +311,55 @@ namespace MusicTycoon.ArtistOn
             }
             for(int i=1;i<4;i++)a.artists.Add(new Artist{id=i,name=Names[i]});
             OnRoomTapped(2);
-            Click("Choose 0");Click("Practice session 5");Click("취소");
+            Assign(0);Click("Practice session 5");Click("취소");
             Check(a.artists[0].job==1 && a.artists[0].session==0,"cancel lesson");
             for(int i=0;i<4;i++)
             {
-                Click("Assign "+i);
+                Assign(i);
                 Click("Practice session "+(i+1));Click("Apply practice");
             }
             a.Advance(a.clock+30);
             refreshRoom();
             Check(a.artists.All(x=>x.job==2 && x.session==x.id+1 && x.xp[x.session]>0),"four independent sessions");
-            Click("Choose 1");Click("Practice session 5");Click("Apply practice");
+            Click("Room slot "+SeatOf(a.Find(1)));Click("Edit member");Click("Practice session 5");Click("Apply practice");
             Check(a.artists[1].session==5 && a.artists[1].ticks==1 && a.artists[0].session==1,"change without resetting progress");
-            Click("Assign 2");Click("Close room");OnRoomTapped(3);Click("Assign 2");
+            Assign(2);Click("Close room");OnRoomTapped(3);Assign(2);
             Check(a.artists[2].job==3 && a.artists.Count(x=>x.job==3)==1,"solo recording");
             a.studioTicks=6;
             refreshRoom();
-            Click("Assign 1");Click("취소");
+            Assign(1);Click("취소");
             Check(a.artists[1].job==2 && a.studioTicks==6,"cancel joining recording");
-            Click("Assign 1");Click("다음 녹음에 합류 예약");
+            Assign(1);Click("다음 녹음에 합류 예약");
             Check(a.artists[1].joinNextRecording && a.artists[1].job==2 && a.studioTicks==6,"book without interrupting");
-            Click("Assign 1");
+            Assign(1);
             Check(!a.artists[1].joinNextRecording && a.artists[1].job==2 && a.studioTicks==6,"cancel booking");
             CheckRecordingBookings();
-            Click("Assign 2");
+            Assign(2);
             Check(DismissRecordingWarning() && a.artists[2].job==3 && a.studioTicks==6,"cancel stopping recording");
-            Click("Assign 1");Click("초기화하고 변경");
+            Assign(1);Click("초기화하고 변경");
             Check(a.artists[1].job==3 && a.studioTicks==0,"confirmed recording change");
-            Click("Assign 1");
+            Assign(1);
             var resting=a.artists[0];
             resting.energy=45;
-            Click("Close room");OnRoomTapped(4);Click("Assign 0");
+            Click("Close room");OnRoomTapped(4);Assign(0);
             Check(resting.Room==4 && resting.job==2 && a.CurrentEnergy(resting)==45,"rest keeps previous job");
-            Click("Close room");OnRoomTapped(2);Click("Choose 0");Click("Practice session 3");Click("Apply practice");
+            Click("Close room");OnRoomTapped(2);Assign(0);Click("Practice session 3");Click("Apply practice");
             Check(resting.Room==2 && resting.rest==0 && resting.session==3 && resting.energy==45,"immediate practice");
-            Click("Close room");OnRoomTapped(4);Click("Assign 0");
+            Click("Close room");OnRoomTapped(4);Assign(0);
             a.studioTicks=6;
-            Click("Close room");OnRoomTapped(3);Click("Assign 0");
+            Click("Close room");OnRoomTapped(3);Assign(0);
             Check(recordingWarning && !recordingWarning.GetComponentsInChildren<Button>().Any(b=>b.name=="다음 녹음에 합류 예약"),
                 "rest cannot create a booking");
             Click("취소");
             Check(resting.Room==4 && resting.job==2 && a.studioTicks==6,"cancel preserves rest and recording");
-            Click("Assign 0");Click("초기화하고 변경");
+            Assign(0);Click("초기화하고 변경");
             Check(resting.Room==3 && resting.energy==45 && a.studioTicks==0,"immediate recording");
-            Click("Close room");OnRoomTapped(4);Click("Assign 0");
+            Click("Close room");OnRoomTapped(4);Assign(0);
             a.studioTicks=2;
-            Click("Assign 0");
+            Assign(0);
             Check(resting.Room==0 && resting.energy==45 && a.studioTicks==2,"stop rest keeps other recording");
-            Click("Assign 0");
-            Click("Close room");OnRoomTapped(1);Click("Assign 0");
+            Assign(0);
+            Click("Close room");OnRoomTapped(1);Assign(0);
             Check(resting.Room==1 && resting.energy==45 && a.studioTicks==2,"immediate work");
             Click("Close room");
         }

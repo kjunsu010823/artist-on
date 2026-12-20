@@ -43,6 +43,8 @@ namespace MusicTycoon.ArtistOn
             if (Environment.GetCommandLineArgs().Contains("-artistStudio")) pages=StudioPages;
             if (Environment.GetCommandLineArgs().Contains("-artistRooms")) pages=RoomPages;
             if (Environment.GetCommandLineArgs().Contains("-artistFacilities")) pages=RoomPages.Concat(FacilityPages).ToArray();
+            if(Environment.GetCommandLineArgs().Contains("-artistRecovery"))
+                pages=new[]{"RestFull","RestSingle","RestColor","RestControl","RestMove","RestIdle"};
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             int count = 0;
             using var index = new StreamWriter(Path.Combine(output, "states.csv"));
@@ -65,6 +67,45 @@ namespace MusicTycoon.ArtistOn
                 count++;
             }
             return count;
+        }
+
+        void CaptureRecovery(string file,Camera cam,RenderTexture target,Texture2D texture)
+        {
+            const int fps=12;
+            var start=a.clock;
+            a.recoveryClock=start;
+            var folder=Path.Combine(Path.GetDirectoryName(file),"slide");
+            Directory.CreateDirectory(folder);
+            var previous=new float[4];
+            for(int frame=0;frame<fps*10;frame++)
+            {
+                float seconds=frame/(float)fps;
+                a.Advance(start+frame/fps);
+                a.recoveryFraction=seconds-frame/fps;
+                world.RenderFrame(10+seconds);
+                Canvas.ForceUpdateCanvases();
+                foreach(var member in a.artists)
+                {
+                    var node=scene.GetComponentsInChildren<RectTransform>().FirstOrDefault(r=>r.name=="Recovery "+member.id);
+                    if(node==null)throw new InvalidOperationException("Missing recovery gauge "+member.id);
+                    var fill=(RectTransform)node.Find("Track/Energy");
+                    float value=fill.anchorMax.x;
+                    if(value<=previous[member.id] || Mathf.Abs(value*120-a.RecoveryEnergy(member))>.001f)
+                        throw new InvalidOperationException("Invalid recovery progress "+member.id+" frame "+frame);
+                    previous[member.id]=value;
+                }
+                cam.Render();
+                RenderTexture.active=target;
+                texture.ReadPixels(new Rect(0,0,target.width,target.height),0,0,false);
+                File.WriteAllBytes(Path.Combine(folder,frame.ToString("000")+".png"), texture.EncodeToPNG());
+            }
+            var first=a.Find(0);
+            if(!a.Assign(first,2) || first.Room!=2)throw new InvalidOperationException("Move during rest");
+            world.Refresh();
+            world.RenderFrame(21);
+            if(scene.GetComponentsInChildren<RectTransform>().Any(r=>r.name=="Recovery 0"))
+                throw new InvalidOperationException("Gauge remained after leaving");
+            Debug.Log("LOUNGE GAUGE PASS 4 persons x 120 frames, interrupt hides gauge");
         }
 
         void VerifyReviewAction(string label)
@@ -207,6 +248,20 @@ namespace MusicTycoon.ArtistOn
                 bool roomShot=RoomPages.Contains(label)||FacilityShot(label);
                 bool studioShot=StudioPages.Contains(label) || roomShot;
                 SeedReview(label=="FocusDuet" ? "FocusAlt" : variant ? "FocusBand" : label);
+                bool recovering=label.StartsWith("Rest",StringComparison.Ordinal);
+                if(recovering)
+                {
+                    a.rooms[4]=3;
+                    a.studioTicks=0;
+                    int[] energy=label=="RestFull"?new[]{12,36,55,85}:new[]{18,54,84,111};
+                    foreach(var member in a.artists)
+                    {
+                        member.rest=0;
+                        member.job=2;
+                        member.energy=energy[member.id];
+                        if(label!="RestSingle" || member.id==3)a.Assign(member,4);
+                    }
+                }
                 if (Story(label)) StorySeed(label);
                 if(roomShot)SeedRoomShot(label);
                 else if(studioShot)SeedStudio(label);
@@ -290,6 +345,17 @@ namespace MusicTycoon.ArtistOn
                     case "Recording": OnRoomTapped(3); break;
                     case "Lounge": OnRoomTapped(4); break;
                 }
+                if(recovering)
+                {
+                    if(label=="RestControl") OnRoomTapped(4);
+                    else if(label=="RestMove") OnRoomTapped(2);
+                    else
+                    {
+                        Go(Page.Idle);
+                        SetFocusRoom(4,true);
+                        if(label!="RestIdle")QuietFocus(true);
+                    }
+                }
                 if (Story(label)) StoryOpen(label);
                 if(roomShot){Go(Page.Idle);SetFocusRoom(ShotRoom(label),true);if(FacilityShot(label))QuietFocus(true);}
                 else if(studioShot)OpenStudioShot(label);
@@ -309,6 +375,7 @@ namespace MusicTycoon.ArtistOn
                 tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 tex.Apply();
                 File.WriteAllBytes(file, tex.EncodeToPNG());
+                if(label=="RestFull" && width==1460)CaptureRecovery(file,cam,target,tex);
                 bool storyClip=label is "TakeDuet" or "TakeLetter" or "TakeLive";
                 if(width==1460 && (studioShot || variant || storyClip || label is "Practice" or "AltBand" or "Focus" or "FocusOffice"
                     or "FocusBand" or "FocusAlt" or "FocusRecording" or "FocusLounge"

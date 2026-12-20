@@ -735,6 +735,7 @@ namespace MusicTycoon.ArtistOn
                 finally { Shader.SetGlobalVector(FocusLightId,Vector4.zero); }
             }
             else if(!RainVisible) using (RenderWorld.Auto()) lens.Render();
+            UpdateLoungeGauges(rect);
             image.enabled = true;
 #if ARTIST_ON_STAGE
             if (StageProbe.Active) StageProbe.Rendered(songBeat, strength, lens.orthographicSize * 2f, focus, idle);

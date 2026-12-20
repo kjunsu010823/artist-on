@@ -40,7 +40,9 @@ class Settings(BaseSettings):
     retrieval_mode: str = "hybrid"  # dense | sparse | hybrid
     chunking: str = "heading"  # heading | fixed512
     rerank: bool = True
-    rerank_candidates: int = 10
+    # CPU reranking costs about 1.3 s per pair. 5 is the smallest pool that met the rule fixed before the dev run
+    # (test plan 16.1): dev recall@4 0.96, nDCG@4 0.872, p95 7.7 s. The ladder's v4 keeps 20 for comparison.
+    rerank_candidates: int = 5
     top_k: int = 4
     # Reranker top-1 score (0-1) below which we say "I don't know". Tuned on the dev split: 0.05 refused 2 of 50
     # answerable questions whose evidence was already ranked first; 0.001 refuses none (tools/ai-eval/results).

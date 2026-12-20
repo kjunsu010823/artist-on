@@ -4,3 +4,4 @@ __pycache__/
 fixtures/accounts.json
 # --fake smoke runs (scores mean nothing)
 results/*-fake.*
+*.log

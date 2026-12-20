@@ -189,7 +189,7 @@ namespace MusicTycoon.ArtistOn
         }
         void DrawSeats(RectTransform parent,float width,float height)
         {
-            float cw=(width-36)/4, ch=Math.Min(cw+60,height-220);
+            float cw=(width-36)/4, ch=Math.Min(cw+(roomId==4?122:60),height-220);
             float y=Math.Max(52,(height-92-ch)*.40f);
             seatPanel.noticeY=h-height+y+ch+(height-92-y-ch-60)*.5f;
             Txt(parent,roomId==4?"휴식 멤버":"참여 멤버",22,Theme.Ink,0,y-48,width-155,40,true);
@@ -205,6 +205,11 @@ namespace MusicTycoon.ArtistOn
                     EmptySeat(node,i,cw,ch);
                     continue;
                 }
+                if(roomId==4)
+                {
+                    DrawLoungeSeat(node,x,cw,ch);
+                    continue;
+                }
                 bool booked=roomId==3 && x.joinNextRecording;
                 float foot=roomId==1?49:78;
                 DrawMember(node,x,cw,ch,foot,false,false);
@@ -215,16 +220,8 @@ namespace MusicTycoon.ArtistOn
                         var badge=Plate(node,"Reserved",7,ch-110,87,28,Theme.AmberTop,8);
                         Txt(badge,"다음 합류",18,Theme.AmberInk,0,0,87,28,true,true);
                     }
-                    if(roomId==4)
-                    {
-                        var energy=Txt(node,"",19,Mint,0,ch-36,cw,29,true,true);
-                        seatPanel.updateValues+=()=>energy.text=a.CurrentEnergy(x)+" / 120";
-                    }
-                    else
-                    {
-                        int part=roomId==3?x.Main:x.session;
-                        Caption(node,Sessions[part],SessionIcons[part],cw,ch-36,roomId==3?Theme.AmberTop:Mint);
-                    }
+                    int part=roomId==3?x.Main:x.session;
+                    Caption(node,Sessions[part],SessionIcons[part],cw,ch-36,roomId==3?Theme.AmberTop:Mint);
                 }
             }
             RoomShortcut(parent,width,height,0);
@@ -273,6 +270,7 @@ namespace MusicTycoon.ArtistOn
         }
         void DrawPicker(SeatPanel s,float width,float height)
         {
+            if(roomId==4){DrawLoungePicker(s,width,height);return;}
             var parent=s.body;
             var back=Btn(parent,"",0,0,60,56,()=>CancelSeatSelection());
             back.name="Seat back";
@@ -319,16 +317,15 @@ namespace MusicTycoon.ArtistOn
             string reason=same ? s.booked?"취소해도 원래 업무는 유지돼요.":roomId switch {
                 1=>"분당 수입  "+Cash(a.Work(chosen))+"원",
                 2=>Sessions[chosen.session]+"   Lv."+(chosen.Skill(chosen.session)+1)+"   ·   "+SessionProgress(chosen,chosen.session,out _),
-                4=>"",
                 _=>"해제하면 대기 상태가 돼요."
             } : PickReason(chosen,chosen==suggested);
             string caption=same?(s.booked?"예약 취소":"배정 해제"):puzzle?"퍼즐 배치":roomId==2?"세션 선택":swapping?"멤버 교체":chosen.name+" 배정";
             bool enabled=true;
-            if(!same && (roomId==4 ? chosen.energy>=120 : chosen.energy<1))
+            if(!same && chosen.energy<1)
             {
                 enabled=false;
-                caption=roomId==4?"회복 완료":"체력 부족";
-                reason=roomId==4?"이미 체력이 가득 찼어요.":"체력이 1 이상이어야 해요.";
+                caption="체력 부족";
+                reason="체력이 1 이상이어야 해요.";
             }
             if(!same && roomId==2 && (!HasLesson(chosen) || a.money<a.LessonCost(chosen)))
             {
@@ -346,12 +343,8 @@ namespace MusicTycoon.ArtistOn
             if(enabled && s.previous!=null && s.previous.joinNextRecording && (!same || !s.booked))
                 reason=s.previous.name+" 녹음 예약도 취소돼요.";
             var title=Txt(parent,"",21,Theme.Ink,0,top,width-right-8,35,true);
-            var detail=Txt(parent,reason,19,Theme.Muted,0,top+34,width-right-8,40);
-            s.updateValues+=()=>{
-                title.text=name+"   ·   체력 "+chosen.energy;
-                if(same && roomId==4)detail.text=RemainingTime(a.RestSecondsLeft(chosen))+" 후 "+
-                    (a.Automated && chosen.job>0?ShortJobs[chosen.job]+" 복귀":"대기");
-            };
+            Txt(parent,reason,19,Theme.Muted,0,top+34,width-right-8,40);
+            s.updateValues+=()=>title.text=name+"   ·   체력 "+chosen.energy;
             if(edit)Btn(parent,roomId==2?"세션 변경":"퍼즐 편집",width-139,top+5,139,65,()=>{if(roomId==2)ChoosePractice(chosen);else OpenPuzzle(chosen);},2).name="Edit member";
             Btn(parent,caption,width-right,top+5,edit?130:180,65,enabled?()=>SubmitSeat(s,chosen):null,same?0:1).name="Apply seat";
         }

@@ -59,6 +59,20 @@ namespace MusicTycoon.ArtistOn
             }
             if(label=="HQEmpty")a.staff=new[]{0,-1,0,0};
             if(label=="HQOffice")foreach(var x in a.artists){x.job=0;x.rest=0;}
+            if(label.StartsWith("HQLounge",StringComparison.Ordinal))
+            {
+                a.studioTicks=0;
+                var energy=new[]{103,72,23,46};
+                foreach(var x in a.artists)
+                {
+                    x.rest=0;
+                    x.job=3-x.id;
+                    x.energy=energy[x.id];
+                    if(label=="HQLoungeMax" && x.id==3)x.energy=120;
+                    if(label=="HQLoungeBusy" && x.id==3)x.job=3;
+                    if(label=="HQLoungeFull" || x.id==0)a.Assign(x,4);
+                }
+            }
             if(label.StartsWith("HQDrag",StringComparison.Ordinal))
             {
                 foreach(var x in a.artists)
@@ -125,8 +139,9 @@ namespace MusicTycoon.ArtistOn
                 if(manage)CheckStaffManagement(k);
                 return;
             }
-            bool detail=label.StartsWith("HQDetail",StringComparison.Ordinal);
-            int id=label.StartsWith("HQRoom",StringComparison.Ordinal) || detail ? label[label.Length-1]-'0':0;
+            bool lounge=label.StartsWith("HQLounge",StringComparison.Ordinal);
+            bool detail=label.StartsWith("HQDetail",StringComparison.Ordinal) || lounge;
+            int id=lounge?4:label.StartsWith("HQRoom",StringComparison.Ordinal) || detail ? label[label.Length-1]-'0':0;
             Require(world.TryRoomRect(id,out var before),"missing room");
             // 办公室选左侧书架，其它房间选后墙，避开可点击的职员名牌。
             var blank=id==0?new Vector2(.045f,.52f):new Vector2(.50f,.90f);
@@ -147,6 +162,14 @@ namespace MusicTycoon.ArtistOn
                 Require(page==Page.Room && roomId==id,"detail");
                 Canvas.ForceUpdateCanvases();
                 world.RenderFrame(14);
+                if(lounge && label!="HQLoungeFull")
+                {
+                    TapSeat(label=="HQLoungeRest"?"Room slot 0":"Room slot 1");
+                    if(label=="HQLoungeChoice")TapSeat("Candidate 2");
+                    if(label=="HQLoungeMax")TapSeat("Candidate 3");
+                    if(label=="HQLoungeBusy")Require(seatPanel.selected==null,"no automatic interruption");
+                    else CheckLoungeCard(seatPanel.body.Find("Lounge selection/Artist card"),seatPanel.selected);
+                }
                 if(label=="HQInfo")
                     view.GetComponentsInChildren<Button>().First(b=>b.name.StartsWith("Staff info ",StringComparison.Ordinal)).onClick.Invoke();
             }

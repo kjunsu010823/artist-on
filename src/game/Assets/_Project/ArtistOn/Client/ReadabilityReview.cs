@@ -92,6 +92,21 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
+        void CheckLoungeCard(Transform card,Artist x)
+        {
+            var gauge=card.Find("Lounge energy");
+            var bar=gauge.Find("Bar/Value").GetComponent<Image>();
+            int amount=a.CurrentEnergy(x);
+            float fraction=amount/120f;
+            var text=card.GetComponentsInChildren<Text>();
+            var art=card.GetComponentInChildren<MusicTycoon.Core.UI.Kit.Picture>();
+            if(!art || !art.Texture || !text.Any(t=>t.text==x.name) ||
+                !text.Any(t=>t.text.StartsWith(Agency.Rooms[x.Room],StringComparison.Ordinal)) ||
+                gauge.Find("Energy amount").GetComponent<Text>().text.Replace(" ","")!=amount+"/120" ||
+                !Mathf.Approximately(bar.rectTransform.anchorMax.x,fraction) ||
+                bar.color!=LoungeGauges.EnergyColor(fraction) || bar.raycastTarget)
+                throw new InvalidOperationException("Lounge data mismatch for "+x.name);
+        }
         void CheckLiveSeats(string label)
         {
             void Expect(bool ok,string message)
@@ -122,15 +137,26 @@ namespace MusicTycoon.ArtistOn
             {
                 int slot=SeatOf(navy);
                 Expect(slot>=0,"resting member");
+                CheckLoungeCard(seatPanel.body.Find("Room slot "+slot),navy);
                 TapSeat("Room slot "+slot);
                 var target=seatPanel.body;
                 navy.energy+=1;refreshRoom();
                 Expect(target!=null && target==seatPanel.body && Allowed("Apply seat"),"timer replaced hit target");
+                CheckLoungeCard(target.Find("Lounge selection/Artist card"),navy);
+                foreach(var x in a.artists)
+                    CheckLoungeCard(target.GetComponentsInChildren<Button>().Single(b=>b.name=="Candidate "+x.id).transform,x);
                 TapSeat("Apply seat");
                 Expect(navy.Room==0 && navy.energy==63,"stop rest");
                 navy.energy=120;refreshRoom();
                 TapSeat("Room slot "+slot);TapSeat("Candidate 3");
                 Expect(!Allowed("Apply seat"),"full stamina");
+                CheckLoungeCard(seatPanel.body.Find("Lounge selection/Artist card"),navy);
+                navy.energy=0;refreshRoom();
+                Expect(Allowed("Apply seat"),"exhausted member can rest");
+                CheckLoungeCard(seatPanel.body.Find("Lounge selection/Artist card"),navy);
+                TapSeat("Apply seat");
+                Expect(navy.Room==4 && SeatOf(navy)==slot,"rest assignment");
+                CheckLoungeCard(seatPanel.body.Find("Room slot "+slot),navy);
             }
             else if(label=="Practice")
             {
@@ -276,7 +302,8 @@ namespace MusicTycoon.ArtistOn
         {
             int minimum=screen.StartsWith("Online",StringComparison.Ordinal) || screen is
                 "Local" or "Scout" or "Locked" or "Held" or "Offers" or "LowCash" or "CoolDown" ? 20 :
-                SlotShots.Contains(screen) || IncomeShots.Contains(screen) || screen is "Office" or "Work" or "Practice" or "Recording" or "Lounge" or "Rookie" or "OfficeFull" ? 18 : 0;
+                screen.StartsWith("HQLounge",StringComparison.Ordinal) || SlotShots.Contains(screen) || IncomeShots.Contains(screen) ||
+                screen is "Office" or "Work" or "Practice" or "Recording" or "Lounge" or "Rookie" or "OfficeFull" ? 18 : 0;
             using var log=new StreamWriter(Path.Combine(Path.GetDirectoryName(file),"type.tsv"),true);
             if(area!=null)minimum=18;
             foreach(var item in (area!=null?area:safe).GetComponentsInChildren<Text>())

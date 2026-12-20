@@ -36,18 +36,21 @@ namespace MusicTycoon.ArtistOn
         Action IncomeBand(RectTransform parent,float top,float width,Artist member,int next,Artist outgoing,bool cancelQueue)
         {
             var panel=Plate(parent,"Income preview",0,top,width,77,Theme.Hex(0x0E1421),13);
-            var flow=Txt(panel,"",21,Theme.Ink,16,5,width*.60f-16,36,true);
-            var delta=Txt(panel,"",20,Mint,width*.60f,5,width*.40f-16,36,true);
+            bool compact=width<460;
+            float split=compact?130:width*.60f;
+            var flow=Txt(panel,"",compact?19:21,Theme.Ink,16,5,split-16,36,true);
+            var delta=Txt(panel,"",20,Mint,split,5,width-split-16,36,true);
             delta.name="Rate change";
             delta.alignment=TextAnchor.MiddleRight;
             var detail=Txt(panel,"",18,Theme.Muted,16,39,width-32,32);
             return ()=>{
                 var before=a.Income();
                 var after=cancelQueue?before:a.Income(member,next,outgoing);
-                flow.text="분당 순수익   "+SignedRate(before.Net)+" → "+SignedRate(after.Net);
+                string rates=SignedRate(before.Net)+" → "+SignedRate(after.Net);
+                flow.text=compact?"분당 순수익":"분당 순수익   "+rates;
                 delta.text=RateChange(before.Net,after.Net);
                 delta.color=RateColor(after.Net-before.Net);
-                detail.text=cancelQueue?"예약을 취소해도 지금 하는 일은 유지돼요.":Difference(before,after);
+                detail.text=compact?rates:cancelQueue?"예약을 취소해도 지금 하는 일은 유지돼요.":Difference(before,after);
             };
         }
 

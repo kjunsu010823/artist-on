@@ -34,7 +34,7 @@ namespace MusicTycoon.ArtistOn
                 return best;
             }
 
-            int selected=staffInfoTarget>=0?staffInfoTarget:Mathf.Max(0,Recommend());
+            int selected=Mathf.Max(0,Recommend());
             var info=Plate(list,"Staff detail",0,top+height+gap,inner,infoHeight,Theme.Hex(0x1C2332),16);
             float mid=infoHeight*.5f;
             var preview=StaffPortrait(info,atlas,selected,10,mid-47,94);

@@ -94,10 +94,10 @@ namespace MusicTycoon.ArtistOn
             void Readout(RectTransform board,float w)
             {
                 var p=Ui.Place(Ui.Node(board,"Stats"),0,0,w,54);
-                Label(p,grid.map.name,18,4,144,48,24,Theme.Ink,true);
+                Label(p,"도안  "+grid.map.name,18,4,159,48,21,Theme.Ink,true);
                 int total=grid.map.cells.Length;
-                Label(p,grid.occupied+" / "+total+"칸   ·   "+(100*grid.occupied/total)+"%",
-                    170,4,w-(grid.Complete?454:318),48,20,Mint,true);
+                Label(p,grid.occupied+" / "+total+"칸",
+                    182,4,w-(grid.Complete?466:330),48,20,Mint,true);
                 if(grid.Complete)
                     Btn(p,"강화 선택",w-274,6,126,44,()=>{dialog=Dialog.Encore;Draw();},false,true,true);
                 Btn(p,"효과 보기  ›",w-140,6,128,44,()=>{dialog=Dialog.Effects;Draw();});

@@ -32,82 +32,82 @@ namespace MusicTycoon.ArtistOn
             world.Refresh();
             void Close()=>Go(Page.Home);
             Ui.Touch(Ui.Place(Ui.Node(view,"Dismiss room"),0,0,area.x,area.y),Close);
-            var sheet=Plate(view,"Room controls",w-width,h-height,width,height,Theme.Hex(0x151B2B),0);
-            var close=Btn(sheet,"",width-77,10,58,58,Close);
+            var sheet=Plate(view,"Room controls",w-width,h-height,width,height,Theme.Hex(0x141A28),0);
+            const float pad=22;
+            float inner=width-2*pad;
+            var close=Btn(sheet,"",width-82,9,64,64,Close);
             close.name="Close room";
-            Ui.Icon(close.transform,"close",26,Theme.Ink,16,16);
-            Txt(sheet,Rooms[roomId],31,Theme.Ink,21,9,120,56,true);
-            Txt(sheet,"Lv."+a.rooms[roomId],21,Mint,137,12,72,52,true);
-            wallet=Txt(sheet,Cash(a.money)+" 원",21,Theme.Amber,width-309,12,214,52,true);
+            Ui.Icon(close.transform,"close",28,Theme.Ink,18,18);
+            Txt(sheet,Rooms[roomId],32,Theme.Ink,pad,8,110,62,true);
+            Txt(sheet,"Lv."+a.rooms[roomId],22,Mint,135,9,80,62,true);
+            wallet=Txt(sheet,Cash(a.money)+" 원",21,Theme.AmberTop,width-322,9,218,62,true);
             wallet.alignment=TextAnchor.MiddleRight;
 
-            float inner=width-40;
-            var header=Plate(sheet,"Room activity",20,78,inner,87,Theme.Hex(0x1A343D));
-            var summary=Txt(header,"",24,Mint,17,5,inner-183,42,true);
-            var detail=Txt(header,"",18,Theme.Ink,17,45,inner-34,34);
-            roomTimer=Txt(header,"",20,Mint,inner-166,6,148,41,true);
+            // 进度、计时和全队收益只在列表上方显示一次。
+            var header=Ui.Place(Ui.Node(sheet,"Room activity"),pad,80,inner,88);
+            var summary=Txt(header,"",24,Mint,0,0,inner-222,36,true);
+            var detail=Txt(header,"",20,Theme.Ink,0,36,inner,38);
+            roomTimer=Txt(header,"",21,Theme.Ink,inner-220,0,220,36,true);
             roomTimer.alignment=TextAnchor.MiddleRight;
             RectTransform studioFill=null;
             if(roomId==3)
             {
-                var bar=Ui.Place(Ui.Bar(header,0,Mint,6),17,76,inner-34,6);
+                var bar=Ui.Place(Ui.Bar(header,0,Mint,5),0,79,inner,5);
                 studioFill=(RectTransform)bar.GetChild(0);
-                Ui.Place(detail.rectTransform,17,40,inner-34,32);
             }
             refreshRoom=()=>{
                 var active=a.artists.Where(x=>x.Room==roomId).ToArray();
                 int n=active.Length;
                 summary.text=roomId switch {
                     0=>"관리직  "+a.staff.Count(x=>x>=0)+" / 4명",
-                    1=>"외주 진행  "+n+" / 4명",
+                    1=>"외주 중  "+n+" / 4명",
                     2=>"연습 중  "+n+" / 4명",
                     3=>"정기 녹음  "+n+" / 4명",
                     _=>"회복 중  "+n+" / 4명"
                 };
                 detail.text=roomId switch {
-                    0=>"공용 보관함  "+a.puzzle.blocks.Count(b=>b.owner<0)+" / "+Puzzles.StorageCapacity(a,a.rooms[0])+"개",
-                    1=>"분당 보수  "+Cash(active.Sum(a.Work))+"원    ·    퍼즐을 맞춰 수익을 높이세요.",
-                    2=>n==0?"세션을 눌러 연습할 파트를 정하세요.": "30초마다  +"+active.Sum(a.LessonXp).ToString("0.##")+" EXP    ·    연습비  "+Cash(active.Sum(a.LessonCost))+"원",
-                    3=>n==0?"한 명부터 녹음할 수 있어요.":"팀 진행률  "+(100*a.studioTicks/a.Cycle)+"%    ·    누적 녹음 "+a.contracts+"건",
-                    _=>"완전 회복 최대 "+FullRestSeconds(a.rooms[4])/60+"분    ·    "+(a.Automated?"회복 후 업무 자동 복귀":"회복 후 대기")
+                    0=>"공용 보관함  "+a.puzzle.blocks.Count(b=>b.owner<0)+" / "+Puzzles.StorageCapacity(a,a.rooms[0])+"칸",
+                    1=>n==0?"외주 퍼즐에 블록을 놓고 일을 시작하세요.":"분당 수입  "+Cash(active.Sum(a.Work))+"원",
+                    2=>n==0?"멤버를 선택하고 연습할 파트를 정하세요.": "30초마다  +"+active.Sum(a.LessonXp).ToString("0.##")+" EXP    ·    연습비  "+Cash(active.Sum(a.LessonCost))+"원",
+                    3=>n==0?"한 명부터 녹음할 수 있어요.":"팀 진행률  "+(100*a.studioTicks/a.Cycle)+"%    ·    누적 녹음  "+a.contracts+"건",
+                    _=>"완전 회복 최대 "+FullRestSeconds(a.rooms[4])/60+"분    ·    "+(a.Automated?"회복 후 자동 복귀":"회복 후 대기")
                 };
                 if(studioFill!=null)studioFill.anchorMax=new Vector2(n==0?0:a.studioTicks/(float)a.Cycle,1);
                 UpdateRoomTimer();
             };
 
-            float pitch=(height-260)/4;
-            for(int i=0;i<4;i++)
+            float pitch=(height-268)/4;
+            var list=Ui.Place(Ui.Node(sheet,"Roster"),pad,176,inner,4*pitch);
+            int rows=roomId==0?(a.rank==0?1:4):Math.Min(4,a.artists.Count+1);
+            Plate(list,"Members",0,0,inner,pitch*rows,Theme.Hex(0x1C2332),18);
+            for(int i=0;i<rows;i++)
             {
-                if(roomId==0 && i==1 && a.rank==0)
-                {
-                    StaffUnlock(sheet,20,177+pitch,inner,Math.Min(pitch*2-8,214));
-                    break;
-                }
-                var row=Plate(sheet,"Room slot "+i,20,177+i*pitch,inner,pitch-8,Theme.Raised,14);
+                if(i>0)Plate(list,"Divider",14,i*pitch-1,inner-28,1,Theme.Hex(0x343D4D),0);
+                var row=Ui.Place(Ui.Node(list,"Room slot "+i),0,i*pitch,inner,pitch);
                 if(roomId==0)StaffSlot(row,i);
                 else if(i<a.artists.Count)ArtistSlot(row,a.artists[i]);
                 else
                 {
-                    float mid=row.rect.height/2;
-                    Ui.Icon(row,"userplus",27,Theme.Muted,27,mid-14);
-                    Txt(row,"남은 자리  "+(4-i)+"명",21,Theme.Muted,89,mid-23,inner-245,46,true);
-                    Btn(row,"영입하기",inner-130,mid-27,118,54,()=>Go(Page.Scout),3);
-                    break;
+                    float mid=pitch/2;
+                    Ui.Icon(row,"userplus",30,Theme.Muted,30,mid-15);
+                    Txt(row,"빈자리  "+(4-i)+"명",21,Theme.Muted,91,mid-23,inner-245,46,true);
+                    Btn(row,"영입하기",inner-144,mid-32,130,64,()=>Go(Page.Scout),2);
                 }
             }
+            if(roomId==0 && a.rank==0)StaffUnlock(list,0,pitch+12,inner,Math.Min(pitch*1.4f,174));
             var label=roomId switch {0=>"아티스트 영입",1=>"외주 퍼즐",2=>"트레이너 관리",3=>"정식 발매",_=>"시설 관리"};
             string tip=roomId switch {
-                0=>"관리직을 채용하거나 승급하세요.",
-                1=>"퍼즐을 배치하고 외주를 시작하면 보수를 받아요.",
-                2=>"멤버마다 다른 세션을 연습할 수 있어요.",
-                3=>"정식 발매는 1~4명, 곡 해금은 4명이 필요해요.",
-                _=>"다른 방에 배정하면 바로 이동해요."
+                0=>"새 멤버를 찾아보세요.",
+                1=>"블록을 놓으면 외주를 시작할 수 있어요.",
+                2=>"파트를 눌러 연습 설정을 바꾸세요.",
+                3=>"곡을 해금하려면 네 파트가 필요해요.",
+                _=>"쉬는 중에도 다른 방으로 옮길 수 있어요."
             };
-            Txt(sheet,tip,17,Theme.Muted,22,height-79,width-234,62);
-            Btn(sheet,label+"   ›",width-205,height-77,185,60,()=>{
+            Txt(sheet,tip,19,Theme.Muted,pad,height-82,width-248,72);
+            Btn(sheet,label+"   ›",width-214,height-79,192,66,()=>{
                 if(roomId==4){Construction(4);return;}
                 Go(roomId switch {0=>Page.Scout,1=>Page.PuzzleRoster,2=>Page.Office,_=>Page.Studio});
-            },roomId==3?1:2);
+            },roomId==3?1:0);
             refreshRoom();
         }
 
@@ -130,11 +130,13 @@ namespace MusicTycoon.ArtistOn
             if(!roomTimer)return;
             if(roomId==0){roomTimer.text=a.Automated?"자동 운영 중":"수동 운영";return;}
             long seconds=0;
+            int resting=0;
             foreach(var x in a.artists)
             {
                 if(x.Room!=roomId)continue;
                 if(roomId==4)
                 {
+                    resting++;
                     int left=a.RestSecondsLeft(x);
                     seconds=seconds==0?left:Math.Min(seconds,left);
                 }
@@ -145,13 +147,13 @@ namespace MusicTycoon.ArtistOn
                     break;
                 }
             }
-            if(seconds==0){roomTimer.text="대기 중";return;}
-            roomTimer.text=(roomId==4?"회복 ":roomId==3?"완료 ":"정산 ")+RemainingTime(seconds);
+            if(seconds==0 || (roomId==4 && resting<2)){roomTimer.text="";return;}
+            roomTimer.text=(roomId==4?"다음 회복까지 ":roomId==3?"완료까지 ":"정산 ")+RemainingTime(seconds);
         }
 
         void StaffUnlock(RectTransform parent,float x,float y,float width,float height)
         {
-            var tile=Plate(parent,"Staff requirement",x,y,width,height,Theme.Raised,14);
+            var tile=Plate(parent,"Staff requirement",x,y,width,height,Theme.Hex(0x1C2332),14);
             float mid=height/2;
             Ui.Icon(tile,"lock",34,Theme.Muted,24,mid-17);
             Txt(tile,"B 랭크에서 세 직무가 열려요",23,Theme.Ink,78,mid-46,width-265,44,true);
@@ -165,9 +167,9 @@ namespace MusicTycoon.ArtistOn
             int grade=a.staff[i];
             string action=grade==3?"최고 등급":grade<0?"채용":"승급";
             string cost=grade==3?"":i==0 && grade<0?"무료":Cash(StaffCost(grade))+"원";
-            Txt(row,Staff[i],21,Theme.Ink,17,mid-29,120,33,true);
-            Txt(row,grade<0?"미채용":Grades[grade]+" 랭크",17,grade<0?Theme.Muted:Mint,17,mid+1,120,29,true);
-            Txt(row,Role[i],19,Theme.Ink,143,mid-29,width-294,32,true);
+            Txt(row,Staff[i],23,Theme.Ink,17,mid-29,120,33,true);
+            Txt(row,grade<0?"미채용":Grades[grade]+" 랭크",19,grade<0?Theme.Muted:Mint,17,mid+1,120,29,true);
+            Txt(row,Role[i],20,Theme.Ink,143,mid-29,width-294,32,true);
             Txt(row,grade>=a.rank && grade<3?"기획사 "+Grades[grade+1]+"부터 승급":cost,18,grade>=a.rank?Theme.Muted:Theme.Amber,143,mid+2,width-294,29);
             if(grade>=a.rank)return;
             Btn(row,action,width-130,mid-27,118,54,()=>{
@@ -180,41 +182,49 @@ namespace MusicTycoon.ArtistOn
         void ArtistSlot(RectTransform row,Artist x)
         {
             float width=row.rect.width,mid=row.rect.height/2;
-            float side=Mathf.Min(68,row.rect.height-14);
-            Ui.Place(Ui.Portrait(row,Portraits.Find(x.name),12),10,mid-side/2,side,side);
-            Txt(row,x.name,21,Theme.Ink,87,mid-31,109,34,true);
-            var state=Txt(row,"",16,Theme.Muted,87,mid+2,119,29);
-            float left=213,body=width-left-144;
-            var middle=Plate(row,"Room assignment",left,mid-32,body,64,roomId==2||roomId==1?Theme.Hex(0x313950):Color.clear,10);
-            var title=Txt(middle,"",19,Theme.Ink,10,3,body-23,30,true);
-            var line=Txt(middle,"",16,Theme.Muted,10,31,body-19,26);
-            var progress=Ui.Place(Ui.Bar(middle,0,Mint,4),10,58,body-20,4);
+            const float left=183;
+            float body=width-left-153;
+            bool editable=roomId==2 || roomId==1;
+            float textWidth=body-(editable?28:10);
+            bool compact=editable && textWidth<210;
+            float side=compact?51:61;
+            float nameX=side+27;
+            Ui.Place(Ui.Portrait(row,Portraits.Find(x.name),12),14,mid-side/2,side,side);
+            Txt(row,x.name,23,Theme.Ink,nameX,mid-34,104,37,true);
+            var state=Txt(row,"",19,Theme.Muted,nameX,mid+3,193-nameX,31);
+            var middle=Ui.Place(Ui.Node(row,"Room assignment"),left,mid-37,body,74);
+            var title=Txt(middle,"",21,Theme.Ink,5,3,textWidth,32,true);
+            var energyLabel=editable && !compact?Txt(middle,"",18,Theme.Muted,textWidth-69,4,74,32):null;
+            if(energyLabel!=null)energyLabel.alignment=TextAnchor.MiddleRight;
+            var line=Txt(middle,"",18,Theme.Muted,5,35,textWidth,29);
+            var progress=Ui.Place(Ui.Bar(middle,0,Mint,4),5,66,textWidth,4);
             var fill=(RectTransform)progress.GetChild(0);
-            if(roomId==1||roomId==2)
+            Text arrow=null;
+            if(editable)
             {
-                var hit=Ui.Place(Ui.Node(middle,"Choose "+x.id),0,0,body,64);
+                var hit=Ui.Place(Ui.Node(middle,"Choose "+x.id),0,0,body,74);
                 Ui.Touch(hit,()=>{if(roomId==2)ChoosePractice(x);else OpenPuzzle(x);});
-                Txt(middle,"›",24,Mint,body-24,5,22,25,true,true);
+                arrow=Txt(middle,"›",29,Theme.Muted,body-25,6,20,60,true,true);
             }
-            var action=Btn(row,"",width-130,mid-28,118,56,()=>ChangeAssignment(x));
+            var action=Btn(row,"",width-143,mid-32,129,64,()=>ChangeAssignment(x));
             action.name="Assign "+x.id;
             refreshRoom+=()=>{
                 bool here=x.Room==roomId;
                 bool booked=roomId==3 && x.joinNextRecording;
                 int energy=a.CurrentEnergy(x);
-                var tint=here?Mint:Theme.Ink;
-                row.GetComponent<Image>().color=here?Theme.Hex(0x1D343B):Theme.Raised;
-                title.color=tint;
-                string job=x.rest>0?"휴식 중":x.job==3?"녹음":Jobs[x.job];
-                state.text=roomId>=3?job:job+"  ·  "+energy+"/120";
-                float ratio=0;
+                state.color=here || booked ? Mint : Theme.Muted;
+                state.text=x.rest>0?"휴식 중":x.job switch {1=>"외주 중",2=>"연습 중",3=>"녹음 중",_=>"대기"};
+                string stamina="체력 "+energy+" / 120";
+                float ratio=energy/120f;
+                bool showBar=true, empty=false;
                 switch(roomId)
                 {
                     case 1:
                         var (filled,cells)=Puzzles.Progress(a,x);
-                        title.text=Cash(a.Work(x))+"원 / 분";
-                        line.text="퍼즐  "+filled+" / "+cells+"칸";
-                        ratio=cells>0?filled/(float)cells:0;
+                        empty=filled==0;
+                        title.text=empty?stamina:Cash(a.Work(x))+"원 / 분";
+                        line.text=empty?"":"퍼즐 "+filled+" / "+cells+"칸";
+                        showBar=empty;
                         break;
                     case 2:
                         int s=x.session;
@@ -222,18 +232,27 @@ namespace MusicTycoon.ArtistOn
                         line.text=SessionProgress(x,s,out ratio);
                         break;
                     case 3:
-                        title.text=here?"녹음 진행 중":booked?"다음 녹음 합류 예정":energy>0?"배정 가능":"체력 1 필요";
-                        if(booked)title.color=Mint;
-                        line.text="체력 "+energy+" / 120";
-                        ratio=energy/120f;
+                        title.text=stamina;
+                        line.text=booked?"다음 녹음 합류 예약":energy<1?"체력 1 필요":"";
                         break;
                     default:
-                        title.text=here?"회복 중  "+RemainingTime(a.RestSecondsLeft(x)):energy==120?"최대 체력":"휴식 가능";
-                        if(here)state.text=a.Automated && x.job>0 && x.job<4?Jobs[x.job]+" 복귀":"회복 후 대기";
-                        line.text="체력  "+energy+" / 120";
-                        ratio=energy/120f;
+                        title.text=stamina;
+                        line.text=here?RemainingTime(a.RestSecondsLeft(x))+" 후 "+
+                            (a.Automated && x.job>0 && x.job<4?Jobs[x.job]+" 복귀":"대기"):"";
                         break;
                 }
+                if(arrow!=null)arrow.gameObject.SetActive(!empty);
+                if(energyLabel!=null)energyLabel.text=empty?"":"체력 "+energy;
+                if(compact && !empty)
+                {
+                    if(here)state.text="체력 "+energy;
+                    else state.text=(x.Room==3?"녹음":Jobs[x.Room])+" "+energy+"/120";
+                }
+                bool single=line.text.Length==0;
+                float span=empty?body-10:textWidth;
+                Ui.Place(title.rectTransform,5,single?12:3,energyLabel!=null && !empty?span-78:span,32);
+                Ui.Place(progress,5,single?52:66,span,4);
+                progress.gameObject.SetActive(showBar);
                 fill.anchorMax=new Vector2(ratio,1);
                 bool on=here||booked;
                 action.interactable=roomId!=4 || here || energy<120;
@@ -241,6 +260,7 @@ namespace MusicTycoon.ArtistOn
                     roomId==1 && !on && a.Work(x)<=0?"퍼즐 배치":
                     booked?"예약 취소":here?"중지":roomId==2?"연습 시작":roomId==1?"외주 시작":"녹음 시작";
                 SetOption(action,verb,!on,true);
+                if(on) action.image.color=Theme.Hex(0x31394A);
             };
         }
 

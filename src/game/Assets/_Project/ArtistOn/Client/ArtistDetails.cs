@@ -182,7 +182,7 @@ namespace MusicTycoon.ArtistOn
             var d=details;
             var x=d.member;
             d.name.text=x.name;
-            d.grade.text=Grades[x.Rank]+" 랭크   ·   잠재 "+Grades[x.potential]+"   ·   특성 ?";
+            d.grade.text=Grades[x.Rank]+" 랭크   ·   잠재 "+Grades[x.potential];
             BindStamina(d);
             d.score.text="종합 "+x.Score.ToString("N0")+"   ·   "+Rooms[x.Room];
             for(int i=0;i<6;i++)
@@ -202,11 +202,11 @@ namespace MusicTycoon.ArtistOn
                 line.fill.rectTransform.anchorMax=new Vector2(fraction,1);
             }
             d.lesson.text=$"{Sessions[x.session]} 연습    +{a.LessonXp(x):0.##} EXP    ·    {Cash(a.LessonCost(x))}원 / 30초";
-            SetOption(d.follow,x.follow?"만렙 시 세션 전환":"선택 세션만 연습",x.follow,true);
+            SetOption(d.follow,x.follow?"자동 전환 켜짐":"자동 전환 꺼짐",x.follow,true);
             d.intensive.interactable=a.Intensive;
             SetOption(d.intensive,!a.Intensive?"집중 훈련 잠김":x.intensive?"집중 2배":"일반 1배",x.intensive);
             d.puzzle.GetComponentInChildren<Text>(true).text="퍼즐  +"+Cash(a.Work(x))+"/분";
-            d.tip.text=x.rest>0?"다른 업무를 누르면 휴식을 멈추고 바로 이동해요.":"업무 배정    ·    세션을 선택한 뒤 연습을 누르세요.";
+            d.tip.text=x.rest>0?"다른 업무를 누르면 휴식을 멈추고 바로 이동해요.":"연습할 파트를 고른 뒤 아래에서 업무를 선택하세요.";
             for(int i=0;i<5;i++)SetOption(d.jobs[i],Jobs[i],x.Room==i);
         }
 

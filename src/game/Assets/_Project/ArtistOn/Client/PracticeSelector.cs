@@ -22,6 +22,7 @@ namespace MusicTycoon.ArtistOn
             Txt(p,"30초마다  +"+a.LessonXp(x).ToString("0.##")+" EXP    ·    연습비 "+Cash(a.LessonCost(x))+"원",19,Mint,24,63,width-48,36,true);
             var buttons=new Button[6];
             var faces=new Text[6];
+            var ticks=new Image[6];
             float cell=(width-60)/2;
             void Close()
             {
@@ -49,11 +50,12 @@ namespace MusicTycoon.ArtistOn
                 int s=i;
                 var b=buttons[i]=Btn(p,"",24+(i%2)*(cell+12),111+i/2*110,cell,100,()=>{part=s;Refresh();});
                 b.name="Practice session "+i;
-                Ui.Icon(b.transform,SessionIcons[i],29,Lilac,15,14);
-                faces[i]=Txt(b.transform,(i==x.Main?"★ ":"")+Sessions[i],21,Theme.Ink,55,8,cell-152,43,true);
+                Ui.Icon(b.transform,SessionIcons[i],28,Theme.Muted,14,14);
+                ticks[i]=Ui.Icon(b.transform,"check",24,Mint,cell-105,17);
+                faces[i]=Txt(b.transform,(i==x.Main?"★ ":"")+Sessions[i],21,Theme.Ink,53,8,cell-160,43,true);
                 Txt(b.transform,"Lv."+(x.Skill(i)+1),18,Theme.Ink,cell-87,8,72,43,true,true);
                 var text=SessionProgress(x,s,out float fraction);
-                Txt(b.transform,text,17,Theme.Muted,17,49,cell-34,30);
+                Txt(b.transform,text,19,Theme.Muted,17,49,cell-34,30);
                 var progress=Ui.Place(Ui.Bar(b.transform,fraction,Mint,6),17,82,cell-34,6);
                 ((RectTransform)progress.GetChild(0)).anchorMax=new Vector2(fraction,1);
             }
@@ -63,8 +65,9 @@ namespace MusicTycoon.ArtistOn
                 {
                     buttons[i].image.color=i==part?Theme.Hex(0x1F4846):Theme.Raised;
                     faces[i].color=i==part?Mint:Theme.Ink;
+                    ticks[i].gameObject.SetActive(i==part);
                 }
-                SetOption(toggle,follow?"숙련도 최대 시 다음 세션으로 전환":"숙련도 최대 시 연습 종료",follow,true);
+                SetOption(toggle,follow?"만렙 시 다음 파트로 전환   ·   켜짐":"만렙 시 다음 파트로 전환   ·   꺼짐",follow,true);
                 start.interactable=x.xp[part]<x.Cap(part);
                 SetOption(start,start.interactable?Sessions[part]+"  ·  "+apply:"숙련도 최대",true);
             }

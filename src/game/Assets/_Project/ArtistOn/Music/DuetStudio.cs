@@ -15,7 +15,7 @@ namespace MusicTycoon.ArtistOn
             void Close(){pickingDuet=false;Draw();}
             var box=Overlay(w,h,width,height,Close);
             Word(box,"듀오 녹음",29,Mint,24,14,width-48,47,true);
-            Word(box,"2인 발매는 친밀도 0점부터, 듀오 보너스와 공연 초대는 10점부터예요.",19,Theme.Ink,24,61,width-48,44);
+            Word(box,"친밀도 10점부터 듀오를 선택해요. 일반 2인 발매는 파트를 직접 배정하세요.",19,Theme.Ink,24,61,width-48,44);
             float gap=(height-207)/6;
             int pos=0;
             for(int x=0;x<3;x++)

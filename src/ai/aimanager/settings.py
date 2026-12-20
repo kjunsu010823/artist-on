@@ -33,6 +33,8 @@ class Settings(BaseSettings):
 
     # Retrieval
     corpus_dir: Path = REPO_ROOT / "docs" / "ai-corpus"
+    # Games served besides the online one. Each has its own folder under corpus_dir and its own collection.
+    ai_games: str = "artiston"
     qdrant_url: str | None = None  # None = embedded local store at qdrant_path
     qdrant_path: Path = Path(__file__).resolve().parents[1] / ".qdrant"
     embed_model: str = "BAAI/bge-m3"

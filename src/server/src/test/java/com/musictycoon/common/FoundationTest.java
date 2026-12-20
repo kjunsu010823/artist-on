@@ -28,9 +28,20 @@ class FoundationTest extends IntegrationTest {
                         SELECT COUNT(*) FROM information_schema.tables
                         WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'
                         """).query(Long.class).single();
-        // 33 game tables and the 12 of the operations console
-        assertThat(tables).isEqualTo(48);
+        // 48 game and operations-console tables, ai_usage · ai_feedback (FR-021),
+        // ai_install · ai_install_usage · ai_install_issue (ARTIST ON AI, ai-manager.md 15)
+        assertThat(tables).isEqualTo(53);
         assertThat(jdbc.sql("SELECT COUNT(*) FROM genre_session").query(Long.class).single()).isEqualTo(8);
+    }
+
+    @Test
+    void probesAndVersionAreOpenWithoutAToken() {
+        // The container health check and the deploy smoke call these without a token (deploy/compose.prod.yaml).
+        // Probes may be off outside the prod profile (404), but never refused (401).
+        assertThat(get("/actuator/health/readiness", null).status()).isNotEqualTo(401);
+        assertThat(get("/actuator/health/liveness", null).status()).isNotEqualTo(401);
+        assertThat(get("/actuator/info", null).status()).isNotEqualTo(401);
+        assertThat(get("/actuator/env", null).status()).isIn(401, 404);
     }
 
     @Test

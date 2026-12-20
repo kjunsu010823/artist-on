@@ -71,3 +71,14 @@ def test_structural_small_numbers_are_allowed():
 def test_contains_number():
     assert contains_number("매출은 1,050이에요", 1050)
     assert not contains_number("매출은 1,060이에요", 1050)
+
+
+def test_korean_large_units():
+    from aimanager.numbers import extract, source_numbers, unsupported
+    assert extract("시작가는 120억 원이고 5억 원 단위") == [12_000_000_000, 500_000_000]
+    assert extract("1억 2,000만 원") == [120_000_000]
+    assert extract("2만 원, 3명만, 10분만") == [20_000, 3, 10]
+    # ARTIST ON snapshot holds raw won; the answer may say 120억 and still pass.
+    allowed = source_numbers({"minBid": 12_000_000_000}, "Lv.2 → Lv.3 | 32억 원")
+    assert unsupported("최소 입찰가는 120억 원, 기획실 개선은 32억 원이에요.", allowed) == []
+    assert unsupported("최소 입찰가는 130억 원이에요.", allowed) == [13_000_000_000]

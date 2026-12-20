@@ -26,14 +26,36 @@ def _to_float(token: str) -> float:
     return float(token)
 
 
+# Korean large units right after the digits: 32억 -> 3,200,000,000 · 2만 -> 20,000 · 1억 2,000만 -> 120,000,000.
+_UNITS = {"억": 10**8, "만": 10**4}
+_UNIT_AFTER = re.compile(r"\s?([억만])(?!큼)")
+
+
 def extract(text: str) -> list[float]:
-    """Every number in the text, normalized (1,300 -> 1300.0, −10 -> -10.0)."""
-    out = []
+    """Every number in the text, normalized (1,300 -> 1300.0, −10 -> -10.0, 32억 -> 3200000000.0)."""
+    out: list[float] = []
+    pending_eok: float | None = None  # "1억" waiting for a following "2,000만"
+    pending_end = -1
     for m in _NUM.finditer(text):
         try:
-            out.append(_to_float(m.group(0)))
+            value = _to_float(m.group(0))
         except ValueError:
             continue
+        unit = _UNIT_AFTER.match(text, m.end())
+        if unit:
+            value *= _UNITS[unit.group(1)]
+            end = unit.end()
+        else:
+            end = m.end()
+        if pending_eok is not None:
+            if unit and unit.group(1) == "만" and text[pending_end:m.start()].strip() == "":
+                out[-1] = pending_eok + value
+                pending_eok = None
+                continue
+            pending_eok = None
+        out.append(value)
+        if unit and unit.group(1) == "억":
+            pending_eok, pending_end = value, end
     return out
 
 

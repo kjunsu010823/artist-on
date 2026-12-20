@@ -44,6 +44,12 @@ class AiReadScopeTest extends IntegrationTest {
                     if (method != RequestMethod.GET && method != RequestMethod.POST && method != RequestMethod.PUT
                             && method != RequestMethod.DELETE && method != RequestMethod.PATCH) continue;
                     Reply reply = call(method, path, ai);
+                    if (path.startsWith("/api/v1/ai/artiston/")) {
+                        // Own chain that accepts only install tokens (ADR-027); the session call is open like login.
+                        checked++;
+                        if (!path.endsWith("/session") && reply.status() != 401) wrong.add("open " + method + " " + path + " -> " + reply.status());
+                        continue;
+                    }
                     boolean allowed = method == RequestMethod.GET && AiReadScopeFilter.ALLOWED_GET.contains(path);
                     checked++;
                     if (allowed && reply.status() == 403) wrong.add("blocked " + method + " " + path);

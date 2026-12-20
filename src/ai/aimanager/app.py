@@ -12,13 +12,15 @@ from __future__ import annotations
 import hmac
 import logging
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
+from aimanager.games import MUSICTYCOON
 from aimanager.service import Service, build
 from aimanager.settings import get_settings
+from aimanager.tools import snapshot as snap
 
 log = logging.getLogger("aimanager")
 
@@ -26,9 +28,11 @@ log = logging.getLogger("aimanager")
 class ChatRequest(BaseModel):
     conversationId: str = Field(min_length=1, max_length=64)
     message: str = Field(min_length=1, max_length=400)
-    token: str = Field(min_length=1, description="per-question read-only game token (scope ai-read)")
+    token: str = Field(default="", description="per-question read-only game token (scope ai-read); online game only")
     userKey: str = Field(min_length=1, max_length=64, description="opaque per-user key; hashed before tracing")
     entry: str = Field(default="", max_length=32)
+    game: Literal["musictycoon", "artiston"] = MUSICTYCOON
+    snapshot: dict[str, Any] | None = Field(default=None, description="ARTIST ON only: state summary from the app")
 
 
 class Evidence(BaseModel):
@@ -92,15 +96,30 @@ app = FastAPI(title="AI 매니저", lifespan=lifespan)
 @app.get("/health")
 def health() -> dict[str, Any]:
     svc = _service
-    return {"status": "UP" if svc else "STARTING", "corpusVersion": svc.corpus_version if svc else None}
+    return {"status": "UP" if svc else "STARTING", "corpusVersion": svc.corpus_version if svc else None,
+            "games": sorted(svc.graphs) if svc else []}
 
 
 @app.post("/v1/chat", response_model=ChatResponse, dependencies=[Depends(internal_auth)])
 async def chat(req: ChatRequest) -> ChatResponse:
     svc = service()
-    key = f"{req.userKey}:{req.conversationId}"
+    graph = svc.graphs.get(req.game)
+    if graph is None:
+        raise HTTPException(404, "game not served")
+    snapshot = None
+    if graph.profile.uses_snapshot:
+        if req.snapshot is not None:
+            try:
+                snapshot = snap.validate(req.snapshot)
+            except snap.SnapshotError as e:
+                raise HTTPException(422, f"bad snapshot: {e}") from e
+        # No snapshot is allowed: rule questions still work, state questions get the "reopen the app" fallback.
+    elif not req.token:
+        raise HTTPException(422, "token required")
+    key = f"{req.game}:{req.userKey}:{req.conversationId}"
     history = svc.memory.get(key)
-    state = await svc.graph.run(req.message, history, req.token, req.entry, svc.settings.graph_timeout_seconds)
+    state = await graph.run(req.message, history, req.token, req.entry, svc.settings.graph_timeout_seconds,
+                            snapshot=snapshot)
     if state.get("outcome") == "answered":
         svc.memory.append(key, req.message, state["answer"])
     usage = state.get("usage") or []
@@ -111,6 +130,7 @@ async def chat(req: ChatRequest) -> ChatResponse:
         "cacheReadTokens": sum(u["cache_read"] for u in usage),
         "costUsd": round(sum(u["cost_usd"] for u in usage), 6),
     }
+    state["game"] = req.game
     trace_id = svc.tracer.new_trace_id()
     svc.tracer.record(trace_id, svc.tracer.user_hash(req.userKey), req.conversationId, state)
     draft = state.get("draft") or {}
@@ -121,7 +141,7 @@ async def chat(req: ChatRequest) -> ChatResponse:
         answer=state.get("answer", ""), outcome=state.get("outcome", "fallback"),
         route=(state.get("plan") or {}).get("route"), action=state.get("action"), evidence=evidence,
         tools=[r["name"] for r in state.get("tool_results") or [] if r["ok"]], usage=totals,
-        latencyMs=state.get("total_ms", 0.0), traceId=trace_id, corpusVersion=svc.corpus_version,
+        latencyMs=state.get("total_ms", 0.0), traceId=trace_id, corpusVersion=svc.versions.get(req.game, ""),
     )
 
 

@@ -28,7 +28,13 @@ public class AiClient {
     static final int OPEN_AFTER = 5;
     static final Duration OPEN_FOR = Duration.ofSeconds(30);
 
-    public record Chat(String conversationId, String message, String token, String userKey, String entry) {}
+    /** @param game musictycoon or artiston; @param snapshot ARTIST ON state summary from the app (null otherwise) */
+    public record Chat(String conversationId, String message, String token, String userKey, String entry, String game,
+                       Object snapshot) {
+        public Chat(String conversationId, String message, String token, String userKey, String entry) {
+            this(conversationId, message, token, userKey, entry, "musictycoon", null);
+        }
+    }
 
     public record Evidence(String id, String section) {}
 
@@ -39,6 +45,13 @@ public class AiClient {
 
     public static class Unavailable extends RuntimeException {
         public Unavailable(String reason) {
+            super(reason);
+        }
+    }
+
+    /** The AI service refused this request's content (422). Not a service failure: the circuit does not count it. */
+    public static class Rejected extends Unavailable {
+        public Rejected(String reason) {
             super(reason);
         }
     }
@@ -87,6 +100,7 @@ public class AiClient {
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build();
         try {
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 422) throw new Rejected("status 422");
             if (response.statusCode() != 200) throw new Unavailable("status " + response.statusCode());
             T value = json.readValue(response.body(), type);
             failures.set(0);
@@ -94,6 +108,8 @@ public class AiClient {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw failed("interrupted");
+        } catch (Rejected e) {
+            throw e;
         } catch (Unavailable e) {
             throw failed(e.getMessage());
         } catch (Exception e) {

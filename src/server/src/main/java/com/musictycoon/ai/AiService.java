@@ -132,14 +132,14 @@ public class AiService {
         }
     }
 
-    private void checkCap(LocalDate day) {
+    void checkCap(LocalDate day) {
         long capMicros = config.getDecimal("ai.daily.cost.usd").movePointRight(6).longValue();
         long spent = usage.dayCostMicros(day);
         if (spent >= capMicros && aiSwitch.lockForCost(String.format("오늘 비용 $%.2f / 상한 $%.2f", spent / 1e6, capMicros / 1e6)))
             log.warn("AI cost cap reached: {} / {} micros", spent, capMicros);
     }
 
-    private boolean banned(String message) {
+    boolean banned(String message) {
         String folded = message.toLowerCase().replace(" ", "");
         return config.find("agency.name.banned").map(v -> Arrays.stream(v.split(","))
                 .map(String::strip).filter(w -> !w.isEmpty())

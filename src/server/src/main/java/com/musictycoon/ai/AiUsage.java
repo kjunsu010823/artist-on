@@ -45,9 +45,12 @@ class AiUsage {
                 .query(Integer.class).optional().orElse(0);
     }
 
+    /** Both games: the cap (ai.daily.cost.usd) is one budget (ai-manager.md 15.2 AI-6). */
     long dayCostMicros(LocalDate day) {
-        return jdbc.sql("SELECT COALESCE(SUM(cost_micros), 0) FROM ai_usage WHERE day = ?").param(day)
-                .query(Long.class).single();
+        return jdbc.sql("""
+                        SELECT (SELECT COALESCE(SUM(cost_micros), 0) FROM ai_usage WHERE day = ?)
+                             + (SELECT COALESCE(SUM(cost_micros), 0) FROM ai_install_usage WHERE day = ?)
+                        """).params(day, day).query(Long.class).single();
     }
 
     /** @return false when this trace already has feedback from this agency */

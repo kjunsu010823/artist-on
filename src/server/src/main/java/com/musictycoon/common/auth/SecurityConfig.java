@@ -71,15 +71,38 @@ class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * ARTIST ON AI (ADR-027): the session call is open (the app has no account), chat needs an install token. Comes
+     * before the player chain so these paths never accept a player or ai-read token.
+     */
     @Bean
     @Order(2)
+    SecurityFilterChain artistOnAiApi(HttpSecurity http, SecretKey accessTokenKey, Clock clock) throws Exception {
+        http.securityMatcher("/api/v1/ai/artiston/**")
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(requests -> requests
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
+                        .requestMatchers(HttpMethod.POST, ARTISTON_SESSION).permitAll()
+                        .anyRequest().authenticated())
+                .oauth2ResourceServer(resource -> resource
+                        .bearerTokenResolver(request -> ARTISTON_SESSION.equals(request.getRequestURI()) ? null
+                                : DEFAULT_RESOLVER.resolve(request))
+                        .jwt(jwt -> jwt.decoder(decoder(accessTokenKey, clock, AccessTokens.INSTALL))));
+        return http.build();
+    }
+
+    static final String ARTISTON_SESSION = "/api/v1/ai/artiston/session";
+
+    @Bean
+    @Order(3)
     SecurityFilterChain playerApi(HttpSecurity http, SecretKey accessTokenKey, Clock clock) throws Exception {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/guest", "/api/v1/auth/guest/session",
                                 "/api/v1/auth/google").permitAll()
-                        .requestMatchers("/actuator/health", "/error").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info", "/error").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resource -> resource

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from aimanager.corpus.chunker import corpus_hash, load_corpus
 from aimanager.corpus.glossary import load_aliases
+from aimanager.games import MUSICTYCOON, PROFILES, GameProfile
 from aimanager.graph import GraphConfig, ManagerGraph
 from aimanager.llm import LLM, ClaudeLLM
 from aimanager.memory import ConversationStore
@@ -17,20 +19,27 @@ from aimanager.retrieval.store import ChunkStore, make_client
 from aimanager.settings import Settings
 from aimanager.tools.executor import DirectExecutor, Executor, McpExecutor
 from aimanager.tools.game_api import GameApi
+from aimanager.tools.snapshot import SnapshotExecutor
 from aimanager.tracing import Tracer
 
 log = logging.getLogger(__name__)
 
 
-def collection_name(settings: Settings) -> str:
-    return f"corpus_{settings.chunking}"
+def collection_name(settings: Settings, game: GameProfile | None = None) -> str:
+    suffix = game.collection_suffix if game else ""
+    return f"corpus_{settings.chunking}{suffix}"
 
 
-def static_context(settings: Settings) -> str:
+def corpus_dir(settings: Settings, game: GameProfile | None = None) -> Path:
+    sub = game.corpus_subdir if game else ""
+    return settings.corpus_dir / sub if sub else settings.corpus_dir
+
+
+def static_context(settings: Settings, game: GameProfile | None = None) -> str:
     """Glossary and screen map go into the system prompt: small, stable, needed by almost every answer."""
     parts = []
     for name in ("glossary.md", "screens.md"):
-        path = settings.corpus_dir / name
+        path = corpus_dir(settings, game) / name
         if path.exists():
             parts.append(path.read_text(encoding="utf-8"))
     return "\n\n".join(parts)
@@ -38,18 +47,36 @@ def static_context(settings: Settings) -> str:
 
 @dataclass
 class Service:
+    """`graph`, `store` and `corpus_version` are the online game's (kept for the eval runners).
+    Every game, the online one included, is in `graphs`, `stores` and `versions`."""
+
     settings: Settings
     graph: ManagerGraph
     store: ChunkStore
     memory: ConversationStore
     tracer: Tracer
     corpus_version: str
+    graphs: dict[str, ManagerGraph] = field(default_factory=dict)
+    stores: dict[str, ChunkStore] = field(default_factory=dict)
+    versions: dict[str, str] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        self.graphs.setdefault(MUSICTYCOON, self.graph)
+        self.stores.setdefault(MUSICTYCOON, self.store)
+        self.versions.setdefault(MUSICTYCOON, self.corpus_version)
 
     def reindex(self) -> dict[str, Any]:
-        chunks = load_corpus(self.settings.corpus_dir, self.settings.chunking)
-        result = self.store.sync(chunks)
-        self.corpus_version = corpus_hash(self.settings.corpus_dir)
-        return {**result, "corpus_version": self.corpus_version}
+        out: dict[str, Any] = {}
+        for key, store in self.stores.items():
+            folder = corpus_dir(self.settings, PROFILES[key])
+            result = store.sync(load_corpus(folder, self.settings.chunking))
+            self.versions[key] = corpus_hash(folder)
+            if key == MUSICTYCOON:
+                out.update(result)
+            else:
+                out[key] = {**result, "corpus_version": self.versions[key]}
+        self.corpus_version = self.versions[MUSICTYCOON]
+        return {**out, "corpus_version": self.corpus_version}
 
 
 def build(settings: Settings, *, llm: LLM | None = None, embedder: Embedder | None = None,
@@ -58,8 +85,6 @@ def build(settings: Settings, *, llm: LLM | None = None, embedder: Embedder | No
     if reranker is None and settings.rerank:
         reranker = BgeReranker(settings.rerank_model)
     client = make_client(settings.qdrant_url, settings.qdrant_path)
-    store = ChunkStore(client, collection_name(settings), embedder)
-    searcher = Searcher(store, embedder, reranker, load_aliases(settings.corpus_dir))
     if executor is None:
         mcp_url = getattr(settings, "mcp_url", None)
         executor = McpExecutor(mcp_url) if mcp_url else DirectExecutor(GameApi(settings.game_api_base))
@@ -75,9 +100,30 @@ def build(settings: Settings, *, llm: LLM | None = None, embedder: Embedder | No
     )
     key = settings.anthropic_api_key.get_secret_value() if settings.anthropic_api_key else None
     llm = llm or ClaudeLLM(settings.ai_effort, settings.ai_fallbacks, api_key=key)
-    graph = ManagerGraph(llm, searcher, executor, cfg, static_context(settings))
-    service = Service(settings, graph, store, ConversationStore(settings.history_turns, settings.history_ttl_seconds),
+    graphs: dict[str, ManagerGraph] = {}
+    stores: dict[str, ChunkStore] = {}
+    versions: dict[str, str] = {}
+    for key in games_enabled(settings):
+        game = PROFILES[key]
+        folder = corpus_dir(settings, game)
+        store = ChunkStore(client, collection_name(settings, game), embedder)
+        searcher = Searcher(store, embedder, reranker, load_aliases(folder))
+        game_executor = SnapshotExecutor() if game.uses_snapshot else executor
+        graphs[key] = ManagerGraph(llm, searcher, game_executor, cfg, static_context(settings, game), game)
+        stores[key] = store
+        versions[key] = corpus_hash(folder)
+    service = Service(settings, graphs[MUSICTYCOON], stores[MUSICTYCOON],
+                      ConversationStore(settings.history_turns, settings.history_ttl_seconds),
                       Tracer(settings.langfuse_public_key, settings.langfuse_secret_key, settings.langfuse_host,
                              settings.user_hash_salt),
-                      corpus_hash(settings.corpus_dir))
+                      versions[MUSICTYCOON], graphs, stores, versions)
     return service
+
+
+def games_enabled(settings: Settings) -> list[str]:
+    """The online game is always on. Others are on when their rules folder exists and the setting lists them."""
+    keys = [MUSICTYCOON]
+    for key in (k.strip() for k in settings.ai_games.split(",")):
+        if key in PROFILES and key not in keys and corpus_dir(settings, PROFILES[key]).is_dir():
+            keys.append(key)
+    return keys

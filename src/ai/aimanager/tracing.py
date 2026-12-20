@@ -46,7 +46,8 @@ class Tracer:
                 trace_context={"trace_id": trace_id}, name="ai-manager-chat", as_type="agent",
                 input={"message": state.get("message"), "entry": state.get("entry")},
                 output={"answer": state.get("answer"), "outcome": state.get("outcome")},
-                metadata={"user": user_hash, "conversation": conversation_id, "plan": state.get("plan"),
+                metadata={"user": user_hash, "conversation": conversation_id, "game": state.get("game"),
+                          "plan": state.get("plan"),
                           "unsupported": state.get("unsupported"), "total_ms": state.get("total_ms")},
             )
             chunks = state.get("chunks") or []

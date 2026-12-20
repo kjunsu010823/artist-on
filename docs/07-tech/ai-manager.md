@@ -750,8 +750,8 @@ flowchart LR
 | 부분 | 파일 | 확인 |
 | --- | --- | --- |
 | AI 서비스 (Python) | `src/ai/aimanager/games.py` · `tools/snapshot.py` · `prompts/*_artiston.md`, `graph.py` · `service.py` · `app.py` 수정 | 전체 시험 134개 통과 (ARTIST ON 24개 · 규칙 문서와 게임 코드 숫자 대조 8개 포함) |
-| 서버 (Spring) | `ArtistOnAiController` · `ArtistOnAiService` · `AiInstalls`, `V20261220_2000__ai_artiston.sql`, 설치 토큰 보안 체인 | `ArtistOnAiTest` 8개, 서버 전체 `./gradlew test` 통과 |
-| Unity | `Assets/_Project/ArtistOn/Ai/*` (`ARTIST_ON_AI` 정의가 있을 때만 컴파일) | AI 점검 통과 (MR !66 병합 뒤). 스냅숏 크기: 초반 3,154 B, 진행 후 5,961 B (상한 8 KB) |
+| 서버 (Spring) | `ArtistOnAiController` · `ArtistOnAiService` · `AiInstalls`, `V20261220_2000__ai_artiston.sql`, 설치 토큰 보안 체인. 답변 피드백 `POST /api/v1/ai/artiston/feedback` · `ai_install_feedback` (P-15) | `ArtistOnAiTest` 9개, 서버 전체 `./gradlew test` 통과 |
+| Unity | `Assets/_Project/ArtistOn/Ai/*` (`ARTIST_ON_AI` 정의가 있을 때만 컴파일). 답 아래 좋아요 · 아쉬워요 버튼 | AI 점검 통과 (MR !66 병합 뒤). 스냅숏 크기: 초반 3,154 B, 진행 후 5,961 B (상한 8 KB) |
 | 평가 도구 | `tools/ai-eval/artiston_eval.py`, 골든셋 · 스냅숏 고정본 | 골든셋 28문항, 형식 검사(`--check`) 통과. 실제 모델 호출 평가는 비용이 들어 하지 않았다 ([P-14](decisions-pending.md)) |
 
 ### 15.9 MR !66 반영 (2026-12-20)

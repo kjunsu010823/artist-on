@@ -1,6 +1,6 @@
 # Copy to terraform.tfvars (not committed). Values here are examples.
-expires           = "2027-01-10"   # Q3: last operating day
+expires           = "2026-12-24"   # Q3: 12-22 ~ 12-24 (may extend by a week: 2026-12-31)
 duckdns_subdomain = "musictycoon-example"
 alert_email       = ""             # fill locally; never commit a real address
-# app_instance_types = ["t4g.small", "t4g.medium"]   # P-11
+# app_instance_types = ["t4g.small"]   # P-11 decided (default). app_spot = false: on-demand inside the free trial
 # ci_principal_arns  = ["arn:aws:iam::123456789012:user/mt-runner"]

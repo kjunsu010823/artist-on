@@ -81,24 +81,60 @@ namespace MusicTycoon.ArtistOn
         void Profile()
         {
             Header("기획사 프로필");
-            float left=Math.Max(22,(w-900)/2),width=w-left*2;
-            var tile=Plate(view,"Profile",left,102,width,184,Theme.Surface);
-            Portraits.Draw(Ui.Place(Ui.Node(tile,"Founder"),10,7,143,170),a.artists[0].name);
-            Txt(tile,a.title,32,Theme.Ink,176,16,width-316,58,true);
-            Btn(tile,"설정",width-118,18,96,54,()=>Go(Page.Options));
-            Txt(tile,"Lv."+(a.rank+1)+"   ·   "+Grades[a.rank]+" 랭크    /    소속 "+a.artists.Count+"명",24,Mint,176,78,width-200,44,true);
-            Txt(tile,a.encoreCount>0?$"팬 {a.fans:N0}명   ·   공연 {a.encoreCount:N0}회   ·   앨범 {a.music.Count} / 6":"앨범 "+a.music.Count+" / 6    ·    대표 멤버  "+a.artists[0].name,20,Theme.Muted,176,123,width-205,37);
-            int peak=a.artists.Max(x=>x.Score);
-            string target=a.rank==3?"최고 랭크 달성":Grades[a.rank+1]+" 승급 목표   ·   멤버 최고 종합 "+peak.ToString("N0")+" / "+Milestones[a.rank+1].ToString("N0");
-            Txt(view,target,24,Theme.Ink,left,307,width,52,true);
-            Ui.Place(Ui.Bar(view,a.rank==3?1:Mathf.InverseLerp(Milestones[a.rank],Milestones[a.rank+1],peak),Mint),left,372,width,14);
-            Txt(view,a.rank==3?"모든 기획사 등급을 해금했어요.":a.rank==0?"매니저와 다섯 시설, B랭크 멤버가 필요해요.":"다섯 시설과 매니저, 멤버 4명 중 한 명이 목표 랭크에 도달해야 해요.",20,Theme.Muted,left,395,width,52);
-            Btn(view,a.rank>=3?"S 기획사":"기획사 승급   ·   "+Cash(a.Permit)+"원",left,465,width,74,a.rank>=3?null:()=>{
-                string reason=a.Promote();if(reason!=""){Notify(reason);return;}
-                Done("기획사 "+Grades[a.rank]+" 달성   ·   빈방 2개 증축",Page.Home);
-            },1);
-            Btn(view,"재무 장부",left,555,width/2-7,68,()=>Go(Page.Money),2);
-            Btn(view,"건설 모드",w/2+7,555,width/2-7,68,()=>Construction());
+            float width=Math.Min(900,w-44),left=(w-width)/2;
+            float space=Math.Min(86,(h-720)/3);
+            float head=154+space/2;
+            var tile=Plate(view,"Profile",left,102,width,head,Theme.Surface);
+            Portraits.Draw(Ui.Place(Ui.Node(tile,"Founder"),12,8,136,head-16),a.artists[0].name);
+            Txt(tile,a.title,30,Theme.Ink,164,head/2-64,width-304,46,true);
+            Btn(tile,"설정",width-122,16,102,60,()=>Go(Page.Options));
+            Txt(tile,$"{Grades[a.rank]} 랭크    ·    Lv.{a.rank+1}    ·    멤버 {a.artists.Count}명",21,Mint,164,head/2-16,width-300,38,true);
+            string stats=a.encoreCount>0?$"팬 {a.fans:N0}명   ·   공연 {a.encoreCount:N0}회":"대표 멤버  "+a.artists[0].name;
+            Txt(tile,stats+"   ·   앨범 "+a.music.Count+" / 6",20,Theme.Muted,164,head/2+24,width-184,36);
+
+            float y=102+head+18;
+            if(a.rank==3)
+            {
+                Txt(view,"최고 랭크 달성",26,Mint,left+4,y,width-8,56,true);
+                Txt(view,"모든 기획사 등급을 해금했어요.",21,Theme.Muted,left+4,y+58,width-8,40);
+                y+=122;
+            }
+            else
+            {
+                var panel=Plate(view,"Promotion",left,y,width,228+space,Theme.Surface);
+                int peak=a.artists.Max(x=>x.Score),goal=Milestones[a.rank+1];
+                int facilities=a.rooms.Count(v=>v>=1);
+                bool score=a.artists.Any(x=>x.Rank>a.rank);
+                bool funds=a.money>=a.Permit;
+                bool ready=score && a.Automated && facilities==a.rooms.Length && (a.rank==0 || a.artists.Count>=4) && funds && !a.Touring;
+                Txt(panel,Grades[a.rank+1]+" 랭크 승급",25,Theme.Ink,22,12,width-326,45,true);
+                string fee="승급비 "+Cash(a.Permit)+"원"+(funds?"":"  ·  잔액 부족");
+                Txt(panel,fee,21,funds?Theme.Muted:Theme.Amber,width-304,12,282,45,true).alignment=TextAnchor.MiddleRight;
+                float row=65+space/3;
+                Txt(panel,"멤버 최고 종합 점수",21,Theme.Ink,22,row,width-326,38);
+                Txt(panel,$"{peak:N0} / {goal:N0}점",22,score?Mint:Theme.Ink,width-304,row,282,38,true).alignment=TextAnchor.MiddleRight;
+                Ui.Place(Ui.Bar(panel,Mathf.Clamp01(peak/(float)goal),Mint),22,row+48,width-44,10);
+                string hint=score?"멤버 랭크 조건을 충족했어요.":$"{a.artists.First(x=>x.Score==peak).name}의 {Grades[a.rank+1]} 랭크까지 {goal-peak:N0}점 남았어요.";
+                Txt(panel,hint,19,score?Mint:Theme.Amber,22,row+64,width-44,38);
+                float cell=(width-44)/(a.rank==0?2:3);
+                void Check(int i,string label,bool met)
+                {
+                    float x=22+i*cell,top=175+space;
+                    Ui.Icon(panel,met?"check":"info",24,met?Mint:Theme.Amber,x,top+6);
+                    Txt(panel,label,20,met?Theme.Ink:Theme.Amber,x+32,top,cell-36,36,true);
+                }
+                Check(0,a.Automated?"매니저 채용":"매니저 필요",a.Automated);
+                Check(1,$"시설  {facilities} / {a.rooms.Length}",facilities==a.rooms.Length);
+                if(a.rank>0)Check(2,$"멤버  {a.artists.Count} / 4",a.artists.Count>=4);
+                y+=244+space;
+                Btn(view,ready?"기획사 승급   ·   "+Cash(a.Permit)+"원":"승급 조건 미달",left,y,width,72,ready?()=>{
+                    string reason=a.Promote();if(reason!=""){Notify(reason);return;}
+                    Done("기획사 "+Grades[a.rank]+" 달성   ·   빈방 2개 증축",Page.Home);
+                }:null,1);
+                y+=86;
+            }
+            Btn(view,"재무 장부  ›",left,y,width/2-7,70,()=>Go(Page.Money));
+            Btn(view,"건설 모드  ›",w/2+7,y,width/2-7,70,()=>Construction());
         }
     }
 }

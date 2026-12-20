@@ -105,14 +105,16 @@ namespace MusicTycoon.ArtistOn
                 if(Application.isPlaying)Destroy(mask.gameObject);else DestroyImmediate(mask.gameObject);
             }
             Ui.Touch(Ui.Fill(Ui.Node(mask,"Dismiss")),CloseMenu);
-            var names=new[]{"아티스트","영입 · 경매","외주 퍼즐","기획실","건설 모드","설정"};
-            var links=new[]{Page.People,Page.Scout,Page.PuzzleRoster,Page.Office,Page.Build,Page.Options};
+            var names=new[]{"아티스트","관리직","아티스트 영입","모의 경매","외주 퍼즐","건설 모드","재무 장부","설정"};
+            var links=new[]{Page.People,Page.Office,Page.Scout,Page.Auction,Page.PuzzleRoster,Page.Build,Page.Money,Page.Options};
+            var icons=new[]{"user","briefcase","userplus","gavel","console","upgrade","chart","settings"};
             if(news)
             {
                 names=new[]{"우편    "+UnreadLetters,"알림    "+UnreadAlerts};
                 links=new[]{Page.Mail,Page.Alerts};
+                icons=new[]{"mail","bell"};
             }
-            float width=Math.Min(w-36,690), height=news?194:354;
+            float width=Math.Min(w-36,690), height=news?194:460;
             var card=Plate(mask,"Menu", (w-width)/2,h-height-24,width,height,Theme.Hex(0x161F30),24);
             card.GetComponent<Image>().raycastTarget=true;
             Txt(card,news?"소식함":"기획사 관리",27,Theme.Ink,24,12,width-174,62,true);
@@ -121,13 +123,17 @@ namespace MusicTycoon.ArtistOn
             for(int i=0;i<names.Length;i++)
             {
                 var link=links[i];
-                Btn(card,names[i],20+(i%2)*(cell+12),88+(i/2)*80,cell,68,()=>{
+                var button=Btn(card,names[i],20+(i%2)*(cell+12),88+(i/2)*88,cell,78,()=>{
                     CloseMenu();
                     if(link==Page.Build){Construction();return;}
                     if(link==Page.PuzzleRoster && a.rooms[1]==0){Construction(1);return;}
                     if(link==Page.People && a.Find(artist)==null)artist=a.artists[0].id;
                     Go(link);
-                },i==0?2:0);
+                });
+                Ui.Icon(button.transform,icons[i],30,Mint,20,24);
+                var text=button.GetComponentInChildren<Text>();
+                Ui.Place(text.rectTransform,66,0,cell-80,78);
+                text.alignment=TextAnchor.MiddleLeft;
             }
         }
         // Room controls and artist details share the same camera and home sizes.
@@ -200,7 +206,7 @@ namespace MusicTycoon.ArtistOn
                 if(i==0)Plate(n,"Current",cell*.3f,0,cell*.4f,4,tint,2);
                 Ui.Icon(n,icons[i],33,tint,cell/2-16,12);
                 Txt(n,names[i],21,tint,3,49,cell-6,37,true,true);
-                if(i==1)Txt(n,a.music.Count+"/6",17,Mint,cell/2+22,12,48,26,true);
+                if(i==1)Txt(n,a.music.Count+"/6",18,Mint,cell/2+22,10,56,32,true);
             }
             bool inHud=Wide && w>=1200;
             float actionY=inHud?11:y-(h>w*1.6f?190:78);

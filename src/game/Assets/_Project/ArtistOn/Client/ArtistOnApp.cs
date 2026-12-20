@@ -24,6 +24,7 @@ namespace MusicTycoon.ArtistOn
         bool loaded;
         Page page;
         Page puzzleOrigin = Page.PuzzleRoster;
+        Page auctionOrigin = Page.Home;
         Text wallet,clockLabel;
         InputField nameField;
         string draftName;
@@ -174,7 +175,8 @@ namespace MusicTycoon.ArtistOn
                 if(Guiding){if(review)Destroy(review.gameObject);else SkipTour();return;}
                 if(page==Page.Puzzle){if(!Puzzles.TryBack(view))Go(puzzleOrigin);return;}
                 if(review){Destroy(review.gameObject);return;}
-                if(page==Page.Moment)Go(Page.Alerts);
+                if(page==Page.Auction)Go(auctionOrigin);
+                else if(page==Page.Moment)Go(Page.Alerts);
                 else if(page==Page.Idle)Go(Page.Home);
                 else if(page!=Page.Home&&page!=Page.Title)Go(Page.Home);
                 else {Save(); Application.Quit();}
@@ -222,6 +224,8 @@ namespace MusicTycoon.ArtistOn
                 focusRoom=focus>=0?focus:a.artists[0].Room;
                 focusPinned=focusQuiet=false;
             }
+            if(p==Page.Auction && page!=Page.Auction)
+                auctionOrigin=page==Page.Scout || page==Page.Alerts ? page : Page.Home;
             if(p==Page.Puzzle && page!=Page.Puzzle)
                 puzzleOrigin=page==Page.Room || page==Page.People ? page : Page.PuzzleRoster;
             refreshRoom=null;
@@ -312,9 +316,13 @@ namespace MusicTycoon.ArtistOn
         }
         void Header(string title,Page back=Page.Home)
         {
-            Btn(view,"‹  돌아가기",Pad,13,130,62,()=>Go(back));
-            Txt(view,title,30,Theme.Ink,172,12,w-395,64,true);
-            wallet=Txt(view,Cash(a.money)+" 원",24,Theme.Amber,w-220,12,198,64,true,true);
+            Plate(view,"Header",0,0,w,84,Theme.Hex(0x0F141F),0);
+            var arrow=Btn(view,"",18,10,68,64,()=>Go(back));
+            arrow.name="돌아가기";
+            Ui.Icon(arrow.transform,"back",30,Theme.Ink,19,17);
+            Txt(view,title,30,Theme.Ink,108,10,w-344,64,true);
+            wallet=Txt(view,Cash(a.money)+" 원",24,Theme.AmberTop,w-230,10,208,64,true);
+            wallet.alignment=TextAnchor.MiddleRight;
         }
         void Title()
         {

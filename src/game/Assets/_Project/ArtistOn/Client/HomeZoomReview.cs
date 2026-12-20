@@ -114,6 +114,7 @@ namespace MusicTycoon.ArtistOn
             if(label.StartsWith("HQRecord",StringComparison.Ordinal))
             {
                 a.music=new MusicState();
+                player.Init(a,null);
                 a.money=5000000;
                 a.studioTicks=0;
                 foreach(var member in a.artists)
@@ -127,6 +128,19 @@ namespace MusicTycoon.ArtistOn
                 TapSeat("발매 진행");
                 TapSeat("제작 및 발매");
                 Require(a.Producing && a.artists.All(a.Held),"production");
+                if(label=="HQRecordRoom" || label=="HQRecordReassign")
+                {
+                    Go(Page.Home);
+                    OpenRoom(3);
+                    Canvas.ForceUpdateCanvases();
+                    world.RenderFrame(13);
+                    for(int i=0;i<4;i++)Require(roomSeats[3,i].id==a.fixedParts[i] &&
+                        RecordingPart(i)==Agency.Parts[a.music.genre][i],"fixed room part "+i);
+                    TapSeat("Room slot 0");
+                    Require(review && a.Producing,"fixed room confirmation");
+                    TapSeat(label=="HQRecordRoom"?"취소":"확인");
+                    Require(label=="HQRecordRoom"?a.Producing:page==Page.Studio && !a.Producing,"room edit");
+                }
                 if(label=="HQRecordDrop")
                 {
                     Go(Page.Home);

@@ -79,7 +79,7 @@ namespace MusicTycoon.ArtistOn
             if(!Application.isBatchMode || Application.isPlaying)throw new InvalidOperationException("Use a dedicated review editor");
             System.IO.Directory.CreateDirectory(path);
             int count=0;
-            foreach(string suffix in new[]{"Members","Full","Locked","A","S","Zoom"})
+            foreach(string suffix in new[]{"Members","Promotion","Full","Locked","A","S","Zoom"})
             {
                 string label="BoardGrade"+suffix;
                 var root=new GameObject("Review "+label,typeof(RectTransform),typeof(Canvas),typeof(GraphicRaycaster));
@@ -138,6 +138,11 @@ namespace MusicTycoon.ArtistOn
                 }
                 Check((used,area)==Puzzles.Progress(a,x),"total");
             }
+            if(label=="BoardGradePromotion")
+            {
+                Check(view.GetComponentsInChildren<Text>().Count(t=>t.text=="잠재 S 승급")==1,"first reveal");
+                return;
+            }
             if(full || label=="BoardGradeMembers")
             {
                 var (stock,capacity)=Puzzles.Storage(a);
@@ -148,6 +153,7 @@ namespace MusicTycoon.ArtistOn
                 if(full)TapSeat("닫기");
                 else Check(Puzzles.TryBack(view),"mix back");
                 Check(page==Page.PuzzleRoster && original==JsonUtility.ToJson(a.puzzle),"roster return");
+                Check(!view.GetComponentsInChildren<Text>().Any(t=>t.text=="잠재 S 승급"),"promotion replay");
                 return;
             }
             bool locked=label=="BoardGradeLocked";

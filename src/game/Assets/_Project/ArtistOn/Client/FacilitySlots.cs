@@ -48,6 +48,11 @@ namespace MusicTycoon.ArtistOn
         }
         void SyncSeats()
         {
+            if(roomId==3 && a.Producing)
+            {
+                for(int i=0;i<Capacity;i++)roomSeats[3,i]=a.Find(a.fixedParts[i]);
+                return;
+            }
             for(int i=0;i<Capacity;i++)
             {
                 var x=roomSeats[roomId,i];
@@ -75,7 +80,7 @@ namespace MusicTycoon.ArtistOn
                 s.pos=-1;
             if(s.pos>=0 && s.selected!=null && s.selected!=s.previous && InRoom(s.selected))s.selected=null;
             // 计时器每秒更新；只有卡片数据变化才重建按钮，保留手指下的点击目标。
-            string key=s.pos+"/"+s.selected?.id+"/"+(s.pos<0?null:RecommendSeat(s.pos)?.id);
+            string key=a.Producing+"/"+s.pos+"/"+s.selected?.id+"/"+(s.pos<0?null:RecommendSeat(s.pos)?.id);
             for(int i=0;i<Capacity;i++)key+=":"+roomSeats[roomId,i]?.id;
             foreach(var x in a.artists)
             {
@@ -109,6 +114,7 @@ namespace MusicTycoon.ArtistOn
         // 正式发行为固定四声部。定期录音允许独唱，空位只提示当前曲风尚缺的声部。
         int RecordingPart(int pos)
         {
+            if(a.Producing)return Parts[a.music.genre][pos];
             var member=roomSeats[3,pos];
             if(member!=null)return member.Main;
             var parts=Parts[a.music.genre];
@@ -160,6 +166,11 @@ namespace MusicTycoon.ArtistOn
         }
         void SelectSeat(int pos)
         {
+            if(roomId==3 && a.Producing)
+            {
+                WithRecordingWarning(roomSeats[3,pos],3,()=>Go(Page.Studio));
+                return;
+            }
             if(toast!=null && toast.name=="Transfer notice")ClearToast();
             var s=seatPanel;
             s.pos=pos;
@@ -222,12 +233,12 @@ namespace MusicTycoon.ArtistOn
                 DrawMember(node,x,cw,ch,foot,false,false);
                 if(foot>49)
                 {
-                    if(booked)
+                    if(booked || (roomId==3 && a.Producing && x.rest>0))
                     {
                         var badge=Plate(node,"Reserved",7,ch-110,87,28,Theme.AmberTop,8);
-                        Txt(badge,"다음 합류",18,Theme.AmberInk,0,0,87,28,true,true);
+                        Txt(badge,booked?"다음 합류":"회복 중",18,Theme.AmberInk,0,0,87,28,true,true);
                     }
-                    int part=roomId==3?x.Main:x.session;
+                    int part=roomId==3?RecordingPart(pos):x.session;
                     Caption(node,Sessions[part],SessionIcons[part],cw,ch-36,roomId==3?Theme.AmberTop:Mint);
                 }
             }

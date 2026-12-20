@@ -272,6 +272,7 @@ namespace MusicTycoon.ArtistOn
                 else DestroyImmediate(view.gameObject);
             }
             ClearToast();
+            bool rosterMix=openMix && page==Page.PuzzleRoster;
             page=p;
             touched=Time.unscaledTime;
             wallet=null;clockLabel=null;nameField=null;review=null;
@@ -302,7 +303,7 @@ namespace MusicTycoon.ArtistOn
                 case Page.PuzzleRoster: PuzzleRoster();break;
                 case Page.Puzzle:
                     Puzzles.Show(view,a,artist,Save,()=>Go(puzzleOrigin),openMix,BeginContractFromPuzzle,
-                        x=>"순수익 "+SignedRate(a.Income(x,1,puzzleSeat?.previous).Net-a.Income().Net)+"/분");
+                        x=>"순수익 "+SignedRate(a.Income(x,1,puzzleSeat?.previous).Net-a.Income().Net)+"/분",rosterMix);
                     openMix=false;
                     break;
                 case Page.Mail: Inbox(false);break;

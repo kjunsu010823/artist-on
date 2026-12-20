@@ -57,7 +57,7 @@ namespace MusicTycoon.ArtistOn
                 string bag="공용 "+stock+" / "+cap+(stock>=cap?"   ·   수급 일시정지":"");
                 Label(p,(manager<0?"매니저 미채용":Grades[manager]+" 매니저")+"   /   "+bag,
                     216,10,w-356,47,19,stock>=cap?Gold:Sky,true,TextAnchor.MiddleRight);
-                Btn(p,"닫기",w-117,10,96,48,()=>{batch=null;dialog=Dialog.None;Message();});
+                Btn(p,"닫기",w-117,10,96,48,()=>{batch=null;CloseInventory();});
                 if(batch!=null){BatchReview(p,w,h);return;}
 
                 // The controls stay in sight while only the catalogue of shapes scrolls.

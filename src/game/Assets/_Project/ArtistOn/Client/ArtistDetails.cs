@@ -230,15 +230,21 @@ namespace MusicTycoon.ArtistOn
         void PuzzleRoster()
         {
             Header("외주 퍼즐");
-            var help=Txt(view,"멤버를 선택해 등급별 퍼즐을 맞춰 보세요.",20,Theme.Muted,25,87,w-50,46);
+            var (count,capacity)=Puzzles.Storage(a);
+            bool full=count>=capacity;
+            var stock=Plate(view,"Puzzle stock",20,94,201,56,Theme.Alpha(full?Theme.Amber:Mint,.12f),14);
+            Txt(stock,"보관함",19,Theme.Ink,12,0,63,56,true);
+            Txt(stock,$"{count} / {capacity}",22,full?Theme.AmberTop:Mint,74,0,114,56,true).alignment=TextAnchor.MiddleRight;
+            var help=Txt(view,full?"보관함이 가득 차 수급이 멈췄어요.":"멤버를 선택해 퍼즐을 맞춰 보세요.",19,Theme.Muted,236,92,w-432,60);
+            Btn(view,"조합하기",w-174,93,154,58,OpenMix,1).interactable=a.artists.Count>0;
             int cols=w>=1030?4:2,rows=4/cols;
-            float cw=(w-30)/cols,ch=(h-158)/rows;
+            float cw=(w-30)/cols,ch=(h-178)/rows;
             float width=cw-11,height=ch-13;
             bool compact=height<405;
             for(int i=0;i<4;i++)
             {
                 var x=a.Find(i);
-                float sx=20+i%cols*cw,sy=140+i/cols*ch;
+                float sx=20+i%cols*cw,sy=160+i/cols*ch;
                 var tile=Ui.Place(Ui.Card(view,"Puzzle "+Names[i]),sx,sy,width,height);
                 if(x==null)
                 {
@@ -255,7 +261,7 @@ namespace MusicTycoon.ArtistOn
                 {
                     if(!Puzzles.HasUpgrade(a,x,rank))continue;
                     Puzzles.UpgradeBadge(tile,cw-35,-8,32);
-                    help.text="느낌표가 뜬 멤버는 더 높은 성급의 블록으로 교체할 수 있어요.";
+                    if(!full)help.text="느낌표가 있는 멤버는 상위 성급으로 교체할 수 있어요.";
                     break;
                 }
                 float left=compact?artWidth+20:15,inner=width-left-15;

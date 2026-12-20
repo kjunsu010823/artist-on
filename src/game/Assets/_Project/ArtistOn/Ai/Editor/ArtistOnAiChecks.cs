@@ -33,7 +33,7 @@ namespace MusicTycoon.ArtistOn.Editor
             string snapshots = Snapshots();
             Compile(new[] { "ARTIST_ON_LOCAL", "ARTIST_ON_AI" }, true);
             Compile(new[] { "ARTIST_ON_LOCAL" }, false);
-            Debug.Log("AI_CHECK PASS | snapshots " + snapshots + " | AI build compiles | default build has no AI code");
+            Debug.Log("AI_CHECK PASS | snapshots " + snapshots + " | AI build compiles | offline build (-artistOffline) has no AI code");
         }
 
         static string Snapshots()

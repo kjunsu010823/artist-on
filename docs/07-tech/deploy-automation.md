@@ -34,7 +34,7 @@
 | 4 | DuckDNS 하위 도메인과 토큰 → SSM `/musictycoon/test/edge/duckdns_token`에 직접 입력 | 파라미터 존재 |
 | 5 | 웹훅 주소 → SSM `/musictycoon/test/app/MUSIC_TYCOON_ALERT_WEBHOOK_URL` (SecureString. `app/` 아래 이름은 그대로 서버 환경 변수가 된다) | 파라미터 존재 |
 | 6 | 운영자 IP 대역 → SSM `/musictycoon/test/edge/admin_allow` | 파라미터 존재 |
-| 7 | GitLab 러너 등록(공용 러너가 없을 때), Docker Desktop 실행 | `gitlab-runner verify`, `docker info` |
+| 7 | Docker Desktop 실행. GitLab 러너 등록은 CI를 켤 때만(P-12, 운영 기간에는 끔) | `docker info` (CI를 켜면 `gitlab-runner verify`) |
 | 8 | (AI를 켤 때만) Anthropic 키 → SSM `/musictycoon/test/ai/ANTHROPIC_API_KEY` (SecureString), Anthropic 콘솔 월 한도 | 파라미터 존재 |
 | 9 | 12장 Q1~Q6 답 (없으면 기본값) | `ops/decisions.yaml` |
 
@@ -56,7 +56,7 @@
 | **A4** | 운영 · 스테이징 compose 통합 시험, 이관 리허설(T-L9), 연결 수락(T-L10) | T-L1 ~ T-L10, T-P2 ~ T-P7 통과. T-L6-5로 앱 노드 크기 결정 | 1.5일 | 0 | — |
 | **A5** | `.gitlab-ci.yml`, MR 생성, 파이프라인 | MR 파이프라인 전부 초록, T-P0 기준선 저장 | 4시간 | 0 | — |
 | **A6** | `terraform plan` → 정책 · 비용 검사 → **H1** → `apply` → 첫 배포 | T-C1 · T-C2 통과, T-$1 ≤ 27,000원 | 4시간 | 시작 | **H1** |
-| **A7** | 클라우드 보정 · 1,000 CCU · 장애 연습 · 비상 정지 시험 | T-C3 · T-C4 · T-$3 · T-$5 통과. 1,000 CCU 미달이면 설계 3.4의 C1~C3 자동 적용 후 다시 측정, C4 · C5는 H2 | 6시간 | 소액 | (H2) |
+| **A7** | 클라우드 보정 · 축소 예측 확인(100명 10분) · 비상 정지 시험 (시험 설계 v4 9장의 필수 시험만) | T-C3-1 · T-C3-2 · T-C3-4 · T-C3-5 · T-$5 통과. 100명에서 실패하면 설계 3.4의 C1~C3 자동 적용 후 다시 측정, C4 · C5는 H2. 1,000명 시험과 장애 연습(T-C4)은 다음 범위 | 1시간 | 소액 | (H2) |
 | **A8** | 운영 (최대 14일): 감시 · 배포 창 자동 배포 · 일일 보고 | 매일: 원장 불변식 통과, T-$4 ±20%, 경보 처리 기록 | 14일 | 일일 | (H2) |
 | **A9** | 종료: 최종 덤프 로컬 보관 → **H2** → `teardown.sh` → T-$6 → 결과 보고서 | T-$6 통과, 보고서 커밋 | 2시간 | 종료 | **H2** |
 
@@ -174,6 +174,6 @@
 | Q1 | AWS 계정 종류 (크레딧 · SSAFY 제공 여부) | 크레딧 없는 개인 계정 | **답 (2026-12-20): 개인 계정, 크레딧 없음** |
 | Q2 | Claude 비용을 3만 원에 포함? | 따로, 일일 $1 | **답: 따로, 하루 $1** (배포할 때 `deploy.sh`가 `ai.daily.cost.usd=1.00`을 넣는다) |
 | Q3 | 운영 시작 · 종료일 | A7 통과 다음 날부터 14일 | **답: 2026-12-22 ~ 12-24 (3일).** 일주일 연장 여부는 24일에 정한다 |
-| Q4 | 공용 러너 · OIDC | 로컬 러너 · 키 대체 | 아직 답 없음 (기본값) |
+| Q4 | 공용 러너 · OIDC | 로컬 러너 · 키 대체 | **답 (2026-12-20): 공용 러너 없음(API로 확인: 이 프로젝트에 쓸 수 있는 러너 0대). OIDC는 쓸 수 있음(GitLab 19.6, `https://lab.ssafy.com/.well-known/openid-configuration` 공개).** 운영 기간에는 CI를 꺼 두고(P-12) 이 PC에서 `ci/build.sh` · `ci/deploy.sh`로 배포한다. CI를 켤 때는 이 PC의 로컬 러너 + OIDC(`enable_oidc = true`, 오래 사는 키 없음) |
 | Q5 | 배포 창 | 10:00~11:00, 15:00~16:00 | **답: 제한 없음** (`00:00-24:00`) |
-| Q6 | 비용이 모자랄 때 자체 운영 DB 허용 | 허용 안 함 | 아직 답 없음 (기본값) |
+| Q6 | 비용이 모자랄 때 자체 운영 DB 허용 | 허용 안 함 | **답: 허용하지 않음** (축소 시험 예측으로 3일 · 10일 모두 추가 요금 0원) |

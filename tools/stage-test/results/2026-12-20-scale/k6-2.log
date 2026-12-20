@@ -1,0 +1,228 @@
+time="2026-12-20T13:30:40Z" level=info msg="STEP warm 1797773440155" source=console
+time="2026-12-20T13:31:45Z" level=info msg="STEP measure 1797773505152" source=console
+time="2026-12-20T13:32:30Z" level=info msg="STEP r80 1797773550148" source=console
+time="2026-12-20T13:33:05Z" level=info msg="STEP r160 1797773585146" source=console
+time="2026-12-20T13:33:40Z" level=info msg="STEP r320 1797773620146" source=console
+time="2026-12-20T13:34:15Z" level=info msg="STEP r480 1797773655143" source=console
+time="2026-12-20T13:34:50Z" level=info msg="STEP r640 1797773690141" source=console
+time="2026-12-20T13:35:25Z" level=info msg="STEP r800 1797773725137" source=console
+time="2026-12-20T13:36:00Z" level=info msg="STEP r960 1797773760137" source=console
+time="2026-12-20T13:36:35Z" level=info msg="STEP r1120 1797773795135" source=console
+time="2026-12-20T13:36:42Z" level=error msg="Error while allocating unplanned VU" error="context canceled at file:///k6/rps.js:63:36(5)" executor=constant-arrival-rate scenario=r1120
+
+
+  █ THRESHOLDS 
+
+    dropped_iterations{scenario:measure}
+    ✓ 'count>=0' count=0
+
+    dropped_iterations{scenario:r1120}
+    ✓ 'count>=0' count=6
+    ✓ 'count<673' count=6
+
+    dropped_iterations{scenario:r160}
+    ✓ 'count>=0' count=0
+    ✓ 'count<97' count=0
+
+    dropped_iterations{scenario:r320}
+    ✓ 'count>=0' count=0
+    ✓ 'count<193' count=0
+
+    dropped_iterations{scenario:r480}
+    ✓ 'count>=0' count=0
+    ✓ 'count<289' count=0
+
+    dropped_iterations{scenario:r640}
+    ✓ 'count>=0' count=0
+    ✓ 'count<385' count=0
+
+    dropped_iterations{scenario:r80}
+    ✓ 'count>=0' count=0
+    ✓ 'count<49' count=0
+
+    dropped_iterations{scenario:r800}
+    ✓ 'count>=0' count=0
+    ✓ 'count<481' count=0
+
+    dropped_iterations{scenario:r960}
+    ✓ 'count>=0' count=0
+    ✓ 'count<577' count=0
+
+    dropped_iterations{scenario:warm}
+    ✓ 'count>=0' count=0
+
+    http_req_duration{step:measure}
+    ✓ 'p(95)<1000000' p(95)=8.75ms
+
+    http_req_duration{step:r1120}
+    ✓ 'p(95)<1000000' p(95)=235.87ms
+    ✗ 'p(95)<200' p(95)=235.87ms
+
+    http_req_duration{step:r160}
+    ✓ 'p(95)<1000000' p(95)=9.19ms
+    ✓ 'p(95)<200' p(95)=9.19ms
+
+    http_req_duration{step:r320}
+    ✓ 'p(95)<1000000' p(95)=11.18ms
+    ✓ 'p(95)<200' p(95)=11.18ms
+
+    http_req_duration{step:r480}
+    ✓ 'p(95)<1000000' p(95)=15.21ms
+    ✓ 'p(95)<200' p(95)=15.21ms
+
+    http_req_duration{step:r640}
+    ✓ 'p(95)<1000000' p(95)=17.56ms
+    ✓ 'p(95)<200' p(95)=17.56ms
+
+    http_req_duration{step:r80}
+    ✓ 'p(95)<1000000' p(95)=8.57ms
+    ✓ 'p(95)<200' p(95)=8.57ms
+
+    http_req_duration{step:r800}
+    ✓ 'p(95)<1000000' p(95)=23.96ms
+    ✓ 'p(95)<200' p(95)=23.96ms
+
+    http_req_duration{step:r960}
+    ✓ 'p(95)<1000000' p(95)=75.95ms
+    ✓ 'p(95)<200' p(95)=75.95ms
+
+    http_req_duration{step:warm}
+    ✓ 'p(95)<1000000' p(95)=12.83ms
+
+    http_req_failed{step:measure}
+    ✓ 'rate<=1' rate=0.00%
+
+    http_req_failed{step:r1120}
+    ✓ 'rate<=1' rate=0.00%
+    ✓ 'rate<0.005' rate=0.00%
+
+    http_req_failed{step:r160}
+    ✓ 'rate<=1' rate=0.00%
+    ✓ 'rate<0.005' rate=0.00%
+
+    http_req_failed{step:r320}
+    ✓ 'rate<=1' rate=0.00%
+    ✓ 'rate<0.005' rate=0.00%
+
+    http_req_failed{step:r480}
+    ✓ 'rate<=1' rate=0.00%
+    ✓ 'rate<0.005' rate=0.00%
+
+    http_req_failed{step:r640}
+    ✓ 'rate<=1' rate=0.00%
+    ✓ 'rate<0.005' rate=0.00%
+
+    http_req_failed{step:r80}
+    ✓ 'rate<=1' rate=0.00%
+    ✓ 'rate<0.005' rate=0.00%
+
+    http_req_failed{step:r800}
+    ✓ 'rate<=1' rate=0.00%
+    ✓ 'rate<0.005' rate=0.00%
+
+    http_req_failed{step:r960}
+    ✓ 'rate<=1' rate=0.00%
+    ✓ 'rate<0.005' rate=0.00%
+
+    http_req_failed{step:warm}
+    ✓ 'rate<=1' rate=0.00%
+
+    http_reqs{step:measure}
+    ✓ 'count>=0' count=4801
+
+    http_reqs{step:r1120}
+    ✓ 'count>=0' count=8449
+
+    http_reqs{step:r160}
+    ✓ 'count>=0' count=4801
+
+    http_reqs{step:r320}
+    ✓ 'count>=0' count=9601
+
+    http_reqs{step:r480}
+    ✓ 'count>=0' count=14400
+
+    http_reqs{step:r640}
+    ✓ 'count>=0' count=19200
+
+    http_reqs{step:r80}
+    ✓ 'count>=0' count=2400
+
+    http_reqs{step:r800}
+    ✓ 'count>=0' count=24000
+
+    http_reqs{step:r960}
+    ✓ 'count>=0' count=28800
+
+    http_reqs{step:warm}
+    ✓ 'count>=0' count=7201
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 123653  338.000401/s
+    checks_succeeded...: 100.00% 123653 out of 123653
+    checks_failed......: 0.00%   0 out of 123653
+
+    ✓ ok
+
+    HTTP
+    http_req_duration..............: p(50)=6.78ms  p(95)=50.85ms  p(99)=160.62ms max=818.25ms
+      { expected_response:true }...: p(50)=6.78ms  p(95)=50.85ms  p(99)=160.62ms max=818.25ms
+      { step:measure }.............: p(50)=5.15ms  p(95)=8.75ms   p(99)=13.46ms  max=31.3ms  
+      { step:r1120 }...............: p(50)=35.2ms  p(95)=235.87ms p(99)=382.54ms max=818.25ms
+      { step:r160 }................: p(50)=5.01ms  p(95)=9.19ms   p(99)=14.68ms  max=29.69ms 
+      { step:r320 }................: p(50)=5.19ms  p(95)=11.18ms  p(99)=19.6ms   max=34.91ms 
+      { step:r480 }................: p(50)=5.78ms  p(95)=15.21ms  p(99)=25.44ms  max=44.55ms 
+      { step:r640 }................: p(50)=6.34ms  p(95)=17.56ms  p(99)=27.86ms  max=52.09ms 
+      { step:r80 }.................: p(50)=5.27ms  p(95)=8.57ms   p(99)=11.59ms  max=31.6ms  
+      { step:r800 }................: p(50)=7.08ms  p(95)=23.96ms  p(99)=41.92ms  max=176.17ms
+      { step:r960 }................: p(50)=10.24ms p(95)=75.95ms  p(99)=160.6ms  max=529.32ms
+      { step:warm }................: p(50)=5.76ms  p(95)=12.83ms  p(99)=22.95ms  max=97.4ms  
+    http_req_failed................: 0.00%  0 out of 123853
+      { step:measure }.............: 0.00%  0 out of 4801
+      { step:r1120 }...............: 0.00%  0 out of 8449
+      { step:r160 }................: 0.00%  0 out of 4801
+      { step:r320 }................: 0.00%  0 out of 9601
+      { step:r480 }................: 0.00%  0 out of 14400
+      { step:r640 }................: 0.00%  0 out of 19200
+      { step:r80 }.................: 0.00%  0 out of 2400
+      { step:r800 }................: 0.00%  0 out of 24000
+      { step:r960 }................: 0.00%  0 out of 28800
+      { step:warm }................: 0.00%  0 out of 7201
+    http_reqs......................: 123853 338.547092/s
+      { step:measure }.............: 4801   13.123336/s
+      { step:r1120 }...............: 8449   23.094995/s
+      { step:r160 }................: 4801   13.123336/s
+      { step:r320 }................: 9601   26.243939/s
+      { step:r480 }................: 14400  39.361809/s
+      { step:r640 }................: 19200  52.482412/s
+      { step:r80 }.................: 2400   6.560302/s
+      { step:r800 }................: 24000  65.603015/s
+      { step:r960 }................: 28800  78.723618/s
+      { step:warm }................: 7201   19.683638/s
+
+    EXECUTION
+    dropped_iterations.............: 6      0.016401/s
+      { scenario:measure }.........: 0      0/s
+      { scenario:r1120 }...........: 6      0.016401/s
+      { scenario:r160 }............: 0      0/s
+      { scenario:r320 }............: 0      0/s
+      { scenario:r480 }............: 0      0/s
+      { scenario:r640 }............: 0      0/s
+      { scenario:r80 }.............: 0      0/s
+      { scenario:r800 }............: 0      0/s
+      { scenario:r960 }............: 0      0/s
+      { scenario:warm }............: 0      0/s
+    iteration_duration.............: p(50)=7ms     p(95)=51.15ms  p(99)=160.97ms max=818.46ms
+    iterations.....................: 123653 338.000401/s
+    vus............................: 283    min=0           max=283
+    vus_max........................: 523    min=520         max=523
+
+    NETWORK
+    data_received..................: 79 MB  216 kB/s
+    data_sent......................: 32 MB  87 kB/s
+
+
+
+time="2026-12-20T13:36:43Z" level=error msg="thresholds on metrics 'http_req_duration{step:r1120}' were crossed; at least one has abortOnFail enabled, stopping test prematurely"

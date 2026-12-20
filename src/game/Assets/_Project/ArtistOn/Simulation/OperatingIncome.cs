@@ -35,7 +35,7 @@ namespace MusicTycoon.ArtistOn
         }
 
         // 按当前阵容持续运作估算。每分钟费率与下一笔实际入账分开，制作费已计入 Margin。
-        internal Rate Income()
+        internal Rate Income(Artist moving=null,int destination=0,Artist outgoing=null)
         {
             Rate r=default;
             if(Touring || artists.Count==0)return r;
@@ -43,11 +43,12 @@ namespace MusicTycoon.ArtistOn
             foreach(var x in artists)
             {
                 if(x.energy<=0)continue;
-                switch(x.Room)
+                int job=x==moving?destination:x==outgoing && x.Room==destination?0:x.Room;
+                switch(job)
                 {
                     case 1:r.work+=Work(x);break;
                     case 2:
-                        if(CanTrain(x))r.tuition+=LessonCost(x)*2;
+                        if(x==moving || CanTrain(x))r.tuition+=LessonCost(x)*2;
                         break;
                     case 3:(band??=new List<Artist>(4)).Add(x);break;
                 }
@@ -67,6 +68,16 @@ namespace MusicTycoon.ArtistOn
                 r.Fixed=(r.salaries+r.rent+r.upkeep)/1440d;
             }
             return r;
+        }
+
+        // 只有在预约确认页才重放到本轮结束，计入其它预约、体力与制作费。
+        internal Rate? AfterBooking(Artist candidate)
+        {
+            var future=UnityEngine.JsonUtility.FromJson<Agency>(UnityEngine.JsonUtility.ToJson(this));
+            var join=future.Find(candidate.id);
+            if(join==null || !future.BookRecording(join))return null;
+            future.Advance(future.clock+(future.Cycle-future.studioTicks)*30L);
+            return join.Room==3?future.Income():(Rate?)null;
         }
 
         static bool CanTrain(Artist x)

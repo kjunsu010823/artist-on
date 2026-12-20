@@ -277,7 +277,8 @@ namespace MusicTycoon.ArtistOn
             Txt(parent,"멤버 선택",24,Theme.Ink,76,0,width-207,56,true);
             string target=roomId==3?Sessions[RecordingPart(s.pos)]+(s.previous==null?" 추천":" 담당"):(s.pos+1)+"번 자리";
             Txt(parent,target,20,Theme.Muted,width-156,0,156,56,true).alignment=TextAnchor.MiddleRight;
-            float cw=(width-36)/4, ch=Math.Min(cw+76,height-181), y=72;
+            float cw=(width-36)/4, y=height<455?61:70;
+            float ch=Math.Min(cw+76,height-y-184);
             var suggested=RecommendSeat(s.pos);
             int i=0;
             foreach(var x in a.artists)
@@ -300,7 +301,7 @@ namespace MusicTycoon.ArtistOn
                 Ui.Icon(hire,"userplus",34,Mint,(cw-34)/2,ch/2-34);
                 Txt(hire,"영입하기",20,Mint,0,ch/2+5,cw,38,true,true);
             }
-            float top=y+ch+16;
+            float top=y+ch+9;
             var chosen=s.selected;
             if(chosen==null)
             {
@@ -331,6 +332,11 @@ namespace MusicTycoon.ArtistOn
                 enabled=false;
                 caption=!HasLesson(chosen)?"숙련도 최대":"잔액 부족";
                 reason=!HasLesson(chosen)?"모든 파트의 숙련도가 최대예요.":"연습비 "+Cash(a.LessonCost(chosen))+"원이 필요해요.";
+            }
+            if(enabled && (!puzzle || same))
+            {
+                s.updateValues+=IncomeBand(parent,top,width,chosen,same?0:roomId,s.previous,same && s.booked);
+                top+=86;
             }
             bool edit=same && (roomId==1 || roomId==2);
             float right=edit?280:180;
@@ -364,7 +370,7 @@ namespace MusicTycoon.ArtistOn
                 Save();world.Refresh();refreshRoom();
             }
             if(roomId==3 && x.joinNextRecording && remove){Confirm();return;}
-            WithRecordingWarning(x,remove?0:roomId,Confirm,s.previous!=null,()=>{
+            WithRecordingWarning(x,remove?0:roomId,Confirm,s.previous,()=>{
                 roomSeats[roomId,c.pos]=x;
                 CancelSeatSelection();
             });

@@ -223,7 +223,7 @@ namespace MusicTycoon.ArtistOn
                 world.Refresh();
                 Go(puzzleOrigin);
                 Notify(x.name+" 외주 시작   ·   분당 보수 "+Cash(a.Work(x))+"원");
-            });
+            },outgoing:puzzleSeat?.previous);
         }
 
         void Go(Page p)
@@ -282,7 +282,8 @@ namespace MusicTycoon.ArtistOn
                 case Page.Room: RoomControls();break;
                 case Page.PuzzleRoster: PuzzleRoster();break;
                 case Page.Puzzle:
-                    Puzzles.Show(view,a,artist,Save,()=>Go(puzzleOrigin),openMix,BeginContractFromPuzzle);
+                    Puzzles.Show(view,a,artist,Save,()=>Go(puzzleOrigin),openMix,BeginContractFromPuzzle,
+                        x=>"순수익 "+SignedRate(a.Income(x,1,puzzleSeat?.previous).Net-a.Income().Net)+"/분");
                     openMix=false;
                     break;
                 case Page.Mail: Inbox(false);break;

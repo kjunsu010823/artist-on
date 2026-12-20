@@ -59,7 +59,8 @@ namespace MusicTycoon.ArtistOn
                 studioFill=(RectTransform)bar.GetChild(0);
             }
             refreshRoom=()=>{
-                var net=a.Income().Net;
+                var rates=a.Income();
+                var net=rates.Net;
                 rate.color=RateColor(net);
                 rate.text="예상 순수익  "+SignedRate(net)+"/분";
                 var active=a.artists.Where(x=>x.Room==roomId).ToArray();
@@ -74,8 +75,8 @@ namespace MusicTycoon.ArtistOn
                 detail.text=roomId switch {
                     0=>"공용 보관함  "+a.puzzle.blocks.Count(b=>b.owner<0)+" / "+Puzzles.StorageCapacity(a,a.rooms[0])+"칸",
                     1=>n==0?"외주 퍼즐에 블록을 놓고 일을 시작하세요.":"분당 수입  "+Cash(active.Sum(a.Work))+"원",
-                    2=>n==0?"멤버를 선택하고 연습할 파트를 정하세요.": "30초마다  +"+active.Sum(a.LessonXp).ToString("0.##")+" EXP    ·    연습비  "+Cash(active.Sum(a.LessonCost))+"원",
-                    3=>n==0?"한 명부터 녹음할 수 있어요.":"팀 진행률  "+(100*a.studioTicks/a.Cycle)+"%    ·    누적 녹음  "+a.contracts+"건",
+                    2=>n==0?"멤버를 선택하고 연습할 파트를 정하세요.": "연습비  "+SignedRate(-rates.tuition)+"/분    ·    30초마다  +"+active.Sum(a.LessonXp).ToString("0.##")+" EXP",
+                    3=>n==0?"한 명부터 녹음할 수 있어요.":"팀 진행률  "+(100*a.studioTicks/a.Cycle)+"%    ·    평균 "+SignedRate(rates.Studio)+"/분",
                     _=>"완전 회복 최대 "+FullRestSeconds(a.rooms[4])/60+"분    ·    "+(a.Automated?"회복 후 자동 복귀":"회복 후 대기")
                 };
                 if(studioFill!=null)studioFill.anchorMax=new Vector2(n==0?0:a.studioTicks/(float)a.Cycle,1);
@@ -154,7 +155,7 @@ namespace MusicTycoon.ArtistOn
             return true;
         }
 
-        void WithRecordingWarning(Artist x,int next,Action perform,bool replacing=false,Action reserved=null)
+        void WithRecordingWarning(Artist x,int next,Action perform,Artist outgoing=null,Action reserved=null)
         {
             if(recordingWarning!=null || RewardsOpen)return;
             if(next>0 && next<4 && a.CurrentEnergy(x)<1)
@@ -172,20 +173,27 @@ namespace MusicTycoon.ArtistOn
             recordingWarning=Plate(view,"Recording warning",0,0,w,h,Theme.Hex(0x050812,.81f),0);
             recordingWarning.GetComponent<Image>().raycastTarget=true;
             float width=Mathf.Min(w-44,640);
-            bool canBook=!replacing && next==3 && x.Room!=3 && x.rest==0 && !x.joinNextRecording;
-            float height=canBook?424:302;
+            bool canBook=outgoing==null && next==3 && x.Room!=3 && x.rest==0 && !x.joinNextRecording;
+            float height=canBook?486:344;
             var card=Plate(recordingWarning,"Recording change",(w-width)/2,(h-height)/2,width,height,Theme.Surface,22);
             int ticks=a.studioTicks;
             long completed=a.contracts;
             Txt(card,canBook?x.name+"  ·  언제 합류할까요?":"팀의 정기 녹음이 초기화돼요",28,Theme.Ink,24,17,width-48,46,true);
             Txt(card,$"지금 변경하면 팀 진행률  {100*ticks/a.Cycle}%  →  0%",22,Theme.Amber,24,75,width-48,43,true);
+            var from=a.Income();
+            var to=a.Income(x,next,outgoing);
+            Txt(card,"즉시 이동   "+SignedRate(from.Net)+" → "+SignedRate(to.Net)+"/분    "+RateChange(from.Net,to.Net),
+                20,RateColor(to.Net-from.Net),24,116,width-48,39,true).name="Immediate income";
             string action=next==0?"업무 중지":Jobs[next]+" 시작";
             bool booked=a.artists.Any(member=>member.joinNextRecording);
             string reset=booked?"팀의 다음 녹음 예약도 취소돼요.":"";
             if(canBook)
             {
-                Txt(card,"예약하면 이번 녹음을 마친 뒤 합류해요.\n업무를 바꾸거나 휴식에 들어가면 예약이 취소돼요.",20,Theme.Ink,24,120,width-48,75);
-                Btn(card,"다음 녹음에 합류 예약",24,208,width-48,72,()=>{
+                var later=a.AfterBooking(x);
+                string forecast=later.HasValue?"합류 후 예상 "+SignedRate(later.Value.Net)+"/분":"제작비나 체력이 부족해 합류가 어려워요.";
+                Txt(card,"예약 시 지금은 변동 없음   ·   "+forecast,20,Mint,24,168,width-48,44,true).name="Booking income";
+                Txt(card,"업무를 바꾸거나 휴식에 들어가면 예약이 취소돼요.",19,Theme.Muted,24,213,width-48,41);
+                Btn(card,"다음 녹음에 합류 예약",24,265,width-48,72,()=>{
                     if(!DismissRecordingWarning())return;
                     if(a.contracts!=completed || !a.BookRecording(x))
                     { Notify("녹음 상태가 바뀌었어요. 다시 선택하세요.");return; }
@@ -193,16 +201,16 @@ namespace MusicTycoon.ArtistOn
                     if(page==Page.Room){reserved?.Invoke();refreshRoom();}
                     else if(page==Page.People)OpenRoom(3);
                 },2);
-                if(booked)Txt(card,"지금 초기화하면 "+reset,18,Theme.Amber,24,283,width-48,36);
+                if(booked)Txt(card,"지금 초기화하면 "+reset,18,Theme.Amber,24,343,width-48,36);
             }
-            else Txt(card,x.name+"  ·  "+action+"\n"+reset,20,Theme.Ink,24,120,width-48,74);
+            else Txt(card,x.name+"  ·  "+action+"\n"+reset,20,Theme.Ink,24,158,width-48,74);
             float side=(width-60)/2;
             Btn(card,"취소",24,height-97,side,70,()=>{DismissRecordingWarning();if(page==Page.Room && !review)refreshRoom();},canBook?0:2);
             Btn(card,"초기화하고 변경",36+side,height-97,side,70,()=>{
                 if(!DismissRecordingWarning())return;
                 // If the simulation advanced, show the new amount at risk.
                 if(a.contracts!=completed){ Notify("이번 녹음이 끝났어요. 다시 선택하세요.");return; }
-                if(a.studioTicks!=ticks){WithRecordingWarning(x,next,perform,replacing,reserved);return;}
+                if(a.studioTicks!=ticks){WithRecordingWarning(x,next,perform,outgoing,reserved);return;}
                 perform();
             });
         }

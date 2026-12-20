@@ -65,6 +65,18 @@ namespace MusicTycoon.ArtistOn
                 var rate=view.GetComponentsInChildren<Text>().Single(t=>t.name=="Net per minute");
                 Check(rate.text.Contains(SignedRate(a.Income().Net)+"/분"));
             }
+            var labels=view.GetComponentsInChildren<Text>();
+            if(label is "EarnPlan" or "EarnSwap" or "EarnRecord")
+            {
+                double expected=label=="EarnPlan"?-958:label=="EarnSwap"?-558:317;
+                Check(labels.Single(t=>t.name=="Rate change").text.Contains(SignedRate(expected)+"/분"));
+            }
+            if(label=="EarnWarning")
+            {
+                Check(labels.Single(t=>t.name=="Immediate income").text.Contains("+317원/분"));
+                Check(labels.Single(t=>t.name=="Booking income").text.Contains("지금은 변동 없음"));
+            }
+            if(label=="EarnPractice")Check(labels.Single(t=>t.name=="Practice income").text.Contains("−958원/분"));
             Debug.Log("INCOME UI PASS "+label+" width="+w);
         }
     }

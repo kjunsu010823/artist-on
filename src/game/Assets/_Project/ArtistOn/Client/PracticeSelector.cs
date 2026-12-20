@@ -16,7 +16,8 @@ namespace MusicTycoon.ArtistOn
             var mask=review=Plate(view,"Practice selector",0,0,w,h,Theme.Hex(0x050812,.76f),0);
             mask.GetComponent<Image>().raycastTarget=true;
             float width=Mathf.Min(676,w-36);
-            const float height=620;
+            float offset=change!=null?44:0;
+            float height=620+offset;
             var p=Plate(mask,"Practice settings",(w-width)/2,(h-height)/2,width,height,Theme.Hex(0x171F30),22);
             Txt(p,x.name+"  ·  세션 선택",28,Theme.Ink,24,13,width-46,48,true);
             Txt(p,"30초마다  +"+a.LessonXp(x).ToString("0.##")+" EXP    ·    연습비 "+Cash(a.LessonCost(x))+"원",19,Mint,24,63,width-48,36,true);
@@ -32,9 +33,16 @@ namespace MusicTycoon.ArtistOn
                 review=null;
                 refreshRoom();
             }
-            Btn(p,"취소",24,523,147,69,Close);
+            if(change!=null)
+            {
+                var before=a.Income();
+                var after=a.Income(x,2,change.previous);
+                Txt(p,"분당 순수익  "+SignedRate(before.Net)+" → "+SignedRate(after.Net)+"     "+RateChange(before.Net,after.Net),
+                    21,RateColor(after.Net-before.Net),24,510,width-48,45,true,true).name="Practice income";
+            }
+            Btn(p,"취소",24,523+offset,147,69,Close);
             string apply=x.Room==2?"설정 적용":"연습 시작";
-            var start=Btn(p,apply,183,523,width-207,69,()=>WithRecordingWarning(x,2,()=>{
+            var start=Btn(p,apply,183,523+offset,width-207,69,()=>WithRecordingWarning(x,2,()=>{
                 if(x.xp[part]>=x.Cap(part)){Notify("이 세션의 숙련도가 최대예요.");return;}
                 if(a.money<a.LessonCost(x)){Notify("연습비가 부족해요.");return;}
                 if(change==null && x.Room!=2)
@@ -45,7 +53,7 @@ namespace MusicTycoon.ArtistOn
                 { x.session=old;Close();return; }
                 x.follow=follow;
                 Close();Save();world.Refresh();
-            },replacing:change?.previous!=null),1);
+            },outgoing:change?.previous),1);
             start.name="Apply practice";
             Button toggle=null;
             toggle=Btn(p,"",24,448,width-48,55,()=>{follow=!follow;Refresh();});

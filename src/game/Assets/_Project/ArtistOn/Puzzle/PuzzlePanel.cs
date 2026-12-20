@@ -19,11 +19,11 @@ namespace MusicTycoon.ArtistOn
         public static bool TryBack(RectTransform parent) =>
             parent && parent.GetComponentInChildren<PuzzlePanel>()?.consumeBack?.Invoke()==true;
 
-        public static void Show(RectTransform parent,Agency a,int artistId,Action save,Action back,bool mix=false,Action work=null)
+        public static void Show(RectTransform parent,Agency a,int artistId,Action save,Action back,bool mix=false,Action work=null,Func<Artist,string> netChange=null)
         {
             Init(a);
             var root=Ui.Fill(Ui.Node(parent,"Outsourcing puzzle"));
-            var view=new Panel { root=root,agency=a,artist=Member(a,artistId),save=save,back=back,work=work };
+            var view=new Panel { root=root,agency=a,artist=Member(a,artistId),save=save,back=back,work=work,netChange=netChange };
             var panel=root.gameObject.AddComponent<PuzzlePanel>();
             panel.refresh=view.Update;
             panel.cancel=view.CancelDrag;
@@ -38,6 +38,7 @@ namespace MusicTycoon.ArtistOn
             public Agency agency;
             public Artist artist;
             public Action save,back,work;
+            public Func<Artist,string> netChange;
             int lastJob;
             bool lastAvailable;
             PuzzleState State => agency.puzzle;
@@ -285,7 +286,12 @@ namespace MusicTycoon.ArtistOn
                     var bar=Box(p,"Work rate",10,h-109,w-20,64,Card,14);
                     string caption=active?"외주 진행 중":"근무 시 예상 보수";
                     Label(bar,caption,16,5,152,54,19,Theme.Ink,true);
-                    Label(bar,rate.ToString("N0")+"원 / 분",174,5,w-396,54,26,Mint,true);
+                    if(ready && netChange!=null)
+                    {
+                        Label(bar,rate.ToString("N0")+"원 / 분",174,1,w-396,31,21,Mint,true);
+                        Label(bar,netChange(artist),174,31,w-396,30,18,Theme.Ink,true);
+                    }
+                    else Label(bar,rate.ToString("N0")+"원 / 분",174,5,w-396,54,26,Mint,true);
                     string verb=active?"돌아가기":rate<=0?"먼저 블록 배치":!lastAvailable?"체력 1 필요":artist.name+" 외주 시작";
                     Btn(bar,verb,w-210,5,184,54,active?back:work,false,active||ready,ready);
                 }

@@ -206,8 +206,20 @@ namespace MusicTycoon.ArtistOn
             d.intensive.interactable=a.Intensive;
             SetOption(d.intensive,!a.Intensive?"집중 훈련 잠김":x.intensive?"집중 2배":"일반 1배",x.intensive);
             d.puzzle.GetComponentInChildren<Text>(true).text="퍼즐  +"+Cash(a.Work(x))+"/분";
-            d.tip.text=x.rest>0?"다른 업무를 누르면 휴식을 멈추고 바로 이동해요.":"연습할 파트를 고른 뒤 아래에서 업무를 선택하세요.";
-            for(int i=0;i<5;i++)SetOption(d.jobs[i],Jobs[i],x.Room==i);
+            d.tip.text=x.rest>0?"다른 업무를 누르면 휴식이 끝나요.   ·   분당 순수익 변화":"업무별 분당 순수익 변화   ·   현재 "+SignedRate(a.Income().Net)+"/분";
+            var current=a.Income();
+            for(int i=0;i<5;i++)
+            {
+                bool same=x.Room==i;
+                string label=i==3?"녹음":Jobs[i];
+                if(!same && a.rooms[i]>0)
+                {
+                    bool possible=i==4?x.energy<120:i==0 || x.energy>0 && (i!=1 || a.Work(x)>0) && (i!=2 || HasLesson(x));
+                    if(possible)label+="\n"+SignedRate(a.Income(x,i).Net-current.Net);
+                }
+                SetOption(d.jobs[i],label,same);
+                d.jobs[i].GetComponentInChildren<Text>().fontSize=19;
+            }
         }
 
         void PuzzleRoster()

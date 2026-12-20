@@ -68,6 +68,32 @@ namespace MusicTycoon.ArtistOn
                 Equal(band.rewards.studio-band.rewards.production,r.recording,"actual margin");
                 Equal(band.money-before,r.Net*band.Cycle/2,"full cycle",1);
             }
+            foreach(int source in new[]{0,1,2,3,4})
+            foreach(int destination in new[]{0,1,2,3,4})
+            {
+                if(source==destination)continue;
+                var office=Create();
+                var moving=office.Find(0);
+                moving.energy=80;
+                office.Assign(moving,source);
+                var old=office.Find(1);old.energy=80;
+                if(destination!=0)office.Assign(old,destination);
+                string original=JsonUtility.ToJson(office);
+                var preview=office.Income(moving,destination,old);
+                Equal(JsonUtility.ToJson(office)==original?1:0,1,"read-only quote");
+                if(!office.Assign(moving,destination))throw new Exception("unexpected rejection");
+                if(destination!=0)office.Assign(old,0);
+                Equal(office.Income().Net,preview.Net,"apply "+source+"→"+destination);
+            }
+            var scheduled=Create();
+            scheduled.Assign(scheduled.Find(2),3);
+            scheduled.studioTicks=6;
+            var predicted=scheduled.AfterBooking(scheduled.Find(0));
+            Equal(scheduled.Find(0).job,1,"preview keeps work");
+            Equal(scheduled.Find(0).joinNextRecording?1:0,0,"preview never books");
+            scheduled.BookRecording(scheduled.Find(0));
+            scheduled.Advance(scheduled.clock+14*30);
+            Equal(predicted.Value.Net,scheduled.Income().Net,"actual next team");
             Debug.Log("INCOME MATH PASS checks="+checks+" cycles=12");
         }
     }

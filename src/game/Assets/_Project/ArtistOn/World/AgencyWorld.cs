@@ -648,8 +648,8 @@ namespace MusicTycoon.ArtistOn
             if (!stage.gameObject.activeSelf) { stage.gameObject.SetActive(true); dirty = true; nextFrame = 0; }
             if (!dirty && now < nextFrame)
             {
-                // Keep gauges smooth while the idle room is rendered at 8 fps.
-                if (idle && focus == 4) UpdateLoungeGauges(rect);
+                // Keep gauges smooth while the building view reuses its last frame.
+                UpdateLoungeGauges(rect);
                 return;
             }
             frameTime=now;

@@ -46,7 +46,8 @@ namespace MusicTycoon.ArtistOn
             if(Environment.GetCommandLineArgs().Contains("-artistBandRewards"))
                 pages=new[]{"BandOffer","BandResult","BandStage","BandReceipt","BandRnb","BandReplay"};
             if(Environment.GetCommandLineArgs().Contains("-artistRecovery"))
-                pages=new[]{"RestFull","RestSingle","RestColor","RestControl","RestMove","RestIdle"};
+                pages=new[]{"RestFull","RestSingle","RestColor","RestControl","RestMove","RestIdle",
+                        "RestQuiet","RestOverview","RestZoom","RestEmpty"};
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             int count = 0;
             using var index = new StreamWriter(Path.Combine(output, "states.csv"));
@@ -107,7 +108,20 @@ namespace MusicTycoon.ArtistOn
             world.RenderFrame(21);
             if(scene.GetComponentsInChildren<RectTransform>().Any(r=>r.name=="Recovery 0"))
                 throw new InvalidOperationException("Gauge remained after leaving");
-            Debug.Log("LOUNGE GAUGE PASS 4 persons x 120 frames, interrupt hides gauge");
+            // Reuse the same UI hierarchy, so a stale overlay cannot hide behind fresh test scenes.
+            void CheckView(int room, bool idle, bool sheet, int expected, float time)
+            {
+                world.Focus(room,idle,sheet);
+                world.RenderFrame(time);
+                Canvas.ForceUpdateCanvases();
+                var bars=scene.GetComponentsInChildren<RectTransform>().Count(r=>r.name.StartsWith("Recovery ",StringComparison.Ordinal));
+                if(bars!=expected) throw new InvalidOperationException($"Stale recovery bars after focus change {room}/{idle}/{sheet} {bars}/{expected}");
+            }
+            CheckView(4,true,false,0,22);
+            CheckView(-1,true,false,3,23);
+            CheckView(4,false,true,0,24);
+            CheckView(-1,false,false,3,25);
+            Debug.Log("LOUNGE GAUGE PASS 4 persons x 120 frames, interrupt hides gauge, transitions 0/3/0/3");
         }
 
         void VerifyReviewAction(string label)
@@ -261,7 +275,7 @@ namespace MusicTycoon.ArtistOn
                         member.rest=0;
                         member.job=2;
                         member.energy=energy[member.id];
-                        if(label!="RestSingle" || member.id==3)a.Assign(member,4);
+                        if(label!="RestEmpty" && (label!="RestSingle" || member.id==3))a.Assign(member,4);
                     }
                 }
                 if (Story(label)) StorySeed(label);
@@ -351,11 +365,12 @@ namespace MusicTycoon.ArtistOn
                 {
                     if(label=="RestControl") OnRoomTapped(4);
                     else if(label=="RestMove") OnRoomTapped(2);
-                    else
+                    else if(label=="RestZoom") world.Focus(4,false);
+                    else if(label is "RestIdle" or "RestQuiet" or "RestOverview")
                     {
                         Go(Page.Idle);
-                        SetFocusRoom(4,true);
-                        if(label!="RestIdle")QuietFocus(true);
+                        SetFocusRoom(label=="RestOverview"?-1:4,true);
+                        if(label=="RestQuiet")QuietFocus(true);
                     }
                 }
                 if (Story(label)) StoryOpen(label);
@@ -378,7 +393,33 @@ namespace MusicTycoon.ArtistOn
                 tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 tex.Apply();
                 File.WriteAllBytes(file, tex.EncodeToPNG());
-                if(label=="RestFull" && width==1460)CaptureRecovery(file,cam,target,tex);
+                if(recovering)
+                {
+                    int expected=label switch {
+                        "RestSingle"=>1,
+                        "RestFull" or "RestColor" or "RestZoom" or "RestOverview"=>4,
+                        _=>0
+                    };
+                    var bars=scene.GetComponentsInChildren<RectTransform>()
+                        .Where(r=>r.name.StartsWith("Recovery ",StringComparison.Ordinal)).ToArray();
+                    if(bars.Length!=expected)
+                        throw new InvalidOperationException($"Gauge count {label} {width}x{height}: {bars.Length}/{expected}");
+                    for(int i=0;i<bars.Length;i++)
+                    {
+                        var r=bars[i];
+                        if(r.GetComponentsInChildren<Graphic>().Any(g=>g.raycastTarget))
+                            throw new InvalidOperationException("Gauge blocks taps");
+                        for(int j=0;j<i;j++)
+                        {
+                            var other=bars[j];
+                            if(Mathf.Abs(r.anchoredPosition.x-other.anchoredPosition.x)<r.rect.width &&
+                               Mathf.Abs(r.anchoredPosition.y-other.anchoredPosition.y)<r.rect.height)
+                                throw new InvalidOperationException("Overlapping gauges "+label);
+                        }
+                    }
+                    Debug.Log($"OVERVIEW PASS {label} {width}x{height} bars={bars.Length}");
+                    if(label=="RestFull" && width==1460)CaptureRecovery(file,cam,target,tex);
+                }
                 bool storyClip=label is "TakeDuet" or "TakeLetter" or "TakeLive";
                 if(width==1460 && (studioShot || variant || storyClip || label is "Practice" or "AltBand" or "Focus" or "FocusOffice"
                     or "FocusBand" or "FocusAlt" or "FocusRecording" or "FocusLounge"

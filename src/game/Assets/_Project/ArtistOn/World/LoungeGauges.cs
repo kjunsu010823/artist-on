@@ -4,25 +4,10 @@ using UnityEngine.UI;
 
 namespace MusicTycoon.ArtistOn
 {
-    internal sealed partial class RainFacility
+    internal sealed partial class WorldPerformer
     {
-        // Follow the current seat or walk, including trips to the turntable.
-        internal bool LoungePoint(int id, out Vector2 point)
-        {
-            if (walks[id].z != 0)
-            {
-                point = new Vector2(walks[id].x, walks[id].y);
-                return true;
-            }
-            for (int i = 0; i < 4; i++)
-                if (seats[i] == id + 1)
-                {
-                    point = Rooms[4].Feet[i];
-                    return true;
-                }
-            point = default;
-            return false;
-        }
+        // A seat stays put while its occupant walks to the turntable.
+        internal Vector3 RecoveryFoot => root.position;
     }
 
     public sealed partial class AgencyWorld
@@ -31,24 +16,23 @@ namespace MusicTycoon.ArtistOn
 
         void UpdateLoungeGauges(Rect area)
         {
-            if (!idle || !roomView || focus != 4 || !RainVisible || facility == null)
+            // Home (including pinch and pan), or the whole building in focus mode.
+            bool building = idle ? focus < 0 : Interactive && ArtistTapped != null;
+            if (!building || roomView || RainVisible || show != null || assigned[4] == 0 ||
+                !TryRoomRect(4, out var bounds))
             {
                 loungeGauges?.Hide();
                 return;
             }
             loungeGauges ??= new LoungeGauges(image.rectTransform);
-            loungeGauges.Draw(agency, facility, area, (float)surface.width / surface.height);
+            loungeGauges.Draw(agency, people, lens, area, bounds.width * area.width);
         }
     }
 
     internal sealed class LoungeGauges
     {
-        // Match the canvas and widescreen crop in Facilities.shader.
-        const float CanvasWidth = 1672, CanvasHeight = 941, CropHeight = 847;
-        const float RowHeight = 50, Gutter = 8;
         readonly RectTransform layer;
         readonly Gauge[] gauges = new Gauge[4];
-        readonly Gauge[] ordered = new Gauge[4];
 
         internal LoungeGauges(RectTransform parent)
         {
@@ -60,79 +44,68 @@ namespace MusicTycoon.ArtistOn
             if (layer.gameObject.activeSelf) layer.gameObject.SetActive(false);
         }
 
-        internal void Draw(Agency agency, RainFacility room, Rect area, float aspect)
+        internal void Draw(Agency agency, WorldPerformer[] people, Camera lens, Rect area, float roomWidth)
         {
-            float height = Mathf.Max(CropHeight, CanvasWidth / aspect);
-            float scaleX = area.width / (height * aspect), scaleY = area.height / height;
-            float width = Mathf.Clamp(200 * scaleX, 130, 150);
-            int count = 0, mask = 0;
-            foreach (var artist in agency.artists)
+            // The closest two sofa centres are 1.51 units apart across a 12.5-unit room.
+            float width = Mathf.Min(72, Mathf.Floor(roomWidth * .112f));
+            if (width < 15) { Hide(); return; }
+            float height = width < 30 ? 9 : Mathf.Clamp(Mathf.Round(roomWidth * .075f), 21, 32);
+            int visible = 0;
+            foreach (var actor in people)
             {
-                if (artist == null || artist.rest <= 0 || !room.LoungePoint(artist.id, out var point)) continue;
-                float x = area.width * .5f + (point.x - CanvasWidth * .5f) * scaleX;
-                if (x < 0 || x > area.width) continue;
-                mask |= 1 << artist.id;
-                var gauge = gauges[artist.id] ??= new Gauge(layer, artist);
-                gauge.X = x;
-                gauge.Update(agency.RecoveryEnergy(artist) / 120f);
-                int index = count++;
-                while (index > 0 && ordered[index - 1].X > x)
-                {
-                    ordered[index] = ordered[index - 1];
-                    index--;
-                }
-                ordered[index] = gauge;
+                if (!actor.OnStage || actor.Room != 4) continue;
+                int id = actor.ArtistId;
+                var member = agency.Find(id);
+                if (member == null || member.rest <= 0) continue;
+                Vector3 foot = lens.WorldToViewportPoint(actor.RecoveryFoot);
+                float x = Mathf.Round(foot.x * area.width - width * .5f);
+                float y = Mathf.Round((1 - foot.y) * area.height + 2);
+                if (foot.z <= 0 || x < 0 || y < 0 || x + width > area.width || y + height > area.height) continue;
+                var gauge = gauges[id] ??= new Gauge(layer, id);
+                gauge.Update(x, y, width, height, agency.RecoveryEnergy(member) / 120f);
+                visible |= 1 << id;
             }
             for (int i = 0; i < gauges.Length; i++)
-                if (gauges[i] != null) gauges[i].Show((mask & (1 << i)) != 0);
-            if (count == 0) { Hide(); return; }
+                gauges[i]?.Show((visible & (1 << i)) != 0);
+            if (visible == 0) { Hide(); return; }
             if (!layer.gameObject.activeSelf) layer.gameObject.SetActive(true);
-
-            // Reserve room on the right, then separate members entering at the left edge.
-            float limit = area.width - width * .5f - Gutter;
-            for (int i = count - 1; i >= 0; i--)
-            {
-                ordered[i].X = Mathf.Min(ordered[i].X, limit);
-                limit = ordered[i].X - width - Gutter;
-            }
-            float left = Gutter;
-            float y = Mathf.Min(area.height - RowHeight - Gutter, area.height * .5f + (807 - CanvasHeight * .5f) * scaleY);
-            for (int i = 0; i < count; i++)
-            {
-                float x = Mathf.Max(left, ordered[i].X - width * .5f);
-                Ui.Place(ordered[i].Root, x, y, width, RowHeight);
-                left = x + width + Gutter;
-            }
         }
 
         sealed class Gauge
         {
-            internal readonly RectTransform Root;
-            internal float X;
+            readonly RectTransform root, track;
             readonly Text label;
             readonly Image value;
             int previous = -1;
+            float lastHeight;
 
-            internal Gauge(Transform parent, Artist artist)
+            internal Gauge(Transform parent, int id)
             {
-                Root = Ui.Shape(parent, "Recovery " + artist.id, Shapes.Fill(12), Theme.Hex(0x211D26, .94f)).rectTransform;
-                Ui.Fill(Ui.Shape(Root, "Edge", Shapes.Ring(12, 1.5f), Theme.Hex(0xFFDEAE, .43f)).rectTransform);
-                var name = Ui.Label(Root, artist.name, 18, Theme.Ink, true);
-                Ui.Fill(name.rectTransform, 11, 3, 57, 18);
-                label = Ui.Label(Root, "", 18, Theme.Ink, true, TextAnchor.MiddleRight);
-                Ui.Fill(label.rectTransform, 69, 3, 11, 18);
-                var track = Ui.Fill(Ui.Shape(Root, "Track", Shapes.Fill(4), Theme.Hex(0x554951)).rectTransform, 11, 31, 11, 11);
-                value = Ui.Shape(track, "Energy", Shapes.Fill(4), Theme.Teal);
+                root = Ui.Shape(parent, "Recovery " + id, Shapes.Fill(5), Theme.Hex(0x171722, .96f)).rectTransform;
+                label = Ui.Label(root, "", 14, Theme.Ink, true, TextAnchor.MiddleCenter);
+                label.horizontalOverflow = HorizontalWrapMode.Overflow;
+                track = Ui.Shape(root, "Track", Shapes.Fill(2), Theme.Hex(0x534B53)).rectTransform;
+                value = Ui.Shape(track, "Energy", Shapes.Fill(2), Theme.Teal);
                 Ui.Fill(value.rectTransform);
             }
 
             internal void Show(bool visible)
             {
-                if (Root.gameObject.activeSelf != visible) Root.gameObject.SetActive(visible);
+                if (root.gameObject.activeSelf != visible) root.gameObject.SetActive(visible);
             }
 
-            internal void Update(float fraction)
+            internal void Update(float x, float y, float width, float height, float fraction)
             {
+                Ui.Place(root, x, y, width, height);
+                if (height != lastHeight)
+                {
+                    lastHeight = height;
+                    bool compact = height < 20;
+                    label.enabled = !compact;
+                    label.fontSize = Mathf.Clamp(Mathf.RoundToInt(height * .58f), 12, 17);
+                    Ui.Fill(label.rectTransform, 0, 0, 0, 7);
+                    Ui.Fill(track, 3, compact ? 2 : height - 7, 3, compact ? 2 : 3);
+                }
                 value.rectTransform.anchorMax = new Vector2(fraction, 1);
                 int percent = Mathf.FloorToInt(fraction * 100);
                 if (previous == percent) return;

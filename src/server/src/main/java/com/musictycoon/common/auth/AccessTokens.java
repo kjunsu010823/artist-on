@@ -22,6 +22,10 @@ public class AccessTokens {
     static final String PLAYER = "player";
     static final String ADMIN = "admin";
     static final String ROLE_CLAIM = "role";
+    static final String SCOPE_CLAIM = "scope";
+    /** FR-021: what the AI manager may read for one question. See {@link AiReadScopeFilter} for the allowlist. */
+    public static final String AI_READ = "ai-read";
+    static final Duration AI_READ_LIFETIME = Duration.ofMinutes(2);
 
     public record Issued(String accessToken, Instant expiresAt) {}
 
@@ -39,6 +43,16 @@ public class AccessTokens {
 
     public Issued issue(long userId) {
         return encode(JwtClaimsSet.builder().subject(Long.toString(userId)).claim(KIND_CLAIM, PLAYER), playerLifetime);
+    }
+
+    /**
+     * A short player token the AI service uses to read this player's game state while answering one question. Same
+     * signature and kind as the player's own token, so the normal APIs and their ownership checks apply unchanged;
+     * the scope claim limits it to the GET allowlist.
+     */
+    public Issued issueAiRead(long userId) {
+        return encode(JwtClaimsSet.builder().subject(Long.toString(userId)).claim(KIND_CLAIM, PLAYER)
+                .claim(SCOPE_CLAIM, AI_READ), AI_READ_LIFETIME);
     }
 
     /** @param role VIEWER, OPERATOR or ADMIN */

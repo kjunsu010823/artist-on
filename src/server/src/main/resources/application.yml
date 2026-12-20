@@ -47,3 +47,9 @@ musictycoon:
     metrics-token: ${MUSIC_TYCOON_METRICS_TOKEN:}
     # Incoming webhook (Mattermost, Slack or Discord) that receives incidents. Empty turns it off. Never commit it.
     alert-webhook-url: ${MUSIC_TYCOON_ALERT_WEBHOOK_URL:}
+  ai:
+    # Python AI service (src/ai, compose profile "ai"). Empty base-url turns the AI manager off with 503 AI_UNAVAILABLE.
+    base-url: ${MUSIC_TYCOON_AI_URL:}
+    # Shared secret between this server and the AI service. Never commit it.
+    internal-token: ${MUSIC_TYCOON_AI_INTERNAL_TOKEN:}
+    timeout-seconds: 25

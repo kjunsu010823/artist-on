@@ -10,7 +10,7 @@ namespace MusicTycoon.Features.Hub
     internal sealed class HubGoals
     {
         private readonly RectTransform card, detail, panel, close, highlight, progress, earned, experience, gained;
-        private readonly Button action, shortcut;
+        private readonly Button action, shortcut, askManager;
         private readonly Text title, value, heading, amount;
         private readonly Image coin;
         private readonly Step[] steps = new Step[5];
@@ -51,6 +51,8 @@ namespace MusicTycoon.Features.Hub
             gained = Ui.Fill(Ui.Shape(experience, "Value", Shapes.Fill(5), Theme.Amber).rectTransform);
             coin = Ui.Icon(highlight, "coin", 22, Theme.Amber);
             shortcut = Ui.Button(panel, "Goal detail action", ButtonKind.Primary, "바로 가기", "mic", click: Go);
+            // SCR-030: the manager explains this goal; the shortcut stays the way to act on it.
+            askManager = Ui.Button(panel, "Ask manager", ButtonKind.Secondary, "매니저에게 묻기", "info", click: Ask);
             card.gameObject.SetActive(false);
             Close();
 
@@ -58,6 +60,12 @@ namespace MusicTycoon.Features.Hub
             {
                 Close();
                 if (goal != null) navigate(goal);
+            }
+
+            void Ask()
+            {
+                Close();
+                AiManager.AiManagerScreen.Open("Hub");
             }
         }
 
@@ -184,7 +192,9 @@ namespace MusicTycoon.Features.Hub
             Ui.Place(panel, screenWidth - width, top, width, height);
             Ui.Place(heading, 23, 46, width - 126, 42);
             Ui.Place(close, width - 87, 22, 64, 64);
-            Ui.Place(shortcut, 23, height - 93, width - 46, 72);
+            float ask = Mathf.Min(230, (width - 58) / 2);
+            Ui.Place(shortcut, 23, height - 93, width - 58 - ask, 72);
+            Ui.Place(askManager, width - 23 - ask, height - 93, ask, 72);
             ArrangeSteps(width, height);
         }
 

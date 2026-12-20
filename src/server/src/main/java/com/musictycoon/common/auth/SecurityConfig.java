@@ -85,7 +85,9 @@ class SecurityConfig {
                 .oauth2ResourceServer(resource -> resource
                         .bearerTokenResolver(request -> LOGIN_PATHS.contains(request.getRequestURI()) ? null
                                 : DEFAULT_RESOLVER.resolve(request))
-                        .jwt(jwt -> jwt.decoder(decoder(accessTokenKey, clock, AccessTokens.PLAYER))));
+                        .jwt(jwt -> jwt.decoder(decoder(accessTokenKey, clock, AccessTokens.PLAYER))))
+                .addFilterAfter(new AiReadScopeFilter(), org.springframework.security.oauth2.server.resource.web
+                        .authentication.BearerTokenAuthenticationFilter.class);
         return http.build();
     }
 

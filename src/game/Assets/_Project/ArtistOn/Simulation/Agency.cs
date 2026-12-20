@@ -279,9 +279,11 @@ namespace MusicTycoon.ArtistOn
             recoveryClock=now;
             return steps;
         }
-        void Tick(RewardLedger report,int restSeconds)
+        string Tick(RewardLedger report,int restSeconds,bool forecast=false)
         {
-            Supply(30);
+            // Inventory drops do not change the equipped puzzle or the cash flow.
+            if(!forecast)Supply(30);
+            string missedPayment=null;
             group??=new List<Artist>(4);
             group.Clear();
             int learners=0,workers=0;
@@ -306,7 +308,7 @@ namespace MusicTycoon.ArtistOn
                 {
                     if(a.xp[a.session]>=a.Cap(a.session)&&(!a.follow||!a.SelectNext())){a.job=0;continue;}
                     long cost=LessonCost(a);
-                    if(!Spend(cost)){a.job=0;continue;}
+                    if(!Spend(cost)){missedPayment??="연습비";a.job=0;continue;}
                     double before=a.xp[a.session];
                     a.xp[a.session]=Math.Min(a.Cap(a.session),before+LessonXp(a));
                     if(report!=null)
@@ -351,6 +353,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 else
                 {
+                    missedPayment??="녹음 제작비";
                     foreach(var a in group)a.job=0;
                     ResetRecording();
                 }
@@ -380,6 +383,7 @@ namespace MusicTycoon.ArtistOn
             interestRemainder+=principal*.02/2880;
             if(report!=null)report.interest+=(long)interestRemainder;
             debt+=(long)interestRemainder;interestRemainder-=(long)interestRemainder;
+            return missedPayment;
         }
     }
 }

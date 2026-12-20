@@ -51,7 +51,7 @@ namespace MusicTycoon.ArtistOn
             bool readability=Environment.GetCommandLineArgs().Contains("-artistReadability");
             bool slots=Environment.GetCommandLineArgs().Contains("-artistSlots");
             bool income=Environment.GetCommandLineArgs().Contains("-artistIncome");
-            if(income){Agency.VerifyIncome();readability=true;pages=IncomeShots;}
+            if(income){Agency.VerifyIncome();Agency.VerifyRunway();readability=true;pages=IncomeShots;}
             else if(slots){readability=true;pages=SlotShots;}
             else if(readability)pages=ReadabilityShots;
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
@@ -447,13 +447,14 @@ namespace MusicTycoon.ArtistOn
                     }
                 }
                 ReviewMenu(label);
-                if(IncomeShots.Contains(label))IncomeMenu(label);
+                if(IncomeShots.Contains(label)){a.clock=a.recoveryClock=Now;IncomeMenu(label);}
                 if (Story(label)) StoryOpen(label);
                 if(BandShot(label))track=a.music.current;
                 if(roomShot){Go(Page.Idle);SetFocusRoom(ShotRoom(label),true);if(FacilityShot(label))QuietFocus(true);}
                 else if(studioShot)OpenStudioShot(label);
                 if (clockLabel) clockLabel.text = "10:30";
-                a.clock = Now;
+                if(IncomeShots.Contains(label) && page==Page.Money)UpdateLedgerTimer(a.clock);
+                else a.clock = Now;
                 UpdateRoomTimer();
                 Canvas.ForceUpdateCanvases();
                 float moment = label=="PracticeBeat" ? .32f : 0;

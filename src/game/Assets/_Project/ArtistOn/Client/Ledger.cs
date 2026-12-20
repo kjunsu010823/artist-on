@@ -13,6 +13,7 @@ namespace MusicTycoon.ArtistOn
         void Money()
         {
             Header("재무 장부");
+            ledgerTimer=null;
             var r=a.Income();
             bool split=w>=1260;
             bool stack=!split && h>=1130;
@@ -53,7 +54,6 @@ namespace MusicTycoon.ArtistOn
             Row(rates,"작업실 외주",SignedRate(r.work),1.25f,1.2f,RateColor(r.work),"briefcase");
             Row(rates,"연습실 연습비",SignedRate(-r.tuition),2.5f,1.2f,RateColor(-r.tuition),"music");
             Row(rates,"녹음실 평균",SignedRate(r.Studio),3.75f,1.2f,RateColor(r.Studio),"mic");
-            ledgerTimer=null;
             if(r.members>0)
             {
                 ledgerTimer=Txt(rates,"",19,Theme.Ink,58,Y(5),190,.9f*step);
@@ -113,24 +113,51 @@ namespace MusicTycoon.ArtistOn
             Select(ledgerHistory);
         }
 
-        void UpdateLedgerTimer()
+        Text emptyNotice,blockedNotice;
+        long emptyAt,blockedAt;
+        string missedCost;
+
+        static string TimeUntil(long seconds)
         {
-            if(ledgerTimer==null)return;
-            long remaining=(a.Cycle-a.studioTicks)*30L-Math.Clamp(Now-a.clock,0L,29L);
-            ledgerTimer.text="정산까지 "+RemainingTime(Math.Max(0,remaining));
+            if(seconds>=3600)return $"{seconds/3600}시간"+(seconds%3600>=60?$" {seconds/60%60}분":"");
+            if(seconds>=60)return $"{seconds/60}분"+(seconds%60>0?$" {seconds%60}초":"");
+            return Math.Max(0,seconds)+"초";
+        }
+
+        void UpdateLedgerTimer(long? at=null)
+        {
+            long now=at??Now;
+            if(ledgerTimer)
+            {
+                long remaining=(a.Cycle-a.studioTicks)*30L-Math.Clamp(now-a.clock,0L,29L);
+                ledgerTimer.text="정산까지 "+RemainingTime(Math.Max(0,remaining));
+            }
+            if(emptyNotice)
+                emptyNotice.text=emptyAt<0?$"{Agency.ForecastHours}시간 내 소진 없음":
+                    emptyAt<=now?"잔액 소진":TimeUntil(emptyAt-now)+" 후 소진";
+            if(blockedNotice)
+                blockedNotice.text=TimeUntil(blockedAt-now)+" 후 "+missedCost+" 부족";
         }
 
         void RunwayLine(RectTransform parent,float x,float y,float width,float height)
         {
-            Txt(parent,"현재 배정",20,Theme.Muted,x,y,width,height/2,true);
-            int work=0,lesson=0,studio=0;
-            foreach(var member in a.artists)
+            // Recalculate on settlement or ledger entry. Only update the countdown every second.
+            long now=Now;
+            var forecast=a.Runway(now);
+            emptyAt=forecast.emptySeconds<0?-1:now+forecast.emptySeconds;
+            blockedAt=forecast.blockedSeconds<0?-1:now+forecast.blockedSeconds;
+            missedCost=forecast.blockedCost;
+            float row=height/(blockedAt<0?2:3);
+            Txt(parent,"자금 소진 예상  ·  현재 배정 기준",18,Theme.Muted,x,y,width,row,true);
+            emptyNotice=Txt(parent,"",22,emptyAt<0?Theme.Ink:RateColor(-1),x,y+row,width,row,true);
+            emptyNotice.name="Cash runway";
+            blockedNotice=null;
+            if(blockedAt>=0)
             {
-                if(member.Room==1)work++;
-                else if(member.Room==2)lesson++;
-                else if(member.Room==3)studio++;
+                blockedNotice=Txt(parent,"",18,Theme.AmberTop,x,y+row*2,width,row,true);
+                blockedNotice.name="Payment shortfall";
             }
-            Txt(parent,$"외주 {work}명  ·  연습 {lesson}명  ·  녹음 {studio}명",20,Theme.Ink,x,y+height/2,width,height/2,true);
+            UpdateLedgerTimer(now);
         }
     }
 }

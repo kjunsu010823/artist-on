@@ -102,6 +102,27 @@ namespace MusicTycoon.ArtistOn
             {
                 var r=a.Income();
                 Check(labels.Single(t=>t.name=="Ledger net").text==SignedRate(r.Net)+"/분");
+                var runway=labels.Single(t=>t.name=="Cash runway").text;
+                if(label is "EarnLow" or "EarnLedger")
+                {
+                    // Verify both the first unpaid lesson and the end-of-tick cash
+                    // against ordinary play, including drops and changing ranks.
+                    var live=JsonUtility.FromJson<Agency>(JsonUtility.ToJson(a));
+                    long start=live.clock,stopped=-1,balanceOnStop=-1;
+                    while(live.money>0 && live.clock<start+Agency.ForecastHours*3600)
+                    {
+                        int studying=0;
+                        foreach(var student in live.artists)if(student.job==2)studying|=1<<student.id;
+                        live.Advance(live.clock+30);
+                        if(stopped<0 && studying!=0 && live.artists.Any(x=>(studying & (1<<x.id))!=0 && x.job==0 && x.energy>0 && x.rest==0))
+                        {stopped=live.clock-start;balanceOnStop=live.money;}
+                    }
+                    string expected=live.money>0?Agency.ForecastHours+"시간 내 소진 없음":TimeUntil(live.clock-start)+" 후 소진";
+                    Check(runway==expected);
+                    Check(stopped>0 && labels.Single(t=>t.name=="Payment shortfall").text==TimeUntil(stopped)+" 후 연습비 부족");
+                    Debug.Log("CASH UI PASS "+label+" "+runway+" / "+blockedNotice.text+" balance="+balanceOnStop);
+                }
+                else Check(runway==Agency.ForecastHours+"시간 내 소진 없음");
                 if(label=="EarnDebt")
                 {
                     long balance=a.money-a.debt;

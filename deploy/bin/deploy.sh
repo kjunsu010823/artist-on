@@ -2,7 +2,7 @@
 # Blue/green deploy on the app node (ADR-014, deploy-cicd 7.2). CI runs it through SSM Run Command:
 #   deploy.sh <sha>            production: images from ECR, secrets from SSM
 #   STAGE=1 deploy.sh <sha>    local staging (compose.stage.yaml): local images and a MySQL container
-# Steps: config -> pull -> stop worker -> start new color -> readiness -> smoke -> ANALYZE -> warm-up -> switch Caddy
+# Steps: config -> pull -> stop worker -> start new color -> readiness -> smoke -> ANALYZE -> ops limits -> warm-up -> switch Caddy
 #        -> stop old color -> start worker -> record. A failure before the switch leaves the old color serving.
 set -Eeuo pipefail
 
@@ -98,6 +98,23 @@ analyze() { # ADR-025: fresh statistics after migrations so the first queries ge
     && log "analyze: done" || log "analyze: skipped (failed, not fatal)"
 }
 
+# ADR-020 · decisions Q2 · P-4: operating limits, written after migrations on every deploy (a value changed by
+# hand in the ops console is put back here on the next deploy; change OPS_CONFIG instead). Keys and values are
+# checked before they reach SQL.
+OPS_CONFIG=${OPS_CONFIG:-"ai.daily.cost.usd=1.00 ai.daily.questions=10 ai.artiston.daily.questions=10"}
+ops_config() {
+  local sql="" kv k v
+  for kv in $OPS_CONFIG; do
+    k=${kv%%=*} v=${kv#*=}
+    [[ $k =~ ^[a-z][a-z.]*$ && $v =~ ^[0-9]+(\.[0-9]+)?$ ]] || { log "ops_config: bad entry '$kv'"; return 1; }
+    sql+="INSERT INTO game_config (\`key\`, \`value\`) VALUES ('$k', '$v') ON DUPLICATE KEY UPDATE \`value\` = VALUES(\`value\`);"
+  done
+  [[ -n $sql ]] || return 0
+  dc run --rm --no-deps -T -e MYSQL_PWD="$MUSIC_TYCOON_DB_PASSWORD" -e SQL="$sql" dbtool '
+    mysql -h "$MUSIC_TYCOON_DB_HOST" -P "${MUSIC_TYCOON_DB_PORT:-3306}" -u "$MUSIC_TYCOON_DB_USER" -e "$SQL" "$MUSIC_TYCOON_DB_NAME"' \
+    && log "ops_config: $OPS_CONFIG"
+}
+
 warm_up() { # ADR-012: JIT and pools warm before players arrive
   local end=$((SECONDS + WARMUP_SECONDS)) base=http://127.0.0.1:$1
   while (( SECONDS < end )); do
@@ -172,6 +189,7 @@ dc --profile "$NEW" up -d --no-deps --force-recreate "api-$NEW"
 wait_healthy "api-$NEW"
 smoke "$NEW_PORT"
 analyze
+ops_config
 warm_up "$NEW_PORT"
 log "$NEW ready"
 

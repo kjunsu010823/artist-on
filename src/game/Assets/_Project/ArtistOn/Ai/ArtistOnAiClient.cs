@@ -9,7 +9,7 @@ using UnityEngine.Networking;
 namespace MusicTycoon.ArtistOn.Ai
 {
     /// <summary>
-    /// POST /api/v1/ai/artiston/session and /chat (docs/07-tech/ai-manager.md 15.2 AI-5). The install id is a random UUID
+    /// POST /api/v1/ai/artiston/session, /chat and /feedback (docs/07-tech/ai-manager.md 15.2 AI-5). The install id is a random UUID
     /// kept on this device only; the server stores its hash. The token lasts 30 days and is renewed on 401.
     /// </summary>
     internal sealed class ArtistOnAiClient
@@ -71,6 +71,15 @@ namespace MusicTycoon.ArtistOn.Ai
         }
 
         public void NewConversation() => conversation = "";
+
+        /// <summary>Thumbs up (1) or down (-1) on one answer (P-15). Best effort: an expired token or no network drops it.</summary>
+        public IEnumerator Feedback(string traceId, int score)
+        {
+            string token = PlayerPrefs.GetString(TokenPref, "");
+            if (string.IsNullOrEmpty(traceId) || token.Length == 0 || (score != 1 && score != -1)) yield break;
+            using var request = Post(Url("feedback"), "{\"traceId\":" + Quote(traceId) + ",\"score\":" + score + "}", token);
+            yield return request.SendWebRequest();
+        }
 
         IEnumerator Connect(Action<string> failed)
         {

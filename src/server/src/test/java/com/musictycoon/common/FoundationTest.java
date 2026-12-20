@@ -29,8 +29,8 @@ class FoundationTest extends IntegrationTest {
                         WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'
                         """).query(Long.class).single();
         // 48 game and operations-console tables, ai_usage · ai_feedback (FR-021),
-        // ai_install · ai_install_usage · ai_install_issue (ARTIST ON AI, ai-manager.md 15)
-        assertThat(tables).isEqualTo(53);
+        // ai_install · ai_install_usage · ai_install_issue · ai_install_feedback (ARTIST ON AI, ai-manager.md 15)
+        assertThat(tables).isEqualTo(54);
         assertThat(jdbc.sql("SELECT COUNT(*) FROM genre_session").query(Long.class).single()).isEqualTo(8);
     }
 

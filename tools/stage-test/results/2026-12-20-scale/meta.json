@@ -1,0 +1,3 @@
+{"date": "2026-12-20T22:15:50+09:00", "commit": "aa3ff023e5f9816c34e735cd4226df787b6794ca", "image": "musictycoon-api:aa3ff023e5f9", "levels": "0.5 1 2",
+ "ladder_per_core": "40 80 160 240 320 400 480 560", "api_pool": "2,3,4,5", "db_pool": "6,7,8,9", "k6_set": "12-15", "warm_s": 60,
+ "measure_per_core": 60, "measure_for": 40, "step_s": 30, "host": "MINGW64_NT-10.0-26300 3.6.9-b4195d69.x86_64"}

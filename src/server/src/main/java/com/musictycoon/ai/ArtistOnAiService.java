@@ -135,6 +135,18 @@ public class ArtistOnAiService {
         return snapshot;
     }
 
+    /** Thumbs up / down on one answer (P-15). Counted once per install and answer; the AI service gets it for its trace. */
+    public void feedback(long installId, String traceId, int score, String reason) {
+        if (score != 1 && score != -1)
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "평가는 1 또는 -1이에요.");
+        String why = reason == null || reason.isBlank() ? null : reason.strip();
+        if (why != null && why.length() > 200) why = why.substring(0, 200);
+        if (installs.feedback(installId, traceId, score, why)) {
+            meters.counter("ai.artiston.feedback", "score", score > 0 ? "up" : "down").increment();
+            client.feedback(traceId, score, why);
+        }
+    }
+
     /** ADR-027 retention. Daily at 04:30 game time; tests call it directly. */
     @Scheduled(cron = "${musictycoon.jobs.ai-install-cleanup-cron:0 30 4 * * *}", zone = "${musictycoon.zone:Asia/Seoul}")
     public void cleanup() {

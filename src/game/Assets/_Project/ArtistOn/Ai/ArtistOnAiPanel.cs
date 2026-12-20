@@ -18,9 +18,9 @@ namespace MusicTycoon.ArtistOn.Ai
         RectTransform root, panel;
         InputField input;
         Text answer, remaining;
-        Button send, go;
-        Text goLabel;
-        string target;
+        Button send, go, up, down;
+        Text goLabel, thanks;
+        string target, trace;
         bool busy;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -78,6 +78,13 @@ namespace MusicTycoon.ArtistOn.Ai
             goLabel = go.GetComponentInChildren<Text>();
             Bottom((RectTransform)go.transform, 32, 170, 360, 72);
             go.gameObject.SetActive(false);
+            up = Ui.Button(panel, "Good", ButtonKind.Secondary, "좋아요", click: () => Rate(1), height: 72);
+            down = Ui.Button(panel, "Bad", ButtonKind.Secondary, "아쉬워요", click: () => Rate(-1), height: 72);
+            Right((RectTransform)up.transform, 32 + 190 + 16, 170, 190, 72);
+            Right((RectTransform)down.transform, 32, 170, 190, 72);
+            thanks = Ui.Label(panel, "의견 고마워요", Theme.Caption, Theme.Muted, align: TextAnchor.MiddleRight);
+            Right(thanks.rectTransform, 32, 170, 396, 72);
+            ShowRating(false);
             var field = Ui.Shape(panel, "Input", null, Theme.Raised, Image.Type.Simple);
             field.raycastTarget = true;
             Bottom(field.rectTransform, 32, 40, -240, 100);
@@ -104,6 +111,28 @@ namespace MusicTycoon.ArtistOn.Ai
             r.pivot = new Vector2(0, 0);
             r.anchoredPosition = new Vector2(left, bottom);
             r.sizeDelta = width < 0 ? new Vector2(width - left, height) : new Vector2(width, height);
+        }
+
+        static void Right(RectTransform r, float right, float bottom, float width, float height)
+        {
+            r.anchorMin = r.anchorMax = r.pivot = new Vector2(1, 0);
+            r.anchoredPosition = new Vector2(-right, bottom);
+            r.sizeDelta = new Vector2(width, height);
+        }
+
+        void ShowRating(bool open, bool rated = false)
+        {
+            up.gameObject.SetActive(open && !rated);
+            down.gameObject.SetActive(open && !rated);
+            thanks.gameObject.SetActive(rated);
+        }
+
+        void Rate(int score)
+        {
+            if (trace == null) return;
+            StartCoroutine(client.Feedback(trace, score));
+            trace = null;
+            ShowRating(false, true);
         }
 
         void Toggle()
@@ -134,6 +163,7 @@ namespace MusicTycoon.ArtistOn.Ai
             send.interactable = false;
             answer.text = "생각하는 중이에요…";
             go.gameObject.SetActive(false);
+            ShowRating(false);
             StartCoroutine(client.Ask(message, app?.AiPage ?? "", snapshot, (reply, error) =>
             {
                 busy = false;
@@ -141,6 +171,8 @@ namespace MusicTycoon.ArtistOn.Ai
                 if (error != null) { answer.text = error; return; }
                 input.text = "";
                 answer.text = reply.answer;
+                trace = reply.outcome == "answered" && !string.IsNullOrEmpty(reply.traceId) ? reply.traceId : null;
+                ShowRating(trace != null);
                 target = reply.action != null && !string.IsNullOrEmpty(reply.action.target) ? reply.action.target : null;
                 if (target != null)
                 {

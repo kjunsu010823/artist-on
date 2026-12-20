@@ -33,6 +33,8 @@ class ArtistOnAiTest extends IntegrationTest {
     private static final AtomicInteger STATUS = new AtomicInteger(200);
     private static final AtomicReference<String> COST = new AtomicReference<>("0.001");
     private static final AtomicReference<String> LAST_BODY = new AtomicReference<>("");
+
+    private static final AtomicReference<String> FEEDBACK_BODY = new AtomicReference<>("");
     private static final String SNAPSHOT = "{\"v\":1,\"agency\":{\"grade\":\"C\",\"money\":84200}}";
 
     static {
@@ -50,6 +52,13 @@ class ArtistOnAiTest extends IntegrationTest {
                      "cacheReadTokens":0,"costUsd":%s},"latencyMs":12.0,"traceId":"trace-ao","corpusVersion":"v"}
                     """.formatted(COST.get())).getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(STATUS.get(), body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        STUB.createContext("/v1/feedback", exchange -> {
+            FEEDBACK_BODY.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] body = "{}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
             exchange.getResponseBody().write(body);
             exchange.close();
         });
@@ -180,6 +189,22 @@ class ArtistOnAiTest extends IntegrationTest {
         Player p = newPlayer(600);
         assertThat(post("/api/v1/ai/chat", p.token(), "{\"message\":\"돈 얼마 있어?\"}").code()).isEqualTo("FEATURE_LOCKED");
         assertThat(chat(token, SNAPSHOT).code()).isEqualTo("FEATURE_LOCKED");
+    }
+
+    @Test
+    void feedbackIsKeptOncePerAnswerAndReachesTheAiService() {
+        String token = session(UUID.randomUUID().toString());
+        Reply r = chat(token, SNAPSHOT);
+        String trace = r.body().get("traceId").asString();
+        assertThat(trace).isEqualTo("trace-ao");
+        String body = "{\"traceId\":\"" + trace + "\",\"score\":-1,\"reason\":\"숫자가 달라요\"}";
+        assertThat(post("/api/v1/ai/artiston/feedback", token, body).status()).isEqualTo(204);
+        assertThat(post("/api/v1/ai/artiston/feedback", token, body).status()).isEqualTo(204); // second tap: no new row
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM ai_install_feedback WHERE score = -1").query(Long.class).single()).isEqualTo(1);
+        assertThat(JSON.readTree(FEEDBACK_BODY.get()).get("traceId").asString()).isEqualTo(trace);
+        assertThat(post("/api/v1/ai/artiston/feedback", token, "{\"traceId\":\"t\",\"score\":5}").status()).isEqualTo(400);
+        assertThat(post("/api/v1/ai/artiston/feedback", null, body).status()).isEqualTo(401);
+        assertThat(post("/api/v1/ai/artiston/feedback", newPlayer(600).token(), body).status()).isEqualTo(401);
     }
 
     @Test

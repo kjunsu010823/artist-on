@@ -1,0 +1,44 @@
+# Scale-down stack (deploy-test-plan v4 section 3.6). Project mtscale, ports 127.0.0.1:18590 (api) and 13591 (db).
+# CPU and memory come from sweep.sh: API_CPUS / DB_CPUS are fractions of one core, *_SET pin them to cores that the
+# k6 container (K6_SET) does not use. Everything else matches compose.prod.yaml (api 640 MB, MaxRAMPercentage 55).
+name: mtscale
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: music_tycoon
+      MYSQL_USER: music_tycoon
+      MYSQL_PASSWORD: scale_pw
+      MYSQL_ROOT_PASSWORD: scale_root
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci",
+              "--innodb-buffer-pool-size=${DB_POOL:-256M}"]
+    ports: ["127.0.0.1:13591:3306"]
+    cpus: ${DB_CPUS:-1.0}
+    cpuset: "${DB_SET:-6,7}"
+    mem_limit: ${DB_MEM:-1g}
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -pscale_root --silent"]
+      interval: 3s
+      retries: 60
+  api:
+    image: ${API_IMAGE:?set API_IMAGE (sweep.sh does)}
+    environment:
+      MUSIC_TYCOON_DB_URL: jdbc:mysql://db:3306/music_tycoon?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+      MUSIC_TYCOON_DB_USER: music_tycoon
+      MUSIC_TYCOON_DB_PASSWORD: scale_pw
+      MUSIC_TYCOON_JWT_SECRET: scale-secret-scale-secret-scale-secret-0001
+      MUSIC_TYCOON_DEV_FIXTURES: "true"
+      MUSIC_TYCOON_ADMIN_BOOTSTRAP_PASSWORD: scale-admin-1234
+      MUSIC_TYCOON_METRICS_TOKEN: scale-metrics
+      MUSIC_TYCOON_AI_URL: ""
+      # The image keeps its own JAVA_TOOL_OPTIONS (G1, exit on OOM). The JVM sizes pools as on the 2-vCPU node.
+      JAVA_OPTS: "-XX:MaxRAMPercentage=55 -XX:ActiveProcessorCount=${API_PROCS:-2}"
+    ports: ["127.0.0.1:18590:8080"]
+    cpus: ${API_CPUS:-0.5}
+    cpuset: "${API_SET:-2,3}"
+    mem_limit: ${API_MEM:-640m}
+    depends_on: { db: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /actuator/health HTTP/1.0\r\n\r\n\" >&3 && grep -q UP <&3'"]
+      interval: 5s
+      retries: 60

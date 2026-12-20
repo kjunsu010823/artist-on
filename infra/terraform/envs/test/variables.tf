@@ -20,9 +20,15 @@ variable "alert_email" {
 }
 
 variable "app_instance_types" {
-  description = "First is the launch template type; all are spot candidates (ADR-003). P-11 decides t4g.small or t4g.medium."
+  description = "First is the launch template type; the rest are spot fallbacks (ADR-003). P-11 chose t4g.small."
   type        = list(string)
-  default     = ["t4g.medium", "m6g.medium", "m7g.medium"]
+  default     = ["t4g.small"]
+}
+
+variable "app_spot" {
+  description = "false: on-demand. t4g.small is free until 2026-12-31 (free trial) and is not interrupted (P-11)."
+  type        = bool
+  default     = false
 }
 
 variable "app_desired" {

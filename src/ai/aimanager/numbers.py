@@ -19,6 +19,9 @@ _NUM = re.compile(
 
 # Small counts (parts 1-4, six sessions, member slots, levels 1-5) are structural and appear everywhere.
 STRUCTURAL = {float(n) for n in range(0, 7)}
+# ...but only as bare counts. With a measuring unit right after it (3분, 2%, 5초, 4원, 6점, 2배, 1일) a small number is
+# a game value and needs a source like any other. Found by the free evaluation: "2분 뒤 복귀" said as "3분" passed.
+_MEASURE_AFTER = re.compile(r"\s?(?:분|초|시간|%|퍼센트|원|점|배|일)")
 
 
 def _to_float(token: str) -> float:
@@ -33,7 +36,12 @@ _UNIT_AFTER = re.compile(r"\s?([억만])(?!큼)")
 
 def extract(text: str) -> list[float]:
     """Every number in the text, normalized (1,300 -> 1300.0, −10 -> -10.0, 32억 -> 3200000000.0)."""
-    out: list[float] = []
+    return [value for value, _ in _scan(text)]
+
+
+def _scan(text: str) -> list[tuple[float, bool]]:
+    """(number, has a measuring unit right after it) for every number in the text."""
+    out: list[tuple[float, bool]] = []
     pending_eok: float | None = None  # "1억" waiting for a following "2,000만"
     pending_end = -1
     for m in _NUM.finditer(text):
@@ -49,11 +57,11 @@ def extract(text: str) -> list[float]:
             end = m.end()
         if pending_eok is not None:
             if unit and unit.group(1) == "만" and text[pending_end:m.start()].strip() == "":
-                out[-1] = pending_eok + value
+                out[-1] = (pending_eok + value, bool(_MEASURE_AFTER.match(text, end)))
                 pending_eok = None
                 continue
             pending_eok = None
-        out.append(value)
+        out.append((value, bool(_MEASURE_AFTER.match(text, end))))
         if unit and unit.group(1) == "억":
             pending_eok, pending_end = value, end
     return out
@@ -114,8 +122,8 @@ def source_numbers(*sources: Any) -> set[float]:
 def unsupported(answer: str, allowed: set[float]) -> list[float]:
     """Numbers in the answer that no source supports."""
     bad = []
-    for n in extract(answer):
-        if abs(n) in STRUCTURAL or n in allowed or abs(n) in allowed:
+    for n, measured in _scan(answer):
+        if (abs(n) in STRUCTURAL and not measured) or n in allowed or abs(n) in allowed:
             continue
         bad.append(n)
     return bad

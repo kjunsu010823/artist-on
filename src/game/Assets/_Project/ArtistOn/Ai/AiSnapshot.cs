@@ -136,34 +136,18 @@ namespace MusicTycoon.ArtistOn.Ai
             j.Close();
         }
 
-        // Same search as the studio's recommendation (AlbumStudio.Arrange with force): ready members only,
-        // highest part points, main session as the tie-break.
+        // The studio's own recommendation search (Agency.BestLineup, as the recommend button uses it):
+        // ready members only, highest part points, main session as the tie-break.
         static void Best(AiJson j, Agency a, int style, int target, int penalty, long now)
         {
-            var best = new[] { -1, -1, -1, -1 };
-            var row = new[] { -1, -1, -1, -1 };
-            int bestValue = -1;
-            void Search(int slot, int value)
-            {
-                if (slot == 4) { if (value > bestValue) { bestValue = value; Array.Copy(row, best, 4); } return; }
-                foreach (var x in a.artists)
-                {
-                    if (x == null || x.Room == 4 || x.energy < 20 || Array.IndexOf(row, x.id, 0, slot) >= 0) continue;
-                    row[slot] = x.id;
-                    int part = Agency.Parts[style][slot];
-                    Search(slot + 1, value + 1000 + 10 * Agency.PartPoints[Math.Min(3, x.Skill(part))] + (x.Main == part ? 1 : 0));
-                }
-                row[slot] = -1;
-                Search(slot + 1, value);
-            }
-            Search(0, 0);
+            var best = a.BestLineup(style);
             int score = 0, parts = 0;
             j.Open("best").List("slots");
             for (int slot = 0; slot < 4; slot++)
             {
                 int part = Agency.Parts[style][slot];
                 var x = best[slot] < 0 ? null : a.artists.FirstOrDefault(y => y != null && y.id == best[slot]);
-                int tier = x == null ? -1 : Math.Min(3, x.Skill(part));
+                int tier = x == null ? -1 : Agency.PartTier(x, part);
                 if (x != null) { score += Agency.PartPoints[tier]; parts++; }
                 j.Open().Put("part", Agency.Sessions[part]).Put("member", x == null ? "" : Agency.Names[x.id])
                     .Put("rank", x == null ? "" : Agency.Skills[tier]).Close();

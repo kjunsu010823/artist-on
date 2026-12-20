@@ -27,6 +27,7 @@ module "compute" {
   vpc_id               = module.network.vpc_id
   subnet_ids           = module.network.public_subnet_ids
   instance_types       = var.app_instance_types
+  spot                 = var.app_spot
   desired              = var.app_desired
   ssm_prefix           = local.ssm_prefix
   artifact_bucket      = module.registry.bucket

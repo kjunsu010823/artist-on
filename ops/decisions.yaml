@@ -1,0 +1,15 @@
+# Answers from 김준수, 2026-12-20 (deploy-automation 12, decisions-pending). ci/gate.sh A0 needs this file.
+q1_aws_account: personal-no-credit      # 개인 계정, 크레딧 없음
+q2_claude_cost: separate-1usd-per-day   # Claude 비용은 3만 원과 별도, 하루 $1 상한
+q3_operation:
+  start: 2026-12-22
+  days: 3                               # 12-22 ~ 12-24
+  may_extend_days: 7                    # 연장 여부는 24일에 정한다 (연장하면 12-31까지, expires도 바꾼다)
+q4_runner: local-runner-oidc            # 공용 러너 없음(확인), OIDC 가능. CI를 켤 때만 해당 (p12)
+q5_deploy_windows: ["00:00-24:00"]      # 배포 시간대 제한 없음
+q6_self_hosted_db_when_short: false     # 허용 안 함 (2026-12-20 확정)
+p11_app_node: t4g.small-on-demand       # 무료 체험(2026-12-31까지) 안이라 온디맨드, 스팟 중단 없음
+ai_artiston_daily_questions: 10         # P-4
+p7_ts048_during_operation: false        # 운영 기간에는 TS-048을 적용하지 않는다
+p12_gitlab_ci: off                      # 운영 기간에는 CI를 끄고 이 PC에서 배포한다
+p13_admin_host: subdomain               # admin.<도메인>

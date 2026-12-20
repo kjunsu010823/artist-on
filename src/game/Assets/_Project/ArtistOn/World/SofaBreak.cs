@@ -37,7 +37,8 @@ namespace MusicTycoon.ArtistOn
                 f.Disc(x,.180f,.33f,.81f,.166f,.12f,0x90955C);
             }
             pad=Bake(f,"Lounge.SeatPad");
-            pad.localPosition=new(0,.457f,0);
+            // 圆凳前缘原本凸出立绘平面 0.31 米，离座时会截断双腿。
+            pad.localPosition=new(0,.457f,ottoman ? .39f : 0);
             f=new Furnishing();
             int cloth=armSide<0?0x58778A:0xAF664E;
             int piping=armSide<0?0x9ABEC0:0xEEB37D;
@@ -82,6 +83,8 @@ namespace MusicTycoon.ArtistOn
             cup.localPosition=RestingCup;
             cup.localRotation=Quaternion.identity;
         }
+        // 离座前的最后几帧仍处在茶歇；归座后等坐稳再从膝上拿起道具。
+        internal bool ShowProp(float elapsed) => TeaPhase(elapsed)>=6 && (Deck==null || elapsed>=6.48f);
         internal float TeaPhase(float elapsed)=>Repeat(elapsed+(armSide<0?1.35f:0),12);
         static float Blend(float from,float to,float x)=>SmoothStep(0,1,InverseLerp(from,to,x));
         internal void Settle(float elapsed,float weight)
@@ -94,11 +97,12 @@ namespace MusicTycoon.ArtistOn
             CushionTravel=Max(CushionTravel,1-pad.localScale.y);
             HighestSip=Max(HighestSip,Sip);
 #endif
-            if(!throwRug.gameObject.activeSelf)throwRug.gameObject.SetActive(true);
-            throwRug.localScale=new(.52f+.48f*weight,.73f+.27f*weight,1);
-            // Fold the throw onto the cushion as the member rises.
-            throwRug.localPosition=Vector3.Lerp(new Vector3(.48f,.78f,.50f),
-                new Vector3(0,.658f-.103f*Weight,-.24f),weight);
+            // 毯子向膝侧收拢而不是穿过小腿平面，离座以后藏在坐垫后。
+            float cover=SmoothStep(0,1,InverseLerp(.08f,.96f,weight));
+            if(throwRug.gameObject.activeSelf!=(cover>0))throwRug.gameObject.SetActive(cover>0);
+            throwRug.localScale=new(.12f+.88f*cover,.04f+.96f*cover,.10f+.9f*cover);
+            throwRug.localPosition=Vector3.Lerp(new Vector3(.44f,.615f,-.16f),
+                new Vector3(0,.658f-.103f*Weight,-.24f),cover);
         }
         internal Vector3 Serve(float t,Vector3 mouth,out Vector3 support,out float grip,out float hold)
         {
@@ -120,10 +124,14 @@ namespace MusicTycoon.ArtistOn
         void SofaBreak(RoomStation item,float elapsed)
         {
             float t=item.TeaPhase(elapsed);
-            V p=body+Lips[who];
+            V p=OnBody(Lips[who]);
             var lip=renderer.transform.TransformPoint(p.x-512,bottom-p.y,0);
             Vector3 mug=item.Serve(t,lip,out var support,out float grip,out float hold);
-            if(t>=6 && PersonalBreak())return;
+            if(item.ShowProp(elapsed))
+            {
+                float window=item.Deck!=null?elapsed-6.48f:t-6f;
+                if(PersonalBreak(SmoothStep(0,1,Min(window,12-t)/.58f)))return;
+            }
             int side=item.ArmSide;
             TouchObject(item,side,mug,grip,false);
             TouchObject(item,-side,support,hold,false);

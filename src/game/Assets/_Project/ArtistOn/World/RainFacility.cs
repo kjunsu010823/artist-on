@@ -12,6 +12,9 @@ namespace MusicTycoon.ArtistOn
         static readonly int Cast = Shader.PropertyToID("_Cast");
         static readonly int Blink = Shader.PropertyToID("_Blink");
         static readonly int Gesture = Shader.PropertyToID("_Gesture");
+        static readonly int DeskFocus = Shader.PropertyToID("_DeskFocus");
+        static readonly int DeskScan = Shader.PropertyToID("_DeskScan");
+        static readonly int DeskBreath = Shader.PropertyToID("_DeskBreath");
         static readonly int Staff = Shader.PropertyToID("_Staff");
         static readonly int Clock = Shader.PropertyToID("_Clock");
         static readonly int[] Motion = {Shader.PropertyToID("_Walk0"),Shader.PropertyToID("_Walk1"),
@@ -26,7 +29,7 @@ namespace MusicTycoon.ArtistOn
         static readonly Layout[] Rooms =
         {
             new("Office",new Vector2(488,741),new Vector2(229,780),new Vector2(1155,741),new Vector2(1428,787)),
-            new("Workshop",new Vector2(621,521),new Vector2(361,789),new Vector2(1017,520),new Vector2(1328,809)),
+            new("Workshop",new Vector2(672,727),new Vector2(340,727),new Vector2(1001,727),new Vector2(1340,727)),
             null,
             new("Recording",new Vector2(222,706),new Vector2(565,806),new Vector2(1060,695),new Vector2(1384,794)),
             new("Lounge",new Vector2(413,764),new Vector2(649,746),new Vector2(959,786),new Vector2(1442,750))
@@ -37,7 +40,7 @@ namespace MusicTycoon.ArtistOn
         readonly float[] arrival=new float[4];
         readonly bool[] wanted=new bool[4];
         readonly Vector4[] walks=new Vector4[4];
-        int room=-1,soloTake=-1;
+        int room=-1;
         float last;
         Vector4 cast,staff;
         internal bool Walking { get; private set; }
@@ -56,34 +59,22 @@ namespace MusicTycoon.ArtistOn
                 material.SetTexture("_Steps",steps);
             }
             if(!LoadDecks(id,path))return false;
-            var clean=id==3?Resources.Load<Texture2D>(path+"LiveRoom"):
-                      id==1?Resources.Load<Texture2D>(path+"Bare"):null;
-            var players=id==3?Resources.Load<Texture2D>(path+"Players"):
-                        id==1?Resources.Load<Texture2D>(path+"Monitor"):null;
-            var staged=id==1?Resources.Load<Texture2D>(path+"Seated"):null;
-            if ((id==3 || id==1) && (!clean || !players)) return false;
-            if (id==1 && !staged) return false;
-            material.SetTexture("_Seated",staged);
-            material.SetTexture("_Clean",clean);
-            material.SetTexture("_Players",players);
             if(id==3)
             {
-                var producer=Resources.Load<Texture2D>(path+"Producer");
-                var alone=Resources.Load<Texture2D>(path+"ProducerAlone");
-                if(!producer || !alone)return false;
-                material.SetTexture("_Producer",producer);
-                material.SetTexture("_ProducerAlone",alone);
+                vacant=null;
+                material.SetTexture("_Band",null);
+                material.SetTexture("_Beat",null);
+                material.SetTexture("_Decor",null);
+                room=id;
+                return true;
             }
-            else
-            {
-                material.SetTexture("_Producer",null);
-                material.SetTexture("_ProducerAlone",null);
-            }
-            vacant=Resources.Load<Texture2D>(path+"Vacant");
-            var band=Resources.Load<Texture2D>(path+"Band");
-            var beat=Resources.Load<Texture2D>(path+"Beat");
-            var decor=Resources.Load<Texture2D>(path+"Decor");
-            if(!vacant || !band || !beat || !decor)return false;
+            // 工作室只使用同一排座位的两张原画，避免载入原先两排乐器的动作和装饰层。
+            bool row=id==1;
+            vacant=Resources.Load<Texture2D>(path+(row?"RowEmpty":"Vacant"));
+            var band=Resources.Load<Texture2D>(path+(row?"Row":"Band"));
+            var beat=row?null:Resources.Load<Texture2D>(path+"Beat");
+            var decor=row?null:Resources.Load<Texture2D>(path+"Decor");
+            if(!vacant || !band || (!row && (!beat || !decor)))return false;
             material.SetTexture("_Band",band);
             material.SetTexture("_Beat",beat);
             material.SetTexture("_Decor",decor);
@@ -102,17 +93,6 @@ namespace MusicTycoon.ArtistOn
             return Walker(at,Abs(at.x-foot.x),side*(entering?-1:1));
         }
 
-        // 录音室右侧的谱架和座椅前方留出过道。走动时脚底不穿过坐着的监听员。
-        static Vector4 StudioWalk(int id,bool solo,float t,bool entering)
-        {
-            if (id==0 || (id==1 && !solo)) return Stride(Rooms[3].Feet[id],t,entering);
-            Vector2 end=solo?new Vector2(1254,790):Rooms[3].Feet[id];
-            float u=SmoothStep(0,1,Clamp01(t/.93f));
-            float x=Lerp(1832,end.x,Min(1,u*1.29f));
-            float y=Lerp(892,end.y,SmoothStep(0,1,InverseLerp(.73f,1,u)));
-            return Walker(new Vector2(x,y),Abs(x-end.x)+Abs(y-end.y),entering?-1:1);
-        }
-
         static Vector4 Walker(Vector2 at,float distance,float facing)
         {
             float scale=Lerp(.75f,1.04f,InverseLerp(485,840,at.y));
@@ -125,20 +105,8 @@ namespace MusicTycoon.ArtistOn
             return Repeat(now+1.37f*id,3.23f+.23f*id)<.21f?1:0;
         }
 
-        static float Action(int roomId,int id,float now,float beat,float strength,bool playing)
+        static float Action(int id,float now)
         {
-            if(roomId==3 && playing)
-            {
-                // 麦克风前的换气比翻谱和监听更频繁。
-                float cycle=id switch {0=>.75f,1=>2f,2=>3f,_=>4f};
-                return Repeat(beat+.13f*id,cycle)<cycle*(.32f+.23f*strength)?1:0;
-            }
-            if(roomId==1 && playing && id!=3)
-            {
-                float cycle=id==2?2:1;
-                float phase=Repeat(beat+(id==0?.5f:0),cycle);
-                return phase<cycle*Lerp(.30f,.55f,strength)?1:0;
-            }
             float t=Repeat(now*(.66f+id*.074f)+.206f*id,1);
             return t<(id==0?.25f:.43f)?1:0;
         }
@@ -153,22 +121,15 @@ namespace MusicTycoon.ArtistOn
             Walking=false;
             cast=Vector4.zero;
             // 集中模式长时间运行，逐帧读取名单时避免创建查找闭包。
-            int present=0,count=0;
+            int present=0;
             foreach(var artist in agency.artists)
             {
                 if(artist==null || artist.Room!=id)continue;
                 present|=1<<artist.id;
-                count++;
             }
             if(id==4 && (present&8)!=0)navyPlace=LoungePlaces.Home(3,present);
-            // 先结束当前通道的行走，再切换录音位置。独奏中没有人在旁等候。
-            if(id==3)
-            {
-                if(reset || count>0)
-                    soloTake=count==1 ? present switch {2=>1,4=>2,8=>3,_=>-1} : -1;
-                material.SetFloat("_SoloTake",soloTake+1);
-            }
             Vector4 hands=Vector4.zero,eyes=Vector4.zero;
+            Vector4 focus=Vector4.zero,scan=Vector4.zero,breath=Vector4.zero;
             for(int k=0;k<4;k++)
             {
                 bool here=(present&(1<<k))!=0;
@@ -187,13 +148,30 @@ namespace MusicTycoon.ArtistOn
                 if(progress>=1)
                 {
                     cast[k]=1;
-                    hands[k]=Action(id,k,now,beat,strength,playing);
-                    eyes[k]=Closed(now,k);
+                    if(id==1)
+                    {
+                        var desk=new WorkshopPose(now,k);
+                        focus[k]=desk.Focus;
+                        scan[k]=desk.Scan;
+                        breath[k]=desk.Breath;
+                        hands[k]=desk.Gesture;
+                        eyes[k]=desk.Blink;
+                    }
+                    else
+                    {
+                        hands[k]=Action(k,now);
+                        eyes[k]=Closed(now,k);
+                    }
                 }
-                else if(progress>0 && id==3) walks[k]=StudioWalk(k,k==soloTake,progress,here);
                 else if(progress>0)walks[k]=Stride(Rooms[id].Feet[id==4 && k==3?navyPlace:k],progress,here);
             }
             if(id==4)SetLoungeSeats(people,now);
+            if(id==1)
+            {
+                material.SetVector(DeskFocus,focus);
+                material.SetVector(DeskScan,scan);
+                material.SetVector(DeskBreath,breath);
+            }
             bool manager=agency.staff[0]>=0 || agency.Founding;
             staff=new Vector4(manager?1:0,agency.staff[1]>=0?1:0,agency.staff[3]>=0?1:0,0);
             material.SetVector(Staff,staff);
@@ -224,6 +202,13 @@ namespace MusicTycoon.ArtistOn
             {
                 if(cast[i]>0)shown|=1<<i;
                 if(walks[i].z!=0 && cast[i]>0)throw new InvalidOperationException("Duplicate painted member");
+            }
+            if(id==3)
+            {
+                if(room!=3 || booth==null || boothLevel!=level || material.GetVector(View).z!=level ||
+                    shown!=mask || Walking || (shown&(shown-1))!=0)
+                    throw new InvalidOperationException($"Incorrect recording booth {boothLevel}, take={shown}/{mask}");
+                return;
             }
             if (!material || room!=id || !vacant || vacant.width!=2048 || vacant.height!=1024 ||
                 material.GetVector(View).z!=level || shown!=mask || moving!=Walking)
@@ -273,6 +258,14 @@ namespace MusicTycoon.ArtistOn
         {
             if(!RainFacility.Supports(id))return;
             if(!RainVisible || facility==null)throw new InvalidOperationException("Room art did not render");
+            if(id==3)
+            {
+                CheckRecording();
+                if(!moving && recording.Roster!=mask)throw new InvalidOperationException("Recording roster changed");
+                facility.Verify(id,level,recording.Active<0?0:1<<recording.Active,false);
+                facility.CheckTake(recording);
+                return;
+            }
             facility.Verify(id,level,mask,moving);
             facility.CheckStaff(agency);
         }

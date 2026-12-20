@@ -3,7 +3,7 @@ using static UnityEngine.Mathf;
 
 namespace MusicTycoon.ArtistOn
 {
-    internal enum RoomAction { Vocal, Mix, Midi, Sofa, Vinyl }
+    internal enum RoomAction { Vocal, Mix, Laptop, Sofa, Vinyl, Planning }
 
     // A fixture belongs to the room, independently of who currently operates it.
     // Its origin is the actor's floor mark, including the height of any riser.
@@ -14,8 +14,8 @@ namespace MusicTycoon.ArtistOn
         internal int Level {get;}
         internal int Owner {get;private set;}=-1;
         internal Vector3 Seat=>root.localPosition;
-        internal int Part=>Action switch {RoomAction.Vocal=>0, RoomAction.Sofa or RoomAction.Vinyl=>7, _=>6};
-        internal float Sit=>Action switch { RoomAction.Mix=>98, RoomAction.Midi=>118, RoomAction.Sofa=>40+119*Weight, _=>0 };
+        internal int Part=>Action switch {RoomAction.Planning=>8, RoomAction.Vocal=>0, RoomAction.Sofa or RoomAction.Vinyl=>7, _=>6};
+        internal float Sit=>Action switch { RoomAction.Planning=>164, RoomAction.Mix=>98, RoomAction.Laptop=>158, RoomAction.Sofa=>40+119*Weight, _=>0 };
 
         internal RoomStation(Transform room,RoomAction action,Vector3 foot,int level)
         {
@@ -28,7 +28,7 @@ namespace MusicTycoon.ArtistOn
             {
                 case RoomAction.Vocal: BuildBooth(); break;
                 case RoomAction.Mix: BuildConsole(); break;
-                case RoomAction.Midi: BuildMidi(); break;
+                case RoomAction.Laptop: BuildLaptop(); break;
                 case RoomAction.Sofa: BuildSofa(); break;
                 case RoomAction.Vinyl: BuildVinyl(); break;
             }
@@ -49,9 +49,10 @@ namespace MusicTycoon.ArtistOn
             Owner=id;
             switch(Action)
             {
+                case RoomAction.Planning: ResetPlanning(); break;
                 case RoomAction.Vocal: ResetMic(); break;
                 case RoomAction.Mix: ResetConsole(); break;
-                case RoomAction.Midi: ResetMidi(); break;
+                case RoomAction.Laptop: mug.gameObject.SetActive(id>=0); break;
                 case RoomAction.Sofa: EndWalk();ResetSofa();break;
                 case RoomAction.Vinyl: ResetVinyl(); break;
             }
@@ -66,13 +67,13 @@ namespace MusicTycoon.ArtistOn
 #endif
         }
 #if UNITY_EDITOR
-        internal int Contacts,Notes;
-        internal float KeyTravel;
+        internal int Contacts;
         internal float MinFader,MaxFader,MinGain,MaxGain;
         internal float Error;
         internal void BeginCheck()
         {
-            Contacts=0;Error=0;Notes=0;KeyTravel=0;
+            Contacts=0;Error=0;
+            leftTaps=rightTaps=0;
             CushionTravel=HighestSip=0;
             PlatterMoved=NeedleMoved=ButtonDown=false;
             MinFader=MinGain=float.PositiveInfinity;
@@ -85,8 +86,8 @@ namespace MusicTycoon.ArtistOn
                 throw new System.InvalidOperationException($"Turntable {PlatterMoved} / {NeedleMoved} / {ButtonDown}");
             if(Action==RoomAction.Sofa && (CushionTravel<.25f || HighestSip<.99f))
                 throw new System.InvalidOperationException("Sofa settling or mug lift");
-            if(Action==RoomAction.Midi && (Notes!=63 || KeyTravel<.025f || Contacts<20))
-                throw new System.InvalidOperationException("MIDI key travel "+Notes+" / "+KeyTravel);
+            if(Action==RoomAction.Laptop && (leftTaps<3 || rightTaps<3 || Contacts!=leftTaps+rightTaps))
+                throw new System.InvalidOperationException($"Typing contacts {Owner} {leftTaps}/{rightTaps}/{Contacts}");
             if(Action==RoomAction.Mix && (MaxFader-MinFader<.19f || MaxGain-MinGain<.15f))
                 throw new System.InvalidOperationException("Console control travel");
         }
@@ -102,6 +103,9 @@ namespace MusicTycoon.ArtistOn
             int lv=interiors[room];
             if(lv<=0)return;
             var home=rooms[room];
+            if(room==0)
+                for(int i=0;i<4;i++)
+                    stations[0,i]=new RoomStation(home,RoomAction.Planning,WorldPerformer.Seat(0,i),lv);
             if(room==4)
             {
                 // Left cushion, right cushion, ottoman, record player in the painted order.
@@ -109,12 +113,10 @@ namespace MusicTycoon.ArtistOn
                     stations[4,k]=new RoomStation(home,RoomAction.Sofa,LoungePlaces.Foot(k),lv);
                 stations[4,3]=new RoomStation(home,RoomAction.Vinyl,RoomStation.VinylSeat,lv);
             }
-            if(room==1)stations[1,0]=new RoomStation(home,RoomAction.Midi,RoomStation.MidiSeat,lv);
-            if(room==3)
-            {
-                stations[3,0]=new RoomStation(home,RoomAction.Vocal,WorldPerformer.Seat(3,0),lv);
-                stations[3,1]=new RoomStation(home,RoomAction.Mix,WorldPerformer.Seat(3,1),lv);
-            }
+            if(room==1)
+                for(int i=0;i<4;i++)
+                    stations[1,i]=new RoomStation(home,RoomAction.Laptop,WorldPerformer.Seat(1,i),lv);
+            // 录音室的乐器随当前独奏者显隐。调音台由专职工程师使用。
         }
 
 #if UNITY_EDITOR
@@ -125,6 +127,7 @@ namespace MusicTycoon.ArtistOn
         }
         internal void VerifyRoomActions(int room)
         {
+            if(room==3 && show==null){CheckRecording();return;}
             int mask=0;
             for(int i=0;i<4;i++)
             {
@@ -133,15 +136,23 @@ namespace MusicTycoon.ArtistOn
                 if(item.Level!=agency.rooms[room])throw new System.InvalidOperationException("Stale station");
                 if(item.Owner<0)
                 {
-                    if(room!=4 && i<assigned[room])throw new System.InvalidOperationException("Unassigned station "+i);
+                    if((room==2 || room==3) && i<assigned[room])throw new System.InvalidOperationException("Unassigned station "+i);
                     continue;
                 }
+                if(room==1 && (item.Owner!=i || item.Action!=RoomAction.Laptop))
+                    throw new System.InvalidOperationException("Workshop assignment "+i);
                 var actor=System.Array.Find(people,p=>p.OnStage && p.ArtistId==item.Owner);
                 if((mask&(1<<item.Owner))!=0 || actor==null || actor.Room!=room || actor.Station!=item)
                     throw new System.InvalidOperationException("Station ownership "+item.Action);
                 mask|=1<<item.Owner;
                 actor.VerifyStation();
                 if(room==4 && item.Deck!=null && assigned[room]==1)actor.CheckLoungeWalk();
+            }
+            if(room==0 || room==1)
+            {
+                int expected=0;
+                foreach(var a in agency.artists)if(a!=null && a.Room==room)expected|=1<<a.id;
+                if(mask!=expected)throw new System.InvalidOperationException("Desk assignment mismatch in room "+room);
             }
             if(room==4 && mask!=LoungePlaces.Members(agency))
                 throw new System.InvalidOperationException("Missing lounge station");

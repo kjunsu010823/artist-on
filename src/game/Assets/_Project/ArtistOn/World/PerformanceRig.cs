@@ -27,11 +27,33 @@ namespace MusicTycoon.ArtistOn
         }
     }
 
+    // 乐句按音频拍数取样。运弓每两拍换向，按弦、换气和身体重心有各自的节奏。
+    internal readonly struct RehearsalPose
+    {
+        internal readonly float Draw, Note, Sway, Bob, Vowel, Breath, Belt, Dip;
+        internal RehearsalPose(PerformancePhrase phrase)
+        {
+            float t=phrase.Beat;
+            float arc=(t-.1f)*PI*.5f;
+            Draw=.5f-.5f*Cos(arc);
+            Note=.76f*Sin(PI*t-.2f)+.24f*Sin(3*arc);
+            Sway=.82f*Sin(arc-.35f)+.18f*Sin(arc*2);
+            Bob=.67f*Cos(PI*t-.33f)+.33f*Sin(arc);
+            float bar=Repeat(t,8);
+            Breath=SmoothStep(0,1,InverseLerp(6.55f,7.32f,bar))*SmoothStep(1,0,InverseLerp(7.46f,8,bar));
+            // 换气、膝盖预压和长音分开，重音不在每一拍重复。
+            Dip=SmoothStep(0,1,InverseLerp(3.05f,3.65f,bar))*SmoothStep(1,0,InverseLerp(3.65f,4.4f,bar));
+            Belt=SmoothStep(0,1,InverseLerp(3.55f,4.64f,bar))*SmoothStep(1,0,InverseLerp(5.44f,6.52f,bar));
+            float open=.58f+.29f*Cos(2*PI*t-.35f)+.13f*Sin(3*PI*t);
+            Vowel=(1-Breath)*Lerp(open,.92f+.08f*Bob,Max(Belt,phrase.Reach*.5f));
+        }
+    }
+
     internal sealed partial class PerformanceRig
     {
         // 坐姿已计入 body。这些接触点在四张原画上分别量取。
-        static readonly V[] Lips = { new(550,471), new(448,384), new(526,417), new(447,321) };
-        static readonly V[] Cheek = { new(362,497), new(350,421), new(348,454), new(349,363) };
+        static readonly V[] Lips = { new(550,471), new(512,430), new(526,417), new(521,404) };
+        static readonly V[] Cheek = { new(362,497), new(393,418), new(348,454), new(389,397) };
         float gesture, clock;
 
         internal static float Pause(float seconds, int id, int activity)
@@ -44,11 +66,11 @@ namespace MusicTycoon.ArtistOn
         const int Ink = 0x241828, Skin = 0xFFCCB0, Palm = 0xE69676;
         const int Steel = 0xADAFC3, White = 0xFFF1CD, Gold = 0xFFBF51;
         const int Mint = 0x79EDD7, Plum = 0xF179A4, Base = 0x303449;
-        static readonly int[] Coat = { 0xB6512E, 0x99844C, 0x802040, 0x473C55 };
-        static readonly int[] Seam = { 0x85331F, 0x5A4C2B, 0x4D0D28, 0x2D2439 };
-        static readonly int[] Trim = { 0x533646, 0xFFF0CF, 0xF193C7, 0xB8A9BB };
-        static readonly V[] LeftShoulder = { new(390,663), new(377,540), new(388,599), new(373,539) };
-        static readonly V[] RightShoulder = { new(666,663), new(593,557), new(640,599), new(694,539) };
+        static readonly int[] Coat = { 0xBD542D, 0x947F4B, 0x7B1F3D, 0x41344A };
+        static readonly int[] Seam = { 0x82361F, 0x483C22, 0x461229, 0x211723 };
+        static readonly int[] Trim = { 0x533646, 0xF9DDC5, 0xE17EB5, 0xA99BAE };
+        static readonly V[] LeftShoulder = { new(390,663), new(387,589), new(388,599), new(358,582) };
+        static readonly V[] RightShoulder = { new(666,663), new(636,589), new(640,599), new(678,582) };
         V left, right, body;
         float beat;
         PerformancePhrase phrase;
@@ -63,20 +85,20 @@ namespace MusicTycoon.ArtistOn
             Begin(foot);
             who = id;
             body = shift;
-            left = LeftShoulder[id] + shift;
-            right = RightShoulder[id] + shift;
+            left = OnBody(LeftShoulder[id]);
+            right = OnBody(RightShoulder[id]);
             phrase = timing;
             gesture = pause;
             clock = t;
             beat = part < 6 ? timing.Beat * PI : t * 4.19f + id * 1.71f;
-            Jacket();
-            if(grip<=0)
+            DrawJacketSides();
+            if(grip<=0 || (station==null && part==8))
             {
                 for(int side=-1;side<=1;side+=2)
                 {
                     V hand=Resting(side);
                     Arm(side>0,Elbow(side,hand),hand);
-                    Fist(hand,side);
+                    RelaxedHand(hand,side);
                 }
                 Submit();
                 return;
@@ -105,95 +127,8 @@ namespace MusicTycoon.ArtistOn
                 case 5: Bass(); break;
                 case 6: Desk(); break;
                 case 7: Lounge(sofa); break;
-                default: Planner(); break;
             }
             Submit();
-        }
-
-        // Continue the lapel, hem and shirt underneath the book/hand in the
-        // original quarter-view Sage/Navy portraits. Keep their rolled cuffs.
-        void Jacket()
-        {
-            if (who == 1)
-            {
-                Quad(body+new V(468,610), body+new V(638,612), body+new V(633,834), body+new V(404,838), White);
-                Quad(body+new V(644,600),body+new V(667,618),body+new V(710,885),body+new V(598,836),Coat[who]);
-                Quad(body+new V(372,575),body+new V(515,596),body+new V(462,841),body+new V(317,856),Coat[who]);
-                Bar(body+new V(516,592),body+new V(456,870),12,Seam[who]);
-                Bar(body+new V(637,606),body+new V(606,840),12,Seam[who]);
-                Oval(body+new V(465,652),15,15,0xDCAE67);
-                Oval(body+new V(448,741),15,15,0xDCAE67);
-            }
-            if (who == 3)
-            {
-                Quad(body+new V(492,611),body+new V(621,613),body+new V(613,801),body+new V(492,801),0x495F60);
-                Quad(body+new V(559,599),body+new V(671,586),body+new V(705,781),body+new V(567,818),Coat[who]);
-                Bar(body+new V(558,585),body+new V(567,820),11,Ink);
-                Bar(body+new V(603,736),body+new V(681,721),25,Seam[who]);
-            }
-        }
-
-        // Shoulder, elbow, wrist and the fingers share their contact point.
-        // The hand itself is drawn after the tool handle or key bed.
-        void Arm(bool far, V elbow, V contact)
-        {
-            V shoulder = far ? right : left;
-            int sign = far ? 1 : -1;
-            V axis = (contact-elbow).normalized;
-            V wrist = contact-axis*33;
-            bool rolled = who == 1 || who == 3;
-            V sleeve = rolled ? V.Lerp(elbow,wrist,.21f) : wrist-axis*14;
-            int shade = Seam[who], cloth = Coat[who];
-            V outer = new V(sign*19,-7);
-            Pill(shoulder,elbow,135,Ink);
-            Pill(elbow,wrist,rolled ? 78 : 117,Ink);
-            Pill(shoulder,elbow,114,shade);
-            Pill(shoulder,elbow-outer*.57f,94,cloth);
-            Pill(elbow,sleeve,105,shade);
-            Pill(elbow-outer*.46f,sleeve,88,cloth);
-            if (who == 2)
-            {
-                Pill(shoulder+outer*1.8f,elbow+outer*1.65f,23,Trim[who]);
-                Pill(elbow+outer*1.65f,sleeve-axis*12+V.Perpendicular(axis)*sign*21,19,Trim[who]);
-            }
-            if (rolled)
-            {
-                Pill(sleeve,wrist,76,Ink);
-                Pill(sleeve,wrist,57,Skin);
-            }
-            V cuff = rolled ? sleeve : wrist;
-            Bar(cuff-axis*32,cuff+axis*7,125,Ink);
-            Bar(cuff-axis*27,cuff,107,who == 2 ? Coat[2] : Trim[who]);
-            if (!rolled)
-                for(int i=-1;i<=1;i++)
-                {
-                    var ridge = cuff + V.Perpendicular(axis)*(i*28);
-                    Bar(ridge-axis*25,ridge,5,Ink);
-                }
-        }
-
-        void Fist(V p, int side)
-        {
-            Oval(p,58,53,Ink);
-            Oval(p,48,43,Palm);
-            Oval(p+new V(3,-6),44,36,Skin);
-            Pill(p+new V(-side*34,1), p+new V(-side*11,-23),34,Palm);
-            Pill(p+new V(-side*34,-6),p+new V(-side*11,-29),28,Skin);
-            for (int i=-1;i<=1;i++)
-                Bar(p+new V(side*16,i*13),p+new V(side*38,i*13+5),4,Palm);
-        }
-
-        void Fingers(V p, int side)
-        {
-            Oval(p,61,42,Ink);
-            Oval(p,52,34,Skin);
-            for (int i=-1;i<=1;i++)
-            {
-                V a = p + new V(i*25,6);
-                V b = a + new V(-side*12,24-Abs(i)*6);
-                Pill(a,b,26,Palm);
-                Pill(a,b-new V(0,5),21,Skin);
-            }
         }
 
         void Stand(V a, V b)
@@ -205,11 +140,11 @@ namespace MusicTycoon.ArtistOn
 
         void Vocal()
         {
-            var mic = body + new V(313 + 26*phrase.Reach, (who==1 ? 440 : 391) - 37*phrase.Reach);
+            var mic = OnBody(Lips[who]) + new V(-135 + 26*phrase.Reach, 60 - 37*phrase.Reach);
             var grip = mic+new V(-106,149);
             var palm = right+new V(143+143*phrase.Reach,195-315*phrase.Reach*Min(1.12f,phrase.Gain)+Sin(beat)*28*phrase.Gain);
             Arm(true,right+new V(144+39*phrase.Reach,220-120*phrase.Reach),palm);
-            Fingers(palm,1);
+            OpenPalm(palm,1,phrase.Reach);
             Arm(false,left+new V(-74,234),grip);
             Pill(grip+new V(-38,61),mic,68,Ink);
             Bar(grip+new V(-38,61),mic,45,0x413849);
@@ -224,8 +159,8 @@ namespace MusicTycoon.ArtistOn
         {
             float chord = PerformancePhrase.Hit(phrase.Beat, 1);
             float answer = PerformancePhrase.Hit(phrase.Beat-.5f, 1);
-            var l = new V((synth ? 192 : 306) + Sin(beat*.5f)*84, 899-56*(1-chord)*phrase.Gain);
-            var r = new V(687+Sin(beat*.75f)*96, 899-56*(1-answer)*phrase.Gain);
+            var l = new V((synth ? 192 : 306) + Sin(beat*.5f)*84, 844-56*(1-chord)*phrase.Gain);
+            var r = new V(687+Sin(beat*.75f)*96, 844-56*(1-answer)*phrase.Gain);
             Arm(false, left+new V(-116,211),l);
             Arm(true, right+new V(129,204),r);
             Stand(new(259,971),new(775,1471));
@@ -244,7 +179,12 @@ namespace MusicTycoon.ArtistOn
                 float finger = x<512 ? l.x : r.x;
                 bool down = Abs(finger-(x+25)) < 38 && (x<512 ? chord : answer) > .48f;
                 Box(x,870,49,down ? 86 : 80,down ? accent : White);
-                if (i < count-1 && i%7 != 2 && i%7 != 6) Box(x+43,868,22,52,Ink);
+            }
+            // 无独立乐器模型时也从琴凳方向排列琴键，黑键位于画面下沿。
+            for(int i=0;i<count-1;i++)
+            {
+                int gap=(count-2-i)%7;
+                if(gap!=2 && gap!=6) Box(start+i*53+41,905,22,46,Ink);
             }
             if (synth)
             {
@@ -416,7 +356,7 @@ namespace MusicTycoon.ArtistOn
             // the left of the lid, so the work pose reads at building scale.
             float tap = Sin(beat*2);
             V typing = new V(311+Sin(beat)*56,864+26*tap);
-            V l = V.Lerp(typing,body+Cheek[who],gesture) - new V(244*gesture*(1-gesture),0);
+            V l = V.Lerp(typing,OnBody(Cheek[who]),gesture) - new V(244*gesture*(1-gesture),0);
             V r = new V(529+Cos(beat*.72f)*81,870-21*tap*(1-gesture));
             Arm(false,left+new V(-117-50*gesture,207-86*gesture),l);
             Arm(true,right+new V(84,231),r);
@@ -462,7 +402,7 @@ namespace MusicTycoon.ArtistOn
             for(int i=0;i<6;i++) Box(281+87*i,1197,31,46,0x8EACAA);
             if (PersonalBreak()) return;
             V low = new V(500,812+9*Sin(clock*1.7f));
-            V high = Lips[who]+new V(who==1 || who==3 ? -17 : 4,81);
+            V high = OnBody(Lips[who])-body+new V(4,81);
             V mug=body+V.Lerp(low,high,gesture);
             V l=mug+new V(-103,23),r=mug+new V(109,23);
             Arm(false,left+new V(-56-49*gesture,247-127*gesture),l);
@@ -487,32 +427,6 @@ namespace MusicTycoon.ArtistOn
                 Pill(p,bend,14*width,White);
                 Pill(bend,p+new V(0,-68),10*width,White);
             }
-        }
-
-        void Planner()
-        {
-            V pad=body+new V(512+9*Sin(clock),814-118*gesture);
-            V grip=pad+new V(162,15);
-            float line = Repeat(clock*.68f+who*.43f,1);
-            float stroke = SmoothStep(0,1,line/.75f) - SmoothStep(0,1,(line-.75f)/.25f);
-            V writing = pad+new V(-142+133*stroke,-72+Sin(beat*2)*25);
-            V pen=V.Lerp(writing,body+new V(213,552+18*Sin(clock*3)),gesture);
-            Arm(false,left+new V(-110-68*gesture,225-79*gesture),pen);
-            Arm(true,right+new V(110,198),grip);
-            Box(pad.x-189,pad.y-135,378,278,Ink);
-            Box(pad.x-174,pad.y-120,348,248,White);
-            Box(pad.x-78,pad.y-153,156,49,Base);
-            for (int i=0;i<4;i++) Box(pad.x-86,pad.y-61+39*i,189-i*19,13,0x799EA0);
-            for(int i=0;i<3;i++)
-            {
-                V tick = pad + new V(-132,-56+39*i);
-                Bar(tick-new V(13,8),tick+new V(0,6),12,0x168765);
-                Bar(tick+new V(0,6),tick+new V(21,-15),12,0x168765);
-            }
-            Bar(pen+new V(-90,-70),pen+new V(60,53),33,Ink);
-            Bar(pen+new V(-90,-70),pen+new V(52,48),20,Gold);
-            Fist(pen,-1);
-            Fist(grip,1);
         }
     }
 }

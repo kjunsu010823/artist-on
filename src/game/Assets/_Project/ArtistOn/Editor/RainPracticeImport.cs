@@ -24,9 +24,11 @@ namespace MusicTycoon.ArtistOn.Editor
             settings.maxTextureSize = 2048;
             settings.isReadable = false;
             bool singer=assetPath.EndsWith("/Haram.png") || assetPath.EndsWith("/Microphones.png") ||
-                        assetPath.EndsWith("/Recording/Players.png") || assetPath.EndsWith("/Workshop/Monitor.png");
+                        assetPath.EndsWith("/Workshop/Monitor.png");
+            // 控制室乐手按归一化坐标采样。保留透明边缘，并按画面尺寸过滤缩小的线稿。
+            bool studio=assetPath.EndsWith("/Recording/Players.png") || assetPath.EndsWith("/Recording/NavyViolin.png");
             if (singer) settings.npotScale=TextureImporterNPOTScale.None;
-            settings.alphaIsTransparency = singer || assetPath.EndsWith("/Steps.png");
+            settings.alphaIsTransparency = singer || studio || assetPath.EndsWith("/Steps.png");
             if (singer || assetPath.EndsWith("/VocalRoom.png") || assetPath.EndsWith("/VocalDecor.png"))
             {
                 settings.mipmapEnabled = false;

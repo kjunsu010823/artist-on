@@ -39,7 +39,7 @@ namespace MusicTycoon.ArtistOn
             paint.SetTexture("_Microphones",mic);
         }
 
-        // 独唱不依赖整幅合奏画。其它乐手首次进场时才加载旧资源。
+        // 合奏底图、空座、入座及分拍原画共享 1672×941 坐标。
         bool LoadEnsemble()
         {
             if (ensembleLoaded) return true;
@@ -97,7 +97,7 @@ namespace MusicTycoon.ArtistOn
                            float beat, float strength, bool playing, MemberCue cue, bool fullRoster=false)
         {
             if (!paint) return false;
-            // 四名成员已签约时，乐器在第一位成员进门前已就位，分批派工不会切换地板。
+            // fullRoster 只选择合奏场景，空房和独人排练也按实际派工分别显隐。
             if (fullRoster && !LoadEnsemble()) return false;
             bool solo=!fullRoster, leaving=false;
             float approach=0;
@@ -130,15 +130,20 @@ namespace MusicTycoon.ArtistOn
             paint.SetVector(SeatsId, seats);
             bool atStand=solo && seats.x+ready.x>0;
             Perform(now,beat,strength,playing,cue,approach,atStand,playing && !leaving);
-            // 独唱使用分层背景，合奏沿用四人原画。
-            vacant=solo?studio:bandRoom;
-            if (solo && level>=2 && !decor)
+            return DrawRoom(target,level,now,solo?1:0);
+        }
+
+        // 0 为合奏原画，1 为独唱原画预览。
+        bool DrawRoom(RenderTexture target,int level,float now,int mode)
+        {
+            vacant=mode!=0 ? studio:bandRoom;
+            if (mode!=0 && level>=2 && !decor)
             {
                 decor=Resources.Load<Texture2D>(Root+"VocalDecor");
                 if (!decor) return false;
                 paint.SetTexture(DecorId,decor);
             }
-            paint.SetVector(ViewId, new Vector4((float)target.width / target.height, now, level, solo?1:0));
+            paint.SetVector(ViewId, new Vector4((float)target.width / target.height, now, level, mode));
             var previous = RenderTexture.active;
             try { Graphics.Blit(vacant, target, paint, 0); }
             finally { RenderTexture.active = previous; }
@@ -148,7 +153,8 @@ namespace MusicTycoon.ArtistOn
 #if UNITY_EDITOR
         internal void CheckBandRoom()
         {
-            if (!ensembleLoaded || vacant!=bandRoom || paint.GetVector(ViewId).w!=0)
+            if (!ensembleLoaded || vacant!=bandRoom || paint.GetVector(ViewId).w!=0 ||
+                paint.GetTexture(BandId)?.name!="Ensemble" || paint.GetVector(SeatsId)!=seats)
                 throw new InvalidOperationException("Ensemble room changed during staggered arrival");
         }
 

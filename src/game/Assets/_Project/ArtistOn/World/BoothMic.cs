@@ -75,18 +75,18 @@ namespace MusicTycoon.ArtistOn
     {
         void SingIntoMic(RoomStation item,float elapsed)
         {
-            V lip=body+Lips[who];
+            V lip=OnBody(Lips[who]);
             var mouth=renderer.transform.TransformPoint(lip.x-512,bottom-lip.y,0);
             float slide=.5f+.5f*Cos(elapsed*2);
             float listen=SmoothStep(0,1,InverseLerp(-.48f,.5f,Sin(elapsed*1.66f+1.3f)));
             float power=phrase.Gain*(.31f+.38f*phrase.Nod+.24f*Cos(2*beat)+.12f*Sin(elapsed*9));
             var clamp=item.Record(mouth,power,slide);
             TouchObject(item,1,clamp,1,false);
-            V ear=body+Cheek[who]+new V(-22,-12);
+            V ear=OnBody(Cheek[who])+new V(-17,13);
             V open=left+new V(-116-85*phrase.Reach,267+60*Sin(beat*.5f));
             V hand=V.Lerp(open,ear,listen);
             Arm(false,Elbow(-1,hand),hand);
-            if(listen>.72f)Fist(hand,-1);else Fingers(hand,-1);
+            OpenPalm(hand,-1,listen);
         }
     }
 }

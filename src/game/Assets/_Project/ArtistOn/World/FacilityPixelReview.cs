@@ -11,6 +11,12 @@ namespace MusicTycoon.ArtistOn
         internal void CaptureFacilityPixels(string folder)
         {
             if (facility==null || !RainVisible) throw new InvalidOperationException("Missing painted room");
+            if(focus==3)
+            {
+                // 实时演奏没有静态动作图集。在独立的编辑器舞台重放三个等级和全部配员。
+                ReviewRecordingTakes(false,folder);
+                return;
+            }
             facility.SnapshotControls(folder);
         }
     }
@@ -41,7 +47,6 @@ namespace MusicTycoon.ArtistOn
                         test.SetVector(View,new Vector4((float)width/height,15.9f,1,room));
                         test.SetVector(Cast,cast);
                         test.SetVector(Staff,Vector4.zero);
-                        test.SetFloat("_SoloTake",0);
                         for(int i=-1;i<8;i++)
                         {
                             var b=Vector4.zero;
@@ -80,26 +85,6 @@ namespace MusicTycoon.ArtistOn
                                 RenderTexture.active=target;
                                 output.ReadPixels(new Rect(0,0,width,height),0,0,false);
                                 File.WriteAllBytes(Path.Combine(dir,$"manager{j}.png"),output.EncodeToPNG());
-                            }
-                        }
-                        if(room==3)
-                        {
-                            // 对三套独奏原画单独检查，不能只测四人合成画面。
-                            for(int player=1;player<=3;player++)
-                            {
-                                var one=Vector4.zero;
-                                one[player]=1;
-                                test.SetFloat("_SoloTake",player+1);
-                                test.SetVector(Cast,one);
-                                for(int action=0;action<4;action++)
-                                {
-                                    test.SetVector(Blink,(action&1)!=0?one:Vector4.zero);
-                                    test.SetVector(Gesture,(action&2)!=0?one:Vector4.zero);
-                                    Graphics.Blit(vacant,target,test,0);
-                                    RenderTexture.active=target;
-                                    output.ReadPixels(new Rect(0,0,width,height),0,0,false);
-                                    File.WriteAllBytes(Path.Combine(dir,$"solo{player}-{action}.png"),output.EncodeToPNG());
-                                }
                             }
                         }
                     }

@@ -21,6 +21,18 @@ float2 haramFaceCoverage(float2 q)
     return smoothstep(0.,2.5,float2(max(nearEye,farEye),lips));
 }
 
+// 正面与侧面原画并非同一透视。合奏和独唱共用侧面图的耳根、眼线、下颌基准。
+// 先换算到原画坐标，再一起采样头部、眼睑和口型；衣领处收回到原始坐标。
+float2 haramPortrait(float2 q)
+{
+    // 以嘴角为固定点收窄近侧脸颊，保留嘴、远眼和话筒之间的间距。
+    float collar=1.-smoothstep(142.,172.,q.y);
+    float chin=1.-smoothstep(6.,26.,abs(q.x-142.));
+    q.x+=min(0.,q.x-154.)*.145*collar;
+    q.y-=3.5*chin*smoothstep(149.,157.,q.y)*collar;
+    return q;
+}
+
 half4 haramCel(float2 local,float arm)
 {
     float stepIndex=_HaramPose.w;
@@ -44,6 +56,8 @@ half4 haramCel(float2 local,float arm)
                       arm==2.?float2(368.,204.):arm==4.?float2(224.,352.):float2(368.,4.);
         return haramTex(q-float2(36.,156.)+origin);
     }
+    q=haramPortrait(q);
+    if (q.x<0.) return 0.;
     half4 body=haramTex(q);
 
     if (q.x>116. && q.x<187. && q.y>91. && q.y<148. && any(_HaramPose.yz))

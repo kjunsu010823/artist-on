@@ -98,8 +98,12 @@ namespace MusicTycoon.ArtistOn
                 }
             }
             if(label=="Interiors")world.VerifyFurnishings();
-            if(label is "Piano" or "Unison" or "Finish" or "Ensemble" or "Sessions")world.VerifyHands();
-            if (label is "FocusBand" or "Ensemble" or "Finish" or "Loft") world.VerifyPracticeSet();
+            if(label is "Unison" or "Sessions")world.VerifyHands();
+            if(label is "FocusBand" or "Piano" or "Ensemble" or "Finish" or "Loft")
+            {
+                world.VerifyPracticeSet();
+                if(label!="FocusBand" || world.RainVisible)world.CheckBandRoom();
+            }
             if (label is "FocusBand" or "FocusAlt" or "FocusRecording" or "FocusBallad" or "FocusRnb")
             {
                 var expected = label=="FocusBallad" ? StageGenre.Ballad : label=="FocusRnb" ? StageGenre.Rnb : StageGenre.Default;

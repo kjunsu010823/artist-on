@@ -3,16 +3,12 @@ Shader "ARTIST ON/Rain facilities"
     Properties
     {
         _MainTex ("Empty room", 2D) = "black" {}
+        _StudioPlayers ("Painted keys and drums", 2D) = "black" {}
+        _StudioViolin ("Painted violinist", 2D) = "black" {}
         _Band ("At work", 2D) = "black" {}
         _Beat ("Action", 2D) = "black" {}
         _Decor ("Furnishings", 2D) = "black" {}
-        _Clean ("Clear floor", 2D) = "black" {}
-        _Seated ("Occupied floor", 2D) = "black" {}
-        _Players ("Instrument or station", 2D) = "black" {}
-        _SoloTake ("Dedicated recording slot", Float) = 0
         _Steps ("Walk cycle", 2D) = "black" {}
-        _Producer ("Producer and engineer", 2D) = "black" {}
-        _ProducerAlone ("Producer only", 2D) = "black" {}
         _Deck0 ("Haram selects a record", 2D) = "black" {}
         _Deck1 ("Sage selects a record", 2D) = "black" {}
         _Deck2 ("Plum selects a record", 2D) = "black" {}
@@ -36,13 +32,11 @@ Shader "ARTIST ON/Rain facilities"
                 o.uv=v.texcoord;
                 return o;
             }
-            sampler2D _Clean, _Players, _Seated;
-            float _SoloTake;
             sampler2D _MainTex, _Band, _Beat, _Decor, _Steps;
-            sampler2D _Producer, _ProducerAlone;
             sampler2D _Deck0, _Deck1, _Deck2;
             float4 _LoungeSeats;
             float4 _View, _Clock, _Cast, _Staff, _Blink, _Gesture;
+            float4 _DeskFocus, _DeskScan, _DeskBreath;
             float4 _Walk0, _Walk1, _Walk2, _Walk3;
             #include "RainCommon.cginc"
 
@@ -59,7 +53,6 @@ Shader "ARTIST ON/Rain facilities"
             }
             #include "Office.cginc"
             #include "Workshop.cginc"
-            #include "Recording.cginc"
             #include "Lounge.cginc"
 
             half4 frag(FacilityVertex i) : SV_Target
@@ -73,27 +66,37 @@ Shader "ARTIST ON/Rain facilities"
                     return half4(wash*.38+half3(.005,.003,.013),1.);
                 }
                 float2 uv=paperUV(p);
-                half3 vacant=tex2D(_MainTex,uv).rgb;
-                half3 band=tex2D(_Band,uv).rgb;
-                half3 beat=tex2D(_Beat,uv).rgb;
-                half3 decor=tex2D(_Decor,uv).rgb;
                 half3 col;
-                float front=0.;
-                if(_View.w==1.)
+                if(_View.w==1.)col=workshop(p);
+                else
                 {
-                    col=workshop(p,vacant,band,beat,decor);
-                    if(_Walk0.z!=0. || _Walk2.z!=0.) front=workshopFront(p);
+                    half3 vacant=tex2D(_MainTex,uv).rgb;
+                    half3 band=tex2D(_Band,uv).rgb;
+                    half3 beat=tex2D(_Beat,uv).rgb;
+                    half3 decor=tex2D(_Decor,uv).rgb;
+                    if(_View.w==4.)col=lounge(p,vacant,band,beat,decor);
+                    else col=office(p,vacant,band,beat,decor);
                 }
-                else if(_View.w==3.)col=recording(p,vacant,band,beat,decor);
-                else if(_View.w==4.)col=lounge(p,vacant,band,beat,decor);
-                else col=office(p,vacant,band,beat,decor);
                 float opacity=1.;
-                col=walkLayer(col,p,_Walk0,1.,front,true,opacity);
-                col=walkLayer(col,p,_Walk2,2.,front,true,opacity);
+                col=walkLayer(col,p,_Walk0,1.,0.,true,opacity);
+                col=walkLayer(col,p,_Walk2,2.,0.,true,opacity);
                 col=walkLayer(col,p,_Walk1,0.,0.,true,opacity);
                 col=walkLayer(col,p,_Walk3,3.,0.,true,opacity);
                 return half4(col,1.);
             }
+            ENDCG
+        }
+        // 保留控制室全景。镜头内的乐手、乐器和墙面统一按原画坐标投影。
+        Pass
+        {
+            Name "VocalBooth"
+            Cull Off ZWrite Off ZTest Always
+            CGPROGRAM
+            #pragma vertex boothVertex
+            #pragma fragment boothFragment
+            #pragma target 3.0
+            #include "UnityCG.cginc"
+            #include "VocalBooth.cginc"
             ENDCG
         }
     }

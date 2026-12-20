@@ -23,12 +23,14 @@ SubShader{
     #ifdef CUTOUT
     float4 _Eyes, _Ends, _LidLT, _LidLB, _LidRT, _LidRB, _Lip;
     half4 _Expression, _Skin;
+    half _ScreenFocus;
     float lid(float4 y, float end, float t) {
       float u = 4*t;
       return y.x + dot(saturate(u - float4(0,1,2,3)), float4(y.yzw,end)-y);
     }
     half3 eyelid(float2 p, half3 rgb) {
-      if (_Expression.x < .02h || _Eyes.y < 1 || p.y < 207 || p.y > 431) return rgb;
+      bool reading = _Expression.w > 2.5h;
+      if ((!reading && _Expression.x < .02h) || _Eyes.y < 1 || p.y < 207 || p.y > 431) return rgb;
       bool left = p.x <= _Eyes.y;
       float2 edges = left ? _Eyes.xy : _Eyes.zw;
       if (p.x < edges.x || p.x > edges.y) return rgb;
@@ -37,7 +39,9 @@ SubShader{
       float b = lid(left?_LidLB:_LidRB, left?_Ends.y:_Ends.w, t);
       float arch = 4*t*(1-t);
       float closed = lerp(a,b,.55) + arch * (6 - 17*_Expression.z);
-      float lash = lerp(a,closed,_Expression.x);
+      // 阅读时收低上眼线，原画的眼角、眼白和下眼线保持原位。
+      float rest = reading ? lerp(a,b,(.29-.13*_ScreenFocus)*arch) : a;
+      float lash = lerp(rest,closed,_Expression.x);
       float weight = 2+3*arch;
       half cover = smoothstep(a-3,a,p.y)*(1-smoothstep(lash,lash+3,p.y));
       cover = max(cover,_Expression.x*_Expression.x*smoothstep(a-3,a,p.y)*(1-smoothstep(b,b+2,p.y)));
@@ -52,14 +56,25 @@ SubShader{
     half4 frag(vout i):SV_Target{
       #ifdef CUTOUT
       float2 px = float2(i.uv.x,1-i.uv.y)*float2(1024,1536);
+      if (_Expression.w>2.5h && px.y < 565) {
+        // 视线朝向桌面物品。按眼角衰减，保留外眼线以及眉毛轮廓。
+        float2 region = px.x <= _Eyes.y ? _Eyes.xy : _Eyes.zw;
+        float t = saturate((px.x-region.x)/max(1,region.y-region.x));
+        float a = lid(px.x<=_Eyes.y?_LidLT:_LidRT, px.x<=_Eyes.y?_Ends.x:_Ends.z, t);
+        float b = lid(px.x<=_Eyes.y?_LidLB:_LidRB, px.x<=_Eyes.y?_Ends.y:_Ends.w, t);
+        float inside = smoothstep(a+2,a+13,px.y)*(1-smoothstep(b-9,b+1,px.y));
+        float move = inside*4*t*(1-t);
+        i.uv.xy += float2(-_Expression.y*8/1024.0,(7-5*_ScreenFocus)/1536.0)*move;
+      }
       if (_Expression.w>.5h && abs(px.y-_Lip.y)<62 && abs(px.x-_Lip.x)<58) {
         float2 d = px-_Lip.xy;
         d.y -= _Lip.z*d.x;
         // 保持采样顺序，边缘的位移和斜率都归零，避免把下巴外的透明像素拉进口部。
         float w = 1-smoothstep(.71,1.27,abs(d.x)/_Lip.w);
         float falloff = saturate(1-abs(d.y)/34);
-        float voice = d.y*_Expression.y*2.35*falloff*falloff;
-        float smile = _Expression.z*8*saturate(abs(d.x)/_Lip.w)*(1-smoothstep(8,24,abs(d.y)));
+        float voice = (_Expression.w>1.5h ? 0 : 1)*d.y*_Expression.y*2.35*falloff*falloff;
+        float corner = saturate(abs(d.x)/_Lip.w);
+        float smile = _Expression.z*5*corner*corner*(1-smoothstep(8,24,abs(d.y)));
         i.uv.y -= (voice+smile)*w/1536;
       }
       #endif
@@ -67,6 +82,20 @@ SubShader{
       #ifdef CUTOUT
       clip(c.a-.38);
       if (_Expression.w>.5h) c.rgb=eyelid(px,c.rgb);
+      // 正面原画只有微笑线，发声时在嘴角之间补画口腔和舌面。持麦原画保留原有口型。
+      if (_Expression.w>1.5h && _Expression.w<2.5h && abs(px.y-_Lip.y)<46 && abs(px.x-_Lip.x)<54) {
+        float2 q = px-_Lip.xy;
+        q.y -= q.x*_Lip.z;
+        float amount = smoothstep(.04,.98,_Expression.y);
+        float u = q.x/(_Lip.w*(.89-.22*amount));
+        float arch = 1-u*u;
+        float h = 2+amount*15;
+        float v = q.y + 6*u*u - 2 - 4*amount;
+        float edge = min(h*arch-v,(2+amount*8)*arch+v);
+        half3 fill = lerp(half3(.26,.062,.075),half3(.84,.33,.28),smoothstep(.25,.49,v/h-.28*u*u));
+        half3 cavity = lerp(half3(.24,.065,.055),fill,smoothstep(0,3,edge));
+        c.rgb=lerp(c.rgb,cavity,amount*smoothstep(-2.5,0,edge));
+      }
       #endif
       // A pool of warm light over the performers, fading to blue at the room edges.
       if (_ArtistOnFocusLight.w > 0.0h) {

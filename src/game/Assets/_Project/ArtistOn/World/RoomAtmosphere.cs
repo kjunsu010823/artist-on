@@ -54,7 +54,7 @@ namespace MusicTycoon.ArtistOn
             vertices.Clear();
             colors.Clear();
             faces.Clear();
-            Window(time,climate);
+            Window(time,climate,id==2);
             switch (id)
             {
                 case 0: Office(time,climate); break;
@@ -63,7 +63,8 @@ namespace MusicTycoon.ArtistOn
                     if(occupied && genre!=StageGenre.Default)Live(time,true,songBeat,strength,genre);
                     else
                     {
-                        for(int k=0;k<3;k++) Halo(new V(-4.25f+3.1f*k,4.11f),.78f,.55f,Amber,.21f);
+                        for(int k=0;k<3;k++) Halo(new V(StudioInterior.SpotX(k),3.69f),.53f,.36f,Amber,.18f);
+                        Halo(new V(StudioInterior.LampX,3.26f),.53f,.43f,Amber,.25f);
                         Dust(time,new V(-4,.3f),new V(8,3.6f),Pearl);
                     }
                     break;
@@ -146,15 +147,18 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        void Window(float t,AgencySky weather)
+        void Window(float t,AgencySky weather,bool rehearsal)
         {
-            const float left=2.91f,right=5.68f;
+            float left=rehearsal?2.82f:2.91f,right=rehearsal?5.98f:5.68f;
             float wet = weather.Rain+weather.Snow;
             float opacity = Max((1-weather.Sun)*.76f,wet*.45f);
+            if(rehearsal)opacity*=.30f;
             if (opacity<.01f && weather.Dusk<.01f) return;
             int tone = weather.Snow>.1f ? 0x394779 : 0x162A52;
-            Strip(new(left,3.85f),new(right,3.85f),new(right,1.34f),new(left,1.34f),tone,opacity,opacity*.68f,2.09f);
-            Strip(new(left,3.8f),new(right,3.8f),new(right,1.34f),new(left,1.34f),0xFB7C6D,.42f*weather.Dusk,.07f*weather.Dusk,2.08f);
+            float depth=rehearsal?2.56f:2.09f;
+            Strip(new(left,3.85f),new(right,3.85f),new(right,1.34f),new(left,1.34f),tone,opacity,opacity*.68f,depth);
+            Strip(new(left,3.8f),new(right,3.8f),new(right,1.34f),new(left,1.34f),
+                  rehearsal?0x7865B9:0xFB7C6D,.42f*weather.Dusk,.07f*weather.Dusk,depth-.01f);
             if (wet<=0) return;
             for (int i=1;i<=34;i++)
             {
@@ -162,8 +166,8 @@ namespace MusicTycoon.ArtistOn
                 float v = Repeat(.347f*i+t*rate,1);
                 float x = Lerp(left+.14f,right-.14f,Repeat(.618f*i,1));
                 V p = new(x-.09f*v,3.78f-2.23f*v);
-                if (weather.Rain>0) Line(p,p+new V(.023f,.151f),.018f,0xC8E8FF,.61f*weather.Rain,2.05f);
-                if (weather.Snow>0) Halo(new(x+.08f*Sin(t+i),3.8f-2.33f*Repeat(i*.35f+t*rate*.091f,1)),.04f,.04f,0xFFFFFF,.78f*weather.Snow,2.05f,true);
+                if (weather.Rain>0) Line(p,p+new V(.023f,.151f),.018f,0xC8E8FF,.61f*weather.Rain,depth-.04f);
+                if (weather.Snow>0) Halo(new(x+.08f*Sin(t+i),3.8f-2.33f*Repeat(i*.35f+t*rate*.091f,1)),.04f,.04f,0xFFFFFF,.78f*weather.Snow,depth-.04f,true);
             }
         }
 
@@ -171,15 +175,31 @@ namespace MusicTycoon.ArtistOn
         {
             float light=climate.Sun*(1-climate.Rain-climate.Snow);
             Beam(new(4.14f,3.98f),new(1.04f,.06f),.82f,1.21f,0xFFDF96,.2f*light,.54f);
-            Halo(new(-1.34f,1.96f),1.32f,1.31f,Amber,.36f);
+            Halo(new(PlanningDesk.LampX,1.48f),1.21f,1.20f,Amber,.32f);
+            Halo(new(-4.16f,2.98f),1.22f,1.42f,Amber,.31f);
+            for(int i=-1;i<=1;i++)
+                Halo(new(-.30f+1.51f*i,4.02f),.97f,1.34f,Amber,.31f,2.20f);
             Dust(t,new(-2,.33f),new(6,3.25f),Pearl);
         }
 
         void Desk(float t)
         {
-            Halo(new(-3.6f,2.87f),1.4f,1.57f,Amber,.24f);
-            Halo(new(.24f,2.12f),1.95f,1.12f,Ice,.09f+.026f*Sin(t*2));
-            Dust(t,new(-3,.3f),new(7,3.5f),Ice);
+            for(int i=-1;i<=1;i++)
+            {
+                V lamp=new(i*2,4.09f);
+                Beam(lamp,new(i*2,2.03f),.10f,.93f,Amber,.17f,2.05f);
+                Halo(lamp,.78f,.57f,Amber,.27f,2.05f);
+            }
+            // 光晕与桌灯同用座位坐标，空座也保留桌面照明。
+            for(int i=0;i<4;i++)
+            {
+                float x=WorldPerformer.Seat(1,i).x+OtherStudios.WorkshopLamp;
+                V shade=new(x,1.63f);
+                Halo(shade,.45f,.38f,Amber,.31f,-.81f);
+                Beam(shade,new V(x+.056f,OtherStudios.WorkshopTop-.03f),.102f,.31f,Amber,.17f,-.78f);
+                Halo(new(x,.945f),.51f,.067f,Amber,.33f,-1.04f);
+            }
+            Dust(t,new(-3,.3f),new(7,3.5f),Pearl);
         }
 
         void Live(float t, bool playing, float songBeat,float strength,StageGenre genre)
@@ -230,9 +250,9 @@ namespace MusicTycoon.ArtistOn
             Grade(genre==StageGenre.Ballad?0x672931:genre==StageGenre.Rnb?0x390D6C:0x261345,.43f,1.92f);
             Halo(new(-3.28f,2.03f),2.08f,2.02f,0xFF8D51,.32f,1.77f);
             Beam(new(-3.27f,3.4f),new(-3.15f,.32f),.26f,1.56f,Amber,.19f,1.55f);
-            Halo(new(1.45f,2.18f),2.14f,1.25f,0xA481FF,.21f,-.32f);
+            Halo(new(2.51f,1.91f),1.58f,.93f,0x40D7CC,.118f,-.32f);
             if (!occupied) return;
-            Halo(new(-3.28f,3.82f),1.09f,.32f,0xFF3E29,.56f+.1f*Sin(t*2));
+            Halo(new(.247f,3.79f),.89f,.39f,0xFF3E29,.39f+.06f*Sin(t*2));
             Dust(t,new(-3.6f,.28f),new(6.4f,3),Amber);
         }
 

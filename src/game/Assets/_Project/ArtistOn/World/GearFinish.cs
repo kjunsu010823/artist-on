@@ -100,18 +100,14 @@ namespace MusicTycoon.ArtistOn
 
         void Grille(Furnishing f)
         {
-            int trim=Level==3?Gold:Mint;
-            f.Rod(V3.down*.158f,V3.down*.119f,.072f,trim);
-            for(int s=-1;s<=1;s+=2)
+            f.Rod(V3.down*.139f,V3.down*.117f,.051f,Level==3?Gold:Mint);
+            for(int i=-1;i<=1;i++)
+                f.Box(i*.032f,.032f,-.098f-.005f*(1-Abs(i)),.009f,.045f,.009f,0x6C6A80);
+            if(Level==3)
             {
-                V3 p=new(.145f*s,-.04f,0);
-                f.Rod(V3.down*.152f,p,.018f,trim);
-                f.Rod(p,p+V3.up*.093f,.018f,trim);
-                f.Rod(p,p+V3.left*(.045f*s),.024f,Ink);
+                f.Rod(V3.down*.352f,V3.down*.331f,.049f,Gold);
+                f.Rod(V3.down*.008f,V3.up*.004f,.104f,Gold);
             }
-            if(Level!=3)return;
-            f.Rod(V3.down*.196f,V3.down*.151f,.077f,Gold);
-            for(int i=-1;i<=1;i++)f.Box(0,i*.04f,-.119f,.153f-Abs(i)*.026f,.017f,.014f,Ink);
         }
 
         void FloorToms(Furnishing f)

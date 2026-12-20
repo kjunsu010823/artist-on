@@ -220,12 +220,24 @@ Shader "ARTIST ON/Rain rehearsal"
             }
 
 
+            // 合奏图中歌手的脸与独唱图集使用同一局部坐标。避开右下方固定的麦克风。
+            float2 singerPoint(float2 p)
+            {
+                const float2 origin=float2(485.,204.);
+                float2 q=p-origin;
+                if(q.x<10. || q.x>168. || q.y<0. || q.y>172.) return p;
+                float rim=smoothstep(10.,42.,q.x);
+                return p+(haramPortrait(q)-q)*rim;
+            }
+
             half4 frag(RoomVertex i) : SV_Target
             {
                 float aspect = _View.x;
-                float height = max(804.,canvas.x/aspect);
+                // 合奏在 16:9 显示整幅原画。超宽屏稍向下取景，保留头发和琴脚。
+                float height = max(_View.w==0. ? 696. : 804.,canvas.x/aspect);
                 float2 size = float2(height*aspect,height);
                 float2 p = (float2(i.uv.x,1.-i.uv.y)-.5)*size + canvas*.5;
+                if (_View.w==0.) p.y+=24.*saturate((804.-height)/108.);
                 float2 uv = paperUV(p);
                 float outside = max(abs(p.x-836.)-836.,abs(p.y-470.5)-470.5);
                 if (outside>0.)
@@ -235,9 +247,16 @@ Shader "ARTIST ON/Rain rehearsal"
                 }
                 half3 base = tex2D(_MainTex,uv).rgb;
                 half3 col=base;
-                if (_View.w==0. && any(_Seats)) col=lerp(col,tex2D(_Band,uv).rgb,player(p,_Seats));
-                if (_View.w==0. && any(_Ready)) col=lerp(col,tex2D(_Settle,uv).rgb,player(p,_Ready));
-                if (_View.w==0.) col=act(p,col);
+                if (_View.w==0.)
+                {
+                    // 相邻座位的羽化区必须读到同一底图坐标，人员进出只改变覆盖率。
+                    float2 art=singerPoint(p);
+                    float2 bandUV=paperUV(art);
+                    if (all(_Seats)) col=tex2D(_Band,bandUV).rgb;
+                    else if (any(_Seats)) col=lerp(col,tex2D(_Band,bandUV).rgb,player(p,_Seats));
+                    if (any(_Ready)) col=lerp(col,tex2D(_Settle,bandUV).rgb,player(p,_Ready));
+                    col=act(art,col);
+                }
                 if (_View.w>0.) col=upgrades(p,col);
                 else col=finish(p,col);
                 float rain=1.;

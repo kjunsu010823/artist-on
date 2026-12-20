@@ -81,11 +81,7 @@ namespace MusicTycoon.ArtistOn
             Vector3 a=seat+new Vector3(.25f,.019f,-2.73f);
             Vector3 b=new(deck.x-1.24f,a.y,a.z);
             Vector3 c=new(b.x,deck.y,deck.z);
-            Vector3 floor=p<.34f?Vector3.Lerp(seat,a,p/.34f):
-                p<.655f?Vector3.Lerp(a,b,(p-.34f)/.315f):
-                p<.845f?Vector3.Lerp(b,c,(p-.655f)/.19f):Vector3.Lerp(c,deck,(p-.845f)/.155f);
-            step=Sin(p*12*PI);
-            root.localPosition=floor+Vector3.up*.081f*Abs(step);
+            step = C2Travel(p, seat, a, b, c, deck, phase>=Leave);
             return null;
         }
 #if UNITY_EDITOR

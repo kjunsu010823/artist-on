@@ -6,8 +6,8 @@ namespace MusicTycoon.ArtistOn
     {
         const int Walnut = 0x764638, Oak = 0xB36B44, Honey = 0xECA965;
         const int Bronze = 0xA56D43, Brass = 0xF9C672, Cream = 0xFFE3AD;
-        const int Ink = 0x262032, Iron = 0x44374A, Ebony = 0x462B2C;
-        const int Mint = 0x97EFE2, Peach = 0xFF9883;
+        const int Ink = 0x262032, Ebony = 0x462B2C;
+        const int Mint = 0x97EFE2;
 
         internal static void Furnish(Transform room, int id, int level)
         {
@@ -23,46 +23,8 @@ namespace MusicTycoon.ArtistOn
 
         static void Office(Transform room, int level)
         {
-            Table(room, "Office.WritingDesk", -2.38f, 3.38f, false);
-            Seat(room,"Office.Chair",-2.42f,true);
-
-            var laptop = new Furnishing();
-            laptop.Box(-2.85f,1.22f,1.90f,1.16f,.075f,.73f,0x936A56);
-            laptop.Box(-2.85f,1.26f,1.90f,1.15f,.02f,.71f,0xC2A895);
-            laptop.Box(-2.85f,1.61f,2.22f,1.16f,.74f,.07f,Ink);
-            laptop.Box(-2.85f,1.61f,2.18f,1.07f,.64f,.02f,0x585D82);
-            laptop.Box(-2.85f,1.60f,2.16f,.52f,.47f,.03f,0xEFD7AE);
-            laptop.Box(-2.85f,1.70f,2.14f,.34f,.04f,.02f,0xA97758);
-            laptop.Box(-2.85f,1.28f,1.98f,.89f,.02f,.29f,Iron);
-            laptop.Bake(room,"Office.ContractLaptop");
-
-            var lamp = new Furnishing();
-            lamp.Disc(-1.34f,1.24f,2f,.32f,.06f,.23f,Bronze);
-            lamp.Disc(-1.34f,1.28f,2f,.21f,.04f,.16f,Brass);
-            lamp.Rod(new Vector3(-1.34f,1.27f,2f),new Vector3(-1.34f,2f,2f),.047f,Bronze);
-            lamp.Disc(-1.34f,2.04f,2f,.50f,.23f,.31f,0x246349);
-            lamp.Disc(-1.34f,1.939f,2f,.49f,.055f,.317f,Brass);
-            lamp.Disc(-1.34f,1.91f,2f,.45f,.084f,.29f,0xFFF4B3);
-            lamp.Disc(-1.51f,2.15f,1.77f,.16f,.034f,.044f,0x8EB872);
-            lamp.Bake(room,"Office.BankersLamp");
-
+            PlanningDesk.Build(room, level);
             if (level < 2) return;
-            var board = new Furnishing();
-            board.Box(-2.69f,2.99f,2.70f,2.56f,1.39f,.15f,Walnut);
-            board.Box(-2.69f,2.99f,2.616f,2.39f,1.22f,.05f,0xB77A51);
-            for (int i=0; i<3; ++i)
-            {
-                float x = -3.40f + .71f*i, y = i==1 ? 3.08f : 2.91f;
-                board.Box(x,y,2.565f,.55f,i==2 ? .46f : .70f,.06f,i==1 ? 0xFFECB7 : 0xEFCCA4);
-                board.Disc(x,y+.17f,2.52f,.062f,.062f,.035f,i==1 ? 0xB64A38 : 0x63453F);
-            }
-            board.Bake(room,"Office.Pinboard");
-            var files = new Furnishing();
-            Drawers(files,-4.56f,.80f);
-            Books(files,-4.87f,1.18f,4);
-            files.Bake(room,"Office.FileCabinet");
-
-            if (level < 3) return;
             var shelves = new Furnishing();
             shelves.Box(-5.54f,1.88f,2.57f,1.08f,3.74f,.16f,Ebony);
             foreach (float x in new[] {-6.03f,-5.05f})
@@ -76,101 +38,164 @@ namespace MusicTycoon.ArtistOn
             shelves.Box(-5.54f,3.63f,1.99f,.86f,.046f,.53f,Cream);
             shelves.Bake(room,"Office.Archive");
 
+            if (level < 3) return;
             var award = new Furnishing();
-            award.Box(.93f,2.84f,2.688f,1.83f,1.80f,.15f,Brass);
-            award.Box(.93f,2.84f,2.61f,1.69f,1.66f,.05f,Ebony);
-            award.Disc(.93f,2.86f,2.56f,.686f,.686f,.068f,0xF0A43C);
-            award.Disc(.93f,2.86f,2.52f,.57f,.57f,.043f,Brass);
-            award.Disc(.93f,2.86f,2.47f,.233f,.233f,.032f,Ebony);
-            award.Disc(.93f,2.86f,2.44f,.05f,.05f,.02f,Cream);
+            award.Box(1.98f,2.84f,2.688f,1.42f,1.42f,.15f,Brass);
+            award.Box(1.98f,2.84f,2.61f,1.27f,1.28f,.05f,Ebony);
+            award.Disc(1.98f,2.86f,2.56f,.55f,.55f,.068f,0xF0A43C);
+            award.Disc(1.98f,2.86f,2.52f,.46f,.46f,.043f,Brass);
+            award.Disc(1.98f,2.86f,2.47f,.233f,.233f,.032f,Ebony);
+            award.Disc(1.98f,2.86f,2.44f,.05f,.05f,.02f,Cream);
             award.Bake(room,"Office.GoldRecord");
-            Plant(room,"Office.Fig",2.53f,1.94f);
+            Plant(room,"Office.Fig",5.42f,1.94f);
         }
+
+        internal const float WorkshopTop=.979f, WorkshopLamp=-.79f;
 
         static void Workroom(Transform room, int level)
         {
-            Table(room,"Workroom.Bench",.27f,5.88f,true);
-            Seat(room,"Workroom.Stool",.27f,false);
-            Monitor(room,"Workroom.Arrangement",level>=3 ? -.72f : .27f,1.93f,false);
-            if (level<2) return;
-            Speakers(room,"Workroom.Speakers",.27f,2.36f,Mint);
-            Mixer(room,"Workroom.Sampler",-1.41f,.95f,4,true);
-            var phones = new Furnishing();
-            phones.Box(-3.71f,2.36f,2.45f,.18f,.25f,.66f,Bronze);
-            for (int i=0; i<8; ++i)
-                phones.Rod(BandPoint(i),BandPoint(i+1),.058f,Ink);
-            for (int side=-1; side<=1; side+=2)
+            var f=new Furnishing();
+            Panel(f,-4.85f,2.22f,2.83f,2.58f,3.94f,0x382829,0x542D21);
+            for(int i=0;i<16;++i)
             {
-                float x=-3.71f+side*.37f;
-                phones.Box(x,2.04f,2.13f,.087f,.34f,.13f,Brass);
-                phones.Disc(x,1.77f,2.13f,.185f,.26f,.18f,Ink);
-                phones.Disc(x,1.77f,1.997f,.11f,.17f,.076f,0x546976);
+                float x=-6.052f+.16f*i;
+                f.Box(x,2.22f,2.74f,.127f,3.94f,.15f,i%3==0?0x985035:0x80432F);
+                Panel(f,x-.046f,2.22f,2.66f,.018f,3.94f,0x783E26,0xC67444);
             }
-            phones.Bake(room,"Workroom.Headphones");
+            for(int i=-1;i<=1;++i)
+            {
+                f.Box(i*2,4.05f,2.45f,.28f,.18f,.26f,Ebony);
+                f.Box(i*2,3.95f,2.41f,.205f,.043f,.24f,0xFFF1B5);
+            }
+            for(int side=-1;side<=1;side+=2)
+                f.Box(4.3f+side*.72f,2.57f,2.55f,.038f,2.72f,.08f,Ebony);
+            f.Box(4.3f,3.11f,2.55f,2.87f,.043f,.08f,Ebony);
 
-            if (level<3) return;
-            Monitor(room,"Workroom.Synthesis",1.26f,1.93f,false);
-            var shelf = new Furnishing();
-            shelf.Box(-3.60f,2.98f,2.36f,4.14f,.14f,.83f,Walnut);
-            shelf.Box(-3.60f,2.89f,2.30f,3.70f,.05f,.49f,0xFFF3B5);
-            shelf.Box(-4.15f,3.24f,2.37f,1.94f,.38f,.54f,Ink);
-            shelf.Box(-2.47f,3.26f,2.37f,1.24f,.42f,.52f,0xD5A97D);
-            for (int i=0; i<4; ++i)
-                shelf.Disc(-2.92f+.30f*i,3.25f,2.09f,.095f,.095f,.063f,Iron);
-            shelf.Box(-4.28f,3.24f,2.09f,1.23f,.082f,.04f,Mint);
-            shelf.Disc(-3.39f,3.24f,2.08f,.083f,.083f,.046f,Peach);
-            shelf.Bake(room,"Workroom.RackShelf");
-            var store = new Furnishing();
-            Drawers(store,-4.98f,1.50f);
-            Drawers(store,-3.46f,1.50f);
-            store.Bake(room,"Workroom.Storage");
+            // 四个座位共用一整块桌板。所有支脚避开膝盖，后沿留给椅子和角色。
+            const float h=WorkshopTop;
+            f.Box(0,h-.067f,-.50f,10.95f,.134f,.90f,0xA2532C);
+            f.Box(0,h-.147f,-.50f,10.78f,.029f,.82f,0x5E3024);
+            Panel(f,0,h-.022f,-.953f,10.95f,.035f,0xCE7031,0xF7B765);
+            for(int i=-2;i<=2;++i)
+            {
+                float x=Mathf.Abs(i)==2?i*2.475f:i*2.4f;
+                f.Box(x,.416f,-.50f,.194f,.832f,.747f,Walnut);
+                Panel(f,x,.412f,-.876f,.187f,.815f,0x8F482A,0x612D20);
+                Panel(f,x-.059f,.416f,-.88f,.033f,.813f,0xAE6037,0x7B3927);
+                if(level>=2)
+                {
+                    f.Box(x,.047f,-.50f,.211f,.094f,.773f,Ebony);
+                    f.Box(x,.096f,-.50f,.215f,.017f,.778f,Brass);
+                }
+            }
+            if(level>=3)
+            {
+                Panel(f,0,h-.105f,-.955f,10.90f,.013f,Bronze,Brass);
+                for(int i=-1;i<=1;i++)f.Box(i*2,3.984f,2.42f,.295f,.027f,.362f,Brass);
+            }
+            WorkshopIvy(f,-1,level);
+            WorkshopIvy(f,1,level);
+            f.Bake(room,"Workroom.SharedDesk");
         }
 
-        static Vector3 BandPoint(int i)
+        static void WorkshopIvy(Furnishing f,int side,int level)
         {
-            float angle=i*Mathf.PI/8f;
-            return new Vector3(-3.71f+.37f*Mathf.Cos(angle),2.14f+.37f*Mathf.Sin(angle),2.13f);
+            float x=side*5.17f;
+            const float h=WorkshopTop,z=-.58f;
+            f.Rod(new(x,h,z),new(x,h+.042f,z),.186f,Walnut);
+            f.Rod(new(x,h+.042f,z),new(x,h+.269f,z),.135f,0xCA884B);
+            f.Rod(new(x,h+.243f,z),new(x,h+.293f,z),.158f,Brass);
+
+            // 同一个网格中的双色叶片，用中脊区分向光面与背光面。
+            void Leaf(Vector3 p,float dx,float dy,float width,bool bright)
+            {
+                var axis=new Vector3(side*dx,dy,0);
+                var ridge=p+axis*.43f+Vector3.back*.013f;
+                var edge=new Vector3(axis.y,-axis.x,0).normalized*width;
+                var a=Furnishing.ColorOf(bright?0xC3BE51:0x81903C);
+                var b=Furnishing.ColorOf(bright?0x718237:0x465B2A);
+                var c=Furnishing.ColorOf(0x394526);
+                f.Quad(p,ridge-edge,p+axis,ridge,b,a,b,a);
+                f.Quad(p,ridge,p+axis,ridge+edge,c,b,c,c);
+            }
+
+            for(int i=-3;i<=3;i++)
+            {
+                float dx=i*.082f;
+                var stem=new Vector3(x+side*.36f*dx,h+.27f,z-.09f-.017f*i);
+                Leaf(stem,dx,.25f-.034f*i*i,.091f,(i+side)%3!=0);
+                if(i%2!=0)Leaf(stem+Vector3.back*.093f,dx*.81f,-.14f,.076f,true);
+            }
+            for(int trail=0;trail<2;trail++)
+            {
+                float reach=trail==0?.337f:.225f;
+                int count=(trail==0?4:2)+level;
+                var vine=new Vector3(x+side*.10f,h+.32f,-.99f-.035f*trail);
+                for(int i=0;i<count;i++)
+                {
+                    var next=new Vector3(x+side*(reach+.028f*Mathf.Sin(i*1.73f+side)),h+.256f-i*.117f,vine.z);
+                    f.Rod(vine,next,.012f,0x72712D);
+                    Leaf(next+Vector3.back*.015f,((i+trail)%2==0?.13f:-.085f),-.167f,.065f,(i+trail)%3!=1);
+                    vine=next;
+                }
+            }
         }
 
-        static void Recording(Transform room, int level)
+        // C 案的玻璃框、后墙与控制台采用同一组物理尺寸，切换乐器不移动录音间。
+        static void Recording(Transform room,int level)
         {
-            // Keep the front of the booth open for the performer at (-3.343, .196, 1.645).
-            var booth = new Furnishing();
-            booth.Box(-3.34f,.098f,1.77f,4.12f,.196f,1.92f,Walnut);
-            booth.Box(-3.34f,.143f,.807f,4.12f,.051f,.043f,Bronze);
-            booth.Box(-3.34f,1.81f,2.68f,4.09f,3.34f,.17f,Ebony);
-            Panel(booth,-3.34f,1.84f,2.58f,3.80f,3.02f,0x43334D,level>=3 ? 0xA06359 : 0x745578);
-            foreach (float x in new[] {-5.32f,-1.36f})
+            var booth=new Furnishing();
+            var seat=WorldPerformer.Seat(3,0);
+            float cx=seat.x;
+            const float half=2.48f, front=-.32f, rear=2.69f;
+            booth.Box(cx,seat.y*.5f,1.19f,half*2,seat.y,3.04f,Walnut);
+            booth.Box(cx,seat.y-.028f,front-.018f,half*2,.034f,.041f,Honey);
+            booth.Box(cx,1.93f,rear,half*2,3.52f,.18f,Ebony);
+            Panel(booth,cx,1.93f,2.594f,4.82f,3.49f,0x682C29,0x8A3728);
+            booth.Box(cx,3.72f,1.19f,half*2+.15f,.16f,3.16f,Walnut);
+            booth.Box(cx,3.664f,front-.081f,half*2,.033f,.031f,Brass);
+            booth.Box(cx,3.547f,1.50f,.44f,.055f,.21f,Cream);
+            for(int side=-1;side<=1;side+=2)
             {
-                booth.Box(x,1.81f,1.76f,.13f,3.35f,1.91f,Walnut);
-                booth.Box(x,1.81f,.795f,.052f,3.35f,.031f,Brass);
-                booth.Box(x,1.81f,2.41f,.21f,3.35f,.27f,Bronze);
+                float x=cx+side*half;
+                booth.Box(x,1.88f,1.19f,.16f,3.58f,3.16f,Walnut);
+                booth.Box(x-side*.058f,1.88f,front-.089f,.031f,3.58f,.03f,Brass);
+                float mid=cx+side*1.54f;
+                if(level==1)
+                {
+                    booth.Box(mid,.32f,2.22f,.89f,.075f,.38f,Ebony);
+                    booth.Box(mid,.58f,2.25f,.087f,.5f,.13f,Ink);
+                }
+                if(level<3)
+                {
+                    float y=level==1?1.76f:2.06f,h=level==1?2.34f:1.79f;
+                    booth.Box(mid,y,2.40f,1.12f,h,.17f,level==1?Ebony:Walnut);
+                    Panel(booth,mid,y,2.305f,1.00f,h-.13f,level==1?0x613839:0x813922,level==1?0xA9623D:0xD47435);
+                    if(level==2)booth.Box(mid,2.887f,2.252f,.27f,.035f,.079f,Brass);
+                }
+                else
+                    for(int i=0;i<9;++i)
+                    {
+                        float u=cx+side*(1.08f+i*.139f);
+                        booth.Box(u,1.926f,2.41f,.095f,3.37f,.18f,i%3==0?Bronze:Oak);
+                        Panel(booth,u-.026f,1.926f,2.306f,.022f,3.37f,0xA55429,0xF6B658);
+                    }
             }
-            booth.Box(-3.34f,3.45f,1.76f,4.10f,.15f,1.91f,Walnut);
-            booth.Box(-3.34f,3.44f,.80f,4.10f,.05f,.046f,Brass);
-            booth.Box(-3.34f,3.33f,2.43f,1.59f,.074f,.19f,Cream);
-            GlassGleam(booth,-5.12f,2.55f,.20f);
-            GlassGleam(booth,-4.79f,2.55f,.066f);
-            GlassGleam(booth,-2.21f,2.55f,.17f);
+            // 反光只在玻璃边缘，留出鼓棒、琴弓和麦克风的完整轮廓。
+            GlassGleam(booth,cx-2.31f,front-.06f,.066f);
+            GlassGleam(booth,cx-2.17f,front-.06f,.023f);
+            GlassGleam(booth,cx+1.77f,front-.06f,.043f);
+            const float door=.247f;
+            booth.Box(door,1.65f,2.61f,1.73f,3.30f,.23f,Ebony);
+            booth.Box(door,1.62f,2.475f,1.54f,3.23f,.072f,0x874932);
+            booth.Box(door,2.09f,2.422f,.532f,1.19f,.048f,Oak);
+            Panel(booth,door,2.09f,2.392f,.473f,1.128f,0x583333,0x251827);
+            booth.Box(door,2.398f,2.374f,.167f,.033f,.017f,Brass);
+            booth.Disc(door+.56f,1.35f,2.34f,.084f,.084f,.052f,Bronze);
+            booth.Box(door+.47f,1.352f,2.286f,.246f,.036f,.037f,Brass);
+            booth.Box(door,3.617f,2.61f,1.33f,.545f,.16f,Ink);
             booth.Bake(room,"Recording.VocalBooth");
-
-            Table(room,"Recording.Desk",1.60f,4.95f,true);
-            Monitor(room,"Recording.Takes",.94f,1.69f,true);
-            if(level < 2) return;
-            Speakers(room,"Recording.Speakers",1.60f,1.99f,Brass);
-            if(level==2)return;
-            var acoustic = new Furnishing();
-            for(int i=0; i<3; ++i)
-            {
-                acoustic.Box(-5.98f+i*.19f,2.08f,2.56f,.114f,4.16f,.32f,Oak);
-                acoustic.Box(-1.16f+i*.19f,2.08f,2.56f,.114f,4.16f,.32f,Oak);
-            }
-            acoustic.Bake(room,"Recording.Diffusers");
-            var tally = new Furnishing();
-            tally.Disc(-3.34f,3.82f,2.63f,.226f,.226f,.129f,Ink);
-            tally.Disc(-3.34f,3.82f,2.49f,.173f,.173f,.102f,0xFC473A);
-            tally.Disc(-3.38f,3.88f,2.397f,.057f,.041f,.026f,0xFFD4AA);
-            tally.Bake(room,"Recording.Tally");
+            RecordingConsole.Build(room,level,door);
         }
 
         static void GlassGleam(Furnishing f,float x,float z,float width)
@@ -285,102 +310,12 @@ namespace MusicTycoon.ArtistOn
             f.Bake(room,name);
         }
 
-        static void Table(Transform room, string name, float x, float width, bool studio)
-        {
-            var f=new Furnishing();
-            float z=studio ? 1.71f : 1.93f;
-            for(int side=-1;side<=1;side+=2)
-            {
-                float leg=x+side*(width*.5f-.26f);
-                for(int row=-1;row<=1;row+=2)
-                {
-                    float depth=z+row*.387f;
-                    var foot=new Vector3(leg+.11f*side,.018f,depth);
-                    f.Rod(foot,new Vector3(leg,1.06f,depth),.084f,Walnut);
-                    f.Box(foot.x,.081f,foot.z,.167f,.153f,.167f,Bronze);
-                }
-            }
-            f.Box(x,.99f,z,width-.37f,.19f,.91f,Ebony);
-            f.Box(x,1.11f,z,width,.14f,1.08f,Oak);
-            f.Box(x,1.147f,z-.541f,width,.037f,.032f,Honey);
-            f.Bake(room,name);
-        }
-
         static void Panel(Furnishing f,float x,float y,float z,float width,float height,int low,int high)
         {
             var a=Furnishing.ColorOf(low);
             var b=Furnishing.ColorOf(high);
             float l=x-width*.5f, r=x+width*.5f, d=y-height*.5f, u=y+height*.5f;
             f.Quad(new Vector3(l,d,z),new Vector3(l,u,z),new Vector3(r,u,z),new Vector3(r,d,z),a,b,b,a);
-        }
-
-        static void Monitor(Transform room,string name,float x,float width,bool recording)
-        {
-            var f=new Furnishing();
-            f.Box(x,1.216f,2.01f,.72f,.072f,.36f,Iron);
-            f.Box(x,1.405f,2.08f,.16f,.35f,.13f,Ink);
-            f.Box(x,2.044f,2.03f,width,1.107f,.15f,Ink);
-            Panel(f,x,2.045f,1.94f,width-.13f,.956f,recording ? 0x332D52 : 0x2E425E,
-                  recording ? 0x8F536C : 0x589EA9);
-            int accent=recording ? Peach : Mint;
-            f.Box(x,2.415f,1.929f,width-.14f,.155f,.02f,recording ? 0x5C404F : 0x365361);
-            f.Box(x-width*.5f+.29f,2.42f,1.918f,.294f,.055f,.015f,accent);
-            for(int i=0; i<17; ++i)
-            {
-                float h=.06f+.44f*Mathf.Abs(Mathf.Sin(i*1.24f+x)*Mathf.Cos(i*.41f));
-                f.Box(x+(i-8)*(width-.29f)/17,1.995f,1.923f,.049f,h,.023f,accent);
-            }
-            f.Bake(room,name);
-        }
-
-        static void Speakers(Transform room,string name,float center,float offset,int cone)
-        {
-            for(int side=-1;side<=1;side+=2)
-            {
-                var f=new Furnishing();
-                float x=center+side*offset;
-                f.Box(x,1.701f,1.918f,.705f,1.042f,.591f,Ink);
-                f.Box(x,1.701f,1.61f,.632f,.966f,.043f,Iron);
-                f.Disc(x,1.981f,1.575f,.113f,.113f,.057f,Ebony);
-                f.Disc(x,1.556f,1.564f,.259f,.259f,.066f,Ink);
-                f.Disc(x,1.556f,1.535f,.207f,.207f,.074f,cone);
-                f.Disc(x,1.556f,1.477f,.092f,.092f,.05f,Ink);
-                f.Bake(room,name+(side<0 ? ".Left" : ".Right"));
-            }
-        }
-
-        static void Mixer(Transform room,string name,float x,float width,int channels,bool pads)
-        {
-            var f=new Furnishing();
-            f.Box(x,1.271f,1.463f,width,.182f,.539f,Ink);
-            f.Box(x,1.448f,1.64f,width,.174f,.204f,Iron);
-            float pitch=(width-.08f)/channels;
-            for(int i=0;i<channels;++i)
-            {
-                float lane=x+pitch*(i-(channels-1)*.5f);
-                int tint=i%3==0 ? Peach : i%3==1 ? Brass : Mint;
-                f.Box(lane,1.448f,1.521f,pitch*.69f,.111f,.048f,tint);
-                if(pads)
-                    f.Box(lane,1.32f,1.20f,pitch*.72f,.11f,.086f,tint);
-                else
-                {
-                    f.Box(lane,1.38f,1.365f,.034f,.038f,.305f,Iron);
-                    f.Box(lane,1.422f,1.242f+i%4*.064f,pitch*.59f,.068f,.082f,Cream);
-                    f.Box(lane,1.277f,1.184f,pitch*.44f,.052f,.04f,tint);
-                }
-            }
-            f.Bake(room,name);
-        }
-
-        static void Drawers(Furnishing f,float x,float w)
-        {
-            f.Box(x,.59f,2.02f,w,1.18f,1.02f,Walnut);
-            for(int i=0;i<3;++i)
-            {
-                float y=.212f+i*.375f;
-                f.Box(x,y,1.494f,w-.055f,.345f,.096f,Oak);
-                f.Box(x,y+.022f,1.421f,.24f,.058f,.065f,Brass);
-            }
         }
 
         static void Books(Furnishing f,float x,float y,int count)

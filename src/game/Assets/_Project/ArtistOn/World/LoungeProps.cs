@@ -23,11 +23,11 @@ namespace MusicTycoon.ArtistOn
         internal static int Prop(int id,float time) => Choice(id,FloorToInt(Moment(id,time)/Window),Session);
 
         // 道具和握点共用局部坐标。换道具时先把手收回到毯子边缘。
-        bool PersonalBreak()
+        bool PersonalBreak(float reveal=1)
         {
             int prop=Prop(who,clock);
             float phase=Repeat(Moment(who,clock),Window);
-            float hold=SmoothStep(0,1,Min(phase,Window-phase)/.85f);
+            float hold=reveal*SmoothStep(0,1,Min(phase,Window-phase)/.85f);
             float wave=Sin(clock*2.65f+who);
             V centre=body+new V(509+wave*12,780+wave*14+210*(1-hold));
             if (prop==4) { gesture*=hold; return false; }

@@ -11,6 +11,7 @@ namespace MusicTycoon.ArtistOn
     public sealed partial class AgencyWorld : MonoBehaviour
     {
         internal const int Layer = 30;
+        internal const int RehearsalLayer = 29;
         internal const string Art = "AgencyWorld/";
         const float FloorHeight = 5.06f;
         // Construction order doubles as the permanent floor plan. Neither a
@@ -138,7 +139,7 @@ namespace MusicTycoon.ArtistOn
             lens.allowHDR = false;
             lens.allowMSAA = false;
             lens.useOcclusionCulling = false;
-            lens.cullingMask = 1 << Layer;
+            lens.cullingMask = (1 << Layer) | (1 << RehearsalLayer) | (1 << RecordingLayer);
 
             dusk = Shape(lens.transform, "Twilight", Resources.GetBuiltinResource<Mesh>("Quad.fbx"),
                 Resources.Load<Material>(Art + "Backdrop"));
@@ -307,10 +308,11 @@ namespace MusicTycoon.ArtistOn
             if (placedRooms != mask) PlaceStructure(mask,slots);
 
             practice.Arrange(stage,rooms[2],agency,show!=null);
+            int recordingMask=0;
             // The rehearsal camera crops the aisle where staff coach the band.
             staff.Arrange(stage,rooms,agency,show!=null || idle && focus==2);
             int loungeMask=show==null && Built(4)?LoungePlaces.Members(agency):0;
-            int occupiedSeats=0;
+            int occupiedSeats=0, deskSeats=0;
             int visible = 0;
             if (agency.artists != null)
                 foreach (var artist in agency.artists)
@@ -321,6 +323,12 @@ namespace MusicTycoon.ArtistOn
                     int room = show!=null ? focus : artist.Room;
                     if (!Built(room)) continue;
                     int index=assigned[room]++;
+                    // 企划室与工作室各用四位记录原画座次，不随出勤顺序填空。
+                    if((room==0 || room==1) && show==null)
+                    {
+                        index=artist.id;
+                        deskSeats|=1<<(room*4+index);
+                    }
                     if(room==4 && show==null)
                     {
                         index=LoungePlaces.Home(artist.id,loungeMask);
@@ -333,10 +341,21 @@ namespace MusicTycoon.ArtistOn
                         room==2?.028f:.065f,-1.50f);
                     int slot=room==2 && show==null ? practice.Bay(artist.id) : -1;
                     if(slot>=0)seat=rooms[room].localPosition+PracticeLayout.Foot(slot);
-                    people[visible++].Assign(artist,room,seat,part,practice.Instrument(slot,artist.session),slot,frameTime,station);
+                    var instrument=practice.Instrument(slot,artist.session);
+                    if(room==3 && show==null)
+                    {
+                        recordingMask|=1<<artist.id;
+                        seat=rooms[3].localPosition+WorldPerformer.Seat(3,0);
+                        instrument=recording.Equip(stage,artist,seat,agency.rooms[3]);
+                    }
+                    people[visible++].Assign(artist,room,seat,part,instrument,slot,frameTime,station);
                 }
             for (int i = visible; i < people.Length; ++i) people[i].Hide();
-            for(int r=0;r<4;r++)
+            recording.SetRoster(recordingMask);
+            recording.Show(people);
+            for(int r=0;r<2;r++)
+                for(int i=0;i<4;i++)if((deskSeats&(1<<(r*4+i)))==0)stations[r,i]?.Reserve(-1);
+            for(int r=2;r<4;r++)
                 for(int i=show==null?assigned[r]:0;i<4;i++)stations[r,i]?.Reserve(-1);
             // The lounge is sparse. A visitor keeps the sofa reserved during a record change.
             int visitor=LoungePlaces.Visitor(occupiedSeats);
@@ -472,7 +491,7 @@ namespace MusicTycoon.ArtistOn
             {
                 foreach (var actor in people)
                 {
-                    if (actor.Room < 0) continue;
+                    if (!actor.OnStage || actor.Room < 0) continue;
                     ResetView();
                     Snap();
                     for (int i = 0; i < 2; i++)
@@ -661,8 +680,13 @@ namespace MusicTycoon.ArtistOn
             // 40 ms throttling on a 30 Hz game would skip every other zoom frame.
             bool moving = (planned-centre).sqrMagnitude > .0001f || Mathf.Abs(height-plannedHeight)>.01f;
             float strength=.5f;
-            float songBeat = Playback != null ? Playback.ReadPerformance(out strength) ?? 0f : 0f;
+            float? audioBeat=Playback!=null ? Playback.ReadPerformance(out strength) : null;
+            float songBeat=audioBeat ?? 0f;
+            // 还未载入音轨时使用练习节拍。暂停播放仍停在原采样位置。
+            float rehearsalBeat=audioBeat ?? now*(80f/60f);
             bool playing = Playback != null && Playback.Performing;
+            recording.Direct(people,now,playing ? audioBeat : null);
+            staff.SampleRecording(now,recording.Beat,strength,true,recording.Active>=0);
             Vector2 aim = centre;
             float extent = height;
             if (StageView)
@@ -682,6 +706,10 @@ namespace MusicTycoon.ArtistOn
                 aim=new Vector2(origin.x+.08f*sway,origin.y+1.53f);
             }
             nextFrame = now + (StageView && playing ? 0 : idle ? .125f : moving ? 0f : .04f);
+            if (show==null && assigned[2]>0 && (focus==2 || focus<0) && !moving)
+                nextFrame=now+.032f;
+            if(recording.Active>=0 && (focus==3 || focus<0) && !moving)
+                nextFrame=now+.032f;
             if(raising)RaiseRoof(now);
             ApplyCamera(aim,extent);
             sky.SetVector(FrameId, new Vector4(aim.x, aim.y, lens.aspect * extent, extent));
@@ -697,7 +725,9 @@ namespace MusicTycoon.ArtistOn
             foreach (var person in people)
                 if (person.OnStage)
                 {
-                    person.Pose(now,Quaternion.identity,idle,songBeat,cues[person.Room],strength);
+                    bool recordingNow=person.Room==3 && show==null;
+                    float timing=recordingNow?recording.Beat:person.Room==2 && show==null?rehearsalBeat:songBeat;
+                    person.Pose(now,Quaternion.identity,idle,timing,recordingNow?default:cues[person.Room],strength);
                     if(person.Moving || person.Crossing)nextFrame=now;
                 }
             bool detail = Built(focus);
@@ -709,14 +739,19 @@ namespace MusicTycoon.ArtistOn
             if (roomView && focus==2 && detail && show==null && RainPractice.Supports(people))
             {
                 rain ??= new RainPractice();
-                using (RenderWorld.Auto()) RainVisible=rain.Draw(surface,people,agency.rooms[2],now,
-                    songBeat,strength,playing,cues[2],fullRoster:agency.artists.Count>=people.Length);
+                using (RenderWorld.Auto())
+                {
+                    // 详情和全屏欣赏使用原画合奏。总览仍由场景内的 C2 乐手演出。
+                    RainVisible=rain.Draw(surface,people,agency.rooms[2],now,
+                        rehearsalBeat,strength,playing || !audioBeat.HasValue,cues[2],fullRoster:true);
+                }
             }
             else if(roomView && detail && show==null && RainFacility.Supports(focus))
             {
                 facility ??= new RainFacility();
                 using (RenderWorld.Auto())
-                    RainVisible=facility.Draw(surface,agency,focus,people,now,songBeat,strength,playing);
+                    RainVisible=focus==3 ? DrawTake(now,strength) :
+                        facility.Draw(surface,agency,focus,people,now,songBeat,strength,playing);
                 if(facility.Walking) nextFrame=now;
             }
             if(!RainVisible && idle && focus>=0)
@@ -784,7 +819,7 @@ namespace MusicTycoon.ArtistOn
             }
             if(agency.founderStep!=step ||
                step==0 && (count!=1 || staff.Visible()!=1 || agency.artists.Count!=0) ||
-               step==14 && (count!=5 || staff.Visible()!=4 || agency.artists.Count!=4 || agency.published!=1))
+               step==14 && (count!=5 || staff.Visible()!=(agency.rooms[3]>=2?4:3) || agency.artists.Count!=4 || agency.published!=1))
                 throw new System.InvalidOperationException("Founding state "+step);
             Debug.Log($"FOUNDING PASS step={step} rooms={count} staff={staff.Visible()} band={agency.artists.Count} releases={agency.published}");
         }
@@ -850,8 +885,10 @@ namespace MusicTycoon.ArtistOn
                 room.Find("Seoul at dusk")==null || interiors[2]!=agency.rooms[2])
                 throw new System.InvalidOperationException("Missing 3D practice shell");
             int lv=agency.rooms[2];
-            if((room.Find("Rehearsal mirror")!=null)!=(lv>=2) ||
-               (room.Find("Walnut slats and rug")!=null)!=(lv==3))
+            if(!room.Find("Acoustic panel and pin lights") || !room.Find("Walnut slats and reading lamp") ||
+               !room.Find("Studio rug") || !room.Find("Potted ficus") ||
+               (room.Find("Road case and songbook")!=null)!=(lv>=2) ||
+               (room.Find("Gold record and fairy lights")!=null)!=(lv==3))
                 throw new System.InvalidOperationException("Room detail level");
             if(lv==3)PracticeLayout.CheckUpgrades(stage);
             Debug.Log("STUDIO PASS geometry="+floor.vertexCount+" depth="+floor.bounds.size.z+" level="+interiors[2]);
@@ -955,6 +992,7 @@ namespace MusicTycoon.ArtistOn
             FreeTarget(ref spare);
             FreeTarget(ref surface);
             practice.Dispose();
+            recording.Dispose();
             rain?.Dispose();
             facility?.Dispose();
             foreach(var room in rooms)StudioInterior.Release(room);

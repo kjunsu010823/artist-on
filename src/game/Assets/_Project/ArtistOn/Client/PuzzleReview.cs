@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+#if UNITY_EDITOR || (ARTIST_ON_STAGE && UNITY_ANDROID)
 using System;
 using System.Linq;
 using UnityEngine;
@@ -7,6 +7,39 @@ using UnityEngine.EventSystems;
 
 namespace MusicTycoon.ArtistOn
 {
+    public static partial class Puzzles
+    {
+        internal static void SeedBoardGrades(Agency a)
+        {
+            var s=a.puzzle;
+            s.blocks.Clear();
+            s.revision++;
+            foreach(var x in a.artists)
+            {
+                Array.Clear(x.xp,0,x.xp.Length);
+                x.xp[x.Main]=new[]{0,790,17200,51562}[x.id];
+                if(x.id==3){x.xp[0]=51562;x.xp[1]=51562;}
+                x.job=x.rest=0;
+                for(int r=0;r<=x.Rank;r++)
+                {
+                    var board=new Grid(s,x,r);
+                    int count=0;
+                    foreach(int anchor in board.map.cells)
+                    {
+                        if(count>=4+r*3)break;
+                        var piece=new PuzzleBlock{shape=count%3==0?2:0};
+                        if(!board.Fits(piece,0,anchor))continue;
+                        var block=Issue(s,Math.Min(x.Skill(x.Main),count%4),x.Main,piece.shape,count%5);
+                        board.Add(block,0,anchor);
+                        Put(s,x,r,block,0,anchor);
+                        count++;
+                    }
+                }
+            }
+            for(int i=0;i<10;i++)Issue(s,i%4,2,i%8,i%5);
+        }
+    }
+#if UNITY_EDITOR
     public static partial class Puzzles
     {
         internal const int SageTopRight=Origin+4;
@@ -39,12 +72,91 @@ namespace MusicTycoon.ArtistOn
 
     public sealed partial class ArtistOnApp
     {
+        public static int CapturePuzzleGrades(string path,int width,int height)
+        {
+            if(!Application.isBatchMode || Application.isPlaying)throw new InvalidOperationException("Use a dedicated review editor");
+            System.IO.Directory.CreateDirectory(path);
+            int count=0;
+            foreach(string suffix in new[]{"Members","Locked","A","S","Zoom"})
+            {
+                string label="BoardGrade"+suffix;
+                var root=new GameObject("Review "+label,typeof(RectTransform),typeof(Canvas),typeof(GraphicRaycaster));
+                var app=root.AddComponent<ArtistOnApp>();
+                app.enabled=false;
+                try
+                {
+                    string file=System.IO.Path.Combine(path,$"{label}-{width}x{height}.png");
+                    app.ReviewPage(width,height,label,file);
+                    count++;
+                }
+                finally
+                {
+                    root.SetActive(false);
+                    var stage=GameObject.Find("ARTIST ON • Diorama");
+                    if(stage)stage.SetActive(false);
+                }
+            }
+            return count;
+        }
+
+        void ReviewBoardGrade(string label)
+        {
+            void Check(bool ok,string reason)
+            {
+                if(!ok)throw new InvalidOperationException($"{label} {w}×{h} {reason}");
+            }
+            Puzzles.SeedBoardGrades(a);
+            string original=JsonUtility.ToJson(a.puzzle);
+            Go(Page.PuzzleRoster);
+            foreach(var x in a.artists)
+            {
+                var tile=view.Find("Puzzle "+x.name);
+                int used=0,area=0;
+                for(int i=0;i<4;i++)
+                {
+                    var row=tile.Find("Puzzle grade "+Agency.Grades[i]);
+                    var (filled,cells)=Puzzles.BoardProgress(a,x,i);
+                    string expected=i>x.id?"잠김":$"{filled} / {cells}";
+                    Check((i>x.id?cells==0:cells==new[]{25,40,64,100}[i] && filled>0) &&
+                        row.GetComponentsInChildren<Text>().Any(t=>t.text==expected),"rank progress "+expected);
+                    used+=filled;area+=cells;
+                }
+                Check((used,area)==Puzzles.Progress(a,x),"total");
+            }
+            if(label=="BoardGradeMembers")return;
+            bool locked=label=="BoardGradeLocked";
+            int id=locked?0:label=="BoardGradeA"?2:3;
+            TapSeat("Puzzle "+Agency.Names[id]);
+            TapSeat(locked?"S 잠김":Agency.Grades[id]+" 판");
+            Canvas.ForceUpdateCanvases();
+            var all=view.GetComponentsInChildren<RectTransform>();
+            if(locked)Check(all.Any(t=>t.name=="Locked board") && !view.GetComponentInChildren<PuzzleGesture>(),"read only");
+            else
+            {
+                var rail=all.Single(t=>t.name=="Board effects");
+                Check(rail.position.x<all.Single(t=>t.name=="Board").position.x &&
+                    rail.GetComponentsInChildren<Text>().Any(t=>t.text=="훈련비 절감"),"left panel");
+                if(label=="BoardGradeZoom")
+                {
+                    float initial=all.Single(t=>t.name=="Canvas").rect.width;
+                    TapSeat("판 확대");
+                    Canvas.ForceUpdateCanvases();
+                    var pan=view.GetComponentsInChildren<ScrollRect>().Single(t=>t.name=="Board viewport");
+                    Check(pan.content.Find("Canvas").GetComponent<RectTransform>().rect.width>initial*1.5f &&
+                        (pan.content.rect.width>pan.viewport.rect.width || pan.content.rect.height>pan.viewport.rect.height),"zoom");
+                    pan.normalizedPosition=new Vector2(.3f,.9f);
+                }
+            }
+            Check(original==JsonUtility.ToJson(a.puzzle),"read-only preview");
+        }
+
         static readonly string[] PuzzleShots={"PuzzleMembers","PuzzleEligible","PuzzleHold","PuzzleExchange","PuzzleDone",
             "PuzzleOverlap","PuzzleMoved","PuzzleFull","PuzzleChoice","PuzzleMix","PuzzleFit","PuzzleAlert",
             "MixSingle","MixPair","MixMany","MixFour","MixTail"};
 
         void PuzzleReview(string label)
         {
+            if(label.StartsWith("BoardGrade",StringComparison.Ordinal)){ReviewBoardGrade(label);return;}
             void Check(bool ok)
             {
                 if(!ok)throw new InvalidOperationException($"Puzzle view {label} {w}x{h}");
@@ -197,5 +309,6 @@ namespace MusicTycoon.ArtistOn
             Debug.Log("PUZZLE EXCHANGE PASS width="+w);
         }
     }
+#endif
 }
 #endif

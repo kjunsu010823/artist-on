@@ -454,7 +454,7 @@ namespace MusicTycoon.ArtistOn
                     }
                 }
                 ReviewMenu(label);
-                if(PuzzleShots.Contains(label))PuzzleReview(label);
+                if(PuzzleShots.Contains(label) || label.StartsWith("BoardGrade",StringComparison.Ordinal))PuzzleReview(label);
                 if(IncomeShots.Contains(label)){a.clock=a.recoveryClock=Now;IncomeMenu(label);}
                 if (Story(label)) StoryOpen(label);
                 if(BandShot(label))track=a.music.current;
@@ -480,7 +480,8 @@ namespace MusicTycoon.ArtistOn
                 File.WriteAllBytes(file, tex.EncodeToPNG());
                 if(PuzzleShots.Contains(label) && label.StartsWith("Mix",StringComparison.Ordinal))
                     ReviewType(file,label,view.GetComponentsInChildren<RectTransform>().Single(r=>r.name=="Mix result"));
-                else if(Environment.GetCommandLineArgs().Any(k=>k=="-artistReadability" || k=="-artistSlots" || k=="-artistIncome")) ReviewType(file,label);
+                else if(label.StartsWith("HQGrowth",StringComparison.Ordinal) || label.StartsWith("HQLounge",StringComparison.Ordinal) ||
+                        Environment.GetCommandLineArgs().Any(k=>k=="-artistReadability" || k=="-artistSlots" || k=="-artistIncome")) ReviewType(file,label);
                 if(recovering)
                 {
                     int expected=label switch {
@@ -513,6 +514,21 @@ namespace MusicTycoon.ArtistOn
                     if(label=="RestFull" && width==1460)CaptureRecovery(file,cam,target,tex);
                     if(label=="RestSingle" && width==1460)CaptureLoungeWalk(file,cam,target,tex,bars[0]);
                     if(label=="RestZoom" && width==1460)CaptureRecoveryZoom(file,cam,target,tex,bars);
+                }
+                if(label=="HQGrowthGains" && width==1460 && height==720 &&
+                   Environment.GetEnvironmentVariable("ARTIST_GAIN_CLIP")=="1")
+                {
+                    using var clip=File.Create(Path.ChangeExtension(file,"rgb"));
+                    for(int i=0;i<60;i++)
+                    {
+                        world.RenderFrame(12+i/24f);
+                        Canvas.ForceUpdateCanvases();
+                        cam.Render();
+                        RenderTexture.active=target;
+                        tex.ReadPixels(new Rect(0,0,width,height),0,0,false);
+                        var rgb=tex.GetRawTextureData();
+                        clip.Write(rgb,0,rgb.Length);
+                    }
                 }
                 bool storyClip=label is "TakeDuet" or "TakeLetter" or "TakeLive";
                 if(width==1460 && (studioShot || variant || storyClip || label is "Practice" or "AltBand" or "Focus" or "FocusOffice"

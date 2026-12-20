@@ -22,6 +22,10 @@ Studio 전용 수동 검사는 새 프로세스에 `--es stage after --ez studio
 
 `Review.ps1`의 `-Recovery`, `-Slots`, `-Income`, `-PuzzleUX`는 각각 별도 실행한다. 정면 원화를 바꾸면 `LoungeGauges.cs`의 머리 좌표와 `-Recovery` 결과의 `hair.csv`를 함께 확인한다. 이동 및 확대 검사는 머리 실루엣과 바 아래 사이 1~7픽셀을 허용한다.
 
+## 성장 기능 실기기 검증
+
+Studio APK에서 새 프로세스로 `--es stage after --es studioGrowth live`를 전달하면 외주 1명, 연습 2명, 휴식 1명인 임시 기획사를 연다. 첫 정산은 약 8초 뒤이며 그 뒤로 30초 간격이다. `--es stage after --es studioGrowth boards`로 새로 열면 에디터와 같은 C~S 퍼즐 예제를 사용한다. 두 경우 모두 `STUDIO GROWTH READY` 로그와 종료 후 저장 파일 불변을 확인한다. 복귀 및 저장 호환성 검사는 테스트 프로세스를 종료하고 추가 인자 없이 실행한다.
+
 ## 연습실과 사옥
 
 `Review.ps1 -Studio -Motion`은 기존 검토 도구의 장면 목록을 연습실용 10개로 바꾼다. Unity 에디터의 Android 대상에서 세 비율로 PNG 30장, 가로 화면으로 6초씩 MP4 10개를 쓴다. 화면 캡처 시각을 재현할 수 있도록 오디오는 게임의 해당 음원 구간을 뒤에서 합친다. 영상의 음향 동기와 실제 스피커 지연은 구분한다.

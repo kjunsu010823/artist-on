@@ -230,14 +230,16 @@ namespace MusicTycoon.ArtistOn
         void PuzzleRoster()
         {
             Header("외주 퍼즐");
-            var help=Txt(view,"외주 배정 시 분당 보수와 해금된 퍼즐의 전체 완성도예요.",20,Theme.Muted,25,87,w-50,46);
-            int cols=Wide?4:2,rows=4/cols;
+            var help=Txt(view,"멤버를 선택해 등급별 퍼즐을 맞춰 보세요.",20,Theme.Muted,25,87,w-50,46);
+            int cols=w>=1030?4:2,rows=4/cols;
             float cw=(w-30)/cols,ch=(h-158)/rows;
+            float width=cw-11,height=ch-13;
+            bool compact=height<405;
             for(int i=0;i<4;i++)
             {
                 var x=a.Find(i);
                 float sx=20+i%cols*cw,sy=140+i/cols*ch;
-                var tile=Ui.Place(Ui.Card(view,"Puzzle "+Names[i]),sx,sy,cw-11,ch-13);
+                var tile=Ui.Place(Ui.Card(view,"Puzzle "+Names[i]),sx,sy,width,height);
                 if(x==null)
                 {
                     Ui.Icon(tile,"lock",46,Theme.Muted,(cw-57)/2,ch/2-73);
@@ -246,7 +248,9 @@ namespace MusicTycoon.ArtistOn
                     continue;
                 }
                 Ui.Touch(tile,()=>{artist=x.id;Go(Page.Puzzle);});
-                Portraits.Draw(Ui.Place(Ui.Node(tile,"Portrait"),10,10,cw-31,ch-185),x.name);
+                float artWidth=compact?Mathf.Min(width*.4f,width-195):width-20;
+                float artHeight=compact?height-20:height-272;
+                Ui.Place(Ui.Portrait(tile,Portraits.Find(Names[x.id]),13),10,10,artWidth,artHeight);
                 for(int rank=0;rank<=x.Rank;rank++)
                 {
                     if(!Puzzles.HasUpgrade(a,x,rank))continue;
@@ -254,15 +258,27 @@ namespace MusicTycoon.ArtistOn
                     help.text="느낌표가 뜬 멤버는 더 높은 성급의 블록으로 교체할 수 있어요.";
                     break;
                 }
-                var (filled,cells)=Puzzles.Progress(a,x);
-                float ratio=cells>0?(float)filled/cells:0;
-                Txt(tile,x.name+"   "+Grades[x.Rank],25,Theme.Ink,9,ch-175,cw-29,37,true,true);
-                float tagWidth=Math.Min(cw-35,255);
-                var pay=Plate(tile,"Workshop rate",(cw-11-tagWidth)/2,ch-136,tagWidth,35,Theme.Alpha(Theme.Amber,.1f),12);
-                Txt(pay,"외주  "+Cash(a.Work(x))+"원/분",20,Theme.Amber,6,0,tagWidth-12,35,true,true);
-                Txt(tile,filled+" / "+cells+"칸",18,Theme.Muted,14,ch-100,cw-39,32,false,true);
-                Ui.Place(Ui.Bar(tile,ratio,ratio>=1?Theme.Amber:Mint,10),19,ch-65,cw-49,10);
-                Txt(tile,"완성도  "+(ratio*100).ToString("0.#")+"%",21,Mint,8,ch-54,cw-27,36,true,true);
+                float left=compact?artWidth+20:15,inner=width-left-15;
+                float top=compact?(height-242)*.5f:height-257;
+                Txt(tile,x.name+"   "+Grades[x.Rank],24,Theme.Ink,left,top,inner,39,true,true);
+                var pay=Plate(tile,"Workshop rate",left,top+41,inner,34,Theme.Alpha(Theme.Amber,.1f),11);
+                Txt(pay,"외주  "+Cash(a.Work(x))+"원/분",19,Theme.Amber,4,0,inner-8,34,true,true);
+                for(int grade=0;grade<Grades.Length;grade++)
+                {
+                    var (filled,cells)=Puzzles.BoardProgress(a,x,grade);
+                    var color=Puzzles.BoardColor(grade);
+                    float y=top+83+grade*41;
+                    var row=Plate(tile,"Puzzle grade "+Grades[grade],left,y,inner,36,Theme.Alpha(color,cells>0?.115f:.045f),9);
+                    Txt(row,Grades[grade].ToString(),21,color,5,0,32,36,true,true);
+                    var n=Txt(row,cells>0?$"{filled} / {cells}":"잠김",19,cells>0?color:Theme.Muted,inner-106,0,96,36,true);
+                    n.alignment=TextAnchor.MiddleRight;
+                    if(cells==0)Ui.Icon(row,"lock",17,Theme.Muted,inner-68,10);
+                    else if(inner>=187)
+                    {
+                        var bar=Ui.Place(Ui.Bar(row,0,color,7),42,14,inner-150,7);
+                        ((RectTransform)bar.GetChild(0)).anchorMax=new Vector2((float)filled/cells,1);
+                    }
+                }
             }
         }
     }

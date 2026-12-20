@@ -10,8 +10,8 @@ namespace MusicTycoon.ArtistOn
     {
         static void LoungePortrait(RectTransform parent,Artist member,float x,float y,float width,float height)
         {
-            var art=Portraits.Find(Names[member.id]);
-            if(!art)art=Resources.Load<Texture2D>(CardArt[member.id]);
+            var art=Portraits.Find((uint)member.id<Names.Length?Names[member.id]:member.name);
+            if(!art && (uint)member.id<CardArt.Length)art=Resources.Load<Texture2D>(CardArt[member.id]);
             Ui.Place(Ui.Portrait(parent,art,12),x,y,width,height);
         }
 
@@ -67,7 +67,7 @@ namespace MusicTycoon.ArtistOn
             float left=sheet.anchoredPosition.x;
             bool side=left>0;
             float gap=side?12:8;
-            float column=side?Mathf.Min(564,left-40):Mathf.Floor((width-16)*.49f);
+            float column=side?Mathf.Min(a.artists.Count>4?908:410,left-40):Mathf.Floor((width-16)*.49f);
             RectTransform list=s.body;
             float listHeight=height-12;
             if(side)
@@ -87,22 +87,35 @@ namespace MusicTycoon.ArtistOn
             Txt(list,(s.pos+1)+"번 자리",20,Theme.Muted,heading-120,0,120,54,true).alignment=TextAnchor.MiddleRight;
 
             float top=side?76:64;
-            float row=(listHeight-top-gap*(Capacity-1))/Capacity;
+            int count=a.artists.Count+(a.artists.Count<Capacity?1:0);
+            int cols=Mathf.Min(count>4?5:2,Mathf.Max(2,Mathf.FloorToInt((column+gap)/(164+gap))));
+            int rows=(count+cols-1)/cols;
+            float space=listHeight-top;
+            float row=Mathf.Clamp((space-gap)/2,224,310);
+            float full=rows*(row+gap)-gap;
+            float cw=(column-(cols-1)*gap-(full>space?12:0))/cols;
+            if(s.selected!=null && full>space)
+            {
+                float y=(a.artists.IndexOf(s.selected)/cols)*(row+gap);
+                s.scrollY=Mathf.Clamp(s.scrollY,y+row-space,y);
+            }
+            var roster=MemberScroll(s,list,top,column,space,full);
             var suggested=RecommendSeat(s.pos);
             int i=0;
             foreach(var member in a.artists)
             {
                 bool blocked=member!=s.previous && InRoom(member);
-                var card=CardButton(list,"Candidate "+member.id,0,top+i++*(row+gap),column,row,
+                var card=CardButton(roster,"Candidate "+member.id,(i%cols)*(cw+gap),(i/cols)*(row+gap),cw,row,
                     blocked?null:()=>{s.selected=member;RefreshSeats();});
-                LoungeCandidate(card,member,column,row,member==s.selected,member==suggested,blocked);
+                LoungeCandidate(card,member,cw,row,member==s.selected,member==suggested,blocked);
+                i++;
             }
             if(i<Capacity)
             {
-                var hire=CardButton(list,"Scout slot",0,top+i*(row+gap),column,row,()=>Go(Page.Scout));
-                Plate(hire,"Recruit",0,0,column,row,Theme.Hex(0x213A3D));
-                Ui.Icon(hire,"userplus",26,Mint,column/2-66,row/2-13);
-                Txt(hire,"영입하기",20,Mint,28,0,column-28,row,true,true);
+                var hire=CardButton(roster,"Scout slot",(i%cols)*(cw+gap),(i/cols)*(row+gap),cw,row,()=>Go(Page.Scout));
+                Plate(hire,"Recruit",0,0,cw,row,Theme.Hex(0x213A3D));
+                Ui.Icon(hire,"userplus",30,Mint,cw/2-15,row/2-34);
+                Txt(hire,"영입하기",20,Mint,0,row/2+2,cw,35,true,true);
             }
             float detailWidth=side?width:width-column-16;
             float detailHeight=side?height-22:listHeight-top;
@@ -110,36 +123,56 @@ namespace MusicTycoon.ArtistOn
             DrawLoungeSelection(info,s,detailWidth,detailHeight,suggested);
         }
 
+        RectTransform MemberScroll(SeatPanel state,RectTransform parent,float top,float width,float height,float full)
+        {
+            var area=Plate(parent,"Member list",0,top,width,height,Color.clear,0);
+            area.GetComponent<Image>().raycastTarget=true;
+            area.gameObject.AddComponent<RectMask2D>();
+            float range=Mathf.Max(0,full-height);
+            float offset=Mathf.Clamp(state?.scrollY??0,0,range);
+            var content=Ui.Place(Ui.Node(area,"Members"),0,-offset,width,Mathf.Max(full,height));
+            if(state!=null)state.scrollContent=content;
+            if(range<=0)return content;
+            var scroll=area.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport=area;
+            scroll.content=content;
+            scroll.horizontal=false;
+            scroll.vertical=true;
+            scroll.decelerationRate=.075f;
+            scroll.movementType=ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity=70;
+            var track=Plate(area,"Member scroll track",width-5,0,5,height,Theme.Track,2);
+            float length=Mathf.Max(32,height*height/full);
+            var thumb=Plate(track,"Position",0,0,5,length,Mint,2);
+            void Place(float p)=>thumb.anchoredPosition=new Vector2(0,-Mathf.Clamp01(p)*(height-length));
+            Place(offset/range);
+            scroll.onValueChanged.AddListener(p=>Place(1-p.y));
+            return content;
+        }
+
         void LoungeCandidate(RectTransform card,Artist member,float width,float height,bool selected,bool suggested,bool blocked)
         {
-            var bg=selected?Theme.Hex(0x343344):blocked?Theme.Hex(0x1A2334):Theme.Hex(0x232E43);
-            Plate(card,"Row",0,0,width,height,bg);
-            Ui.Fill(Ui.Shape(card,"Outline",Shapes.Ring(16,selected?3:1),selected?Theme.AmberTop:Theme.Hex(0x3C4860)).rectTransform);
-            float pad=height<94?7:12;
-            float art=Mathf.Min(height-pad*2,width*.32f);
-            LoungePortrait(card,member,pad,pad,art,height-2*pad);
-            float x=art+pad+12,inner=width-x-14;
-            float mid=height*.5f;
-            bool roomy=height>=106;
-            float nameY=mid-(roomy?45:32);
-            float inset=selected?28:0;
-            Txt(card,member.name,roomy?22:20,blocked?Theme.Muted:Theme.Ink,x+inset,nameY,inner-83-inset,roomy?34:30,true);
-            int room=member.Room;
-            Ui.Icon(card,JobIcons[room],18,JobColors[room],x+inner-78,nameY+6);
-            Txt(card,Rooms[room],18,JobColors[room],x+inner-59,nameY,59,29,true).alignment=TextAnchor.MiddleRight;
-            LoungeEnergy(card,member,x,mid-(roomy?3:8),inner);
+            Plate(card,"Outline",0,0,width,height,selected?Theme.AmberTop:Theme.Hex(0x45516A));
+            float edge=selected?4:2;
+            Plate(card,"Row",edge,edge,width-2*edge,height-2*edge,selected?Theme.Hex(0x343344):Theme.Hex(0x232E43),13);
+            float foot=height-113;
+            LoungePortrait(card,member,edge,edge,width-2*edge,foot-edge);
+            if(blocked)card.GetComponentInChildren<Picture>().color=new Color(.70f,.73f,.8f);
+            Txt(card,member.name,22,Theme.Ink,6,foot+2,width-12,34,true,true);
+            Caption(card,Rooms[member.Room],JobIcons[member.Room],width,foot+34,JobColors[member.Room]);
+            LoungeEnergy(card,member,11,height-49,width-22);
             string tag=blocked?"배정됨":member==seatPanel.previous?"현재":suggested?"추천":"";
             if(tag.Length>0)
             {
-                float badgeWidth=tag.Length==3?62:48;
-                var badge=Plate(card,suggested?"Seat recommendation":"Seat state",pad,height-pad-28,badgeWidth,28,
-                    suggested?Mint:Theme.Hex(0x111827,.94f),8);
-                Txt(badge,tag,18,suggested?Theme.TealInk:Theme.Ink,0,0,badgeWidth,28,true,true);
+                float bw=tag.Length==3?70:55;
+                var badge=Plate(card,suggested?"Seat recommendation":"Seat state",8,foot-36,bw,30,
+                    suggested?Mint:Theme.Hex(0x111827,.92f),8);
+                Txt(badge,tag,18,suggested?Theme.TealInk:Theme.Ink,0,0,bw,30,true,true);
             }
             if(selected)
             {
-                var tick=Plate(card,"Selected",x,nameY+4,23,23,Theme.AmberTop,12);
-                Ui.Icon(tick,"check",17,Theme.AmberInk,3,3);
+                var tick=Plate(card,"Selected",width-38,foot-36,30,30,Theme.AmberTop,15);
+                Ui.Icon(tick,"check",20,Theme.AmberInk,5,5);
             }
         }
 

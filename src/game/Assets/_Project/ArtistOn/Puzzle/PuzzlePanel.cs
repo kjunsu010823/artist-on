@@ -16,6 +16,9 @@ namespace MusicTycoon.ArtistOn
 
     public static partial class Puzzles
     {
+        static readonly Color[] BoardColors={Theme.Hex(0xB7E875),Theme.Hex(0x82D6FF),Theme.Hex(0xC7A3FF),Theme.Hex(0xFFDC66)};
+        internal static Color BoardColor(int grade)=>BoardColors[grade];
+
         public static bool TryBack(RectTransform parent) =>
             parent && parent.GetComponentInChildren<PuzzlePanel>()?.consumeBack?.Invoke()==true;
 
@@ -106,8 +109,8 @@ namespace MusicTycoon.ArtistOn
                 int stock=Stock(State), cap=Capacity(agency);
                 int left=Math.Max(0,Interval(agency)-State.timer);
                 if (stock>=cap) return $"공용 {stock} / {cap}   ·   외주 수급 일시정지";
-                return "공용 "+stock+" / "+cap+"     "+(Manager(agency)<0?"매니저 필요":
-                    "다음 외주  "+left/60+":"+(left%60).ToString("00"));
+                return "공용 "+stock+" / "+cap+"   ·   "+(Manager(agency)<0?"매니저 필요":
+                    "다음 "+left/60+":"+(left%60).ToString("00"));
             }
             static RectTransform Box(Transform p,string name,float x,float y,float w,float h,Color color,int r=14)
                 => Ui.Place(Ui.Shape(p,name,Shapes.Fill(r),color).rectTransform,x,y,w,h);
@@ -129,8 +132,9 @@ namespace MusicTycoon.ArtistOn
                 return label;
             }
             void Btn(Transform parent,string label,float x,float y,float w,float h,Action action,
-                bool active=false,bool enabled=true,bool primary=false)
+                bool active=false,bool enabled=true,bool primary=false,Color? accent=null)
             {
+                Color highlight=accent??Mint;
                 var fill=!enabled ? Deep : primary ? Mint : active ? Line : Card;
                 var node=Box(parent,label,x,y,w,h,fill,11);
                 var img=node.GetComponent<Image>();
@@ -138,8 +142,8 @@ namespace MusicTycoon.ArtistOn
                 var button=node.gameObject.AddComponent<Button>();
                 button.targetGraphic=img; button.interactable=enabled;
                 button.onClick.AddListener(()=>{ if (!dragging && node && node.gameObject.activeInHierarchy) action(); });
-                if (active && enabled) Edge(node,Mint,11);
-                Label(node,label,4,1,w-8,h-2,20,!enabled ? Theme.Disabled : primary ? Deep : active ? Mint :
+                if (active && enabled) Edge(node,highlight,11);
+                Label(node,label,4,1,w-8,h-2,20,!enabled ? Theme.Disabled : primary ? Deep : active || accent.HasValue ? highlight :
                     Theme.Ink,true,TextAnchor.MiddleCenter);
             }
             static void Dispose(RectTransform node)
@@ -172,6 +176,7 @@ namespace MusicTycoon.ArtistOn
             public void Draw()
             {
                 RememberScrolls();
+                RememberBoardView();
                 // A filter tap must not also recreate the board and its entire
                 // scrollable inventory. Supply ticks and a resize still rebind both.
                 if(dialog!=Dialog.None && modal && modal.gameObject.activeSelf && page &&
@@ -188,7 +193,7 @@ namespace MusicTycoon.ArtistOn
                 timer=null;
                 if (bounds.x<100 || bounds.y<100) return;
                 // Keep the grid generous on phones; scale the whole composition for foldables.
-                bool tall=bounds.y>bounds.x*1.19f;
+                bool tall=bounds.x<bounds.y*1.25f;
                 float scale=Mathf.Min(1,tall?bounds.y/1110f:bounds.x/1080f);
                 float w=bounds.x/scale, h=bounds.y/scale;
                 page=Box(root,"Puzzle page",0,0,w,h,Color.white,2);
@@ -215,7 +220,8 @@ namespace MusicTycoon.ArtistOn
                 for (int i=0;i<4;i++) {
                     int r=i;
                     Btn(page,Grades[r]+(r>oldRank?" 잠김":" 판"),w-8-(4-i)*tab,10,tab-6,52,
-                        ()=>{rank=r; inventoryScroll=null; equipped=false; Select(null);},r==rank);
+                        ()=>{rank=r; inventoryScroll=null; equipped=false; zoomed=false; Select(null);},r==rank,
+                        accent:r>oldRank?Theme.Muted:BoardColor(r));
                     if(HasUpgrade(agency,artist,r))
                     {
                         UpgradeBadge(page,w-8-(3-i)*tab-24,1,26);
@@ -235,11 +241,14 @@ namespace MusicTycoon.ArtistOn
                     preview=PreviewUpgrade(State,artist,rank,selected,turn,target,out exchange);
                 float space=h-86;
                 float sideH=tall?Mathf.Clamp(space*.39f,402,570):space;
-                float rightW=tall?w-24:Mathf.Clamp(w*.43f,442,680);
-                float boardW=tall?w-24:w-rightW-36, boardH=tall?space-sideH-12:space;
+                float rightW=tall?w-24:Mathf.Clamp(w*.35f,409,640);
+                float railW=Mathf.Clamp(w*.17f,214,256);
+                float boardW=w-railW-(tall?36:rightW+48), boardH=tall?space-sideH-12:space;
                 float y=tall?h-sideH-12:74;
-                var board=Box(page,"Board",12,74,boardW,boardH,Theme.Alpha(Deep,.68f),20);
+                var rail=Box(page,"Board effects",12,74,railW,boardH,Theme.Alpha(Deep,.94f),18);
+                var board=Box(page,"Board",24+railW,74,boardW,boardH,Theme.Alpha(Deep,.68f),20);
                 inventory=Box(page,"Inventory",w-12-rightW,y,rightW,sideH,Theme.Alpha(Deep,.94f),18);
+                Readout(rail,railW,boardH);
                 Board(board,boardW,boardH,upgrades);
                 Inventory(inventory,rightW,sideH);
                 if (dialog!=Dialog.None) Overlay(w,h);
@@ -249,7 +258,6 @@ namespace MusicTycoon.ArtistOn
             void Board(RectTransform p,float w,float h,bool upgrades)
             {
                 var map=grid.map;
-                Readout(p,w);
                 FrameBoard(p,w,h,map);
                 float bw=map.w*unit, bh=map.h*unit;
                 if (grid.Complete) {
@@ -273,15 +281,16 @@ namespace MusicTycoon.ArtistOn
                         Box(playfield,"Center",u-5,v-5,10,10,color,2);
                     var tile=Box(playfield,"Cell "+i,u+1,v+1,unit-2,unit-2,color,5);
                     bool first=block!=null && block.anchor==i;
-                    bool condensed=unit<64;
-                    float markOffset=first && condensed?unit*.24f:0;
+                    bool condensed=unit<78;
+                    bool split=first && map.weight[i]==2;
+                    float markOffset=split?unit*.46f:0;
                     if (map.weight[i]==2)
-                        Label(tile,"×2",0,markOffset,unit-2,unit-2-markOffset,Mathf.Min(20,(int)(unit*.45f)),block==null?zone:Deep,
-                            true,TextAnchor.MiddleCenter);
-                    if (block!=null) {
-                        if (first) Label(tile,condensed?"★"+(block.grade+1):Stars(block.grade),2,1,
-                            unit-6,condensed?Mathf.Max(13,unit*.36f):23,condensed?12:16,Deep,true,TextAnchor.MiddleCenter);
-                    }
+                        Label(tile,"×2",0,markOffset,unit-2,unit-2-markOffset,Mathf.Clamp((int)(unit*.45f),12,20),block==null?zone:Deep,
+                            true,TextAnchor.MiddleCenter).verticalOverflow=VerticalWrapMode.Overflow;
+                    if (first)
+                        Label(tile,condensed?"★"+(block.grade+1):Stars(block.grade),1,0,unit-4,
+                            split?markOffset:Mathf.Min(32,unit-2),Mathf.Clamp((int)(unit*.4f),12,17),
+                            Deep,true,TextAnchor.MiddleCenter).verticalOverflow=VerticalWrapMode.Overflow;
                     Attach(tile,block,slot);
                 }
                 if(Editable)
@@ -297,23 +306,6 @@ namespace MusicTycoon.ArtistOn
                         ActionTray(p,w,h);
                     }
                 }
-                if(selected==null && work!=null)
-                {
-                    long rate=agency.Work(artist);
-                    bool active=artist.Room==1 && lastAvailable && rate>0;
-                    bool ready=rate>0 && lastAvailable && !active;
-                    var bar=Box(p,"Work rate",10,h-109,w-20,64,Card,14);
-                    string caption=active?"외주 진행 중":"근무 시 예상 보수";
-                    Label(bar,caption,16,5,152,54,19,Theme.Ink,true);
-                    if(ready && netChange!=null)
-                    {
-                        Label(bar,rate.ToString("N0")+"원 / 분",174,1,w-396,31,21,Mint,true);
-                        Label(bar,netChange(artist),174,31,w-396,30,18,Theme.Ink,true);
-                    }
-                    else Label(bar,rate.ToString("N0")+"원 / 분",174,5,w-396,54,26,Mint,true);
-                    string verb=active?"돌아가기":rate<=0?"먼저 블록 배치":!lastAvailable?"체력 1 필요":artist.name+" 외주 시작";
-                    Btn(bar,verb,w-210,5,184,54,active?back:work,false,active||ready,ready);
-                }
                 string status=hint ?? (selected==null && upgrades?"느낌표가 있는 블록을 길게 눌러 교체할 자리를 확인하세요":
                     selected==null && grid.Complete?"강화 선택을 눌러 한 구역의 효과를 높이세요":
                     selected==null?"블록과 빈 칸을 차례로 누르거나, 블록을 길게 눌러 끌어 보세요":
@@ -321,6 +313,7 @@ namespace MusicTycoon.ArtistOn
                     Modified?"놓을 수 없어요. 빨간 블록을 옮기거나 회전하세요.":
                     selected.owner>=0?"바로 끌어 옮기세요. 목록에 놓으면 장착이 해제돼요":"원하는 칸을 누르거나 선택한 블록을 바로 끌어 놓으세요");
                 if(Editable && !Modified && CanReplace(selected))status=GuideHint;
+                else if(zoomed && !Modified && hint==null)status="밀어서 이동  ·  블록은 길게 눌러 배치";
                 long change=0;
                 if(preview!=null)status=PreviewIncome(out change);
                 statusLabel=Label(p,status,12,h-42,w-24,36,preview==null?18:21,

@@ -88,6 +88,8 @@ namespace MusicTycoon.ArtistOn.Editor
             Require(report.Net == a.money-start && report.fixedCosts > 0 && report.tuition > 0 &&
                 report.interest == a.debt-a.principal, "net cash and unpaid interest");
             Require(report.xp[1] == a.Find(1).xp.Sum() && report.xp[1] > 0, "actual experience delta");
+            Require(report.workByArtist[0]==report.work && report.studioByArtist[2]==report.studio &&
+                report.workByArtist.Sum()+report.studioByArtist.Sum()==report.Gross, "record only the members who earned cash");
             Require(report.blocks.Sum() == 10, "manager supply");
             a.EndFocus();
             long balance = a.money;
@@ -110,6 +112,14 @@ namespace MusicTycoon.ArtistOn.Editor
                 copy.Accrue(now+660, true, out _);
                 Require(copy.rewards.pending && copy.rewards.ticks == 2 && copy.money == a.money &&
                     copy.rewards.Net == a.rewards.Net, "persist receipt without replay");
+                Require(copy.rewards.workByArtist.SequenceEqual(a.rewards.workByArtist) &&
+                    copy.rewards.studioByArtist.SequenceEqual(a.rewards.studioByArtist) &&
+                    copy.rewards.firstBlockId==a.rewards.firstBlockId &&
+                    copy.rewards.pieces.Select(b=>b.uid).SequenceEqual(a.rewards.pieces.Select(b=>b.uid)),
+                    "preserve member receipt and new puzzle range");
+                int received=copy.rewards.pieces.Count;
+                copy.Accrue(now+780,false,out _);
+                Require(received>0 && copy.rewards.pieces.Count==received && copy.rewards.ticks==2,"pending receipt excludes live supplies");
                 var legacy = new Agency();
                 legacy.StartAgency(0);
                 legacy.ImproveRoom(2);

@@ -734,6 +734,7 @@ namespace MusicTycoon.ArtistOn
                 // Keep gauges smooth while the building view reuses its last frame.
                 UpdateLoungeGauges(rect);
                 UpdateStaffMarkers(rect);
+                DrawGains(rect,now);
                 return;
             }
             frameTime=now;
@@ -843,6 +844,7 @@ namespace MusicTycoon.ArtistOn
             DrawHomeFocus(rect);
             UpdateLoungeGauges(rect);
             UpdateStaffMarkers(rect);
+            DrawGains(rect,now);
             image.enabled = true;
 #if ARTIST_ON_STAGE
             if (StageProbe.Active) StageProbe.Rendered(songBeat, strength, lens.orthographicSize * 2f, focus, idle);

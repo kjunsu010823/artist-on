@@ -17,6 +17,32 @@ namespace MusicTycoon.ArtistOn
             using var unity=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
             using var activity=unity.GetStatic<AndroidJavaObject>("currentActivity");
             using var intent=activity.Call<AndroidJavaObject>("getIntent");
+            // Studio 전용 임시 기획사. 사용자의 저장 파일을 열거나 쓰지 않는다.
+            string growth=intent.Call<string>("getStringExtra","studioGrowth");
+            if(growth is "boards" or "live")
+            {
+                a.idleDelay=0;
+                a.staff=new[]{0,0,0,0};
+                for(int i=0;i<a.rooms.Length;i++)a.rooms[i]=2;
+                a.studioTicks=0;
+                a.clock=a.recoveryClock=Now;
+                if(growth=="boards")
+                {
+                    Puzzles.SeedBoardGrades(a);
+                    Go(Page.PuzzleRoster);
+                }
+                else
+                {
+                    foreach(var member in a.artists)member.energy=72;
+                    a.Assign(a.Find(0),1);
+                    a.Find(3).energy=10;
+                    a.Assign(a.Find(3),4);
+                    a.clock=a.recoveryClock=Now-22;
+                    Go(Page.Home);
+                }
+                Debug.Log("STUDIO GROWTH READY "+growth);
+                return true;
+            }
             // Manual drag checks run in StageProbe's temporary agency. Normal saves stay detached.
             if(intent.Call<bool>("getBooleanExtra","studioDrag",false))
             {

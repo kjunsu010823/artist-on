@@ -344,7 +344,23 @@ namespace MusicTycoon.ArtistOn
                 Check(higher.owner==x.id && higher.turn==1 && higher.anchor==Origin &&
                     lower.owner==-1 && lower.heldForLayout && saves==5 &&
                     pay.Contains("→ "+a.Work(x).ToString("N0")+"원"),"swap saves once at quoted pay");
-                Debug.Log($"PUZZLE DRAG PASS size={width}x{height} overlap=full,partial rotation=ok swap=tap,drag,cancel,commit");
+                state.blocks.Clear();
+                x.xp[1]=x.xp[2]=51562;
+                var stock=Issue(state,0,x.Main,0,1);
+                root.GetComponentInChildren<PuzzlePanel>().refresh();
+                Click("S 판");
+                float normal=Find<RectTransform>("Canvas").rect.width;
+                Click("판 확대");
+                var zoom=Find<ScrollRect>("Board viewport");
+                Check((zoom.content.rect.height>zoom.viewport.rect.height || zoom.content.rect.width>zoom.viewport.rect.width) &&
+                    Find<RectTransform>("Canvas").rect.width>normal,"S board zoom");
+                int center=Origin+3*Step+5;
+                Drag("Block "+stock.uid,"Cell "+center);
+                Check(Find<Button>("배치 확정").interactable && stock.owner<0 && saves==5,"zoomed drag is provisional");
+                Click("전체 보기");
+                Click("배치 확정");
+                Check(saves==6 && stock.anchor==center && BoardProgress(a,x,3)==(2,100),"same destination after zoom");
+                Debug.Log($"PUZZLE DRAG PASS size={width}x{height} overlap=full,partial rotation=ok swap=tap,drag,cancel,commit zoom=S");
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }

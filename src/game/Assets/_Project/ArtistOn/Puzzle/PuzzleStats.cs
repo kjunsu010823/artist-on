@@ -62,7 +62,7 @@ namespace MusicTycoon.ArtistOn
                 float width=Mathf.Min(500,w-24);
                 const float step=41;
                 float height=step*diff.Count+12;
-                changes=Box(board,"Confirmed changes",(w-width)/2,h-height-(work!=null?116:47),width,height,Theme.Hex(0x081929,.96f),16);
+                changes=Box(board,"Confirmed changes",(w-width)/2,h-height-47,width,height,Theme.Hex(0x081929,.96f),16);
                 Edge(changes,Line,16);
                 for(int i=0;i<diff.Count;i++)
                 {
@@ -92,16 +92,45 @@ namespace MusicTycoon.ArtistOn
                 settled=t>=1;
             }
 
-            void Readout(RectTransform board,float w)
+            void Readout(RectTransform rail,float w,float h)
             {
-                var p=Ui.Place(Ui.Node(board,"Stats"),0,0,w,54);
-                Label(p,"도안  "+grid.map.name,18,4,159,48,21,Theme.Ink,true);
+                // 左栏只统计已确认的当前拼图。总报酬另算，保留放置前的预览。
+                float line=Mathf.Clamp((h-388)/6,36,51);
+                float buttons=134+6*line;
+                var p=Ui.Place(Ui.Node(rail,"Stats"),0,0,w,buttons);
+                var color=BoardColor(rank);
+                Label(p,Grades[rank]+"   "+grid.map.name,14,8,w-28,39,23,color,true);
                 int total=grid.map.cells.Length;
-                Label(p,grid.occupied+" / "+total+"칸",
-                    182,4,w-(grid.Complete?466:330),48,20,Mint,true);
-                if(grid.Complete)
-                    Btn(p,"강화 선택",w-274,6,126,44,()=>{dialog=Dialog.Encore;Draw();},false,true,true);
-                Btn(p,"효과 보기  ›",w-140,6,128,44,()=>{dialog=Dialog.Effects;Draw();});
+                Label(p,grid.occupied+" / "+total+"칸",14,45,w-28,33,20,Theme.Ink,true);
+                var meter=Ui.Place(Ui.Bar(p,0,color,8),14,81,w-28,8);
+                ((RectTransform)meter.GetChild(0)).anchorMax=new Vector2((float)grid.occupied/total,1);
+                Label(p,"이 판의 효과",14,98,w-28,32,19,Theme.Muted,true);
+                for(int i=0;i<6;i++)
+                {
+                    float y=130+i*line;
+                    string name=i==0?"기본액":i==3?"훈련비 절감":Effects[i-1];
+                    double value=i==0?grid.pay:grid.bonus[i-1]*100;
+                    string amount=value==0?"–":"+"+value.ToString("#,0.##")+(i==0?"원":"%");
+                    var tint=i==0?Theme.Ink:Ink[i-1];
+                    Box(p,"Key",14,y+(line-14)/2,6,14,tint,3);
+                    Label(p,name,27,y,96,line,18,Theme.Ink);
+                    float split=i==0?89:123;
+                    Label(p,amount,split,y,w-split-14,line,19,value==0?Theme.Muted:tint,true,TextAnchor.MiddleRight);
+                }
+                float half=(w-30)/2;
+                Btn(rail,"효과 보기  ›",10,buttons,half,48,()=>{dialog=Dialog.Effects;Draw();});
+                Btn(rail,zoomed?"전체 보기":"판 확대",20+half,buttons,half,48,ToggleBoardZoom,zoomed);
+                if(grid.Complete)Btn(rail,"강화 선택",10,buttons+56,w-20,48,()=>{dialog=Dialog.Encore;Draw();},false,true,true);
+                if(selected!=null || work==null)return;
+                long rate=agency.Work(artist);
+                bool active=artist.Room==1 && lastAvailable && rate>0;
+                bool ready=rate>0 && lastAvailable && !active;
+                var bar=Box(rail,"Work rate",10,h-144,w-20,134,Card,14);
+                Label(bar,active?"외주 중":"예상 보수",9,3,74,35,18,Theme.Ink,true);
+                Label(bar,rate.ToString("N0")+"원/분",84,3,w-113,35,19,Mint,true,TextAnchor.MiddleRight);
+                Label(bar,ready && netChange!=null?netChange(artist):"전체 퍼즐 합산",8,35,w-36,35,18,Theme.Muted,false,TextAnchor.MiddleCenter);
+                string verb=active?"돌아가기":rate<=0?"먼저 블록 배치":!lastAvailable?"체력 1 필요":artist.name+" 외주 시작";
+                Btn(bar,verb,7,73,w-34,54,active?back:work,false,active||ready,ready);
             }
 
             bool OnThisBoard(PuzzleBlock b) => b.owner==artist.id && b.board==rank;

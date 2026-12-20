@@ -102,7 +102,7 @@ namespace MusicTycoon.ArtistOn
             if (Singing) return;
             if (gear!=null && gear.Part is 1 or 4)gear.CheckKeyboard();
             if (Station?.Action==RoomAction.Laptop)Station.CheckLaptop();
-            var art = Resources.Load<Texture2D>(AgencyWorld.Art + "Band/" + Cast[identity]);
+            var art = Resources.Load<Texture2D>(walkCell>=0 ? WalkPath+Cast[identity] : AgencyWorld.Art + "Band/" + Cast[identity]);
             var block = new MaterialPropertyBlock();
             artist.GetPropertyBlock(block);
             if (!OnStage || !artist.enabled || !art || block.GetTexture(MainTex) != art)
@@ -113,6 +113,12 @@ namespace MusicTycoon.ArtistOn
         internal void CheckPortrait()
         {
             if(!OnStage || Singing) return;
+            if(walkCell>=0)
+            {
+                if(walkFilter.sharedMesh!=walkMesh || walkCast!=identity || !(Moving || Crossing))
+                    throw new InvalidOperationException("Incorrect C2 walk layer "+Cast[identity]);
+                return;
+            }
             int first=BrowRow*2;
             Vector3 right=(points[first+1]-points[first]).normalized;
             Vector3 down=new(right.y,-right.x,0);

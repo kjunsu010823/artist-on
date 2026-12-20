@@ -450,6 +450,13 @@ namespace MusicTycoon.ArtistOn
             }
             float elapsed=Mathf.Max(0,time-stationTime);
             var active=Visit(ref elapsed,ref grip,ref step,out float seatWeight);
+            if(PoseWalk())
+            {
+                bool show=!idle && room!=4;
+                if(tag.gameObject.activeSelf!=show)tag.gameObject.SetActive(show);
+                if(show)tag.localPosition=new Vector3(.44f,2.81f,-.065f);
+                return;
+            }
             if(active?.Action==RoomAction.Sofa)active.Settle(elapsed,seatWeight);
             // 退场时原乐器可能已被新成员使用，只延续离座姿势，不重新占用乐器。
             float seatedGrip=Departing ? Mathf.SmoothStep(0,1,Mathf.InverseLerp(.84f,1,VisitProgress(time))) : grip;
@@ -625,6 +632,7 @@ namespace MusicTycoon.ArtistOn
         internal void Dispose()
         {
             rig.Dispose();
+            if(walkMesh!=null)Object.Destroy(walkMesh);
             Object.Destroy(body);
             Object.Destroy(disc);
         }

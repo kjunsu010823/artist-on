@@ -39,6 +39,7 @@ namespace MusicTycoon.ArtistOn
                 "EarnRecord" or "EarnWarning" or "EarnBook"=>3,
                 "EarnBreak"=>4, "EarnStop"=>1, _=>2
             };
+            if(label=="EarnPractice" && practiceFixture!=null)SeedPracticePlan();
             OnRoomTapped(room);
             bool stop=label=="EarnStop";
             int seat=SeatOf(stop?a.Find(0):label=="EarnSwap"?a.Find(1):null);
@@ -142,9 +143,13 @@ namespace MusicTycoon.ArtistOn
             }
             if(label=="EarnPractice")
             {
+                if(w==1460)Agency.VerifyPracticeForecast();
                 a.Find(1).job=0;
                 RefreshAfterSettlement();
                 Check(labels.Single(t=>t.name=="Practice income").text.Contains("+1,114원"));
+                Check(labels.Single(t=>t.name=="Practice goal").text.Contains("C → B") &&
+                    labels.Single(t=>t.name=="Practice tuition").text.Contains("원") &&
+                    labels.Single(t=>t.name=="Practice stamina").text.Contains("휴식"));
             }
             Debug.Log("INCOME UI PASS "+label+" width="+w);
         }

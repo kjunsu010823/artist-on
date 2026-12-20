@@ -96,7 +96,8 @@ namespace MusicTycoon.ArtistOn
         static Vector4 Walker(Vector2 at,float distance,float facing)
         {
             float scale=Lerp(.75f,1.04f,InverseLerp(485,840,at.y));
-            float step=Abs(Sin(PI*distance/(151*scale)));
+            // Depth changes the drawing size. Keep the foot phase monotone when turning into the aisle.
+            float step=Abs(Sin(PI*distance/151));
             return new Vector4(at.x,at.y-(1-step*step)*6,scale*facing,step>.67f?0:1);
         }
 

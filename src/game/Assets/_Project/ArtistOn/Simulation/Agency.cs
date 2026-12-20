@@ -263,7 +263,7 @@ namespace MusicTycoon.ArtistOn
         }
         [NonSerialized] List<Artist> group;
         public int Advance(long now) => Advance(now,null);
-        int Advance(long now, RewardLedger report)
+        int Advance(long now, RewardLedger report, TickGains live=null)
         {
             restCompleted=false;
             if(clock==0){clock=recoveryClock=now;return 0;}
@@ -274,9 +274,12 @@ namespace MusicTycoon.ArtistOn
             int consumed=(int)Math.Clamp(recoveryClock-clock,0L,29L);
             if(steps>0 && artists.Count>0)
             {
+                int first=puzzle?.nextId??1;
+                if(report!=null && report.firstBlockId==0)report.firstBlockId=first;
                 report?.Stock(puzzle,-1);
-                for(int i=0;i<steps;i++) Tick(report,i==0 ? 30-consumed : 30);
+                for(int i=0;i<steps;i++) Tick(report,i==0 ? 30-consumed : 30,live:live);
                 report?.Stock(puzzle,1);
+                report?.RecordPieces(puzzle,first);
             }
             int remaining=partial-(steps==0 ? consumed : 0);
             if(remaining>0)
@@ -285,7 +288,7 @@ namespace MusicTycoon.ArtistOn
             recoveryClock=now;
             return steps;
         }
-        string Tick(RewardLedger report,int restSeconds,bool forecast=false)
+        string Tick(RewardLedger report,int restSeconds,bool forecast=false,TickGains live=null)
         {
             // Inventory drops do not change the equipped puzzle or the cash flow.
             if(!forecast)Supply(30);
@@ -306,7 +309,8 @@ namespace MusicTycoon.ArtistOn
                     long payment=(rate+(a.ticks%2))/2;
                     Give(payment);
                     workers|=1<<a.id;
-                    if(report!=null)report.work+=payment;
+                    if(report!=null){report.work+=payment;report.workByArtist[a.id]+=payment;}
+                    if(live!=null)live.work[a.id]+=payment;
                     // Five half-minute ticks consume four points of stamina.
                     a.progress+=4;
                 }
@@ -317,6 +321,7 @@ namespace MusicTycoon.ArtistOn
                     if(!Spend(cost)){missedPayment??="연습비";a.job=0;continue;}
                     double before=a.xp[a.session];
                     a.xp[a.session]=Math.Min(a.Cap(a.session),before+LessonXp(a));
+                    if(live!=null)live.xp[a.id]+=a.xp[a.session]-before;
                     if(report!=null)
                     {
                         report.tuition+=cost;
@@ -349,6 +354,9 @@ namespace MusicTycoon.ArtistOn
                         report.studio+=gross;
                         report.production+=fee;
                         report.recordings++;
+                        // 공동 녹음의 기여 표시는 실제 참여자에게만 균등 배분한다. 잔액은 이미 한 번 지급됐다.
+                        for(int i=0;i<group.Count;i++)
+                            report.studioByArtist[group[i].id]+=gross/group.Count+(i<gross%group.Count?1:0);
                     }
                     foreach(var a in group)
                     {

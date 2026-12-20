@@ -16,9 +16,12 @@ namespace MusicTycoon.ArtistOn.Ai
         ArtistOnApp app;
         readonly ArtistOnAiClient client = new ArtistOnAiClient();
         RectTransform root, panel;
+        Rect lastSafe;
+        float lastScale;
+        int lastWidth;
         InputField input;
         Text answer, remaining;
-        Button send, go, up, down;
+        Button open, send, go, up, down;
         Text goLabel, thanks;
         string target, trace;
         bool busy;
@@ -42,13 +45,37 @@ namespace MusicTycoon.ArtistOn.Ai
             scaler.referenceResolution = new Vector2(1080, 1920);
             scaler.matchWidthOrHeight = .5f;
             root = Ui.Fill(Ui.Node(transform, "Root"));
-            var open = Ui.Button(root, "Open AI", ButtonKind.Primary, "AI", click: Toggle, width: 120, height: 120);
+            open = Ui.Button(root, "Open AI", ButtonKind.Primary, "AI", click: Toggle, width: 120, height: 120);
             var r = (RectTransform)open.transform;
             r.anchorMin = r.anchorMax = r.pivot = new Vector2(1, 0);
             r.anchoredPosition = new Vector2(-32, 220);
             r.sizeDelta = new Vector2(120, 120);
             BuildPanel();
             panel.gameObject.SetActive(false);
+            LateUpdate();
+        }
+
+        void LateUpdate()
+        {
+            if (!app) app = FindFirstObjectByType<ArtistOnApp>();
+            bool allowed = app && app.AiButtonVisible;
+            if (!allowed && panel.gameObject.activeSelf) panel.gameObject.SetActive(false);
+            // 같은 버튼으로 패널을 닫는다.
+            if (open.gameObject.activeSelf != allowed) open.gameObject.SetActive(allowed);
+            if (!allowed) return;
+            // 가로 사옥에서는 오른쪽 바로가기 아래의 안전 영역에 맞춘다.
+            var safe = Screen.safeArea;
+            float scale = Mathf.Max(.01f, root.lossyScale.x);
+            if (lastSafe == safe && lastWidth == Screen.width && Mathf.Approximately(lastScale, scale)) return;
+            lastSafe = safe;
+            lastScale = scale;
+            lastWidth = Screen.width;
+            float right = (Screen.width - safe.xMax) / scale + 32;
+            float bottom = safe.yMin / scale + (Screen.width > Screen.height ? 24 : 220);
+            ((RectTransform)open.transform).anchoredPosition = new Vector2(-right, bottom);
+            float panelBottom = bottom + 140;
+            panel.offsetMin = new Vector2(safe.xMin / scale + 24, panelBottom);
+            panel.offsetMax = new Vector2(8 - right, Mathf.Min(panelBottom + 900, safe.yMax / scale - 20));
         }
 
         void BuildPanel()

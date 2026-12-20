@@ -16,6 +16,7 @@ namespace MusicTycoon.ArtistOn
         {
             get
             {
+                if(walkCell>=0)return root.TransformPoint(walkAnchor);
                 var sample = Hair[identity];
                 Vector3 across = (points[1] - points[0]) / 1024f;
                 Vector3 down = (points[2] - points[0]) / Band[1];

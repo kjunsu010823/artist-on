@@ -97,6 +97,23 @@ namespace MusicTycoon.ArtistOn
             for(int i=0;i<Sessions.Length;i++)if(x.xp[i]<x.Cap(i))return true;
             return false;
         }
+        // 正式发行为固定四声部。定期录音允许独唱，空位只提示当前曲风尚缺的声部。
+        int RecordingPart(int pos)
+        {
+            var member=roomSeats[3,pos];
+            if(member!=null)return member.Main;
+            var parts=Parts[a.music.genre];
+            int used=0,empty=0;
+            for(int i=0;i<Capacity;i++)
+            {
+                var x=roomSeats[3,i];
+                if(x!=null)used|=1<<x.Main;
+                else if(i<pos)empty++;
+            }
+            foreach(int part in parts)
+                if((used & (1<<part))==0 && empty--==0)return part;
+            return parts[pos];
+        }
         Artist RecommendSeat(int pos)
         {
             // 只推荐不会中断其它任务的人。外包没有现成的拼图时可先打开拼图编辑。
@@ -109,7 +126,7 @@ namespace MusicTycoon.ArtistOn
                 double fit=roomId switch {
                     1=>a.Work(x),
                     2=>a.LessonXp(x)/Math.Max(1,a.LessonCost(x)),
-                    3=>x.Skill(x.Main),
+                    3=>x.Skill(RecordingPart(pos))*2+(x.Main==RecordingPart(pos)?1:0),
                     _=>120-x.energy
                 };
                 if(best==null || fit>bestFit || fit==bestFit && x.energy>best.energy)
@@ -128,7 +145,7 @@ namespace MusicTycoon.ArtistOn
             return roomId switch {
                 1=>"바로 시작 가능  ·  분당 "+Cash(a.Work(x))+"원",
                 2=>"30초마다 +"+a.LessonXp(x).ToString("0.##")+" EXP  ·  "+Cash(a.LessonCost(x))+"원",
-                3=>Sessions[x.Main]+"  ·  지금 바로 합류할 수 있어요.",
+                3=>Sessions[RecordingPart(seatPanel.pos)]+" Lv."+(x.Skill(RecordingPart(seatPanel.pos))+1)+"  ·  바로 합류 가능",
                 _=>"체력이 가장 낮은 대기 멤버예요."
             };
         }
@@ -156,7 +173,7 @@ namespace MusicTycoon.ArtistOn
                 0=>"새 멤버를 찾아보세요.",
                 1=>"멤버를 누르면 퍼즐을 편집할 수 있어요.",
                 2=>"멤버를 눌러 연습할 파트를 바꿔 보세요.",
-                3=>"정식 발매에서는 네 파트를 직접 정해요.",
+                3=>"빈칸은 추천 파트예요. 누구나 배정할 수 있어요.",
                 _=>"휴식 중에도 다른 방으로 옮길 수 있어요."
             };
             Txt(sheet,tip,19,Theme.Muted,pad,height-82,width-204,72);
@@ -183,12 +200,21 @@ namespace MusicTycoon.ArtistOn
                     continue;
                 }
                 bool booked=roomId==3 && x.joinNextRecording;
-                float foot=roomId==1 || roomId==3 && !booked?49:78;
+                float foot=roomId==1?49:78;
                 DrawMember(node,x,cw,ch,foot,false,false);
                 if(foot>49)
                 {
-                    string line=booked?"다음 합류":roomId==2?Sessions[x.session]:a.CurrentEnergy(x)+" / 120";
-                    Caption(node,line,booked?"clock":roomId==2?SessionIcons[x.session]:"",cw,ch-36,booked?Theme.AmberTop:Mint);
+                    if(booked)
+                    {
+                        var badge=Plate(node,"Reserved",7,ch-110,87,28,Theme.AmberTop,8);
+                        Txt(badge,"다음 합류",18,Theme.AmberInk,0,0,87,28,true,true);
+                    }
+                    if(roomId==4)Caption(node,a.CurrentEnergy(x)+" / 120","",cw,ch-36,Mint);
+                    else
+                    {
+                        int part=roomId==3?x.Main:x.session;
+                        Caption(node,Sessions[part],SessionIcons[part],cw,ch-36,roomId==3?Theme.AmberTop:Mint);
+                    }
                 }
             }
             RoomShortcut(parent,width,height,0);
@@ -197,6 +223,15 @@ namespace MusicTycoon.ArtistOn
         {
             Plate(node,"Edge",0,0,width,height,Theme.Hex(0x46516A));
             Plate(node,"Empty",2,2,width-4,height-4,Theme.Hex(0x1C2435),14);
+            if(roomId==3)
+            {
+                int part=RecordingPart(pos);
+                float mid=height*.5f;
+                Ui.Icon(node,SessionIcons[part],40,Theme.Muted,(width-40)/2,mid-57);
+                Txt(node,Sessions[part],21,Theme.Ink,0,mid-11,width,35,true,true);
+                Ui.Icon(node,"plus",26,Mint,(width-26)/2,mid+35);
+                return;
+            }
             Ui.Icon(node,"plus",38,Theme.Muted,(width-38)/2,(height-38)/2);
         }
         RectTransform CardButton(RectTransform parent,string name,float x,float y,float width,float height,Action tap)
@@ -233,7 +268,8 @@ namespace MusicTycoon.ArtistOn
             back.name="Seat back";
             Ui.Icon(back.transform,"back",24,Theme.Ink,18,16);
             Txt(parent,"멤버 선택",24,Theme.Ink,76,0,width-207,56,true);
-            Txt(parent,(s.pos+1)+"번 자리",20,Theme.Muted,width-130,0,130,56,true).alignment=TextAnchor.MiddleRight;
+            string target=roomId==3?Sessions[RecordingPart(s.pos)]+(s.previous==null?" 추천":" 담당"):(s.pos+1)+"번 자리";
+            Txt(parent,target,20,Theme.Muted,width-156,0,156,56,true).alignment=TextAnchor.MiddleRight;
             float cw=(width-36)/4, ch=Math.Min(cw+76,height-181), y=72;
             var suggested=RecommendSeat(s.pos);
             int i=0;

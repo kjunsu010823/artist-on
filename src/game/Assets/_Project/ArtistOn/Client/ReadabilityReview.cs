@@ -99,6 +99,21 @@ namespace MusicTycoon.ArtistOn
                 var control=view.GetComponentsInChildren<Button>().Single(t=>t.name==key && t.interactable);
                 control.onClick.Invoke();
             }
+            if(label is "Single" or "FullTeam" or "Booked" or "Recording")
+            {
+                for(int i=0;i<4;i++)
+                {
+                    var seat=view.GetComponentsInChildren<Button>().Single(b=>b.name=="Room slot "+i);
+                    var part=RecordingPart(i);
+                    if(!seat.GetComponentsInChildren<Text>().Any(t=>t.text==Agency.Sessions[part]) ||
+                        !seat.GetComponentsInChildren<Image>().Any(img=>img.name=="Icon "+SessionIcons[part] && img.sprite!=null))
+                        throw new InvalidOperationException("Missing recording session "+i);
+                }
+                if(label=="Booked" && !view.GetComponentsInChildren<Text>().Any(t=>t.text=="다음 합류"))
+                    throw new InvalidOperationException("Missing booking indicator");
+                Debug.Log("RECORDING SEATS PASS "+label+" width="+w);
+                return;
+            }
             if(label.StartsWith("Pick",StringComparison.Ordinal) || label=="NoIdle")
             {
                 bool idle=label!="NoIdle";

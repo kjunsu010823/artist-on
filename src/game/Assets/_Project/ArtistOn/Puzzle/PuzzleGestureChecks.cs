@@ -314,6 +314,37 @@ namespace MusicTycoon.ArtistOn
                 Check(!Find<RectTransform>("Board completion stats").GetComponentsInChildren<Text>().Any(t=>t.text=="적용 중"),
                     "unfinished board has no active tier");
                 Check(TryBack(frame),"close completion stats");
+
+                state.blocks.Clear();
+                var lower=Issue(state,0,x.Main,0,2);
+                Check(Manual(state,x,0,lower,1,Origin),"upgrade target");
+                var higher=Issue(state,1,x.Main,0,0);
+                root.GetComponentInChildren<PuzzlePanel>().refresh();
+                string replace="★1 → ★2   교체 확정";
+                string source="Block "+higher.uid;
+                var original=JsonUtility.ToJson(state);
+                var item=Find<PuzzleGesture>(source);
+                var down=Press(item);
+                item.CheckHold(.25f);
+                var marks=Find<RectTransform>("Upgrade targets");
+                Check(marks.GetComponentsInChildren<Text>().Single().text=="★1" &&
+                    !marks.GetComponentsInChildren<Graphic>().Any(c=>c.raycastTarget),"visible non-blocking star label");
+                item.OnPointerUp(down);
+                TapBlock("Cell "+(Origin+Step));
+                Check(VisibleButton(replace) && JsonUtility.ToJson(state)==original,"tap any part of a lower grade piece");
+                Drag("Ghost","Cell "+(Origin+Step*3+3),quick:true,gripCell:1);
+                Check(VisibleButton("배치 확정") && !VisibleButton(replace) && TryBack(frame),"move away from pending exchange");
+                Drag(source,"Cell "+(Origin+Step));
+                Check(VisibleButton(replace),"drag snaps to rotated replacement");
+                Click("취소");
+                Check(JsonUtility.ToJson(state)==original && saves==4,"cancel preserves both blocks");
+                Drag(source,OriginCell);
+                var pay=root.GetComponentsInChildren<Text>().Single(t=>t.text.StartsWith("교체 후 분당 보수")).text;
+                Click(replace);
+                Check(higher.owner==x.id && higher.turn==1 && higher.anchor==Origin &&
+                    lower.owner==-1 && lower.heldForLayout && saves==5 &&
+                    pay.Contains("→ "+a.Work(x).ToString("N0")+"원"),"swap saves once at quoted pay");
+                Debug.Log($"PUZZLE DRAG PASS size={width}x{height} overlap=full,partial rotation=ok swap=tap,drag,cancel,commit");
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }

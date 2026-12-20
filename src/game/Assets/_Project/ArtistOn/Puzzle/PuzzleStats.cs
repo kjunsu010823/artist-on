@@ -17,7 +17,7 @@ namespace MusicTycoon.ArtistOn
             bool settled;
 
             double Union(Grid g,int i) => 100*(g.bonus[i]-(i==Reward?g.completion:0));
-            string PreviewIncome()
+            string PreviewIncome(out long change)
             {
                 var boards=Stats(agency,artist).boards;
                 double pay=0, bonus=0;
@@ -28,7 +28,8 @@ namespace MusicTycoon.ArtistOn
                     bonus+=b.bonus[0];
                 }
                 long current=agency.Work(artist), next=agency.WorkRate(pay>0?pay+500:0,bonus);
-                return (removing?"회수 후":"배치 후")+" 분당 보수   "+current.ToString("N0")+" → "+
+                change=next-current;
+                return (removing?"회수 후":exchange!=null?"교체 후":"배치 후")+" 분당 보수   "+current.ToString("N0")+" → "+
                     next.ToString("N0")+"원   ("+(next-current).ToString("+#,0;-#,0;변동 없음")+")";
             }
 

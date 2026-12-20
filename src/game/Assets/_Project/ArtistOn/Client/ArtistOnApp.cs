@@ -131,7 +131,7 @@ namespace MusicTycoon.ArtistOn
             if(review){refreshPracticeQuote?.Invoke();return;}
             if(page==Page.People)People();
             else if(page==Page.Room || page==Page.Office)refreshRoom?.Invoke();
-            else if(page==Page.Money || page==Page.Auction || page==Page.Profile || page==Page.Moment)Go(page);
+            else if(page==Page.PuzzleRoster || page==Page.Money || page==Page.Auction || page==Page.Profile || page==Page.Moment)Go(page);
         }
         void Save() => TrySave();
         bool TrySave()

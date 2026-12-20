@@ -230,7 +230,7 @@ namespace MusicTycoon.ArtistOn
         void PuzzleRoster()
         {
             Header("외주 퍼즐");
-            Txt(view,"외주 배정 시 분당 보수와 해금된 퍼즐의 전체 완성도예요.",20,Theme.Muted,25,87,w-50,46);
+            var help=Txt(view,"외주 배정 시 분당 보수와 해금된 퍼즐의 전체 완성도예요.",20,Theme.Muted,25,87,w-50,46);
             int cols=Wide?4:2,rows=4/cols;
             float cw=(w-30)/cols,ch=(h-158)/rows;
             for(int i=0;i<4;i++)
@@ -247,6 +247,13 @@ namespace MusicTycoon.ArtistOn
                 }
                 Ui.Touch(tile,()=>{artist=x.id;Go(Page.Puzzle);});
                 Portraits.Draw(Ui.Place(Ui.Node(tile,"Portrait"),10,10,cw-31,ch-185),x.name);
+                for(int rank=0;rank<=x.Rank;rank++)
+                {
+                    if(!Puzzles.HasUpgrade(a,x,rank))continue;
+                    Puzzles.UpgradeBadge(tile,cw-35,-8,32);
+                    help.text="느낌표가 뜬 멤버는 더 높은 성급의 블록으로 교체할 수 있어요.";
+                    break;
+                }
                 var (filled,cells)=Puzzles.Progress(a,x);
                 float ratio=cells>0?(float)filled/cells:0;
                 Txt(tile,x.name+"   "+Grades[x.Rank],25,Theme.Ink,9,ch-175,cw-29,37,true,true);

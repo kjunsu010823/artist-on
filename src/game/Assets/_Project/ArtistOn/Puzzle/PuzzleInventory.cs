@@ -26,12 +26,13 @@ namespace MusicTycoon.ArtistOn
                 var space=new bool?[ShapesOf.Length];
                 foreach (var b in State.blocks) {
                     if (OnThisBoard(b)) on.Add(b);
-                    else if (Eligible(artist,b) && (space[b.shape]??=grid.HasSpace(b))) bag.Add(b);
+                    else if (Eligible(artist,b) && ((space[b.shape]??=grid.HasSpace(b)) || CanReplace(b))) bag.Add(b);
                 }
                 var visible=equipped?on:bag;
                 float half=(w-26)*.5f;
                 void Filter(bool onlyOn) { equipped=onlyOn; inventoryScroll=null; Select(null); }
                 Btn(p,"사용 가능 "+bag.Count,10,10,half,46,()=>Filter(false),!equipped);
+                if(equipped && bag.Exists(CanReplace))UpgradeBadge(p,half-10,5,24);
                 Btn(p,"장착 "+on.Count,16+half,10,half,46,()=>Filter(true),equipped);
                 float footer=selected!=null?142:78;
                 BlockGroups(p,visible,10,66,w-20,h-66-footer,false,ref inventoryScroll);
@@ -131,7 +132,12 @@ namespace MusicTycoon.ArtistOn
                         var block=blocks[index++];
                         bool active=manual?picked.Contains(block):block==selected;
                         var tile=Tile(list,block,(i%columns)*(tileW+gap),top+(i/columns)*(tileH+gap),tileW,tileH,active);
-                        if(!manual){Attach(tile,block,0);continue;}
+                        if(!manual)
+                        {
+                            if(!equipped && CanReplace(block))UpgradeBadge(tile,tileW-29,2,27);
+                            Attach(tile,block,0);
+                            continue;
+                        }
                         if(inspected==block)Edge(tile,Gold,10,2,1);
                         if(active)Ui.Icon(tile,"check",18,Mint,5,5);
                         BagClick(tile,()=>ChooseIngredient(block));
@@ -150,7 +156,7 @@ namespace MusicTycoon.ArtistOn
                 Mini(tile,b,b==selected?turn:b.turn,w*.5f,(h-24)*.5f,side,side);
                 Label(tile,Stars(b.grade),3,h-26,w-6,23,17,Gold,true,TextAnchor.MiddleCenter);
                 if (b.locked) Ui.Place(Ui.Icon(tile,"lock",16,Theme.Ink).rectTransform,w-19,4,16,16);
-                else if(b.heldForLayout) Label(tile,"회수",w-38,1,36,20,13,Sky,true,TextAnchor.MiddleCenter);
+                else if(b.heldForLayout) Label(tile,"회수",2,1,36,20,13,Sky,true,TextAnchor.MiddleCenter);
                 return tile;
             }
             static void Mini(Transform p,PuzzleBlock b,int t,float cx,float cy,float w,float h,Color? tint=null)

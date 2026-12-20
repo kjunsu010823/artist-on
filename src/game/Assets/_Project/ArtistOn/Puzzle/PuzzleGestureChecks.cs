@@ -84,9 +84,9 @@ namespace MusicTycoon.ArtistOn
                     Check(pointer.eligibleForClick,"tap without movement remains a click");
                     item.OnPointerClick(pointer);
                 }
-                void Drag(string source,string destination,bool cancel=false,bool quick=false)
+                void Drag(string source,string destination,bool cancel=false,bool quick=false,int gripCell=0)
                 {
-                    var item=Find<PuzzleGesture>(source);
+                    var item=root.GetComponentsInChildren<PuzzleGesture>().Where(t=>t.name==source).ElementAt(gripCell);
                     var pointer=Press(item);
                     if(!quick)
                     {
@@ -106,6 +106,12 @@ namespace MusicTycoon.ArtistOn
                 string inventoryBlock="Block "+block.uid;
                 string Readout()=>string.Join("|",Find<RectTransform>("Stats").GetComponentsInChildren<Text>().Select(t=>t.text));
                 string baseline=Readout();
+                bool VisibleButton(string name)=>root.GetComponentsInChildren<Button>().Any(b=>b.name==name);
+                Check(!VisibleButton("강화 선택") && !VisibleButton("모두 해제"),"inapplicable actions are hidden");
+                Click("효과 보기  ›");
+                Check(Find<RectTransform>("Payout") && !Find<RectTransform>("Dialog")
+                    .GetComponentsInChildren<Text>().Any(t=>t.text=="+0%"),"details show only active effects");
+                Click("닫기");
                 Click("S 잠김");
                 Check(Find<RectTransform>("Locked board") && root.GetComponentInChildren<PuzzleGesture>()==null,"locked board is read-only");
                 Click("C 판");
@@ -113,7 +119,7 @@ namespace MusicTycoon.ArtistOn
                 // sides of its pivot. Neither the grid nor the button can move.
                 var bar=Issue(state,0,x.Main,9,0);
                 // Overflow the viewport even without size headings in the board list.
-                for(int i=0;i<8;i++)Issue(state,0,x.Main,0,0);
+                for(int i=0;i<26;i++)Issue(state,0,x.Main,0,0);
                 root.GetComponentInChildren<PuzzlePanel>().refresh();
                 var swipe=Find<PuzzleGesture>(inventoryBlock);
                 var list=Find<ScrollRect>("Inventory blocks");
@@ -178,16 +184,41 @@ namespace MusicTycoon.ArtistOn
                     root.GetComponentsInChildren<Image>().Count(t=>t.name=="Ghost")==2,"rotated outside cell remains visible");
                 Drag("Block "+state.blocks[1].uid,OriginCell);
                 Check(Find<Button>("배치 확정").interactable && block.owner<0 && saves==0,"switch from invalid drop");
-                Drag(inventoryBlock,"Cell "+state.blocks[0].anchor);
-                Check(!Find<Button>("배치 확정").interactable && saves==0,"collision preview");
+                var resident=state.blocks[0];
+                int occupied=resident.anchor;
+                Drag(inventoryBlock,"Cell "+occupied);
+                var overlap=Find<RectTransform>("Placement preview").GetComponentsInChildren<PuzzleGesture>();
+                Check(!Find<Button>("배치 확정").interactable && overlap.Length==2 &&
+                    overlap.All(t=>t.dragImmediately && t.GetComponent<Image>().raycastTarget) && saves==0,
+                    "full overlap keeps both cells of selected piece draggable without enabling confirmation");
+                Drag("Ghost","Cell "+occupied,quick:true,gripCell:1);
+                Check(!Find<Button>("배치 확정").interactable && block.owner<0 && resident.anchor==occupied && saves==0,
+                    "partial overlap remains provisional");
+                Drag("Ghost","Cell "+(Origin+1),quick:true,gripCell:1);
+                Check(Find<Button>("배치 확정").interactable && Bounds("Placement preview").position==Vector2.zero &&
+                    resident.anchor==occupied && block.owner<0 && Progress(a,x)==(2,25) && saves==0,
+                    "re-grabbing covered second cell preserves grip and does not displace resident");
                 Check(TryBack(frame),"cancel collision");
                 Drag(inventoryBlock,OriginCell);
                 Check(block.owner==-1 && Progress(a,x)==(2,25) && saves==0,"position is provisional");
                 Click("회전");
                 Check(Readout()==baseline && !root.GetComponentsInChildren<RectTransform>().Any(t=>t.name=="Confirmed changes"),"no early stat changes");
+                string quote=root.GetComponentsInChildren<Text>().First(t=>t.text.StartsWith("배치 후 분당 보수")).text;
                 Click("배치 확정");
+                Check(quote.Contains("→ "+a.Work(x).ToString("N0")+"원"),"quoted and confirmed rates match");
                 Check(block.owner==x.id && block.turn==1 && block.anchor==Origin && saves==1,"confirmed rotation");
                 Check(Find<RectTransform>("Confirmed changes")!=null,"confirmation feedback");
+                TapBlock(OriginCell);
+                Click("회전");
+                Drag("Ghost","Cell "+occupied,quick:true);
+                Check(!Find<Button>("배치 확정").interactable && saves==1,"rotated equipped piece fully overlaps resident");
+                Drag("Ghost","Cell "+(Origin+2*Step+1),quick:true,gripCell:1);
+                Check(Find<Button>("배치 확정").interactable &&
+                    root.GetComponentsInChildren<Image>().Where(t=>t.name=="Ghost").Select(t=>t.rectTransform.anchoredPosition.y).Distinct().Count()==1,
+                    "moving away preserves provisional rotation");
+                Click("취소");
+                Check(block.anchor==Origin && block.turn==1 && resident.anchor==occupied && saves==1,
+                    "cancel after overlap restores both equipped blocks");
                 Drag("Cell "+(Origin+Step),"Cell "+(Origin+3*Step));
                 Click("회전");
                 Click("취소");
@@ -260,7 +291,7 @@ namespace MusicTycoon.ArtistOn
                 Check(Math.Abs(raw*1.45-Bonus(a,x,0))<1e-7,"only selected union stat gets a multiplier");
                 Click("강화 선택");
                 Check(TryBack(frame),"encore dialog");
-                Click("?");
+                Click("효과 보기  ›");Click("완성 보너스  ›");
                 string TierReadout()=>string.Join("|",Find<RectTransform>("Tier effect").GetComponentsInChildren<Text>().Select(t=>t.text));
                 var applied=TierReadout();
                 Check(Find<Button>("Tier 4").GetComponentsInChildren<Text>().Any(t=>t.text=="적용 중"),"lowest grade marked");
@@ -271,17 +302,49 @@ namespace MusicTycoon.ArtistOn
                 var protectedPiece=state.blocks.First(b=>b.owner==x.id && b.board==0);
                 protectedPiece.locked=true;
                 root.GetComponentInChildren<PuzzlePanel>().refresh();
+                Click("장착 7");
                 Click("모두 해제");Click("취소");
                 Check(saves==3 && Stats(a,x).boards[0].Complete && Stock(state)==Capacity(a),"cancel recall at capacity");
                 Click("모두 해제");Click("해제 확정");
                 Check(saves==4 && Stock(state)==Capacity(a)+6 && state.blocks.Count(b=>b.heldForLayout)==6 &&
                     other.owner==x.id && other.board==1 && protectedPiece.owner==x.id &&
-                    !Find<Button>("모두 해제").interactable && Stats(a,x).boards[0].completion==0,
+                    !VisibleButton("모두 해제") && Stats(a,x).boards[0].completion==0,
                     "recall above capacity preserves locked pieces and other boards in one save");
-                Click("?");
+                Click("효과 보기  ›");Click("완성 보너스  ›");
                 Check(!Find<RectTransform>("Board completion stats").GetComponentsInChildren<Text>().Any(t=>t.text=="적용 중"),
                     "unfinished board has no active tier");
                 Check(TryBack(frame),"close completion stats");
+
+                state.blocks.Clear();
+                var lower=Issue(state,0,x.Main,0,2);
+                Check(Manual(state,x,0,lower,1,Origin),"upgrade target");
+                var higher=Issue(state,1,x.Main,0,0);
+                root.GetComponentInChildren<PuzzlePanel>().refresh();
+                string replace="★1 → ★2   교체 확정";
+                string source="Block "+higher.uid;
+                var original=JsonUtility.ToJson(state);
+                var item=Find<PuzzleGesture>(source);
+                var down=Press(item);
+                item.CheckHold(.25f);
+                var marks=Find<RectTransform>("Upgrade targets");
+                Check(marks.GetComponentsInChildren<Text>().Single().text=="★1" &&
+                    !marks.GetComponentsInChildren<Graphic>().Any(c=>c.raycastTarget),"visible non-blocking star label");
+                item.OnPointerUp(down);
+                TapBlock("Cell "+(Origin+Step));
+                Check(VisibleButton(replace) && JsonUtility.ToJson(state)==original,"tap any part of a lower grade piece");
+                Drag("Ghost","Cell "+(Origin+Step*3+3),quick:true,gripCell:1);
+                Check(VisibleButton("배치 확정") && !VisibleButton(replace) && TryBack(frame),"move away from pending exchange");
+                Drag(source,"Cell "+(Origin+Step));
+                Check(VisibleButton(replace),"drag snaps to rotated replacement");
+                Click("취소");
+                Check(JsonUtility.ToJson(state)==original && saves==4,"cancel preserves both blocks");
+                Drag(source,OriginCell);
+                var pay=root.GetComponentsInChildren<Text>().Single(t=>t.text.StartsWith("교체 후 분당 보수")).text;
+                Click(replace);
+                Check(higher.owner==x.id && higher.turn==1 && higher.anchor==Origin &&
+                    lower.owner==-1 && lower.heldForLayout && saves==5 &&
+                    pay.Contains("→ "+a.Work(x).ToString("N0")+"원"),"swap saves once at quoted pay");
+                Debug.Log($"PUZZLE DRAG PASS size={width}x{height} overlap=full,partial rotation=ok swap=tap,drag,cancel,commit");
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }

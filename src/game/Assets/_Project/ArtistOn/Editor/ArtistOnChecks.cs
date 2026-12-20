@@ -26,6 +26,7 @@ namespace MusicTycoon.ArtistOn.Editor
         {
             checks = 0;
             checks += RewardChecks.Run();
+            checks += MusicTycoon.ArtistOn.FoundingChecks.Run();
             Puzzles.ShapeChecks();
             Puzzles.MixChecks();
             checks+=2;
@@ -42,6 +43,7 @@ namespace MusicTycoon.ArtistOn.Editor
                 var store = new AgencyStore(path);
                 var a = store.Load();
                 a.seed = 20261219;
+                LoungeRecovery();
                 Onboarding(a);
                 Roster(a);
                 Recording(a);
@@ -94,6 +96,79 @@ namespace MusicTycoon.ArtistOn.Editor
             Step(a,1);
             Require(x.xp[x.Main]>paused && a.Assign(x,0), "training resumes");
             Require(a.puzzle.blocks.Count>4, "manager supply");
+        }
+
+        static void LoungeRecovery()
+        {
+            Agency Setup(int level, int energy, bool auto=true)
+            {
+                var a=new Agency { guided=false,clock=Epoch,money=10000000,rooms=new[]{1,1,1,1,level} };
+                Puzzles.Init(a);
+                if(auto)a.staff[0]=0;
+                a.artists.Add(new Artist { id=0,name="윤하람",job=2,energy=energy });
+                Require(a.Assign(a.Find(0),4),"begin rest");
+                return a;
+            }
+            for(int level=1;level<=3;level++)
+            {
+                int duration=level==1 ? 240 : level==2 ? 120 : 60;
+                var a=Setup(level,0);
+                var x=a.Find(0);
+                Require(a.RestSecondsLeft(x)==duration && x.Room==4,"correct full duration");
+                Require(!a.Assign(x,2) && x.Room==4,"no job on empty tank");
+                for(int t=1;t<duration;t++)
+                {
+                    a.Advance(Epoch+t);
+                    if(x.Room!=4 || a.RestSecondsLeft(x)!=duration-t ||
+                       Math.Abs(a.RecoveryEnergy(x)-120f*t/duration)>.001f || x.xp[0]!=0)
+                        throw new InvalidOperationException("recovery mismatch LV"+level+" at "+t);
+                }
+                a.Advance(Epoch+duration);
+                Require(x.Room==2 && x.energy==120 && x.xp[0]==0,"auto return at full");
+                a.Advance(Epoch+duration+30);
+                Require(x.xp[0]>0,"work restarts once");
+
+                var b=Setup(level,60,false);
+                b.Advance(Epoch+duration/2);
+                Require(b.Find(0).Room==0 && b.Find(0).energy==120,"manual rest half duration to idle");
+                var c=Setup(level,0);
+                c.Advance(Epoch+duration/4);
+                var member=c.Find(0);
+                Require(c.Assign(member,3) && member.Room==3 && member.energy==30,"interrupt at quarter");
+                c.Advance(Epoch+duration);
+                Require(member.Room==3 && member.energy==30 && !member.joinNextRecording,"no delayed job after interrupt");
+
+                var online=Setup(level,3);
+                var offline=Setup(level,3);
+                for(int elapsed=1;elapsed<=3600;elapsed++)online.Advance(Epoch+elapsed);
+                offline.Advance(Epoch+3600);
+                Require(online.money==offline.money && online.Find(0).xp.SequenceEqual(offline.Find(0).xp) &&
+                    online.Find(0).energy==offline.Find(0).energy && online.Find(0).rest==offline.Find(0).rest,"online vs offline rest");
+            }
+            var half=Setup(1,0);
+            half.Advance(Epoch+17);
+            var copy=JsonUtility.FromJson<Agency>(JsonUtility.ToJson(half));
+            copy.Advance(Epoch+17);
+            Require(copy.RecoveryEnergy(copy.Find(0))==8.5f,"save fractional point");
+            copy.Advance(Epoch+18);
+            Require(copy.Find(0).energy==9,"no lost or duplicated second");
+            var late=Setup(1,0);
+            late.Advance(Epoch+29);
+            Require(late.Assign(late.Find(0),0) && late.Assign(late.Find(0),4),"start off boundary");
+            late.Advance(Epoch+30);
+            Require(late.RecoveryEnergy(late.Find(0))==15f,"interrupted rest keeps half points without counting previous seconds twice");
+            var old=Setup(1,0);
+            var prior=old.Find(0);
+            old.recoveryClock=0;
+            prior.rest=30;
+            prior.joinNextRecording=true;
+            old.RestoreProgress();
+            Require(prior.energy==60 && !prior.joinNextRecording && old.RestSecondsLeft(prior)==120,"legacy halfway rest");
+            old.Advance(Epoch+60);
+            old.rooms[4]=3;
+            Require(old.RestSecondsLeft(prior)==15,"upgrade uses new rate for remaining points");
+            old.Advance(Epoch+75);
+            Require(prior.energy==120 && prior.Room==2,"return after mid-rest upgrade");
         }
 
         static void Roster(Agency a)
@@ -170,7 +245,7 @@ namespace MusicTycoon.ArtistOn.Editor
                 var stamina=a.artists.Select(x=>x.energy).ToArray();
                 Require(a.RecordCost(slots)==fees[count-1],"production quote for "+count);
                 Require(a.Release(slots,out long profit,out _) && a.published==count &&
-                    profit==18750*count-fees[count-1] && a.money==funds+profit && a.spent-paid==fees[count-1],
+                    profit==(count==4 ? 45500 : 18750*count-fees[count-1]) && a.money==funds+profit && a.spent-paid==fees[count-1],
                     "production settlement for "+count);
                 Require(a.artists.All(x=>x.energy==stamina[x.id]-(x.id<count?20:0)),"participants only "+count);
             }
@@ -192,6 +267,7 @@ namespace MusicTycoon.ArtistOn.Editor
                 music.Penalty(0,Epoch+1,out _)==10 && music.Penalty(1,Epoch+1,out _)==0,"trio earns but cannot unlock");
             Require(music.Commit(0,4,75,900,Epoch+1200) && music.Count==1,"quartet still unlocks");
 
+            int previousReleases=a.music.releases;
             var host=new GameObject("Recording controls",typeof(RectTransform));
             try
             {
@@ -219,11 +295,11 @@ namespace MusicTycoon.ArtistOn.Editor
                 Require(a.music.lineup[3]==2 && Find("미리듣기").interactable,"manual solo preserved");
                 before=a.money;
                 Press("발매 진행");Press("제작 및 발매");
-                Require(a.money==before+solo && a.music.releases==1 && a.music.Count==0,"solo payment through UI");
+                Require(a.money==before+solo && a.music.releases==previousReleases+1 && a.music.Count==0,"solo payment through UI");
                 var restored=JsonUtility.FromJson<MusicState>(JsonUtility.ToJson(a.music));
                 restored.Validate();
                 Require(restored.lineup.SequenceEqual(a.music.lineup) && restored.studioRoster.SequenceEqual(a.music.studioRoster)
-                    && restored.releases==1 && restored.recent[0]>0,"solo release save and reload");
+                    && restored.releases==previousReleases+1 && restored.recent[0]>0,"solo release save and reload");
             }
             finally { UnityEngine.Object.DestroyImmediate(host); }
         }

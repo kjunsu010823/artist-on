@@ -8,17 +8,22 @@ using UnityEngine.Video;
 
 namespace MusicTycoon.ArtistOn
 {
+    internal enum StageGenre { Default, Ballad, Rnb }
+
     // Keep this component on the app host, not on a temporary panel.
     public sealed partial class AlbumPlayer : MonoBehaviour
     {
         static readonly string[] Titles = { "작업실의 오후", "첫눈에", "안녕 그대 안녕", "그대 눈에 눈이 와요", "얼어 죽어도 아이스", "Just Right", "불 꺼진 방" };
         static readonly double[] Bpm = { 0,74.85,67.54,72,98,85.66,90 };
         static readonly int[] Beat = { 0,160,720,0,1065,308,0 };
+        // 正式混音与短预览不是同一录音。两首代表曲保留各自的预览节拍。
+        static readonly double[] MixTempo = { 95,74.85,67.54,65.73,98,85.66,103.01 };
+        static readonly int[] MixOriginMs = { 0,160,720,725,1065,308,455 };
         static readonly string[] Genre = { "발라드", "R&B" };
         static readonly string[] Sessions = { "보컬", "피아노", "스트링", "드럼", "신스 패드", "베이스" };
         static readonly string[] Stem = { "vocal","piano","strings","drum","synth_pad","bass" };
         static int[][] Parts => Agency.Parts;
-        static readonly int[] Points = { 15,18,21,25 };
+        static int[] Points => Agency.PartPoints;
         static readonly string[] Art = { "Haram","Sage","Plum","Navy" };
         static string Key(int id) => (id<4?"ballad/":"rnb/") + ((id-1)%3+1);
         static string ClipKey(int id) => id==0 ? "Audio/bgm_default_theme" : "Audio/mix/" + Key(id);
@@ -50,6 +55,92 @@ namespace MusicTycoon.ArtistOn
         bool Listening => !m.paused && !Previewing && video == null;
         int Style => m.genre;
         int Target => m.Target(Style);
+
+        static float MixBeat(int track, int sample, int rate) =>
+            (float)(((double)sample/rate - MixOriginMs[track]*.001) * (MixTempo[track]/60));
+
+        // 录音界面的分类不是播放器当前曲目。预听和成曲都按实际播放的曲目取风格。
+        static StageGenre StyleOf(int track) => track switch {
+            >=1 and <=3 => StageGenre.Ballad, >=4 and <=6 => StageGenre.Rnb, _ => StageGenre.Default
+        };
+        internal StageGenre NowPlaying => StyleOf(liveTrack>0 ? liveTrack : Previewing ? previewId : m?.current ?? 0);
+
+        internal bool Performing
+        {
+            get
+            {
+#if UNITY_EDITOR
+                if (reviewCursor >= 0) return true;
+#endif
+                return !appPaused && !AudioListener.pause && (liveTrack>0 || Previewing ||
+                    (source != null && Listening && source.isPlaying));
+            }
+        }
+
+        // 一次读取同一采样位置，避免跨 DSP 缓冲区时节拍与强度错位。分轨预听使用中性强度。
+        internal float? ReadPerformance(out float strength)
+        {
+            strength=.5f;
+            if(liveTrack>0)return SampleShow(showTime);
+            if (Previewing) return (float)stems.PlaybackBeat;
+            if (m == null || source == null || source.clip == null) return null;
+            int sample = source.timeSamples;
+#if UNITY_EDITOR
+            if (reviewCursor >= 0) sample = reviewCursor;
+#endif
+            int rate=source.clip.frequency;
+            if (AgencyWorld.Enhanced) strength=SongDynamics.Sample(m.current,sample/(float)rate);
+            return MixBeat(m.current,sample,rate);
+        }
+
+#if UNITY_EDITOR
+        int reviewCursor = -1;
+        internal void ReviewPlayback(double seconds,int expectedTrack)
+        {
+            if (!Application.isBatchMode || source == null || source.clip == null || m.current != expectedTrack)
+                throw new InvalidOperationException("Unexpected review track");
+            reviewCursor = (int)Math.Round(seconds * source.clip.frequency) % source.clip.samples;
+            if(liveTrack>0)return;
+            if (Math.Abs(ReadPerformance(out _).Value - (seconds-MixOriginMs[m.current]*.001)*MixTempo[m.current]/60) > .001)
+                throw new InvalidOperationException("Song cursor drift");
+        }
+
+        internal static void CheckMusicGrid()
+        {
+            if (Titles.Length != MixTempo.Length || Titles.Length != MixOriginMs.Length)
+                throw new InvalidOperationException("Missing track grid");
+            for (int i=0; i<Titles.Length; ++i)
+            {
+                var song = Resources.Load<AudioClip>(ClipKey(i));
+                if (song == null || song.frequency<=0 || MixTempo[i]<=0)
+                    throw new InvalidOperationException("Invalid mix " + i);
+                int rate = song.frequency;
+                int start = (int)Math.Round(rate * MixOriginMs[i] * .001);
+                int bar = start + (int)Math.Round(rate*240/MixTempo[i]);
+                if (bar >= song.samples || Mathf.Abs(MixBeat(i,start,rate)) > .001f ||
+                    Mathf.Abs(MixBeat(i,bar,rate)-4) > .001f)
+                    throw new InvalidOperationException("Invalid bar " + i);
+                float low=1, high=0;
+                for (int k=0;k<song.length*10;k++)
+                {
+                    float value=SongDynamics.Sample(i,k*.1f);
+                    if (!(value>=0 && value<=1)) throw new InvalidOperationException("Bad dynamics");
+                    low=Mathf.Min(low,value);
+                    high=Mathf.Max(high,value);
+                }
+                if (high-low<.35f) throw new InvalidOperationException("Missing dynamics " + i);
+            }
+            if (SongDynamics.Sample(0,60)-SongDynamics.Sample(0,58)<.2f ||
+                SongDynamics.Sample(0,62)-SongDynamics.Sample(0,110)<.35f)
+                throw new InvalidOperationException("Default song phrasing");
+            for(int track=0;track<7;track++)
+                if ((int)StyleOf(track)!=(track==0 ? 0 : 1+(track-1)/3))
+                    throw new InvalidOperationException("Wrong stage palette");
+            Debug.Log("GENRE PASS default=1 ballad=3 rnb=3");
+            Debug.Log("SECTION PASS mixes=7 intro=0 rise=57 end=105");
+            Debug.Log("MUSIC_GRID PASS mixes=7 reviewSeconds=60..66");
+        }
+#endif
 
         public void Init(Agency a, Action save)
         {
@@ -83,7 +174,7 @@ namespace MusicTycoon.ArtistOn
 
         void Update()
         {
-            if (m == null || source == null || appPaused) return;
+            if (m == null || source == null || appPaused || liveTrack>0) return;
             if (panel == null || !panel.gameObject.activeInHierarchy)
             {
                 if (Previewing) StopPreview();
@@ -236,6 +327,22 @@ namespace MusicTycoon.ArtistOn
             m.repeat = (m.repeat+1)%3;
             source.loop = m.repeat==1 || (m.Count==0 && m.repeat==0);
             Changed();
+        }
+
+        internal void PreviewLineup()
+        {
+            if(!recording || Previewing || preview==null)return;
+            if(!preview.interactable)
+            {
+                Arrange(true);
+                Draw();
+                if(!preview.interactable)
+                {
+                    statusText.text="휴식을 마치거나 체력 20 이상인 멤버를 선택하세요.";
+                    return;
+                }
+            }
+            TogglePreview();
         }
 
         void TogglePreview()

@@ -10,18 +10,102 @@ namespace MusicTycoon.ArtistOn
     public sealed partial class ArtistOnApp
     {
         static readonly string[] Role={"외주 수급과 자동 복귀","영입 잠재 진화와 고급 심사","연습 경험치와 집중 훈련","파트별 발매량 증가"};
+        bool focusPinned, focusQuiet;
+        int focusRoom;
+        Text focusRoomTitle;
+        RectTransform roomPicker;
+        CanvasGroup focusHead,focusPlayer;
+
+        void RefreshFocusBudget(float now)
+        {
+            bool stage = AgencyWorld.Enhanced && (focusRoom==2 || focusRoom==3);
+            float age = FocusBudget.Age(now-touched);
+            int target=FocusBudget.Rate(stage,age);
+            if (Application.targetFrameRate!=target) Application.targetFrameRate=target;
+            world.ReduceStage = stage && target==15;
+        }
+
+        void SetFocusRoom(int room, bool pin)
+        {
+            focusRoom=room;
+            focusPinned=pin;
+            nextScene=Time.unscaledTime+45;
+            world.Focus(room,true);
+            RefreshFocusBudget(Time.unscaledTime);
+            if(focusRoomTitle)
+                focusRoomTitle.text=(room<0?"사옥":Rooms[room])+"   ·   "+(pin?"고정":"자동")+"   ›";
+        }
+
+        void AdvanceFocusRoom()
+        {
+            if(focusPinned || roomPicker || player.FocusQueueOpen)return;
+            var rooms=a.artists.Select(x=>x.Room).Distinct().Append(-1).ToArray();
+            int index=Array.IndexOf(rooms,focusRoom);
+            SetFocusRoom(rooms[(index+1)%rooms.Length],false);
+        }
+
+        bool CloseFocusRooms()
+        {
+            if(!roomPicker)return false;
+            roomPicker.gameObject.SetActive(false);
+            if(Application.isPlaying)Destroy(roomPicker.gameObject);else DestroyImmediate(roomPicker.gameObject);
+            roomPicker=null;
+            return true;
+        }
+
+        void FocusRooms()
+        {
+            if(roomPicker || player.FocusQueueOpen)return;
+            roomPicker=Plate(view,"Focus rooms",0,0,w,h,Theme.Hex(0x060C19,.54f),0);
+            Ui.Touch(Ui.Fill(Ui.Node(roomPicker,"Dismiss")),()=>CloseFocusRooms());
+            float width=Math.Min(636,w-40), height=364;
+            var card=Plate(roomPicker,"Rooms",(w-width)/2,(h-height)/2,width,height,Theme.Hex(0x151F2D),24);
+            card.GetComponent<Image>().raycastTarget=true;
+            Txt(card,"감상할 공간",26,Theme.Ink,24,12,width-150,64,true);
+            Btn(card,"닫기",width-110,16,88,54,()=>CloseFocusRooms());
+            float cell=(width-68)/3;
+            for(int i=0;i<6;i++)
+            {
+                int room=i==5?-1:BuildOrder[i];
+                bool enabled=room<0 || a.rooms[room]>0;
+                Btn(card,room<0?"사옥 전체":Rooms[room],22+i%3*(cell+12),88+i/3*80,cell,68,enabled?()=>{
+                    CloseFocusRooms();
+                    SetFocusRoom(room,true);
+                }:null,focusPinned && room==focusRoom?2:0);
+            }
+            Btn(card,"45초마다 자동으로 전환",22,264,width-44,74,()=>{
+                CloseFocusRooms();
+                SetFocusRoom(focusRoom,false);
+            },focusPinned?0:2);
+        }
+
+        void QuietFocus(bool quiet)
+        {
+            focusQuiet=quiet;
+            focusHead.alpha=focusPlayer.alpha=quiet?0:1;
+            focusHead.blocksRaycasts=focusPlayer.blocksRaycasts=!quiet;
+            focusHead.interactable=focusPlayer.interactable=!quiet;
+            Ui.Place(scene,0,0,w,quiet?h:h-100);
+            world.Refresh();
+        }
+
         void Idle()
         {
-            Ui.Place(scene,0,0,w,h-100);
-            int initial=focus>=0?focus:a.artists[0].Room;
-            next=Array.IndexOf(a.artists.Select(x=>x.Room).Distinct().ToArray(),initial);
-            nextScene=Time.unscaledTime+45;
-            world.Focus(initial,true);
-            var clock=Plate(view,"Focus time",24,22,208,96,Theme.Hex(0x141B2C,.75f),22);
-            clockLabel=Txt(clock,DateTime.Now.ToString("HH:mm"),41,Theme.Ink,0,2,208,61,true,true);
-            Txt(clock,"집중 모드    /    LOFI",17,Mint,6,57,196,30,true,true);
-            Btn(view,"사옥으로  ›",w-189,29,165,64,()=>Go(Page.Home));
-            player.ShowFocusBar(Ui.Place(Ui.Node(view,"Focus dock"),0,h-100,w,100),()=>Go(Page.Music));
+            var surface=Ui.Fill(Ui.Node(view,"Focus canvas"));
+            Ui.Touch(surface,()=>QuietFocus(!focusQuiet));
+            var top=Ui.Place(Ui.Node(view,"Focus top"),0,0,w,108);
+            focusHead=top.gameObject.AddComponent<CanvasGroup>();
+            var clock=Plate(top,"Focus time",20,19,174,86,Theme.Hex(0x101728,.87f),22);
+            clockLabel=Txt(clock,DateTime.Now.ToString("HH:mm"),36,Theme.Ink,0,1,174,53,true,true);
+            Txt(clock,"집중 모드   /   LOFI",15,Mint,0,48,174,30,true,true);
+            var select=Btn(top,"공간 선택",(w-226)/2,22,226,64,FocusRooms,2);
+            focusRoomTitle=select.GetComponentInChildren<Text>();
+            Btn(top,"사옥으로  ›",w-185,22,165,64,()=>Go(Page.Home));
+            var dock=Ui.Place(Ui.Node(view,"Focus dock"),0,h-100,w,100);
+            focusPlayer=dock.gameObject.AddComponent<CanvasGroup>();
+            player.ShowFocusBar(dock,()=>player.ShowFocusQueue(view,w,h));
+            SetFocusRoom(focusRoom,focusPinned);
+            QuietFocus(focusQuiet);
         }
 #if UNITY_EDITOR
         internal static void CheckPlaybackPages()
@@ -50,13 +134,16 @@ namespace MusicTycoon.ArtistOn
                     int bars=host.GetComponentsInChildren<RectTransform>().Count(t=>t.name=="Music bar");
                     if(app.page!=target || bars!=(target==Page.Idle?1:0))
                         throw new InvalidOperationException("Music bar visibility on "+target);
-                    if(target==Page.Home && (!app.view.Find("Shortcuts/음악 보관함") ||
+                    if(target==Page.Home && (!app.view.Find("Shortcuts/앨범") || !app.view.Find("Shortcuts/관리") ||
                         !Mathf.Approximately(app.scene.rect.height,height-Theme.Hud-HomeDockHeight)))
                         throw new InvalidOperationException("Home shortcut and available room height");
                     if(target==Page.Music && !app.view.Find("Album player/Album content/Album controls"))
                         throw new InvalidOperationException("Missing library controls");
                 }
                 Visit(Page.Home,1460,720);
+                app.view.Find("Shortcuts/관리").GetComponent<Button>().onClick.Invoke();
+                if(!app.review || !app.review.Find("Menu/외주 퍼즐"))throw new InvalidOperationException("Management shortcuts");
+                app.review.Find("Menu/닫기").GetComponent<Button>().onClick.Invoke();
                 var home=app.view;
                 app.CheckRoomPages();
                 Visit(Page.People,1460,720);
@@ -65,11 +152,46 @@ namespace MusicTycoon.ArtistOn
                 Visit(Page.Music,1460,720);
                 Visit(Page.Home,720,1460);
                 Visit(Page.Idle,720,1460);
-                app.view.Find("Focus dock/Now playing/Music bar/셔플").GetComponent<Button>().onClick.Invoke();
+                void Tap(string path) => app.view.Find(path).GetComponent<Button>().onClick.Invoke();
+                const string bar = "Focus dock/Now playing/Music bar/";
+                const string queue = "Focus queue/Tracks/";
+                var ledger = app.a.rewards;
+                Tap(bar+"셔플");
+                Tap(bar+"음악 보관함");
+                if (app.view.Find(queue+"Track 1") || !app.view.Find(queue+"Track 0"))
+                    throw new InvalidOperationException("Focus queue must only show available tracks");
+                Tap(queue+"Close");
+                if (app.page!=Page.Idle || app.RewardsOpen || !app.a.music.paused || app.view.Find("Focus queue"))
+                    throw new InvalidOperationException("Closing focus queue must preserve the session");
+                app.a.music.unlocked[0]=Now;
+                host.GetComponent<AudioSource>().mute=true;
+                Visit(Page.Idle,720,900);
+                Tap(bar+"목록");
+                Tap(queue+"Track 1");
+                if (app.page!=Page.Idle || app.RewardsOpen || app.a.music.current!=1 || app.view.Find("Focus queue"))
+                    throw new InvalidOperationException("Focus track selection must preserve the session");
                 Visit(Page.Idle,1460,720);
-                Visit(Page.Home,1460,720);
+                Tap(bar+"목록");
+                if (!app.player.CloseFocusQueue() || app.player.CloseFocusQueue() || app.RewardsOpen ||
+                    app.a.rewards!=ledger || !ledger.focus)
+                    throw new InvalidOperationException("Focus back should dismiss the queue once");
+                Tap("Focus top/공간 선택");
+                Tap("Focus rooms/Rooms/연습실");
+                app.AdvanceFocusRoom();
+                if(!app.focusPinned || app.focusRoom!=2)throw new InvalidOperationException("Pinned room changed");
+                Tap("Focus canvas");
+                if(!app.focusQuiet || app.focusPlayer.blocksRaycasts || app.RewardsOpen)
+                    throw new InvalidOperationException("Quiet focus still captures touches");
+                Tap("Focus canvas");
+                Tap("Focus top/공간 선택");
+                Tap("Focus rooms/Rooms/45초마다 자동으로 전환");
+                app.AdvanceFocusRoom();
+                if(app.focusPinned || app.focusRoom==2 || app.a.rewards!=ledger)
+                    throw new InvalidOperationException("Automatic room transition broke the session");
+                Tap("Focus top/사옥으로  ›");
                 app.Go(Page.Idle);
-                if(app.page!=Page.Home || !app.RewardsOpen || !app.a.music.shuffle)
+                if(app.page!=Page.Home || !app.RewardsOpen || !app.a.music.shuffle ||
+                    !app.a.AcknowledgeRewards() || app.a.AcknowledgeRewards())
                     throw new InvalidOperationException("Focus exit and music state");
             }
             finally
@@ -82,53 +204,67 @@ namespace MusicTycoon.ArtistOn
 #endif
         void Office()
         {
-            Header("기획실   /   관리직");
-            float height=Math.Min((h-208)/4,172);
-            for(int i=0;i<4;i++)
-            {
-                int k=i,grade=a.staff[i];
-                var tile=Plate(view,Staff[i],22,94+i*height,w-44,height-10,Theme.Surface);
-                Txt(tile,Staff[i]+"   "+(grade<0?"미채용":Grades[grade].ToString())+"     특성  ?",25,Theme.Ink,22,5,w-325,height*.43f,true);
-                Txt(tile,Role[i]+(i==0&&a.Automated?"   ·   ON":""),20,Mint,22,height*.43f,w-325,height*.39f);
-                long price=i==0&&grade<0?0:StaffCost(grade);
-                Btn(tile,grade==3?"최고 랭크":(grade<0?"채용  ":"승급  ")+(price==0?"무료":Cash(price)),w-283,14,222,height-38,grade==3?null:()=>{
-                    string error=a.Hire(k);if(error!=""){Notify(error);return;}Done(Staff[k]+"   "+Grades[a.staff[k]]);
-                },grade<0?1:2);
-            }
-            Btn(view,"아티스트 영입",22,100+4*height,w/2-29,73,()=>Go(Page.Scout),1);
-            Btn(view,"건설 모드",w/2+7,100+4*height,w/2-29,73,()=>Construction());
-        }
-        void Money()
-        {
-            Header("기획사 장부");
-            float step=Math.Min(73,(h-252)/7);
-            string[] titles={"누적 운영 수입","누적 지출","고정비  /  현실 24시간","정기 공급 횟수","정식 발매 횟수","남은 대출금  ·  하루 원금의 2% 이자","대출 가능액"};
-            string[] values={Cash(a.earned)+" 원",Cash(a.spent)+" 원",Cash(a.DailyBill)+" 원",a.contracts+" 회",a.published+" 회",Cash(a.debt)+" 원",Cash(a.debt>0?0:a.LoanLimit)+" 원"};
-            for(int i=0;i<titles.Length;i++)
-            {
-                float y=96+i*step;
-                Txt(view,titles[i],21,Theme.Muted,32,y,w*.6f,step);
-                Txt(view,values[i],23,i==0?Mint:Theme.Ink,w*.64f,y,w*.33f,step,true,true);
-            }
-            Btn(view,a.debt==0?"대출 받기  ·  "+Cash(a.LoanLimit):"보유액 안에서 상환",22,114+step*7,w-44,73,()=>{
-                if(a.debt==0)Confirm("하루 이자 2%  ·  "+Cash(a.LoanLimit)+"원을 빌릴까요?",()=>{a.Loan();Done("대출금을 받았어요.");});
-                else{long pay=a.Repay();Done(Cash(pay)+"원 상환했어요.");}
-            },2);
-            Txt(view,"초기 지원금과 대출·상환은 누적 영업 수지에서 제외해요.",18,Theme.Muted,22,194+step*7,w-44,40,false,true);
+            Header("관리직");
+            float width=Math.Min(w-44,900),left=(w-width)/2;
+            Txt(view,"근무 중  "+a.staff.Count(v=>v>=0)+" / 4명",24,Mint,left,92,width-280,46,true);
+            Txt(view,a.Automated?"자동 운영 중":"수동 운영",21,Theme.Ink,left+width-272,92,272,46,true).alignment=TextAnchor.MiddleRight;
+            float area=Mathf.Min(h-250,480);
+            var list=Ui.Place(Ui.Node(view,"Staff"),left,152,width,area);
+            StaffCards(list,width,area);
+            float y=152+area+16;
+            Btn(view,"아티스트 영입  ›",left,y,width/2-7,70,()=>Go(Page.Scout),2);
+            Btn(view,"건설 모드  ›",w/2+7,y,width/2-7,70,()=>Construction());
         }
         void Options()
         {
             Header("설정");
-            float gap=Math.Min(115,(h-195)/5);
-            string[] rows={"홈에서 집중 모드로 전환","집중 모드 화면 켜 두기","시설 안내","사옥 카메라","기기 저장"};
-            for(int i=0;i<5;i++)Txt(view,rows[i],24,Theme.Ink,30,105+i*gap,w-365,gap,true);
-            void Option(int slot,string label,Action action)=>Btn(view,label,w-324,108+slot*gap,300,gap-12,action,2);
-            Option(0,a.idleDelay==0?"사용 안 함":a.idleDelay+"초 후",()=>{a.idleDelay=a.idleDelay switch{90=>180,180=>0,0=>30,_=>90};Done();});
-            Option(1,a.noSleep?"켜짐":"기기 자동 잠금 유지",()=>{a.noSleep=!a.noSleep;Done();});
-            Option(2,"시설 설명 다시 보기",()=>{guideOnly=true;guideIndex=0;Go(Page.Home);});
-            Option(3,"사옥 전체 보기",()=>{focus=-1;world.ResetView();Go(Page.Home);});
-            Option(4,"지금 저장",()=>{Save();Notify("이 기기에 저장했어요.");});
-            Txt(view,"운영은 앱을 닫아도 이어져요. 한 번에 최대 30일까지 정산해요.",20,Theme.Muted,22,h-71,w-44,55,false,true);
+            float width=Math.Min(900,w-44),left=(w-width)/2;
+            float step=Math.Min(124,(h-280)/5),key=Math.Min(76,step-20);
+            float span=Math.Min(444,width-272),x=width-20-span;
+            RectTransform Group(string title,float y,int count)
+            {
+                Txt(view,title,23,Theme.Ink,left+4,y,width-8,44,true);
+                var panel=Plate(view,title,left,y+48,width,count*step,Theme.Surface);
+                for(int i=1;i<count;i++)Plate(panel,"Divider",20,i*step,width-40,1,Theme.Line,0);
+                return panel;
+            }
+
+            var focusSettings=Group("집중 모드",96,2);
+            Txt(focusSettings,"자동 전환",23,Theme.Ink,22,step/2-34,x-34,36,true);
+            Txt(focusSettings,"사옥에서 조작이 없을 때",18,Theme.Muted,22,step/2,x-34,32);
+            Txt(focusSettings,"화면 자동 잠금",23,Theme.Ink,22,step,x-34,step,true);
+            void Choice(int row,int index,int count,string label,bool selected,Action choose)
+            {
+                float pitch=(span+8)/count;
+                var option=Btn(focusSettings,label,x+index*pitch,row*step+(step-key)/2,pitch-8,key,choose);
+                if(selected)
+                {
+                    option.image.color=Mint;
+                    option.GetComponentInChildren<Text>().color=Theme.TealInk;
+                }
+            }
+            int[] delays={0,30,90,180};
+            for(int i=0;i<delays.Length;i++)
+            {
+                int seconds=delays[i];
+                Choice(0,i,delays.Length,seconds==0?"끔":seconds+"초",a.idleDelay==seconds,()=>{
+                    a.idleDelay=seconds;Done();
+                });
+            }
+            Choice(1,0,2,"기기 설정대로",!a.noSleep,()=>{a.noSleep=false;Done();});
+            Choice(1,1,2,"화면 켜 두기",a.noSleep,()=>{a.noSleep=true;Done();});
+
+            float y=164+2*step;
+            var tools=Group("안내 및 저장",y,3);
+            void Tool(int i,string title,string label,Action open)
+            {
+                Txt(tools,title,23,Theme.Ink,22,i*step,width-294,step,true);
+                Btn(tools,label,width-250,i*step+(step-key)/2,230,key,open);
+            }
+            Tool(0,a.founderAgency?"창립 이야기":"시설 안내","다시 보기  ›",()=>{guideOnly=true;guideIndex=0;Go(Page.Home);});
+            Tool(1,"사옥 카메라","전체 보기  ›",()=>{focus=-1;world.ResetView();Go(Page.Home);});
+            Tool(2,"이 기기에 저장","지금 저장",()=>{if(TrySave())Notify("이 기기에 저장했어요.");});
+            Txt(view,"앱을 닫아도 운영은 이어져요. 복귀할 때 최대 30일분을 정산해요.",19,Theme.Muted,left+4,y+58+3*step,width-8,42);
         }
         void Confirm(string text,Action yes)
         {
@@ -139,8 +275,14 @@ namespace MusicTycoon.ArtistOn
             float width=Math.Min(690,w-44);
             var card=Plate(shade,"Confirm",(w-width)/2,h/2-120,width,240,Theme.Surface);
             Txt(card,text,24,Theme.Ink,20,15,width-40,110,true,true);
-            Btn(card,"취소",18,140,width/2-25,76,()=>Destroy(shade.gameObject));
-            Btn(card,"확인",width/2+7,140,width/2-25,76,()=>{shade.gameObject.SetActive(false);Destroy(shade.gameObject);yes();},1);
+            void Close()
+            {
+                review=null;
+                shade.gameObject.SetActive(false);
+                if(Application.isPlaying)Destroy(shade.gameObject);else DestroyImmediate(shade.gameObject);
+            }
+            Btn(card,"취소",18,140,width/2-25,76,Close);
+            Btn(card,"확인",width/2+7,140,width/2-25,76,()=>{Close();yes();},1);
         }
     }
 }

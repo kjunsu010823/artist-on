@@ -19,11 +19,11 @@ namespace MusicTycoon.ArtistOn
         public static bool TryBack(RectTransform parent) =>
             parent && parent.GetComponentInChildren<PuzzlePanel>()?.consumeBack?.Invoke()==true;
 
-        public static void Show(RectTransform parent,Agency a,int artistId,Action save,Action back,bool mix=false)
+        public static void Show(RectTransform parent,Agency a,int artistId,Action save,Action back,bool mix=false,Action work=null,Func<Artist,string> netChange=null)
         {
             Init(a);
             var root=Ui.Fill(Ui.Node(parent,"Outsourcing puzzle"));
-            var view=new Panel { root=root,agency=a,artist=Member(a,artistId),save=save,back=back };
+            var view=new Panel { root=root,agency=a,artist=Member(a,artistId),save=save,back=back,work=work,netChange=netChange };
             var panel=root.gameObject.AddComponent<PuzzlePanel>();
             panel.refresh=view.Update;
             panel.cancel=view.CancelDrag;
@@ -37,7 +37,10 @@ namespace MusicTycoon.ArtistOn
             public RectTransform root;
             public Agency agency;
             public Artist artist;
-            public Action save,back;
+            public Action save,back,work;
+            public Func<Artist,string> netChange;
+            int lastJob;
+            bool lastAvailable;
             PuzzleState State => agency.puzzle;
             static readonly Color Sky=Theme.Hex(0x89DCFF), Gold=Theme.Hex(0xFFD46F), Mint=Theme.Hex(0x75E5C6),
                 Deep=Theme.Hex(0x101D31), Card=Theme.Hex(0x192B42), Line=Theme.Hex(0x31516B);
@@ -69,6 +72,7 @@ namespace MusicTycoon.ArtistOn
             {
                 if (dragging) {CancelDrag();return true;}
                 if (dialog!=Dialog.None) {
+                    if (dialog==Dialog.MixResult) { CloseMixResult(); return true; }
                     if (dialog==Dialog.Manager && CancelMixSelection()) return true;
                     dialog=dialog is Dialog.Sell or Dialog.Mix or Dialog.Manager ? Dialog.Bag : Dialog.None;
                     Message();
@@ -79,11 +83,16 @@ namespace MusicTycoon.ArtistOn
                 return true;
             }
 
+            bool BoardChanged => version!=State.revision || (artist!=null &&
+                (oldRank!=artist.Rank || oldQualifications!=Qualifications() ||
+                 lastJob!=artist.Room || lastAvailable!=(agency.CurrentEnergy(artist)>0)));
+
             public void Update()
             {
                 bool resized=root.rect.size!=bounds;
-                if (resized || (!dragging && (version!=State.revision ||
-                    (artist!=null && (oldRank!=artist.Rank || oldQualifications!=Qualifications())))))
+                // 阅读结果时保留正在滑动的列表。关闭时再刷新背后的实时库存。
+                if(!resized && dialog==Dialog.MixResult && modal){AnimateMixResult();return;}
+                if (resized || (!dragging && BoardChanged))
                 {
                     dragging=false;
                     Draw();
@@ -149,6 +158,7 @@ namespace MusicTycoon.ArtistOn
             }
             void Pick(PuzzleBlock p)
             {
+                exchange=snap=null;
                 selected=p; turn=p?.turn??0; target=p!=null && p.owner>=0?p.anchor:NoSlot;
                 ClearChanges();
                 hint=null; removing=false;
@@ -165,8 +175,7 @@ namespace MusicTycoon.ArtistOn
                 // A filter tap must not also recreate the board and its entire
                 // scrollable inventory. Supply ticks and a resize still rebind both.
                 if(dialog!=Dialog.None && modal && modal.gameObject.activeSelf && page &&
-                    bounds==root.rect.size && State.revision==version && artist!=null &&
-                    oldRank==artist.Rank && oldQualifications==Qualifications())
+                    bounds==root.rect.size && artist!=null && !BoardChanged)
                 {
                     Dispose(modal);
                     Overlay(page.rect.width,page.rect.height);
@@ -187,7 +196,7 @@ namespace MusicTycoon.ArtistOn
                 page.GetComponent<Image>().raycastTarget=true;
                 var gradient=page.gameObject.AddComponent<VerticalGradient>();
                 gradient.Top=Theme.Hex(0x14223F); gradient.Bottom=Theme.Hex(0x0D3543);
-                Btn(page,"‹  목록",14,10,99,52,()=>back?.Invoke());
+                Btn(page,"‹  이전",14,10,99,52,()=>back?.Invoke());
                 Label(page,"외주 퍼즐",129,7,130,58,27,Theme.Ink,true);
                 if (artist==null && agency.artists.Count>0) artist=agency.artists[0];
                 if (artist==null) {
@@ -195,46 +204,52 @@ namespace MusicTycoon.ArtistOn
                     return;
                 }
                 oldRank=artist.Rank;
+                lastJob=artist.Room;
+                lastAvailable=agency.CurrentEnergy(artist)>0;
                 oldQualifications=Qualifications();
                 if (selected!=null && (!State.blocks.Contains(selected) || (selected.owner>=0 &&
                     (selected.owner!=artist.id || selected.board!=rank)))) Pick(null);
                 Label(page,artist.name,260,9,Math.Min(180,w-585),53,23,Mint,true);
                 float tab=Math.Min(112,(w-405)/4);
+                bool upgrades=false;
                 for (int i=0;i<4;i++) {
                     int r=i;
                     Btn(page,Grades[r]+(r>oldRank?" 잠김":" 판"),w-8-(4-i)*tab,10,tab-6,52,
                         ()=>{rank=r; inventoryScroll=null; equipped=false; Select(null);},r==rank);
+                    if(HasUpgrade(agency,artist,r))
+                    {
+                        UpgradeBadge(page,w-8-(3-i)*tab-24,1,26);
+                        if(r==rank)upgrades=true;
+                    }
                 }
                 if(rank>oldRank) { LockedBoard(w,h);return; }
 
                 var before=grid;
                 grid=Stats(agency,artist).boards[rank];
                 if (grid.Complete && (before==null || !before.Complete || before.rank!=rank)) {
-                    equipped=true; inventoryScroll=null;
+                    equipped=!upgrades; inventoryScroll=null;
                 }
                 preview=Modified ? Preview(State,artist,rank,selected,turn,target,removing) : null;
+                exchange=null;
+                if(Modified && !removing && preview==null && selected.owner<0)
+                    preview=PreviewUpgrade(State,artist,rank,selected,turn,target,out exchange);
                 float space=h-86;
-                float sideH=tall?Mathf.Clamp(space*.45f,520,686):space;
-                float leftW=tall?w*.41f:Mathf.Clamp(w*.21f,232,315);
-                float rightW=tall?w-leftW-36:Mathf.Clamp(w*.267f,296,402);
-                float boardW=tall?w-24:w-leftW-rightW-48, boardH=tall?space-sideH-12:space;
+                float sideH=tall?Mathf.Clamp(space*.39f,402,570):space;
+                float rightW=tall?w-24:Mathf.Clamp(w*.43f,442,680);
+                float boardW=tall?w-24:w-rightW-36, boardH=tall?space-sideH-12:space;
                 float y=tall?h-sideH-12:74;
-                var board=Box(page,"Board",tall?12:24+leftW,74,boardW,boardH,Theme.Alpha(Deep,.68f),20);
-                var stats=Box(page,"Stats",12,y,leftW,sideH,Theme.Alpha(Deep,.94f),18);
+                var board=Box(page,"Board",12,74,boardW,boardH,Theme.Alpha(Deep,.68f),20);
                 inventory=Box(page,"Inventory",w-12-rightW,y,rightW,sideH,Theme.Alpha(Deep,.94f),18);
-                Board(board,boardW,boardH);
-                Readout(stats,leftW,sideH);
+                Board(board,boardW,boardH,upgrades);
                 Inventory(inventory,rightW,sideH);
                 if (dialog!=Dialog.None) Overlay(w,h);
             }
 
             float unit;
-            void Board(RectTransform p,float w,float h)
+            void Board(RectTransform p,float w,float h,bool upgrades)
             {
                 var map=grid.map;
-                Label(p,map.name,17,4,w*.52f,46,25,Theme.Ink,true);
-                Label(p,grid.occupied+" / "+map.cells.Length+"칸   ·   "+(100*grid.occupied/map.cells.Length)+"%",
-                    w*.5f,4,w*.5f-17,46,20,Mint,true,TextAnchor.MiddleRight);
+                Readout(p,w);
                 FrameBoard(p,w,h,map);
                 float bw=map.w*unit, bh=map.h*unit;
                 if (grid.Complete) {
@@ -275,15 +290,41 @@ namespace MusicTycoon.ArtistOn
                         HideOrigin();
                         placedGhost=Ghost(playfield,target,preview!=null);
                     } else if(selected.owner>=0) MarkSelected();
-                    ActionTray(p,w,h);
+                    if(exchange!=null)ConfirmExchange(p,w,h);
+                    else
+                    {
+                        if(!Modified)ShowTargets();
+                        ActionTray(p,w,h);
+                    }
                 }
-                string status=hint ?? (selected==null && grid.Complete?"완성 보상에서 강화할 구역을 고르세요":
-                    selected==null?"블록을 0.25초간 누른 뒤 원하는 칸으로 끌어 주세요":
+                if(selected==null && work!=null)
+                {
+                    long rate=agency.Work(artist);
+                    bool active=artist.Room==1 && lastAvailable && rate>0;
+                    bool ready=rate>0 && lastAvailable && !active;
+                    var bar=Box(p,"Work rate",10,h-109,w-20,64,Card,14);
+                    string caption=active?"외주 진행 중":"근무 시 예상 보수";
+                    Label(bar,caption,16,5,152,54,19,Theme.Ink,true);
+                    if(ready && netChange!=null)
+                    {
+                        Label(bar,rate.ToString("N0")+"원 / 분",174,1,w-396,31,21,Mint,true);
+                        Label(bar,netChange(artist),174,31,w-396,30,18,Theme.Ink,true);
+                    }
+                    else Label(bar,rate.ToString("N0")+"원 / 분",174,5,w-396,54,26,Mint,true);
+                    string verb=active?"돌아가기":rate<=0?"먼저 블록 배치":!lastAvailable?"체력 1 필요":artist.name+" 외주 시작";
+                    Btn(bar,verb,w-210,5,184,54,active?back:work,false,active||ready,ready);
+                }
+                string status=hint ?? (selected==null && upgrades?"느낌표가 있는 블록을 길게 눌러 교체할 자리를 확인하세요":
+                    selected==null && grid.Complete?"강화 선택을 눌러 한 구역의 효과를 높이세요":
+                    selected==null?"블록과 빈 칸을 차례로 누르거나, 블록을 길게 눌러 끌어 보세요":
                     selected.locked?"잠금을 해제하면 옮길 수 있어요":
-                    removing?"회수를 확정하거나 취소하세요":
-                    Modified && preview==null?"놓을 수 없어요. 빨간 블록을 옮기거나 회전하세요.":
-                    Modified?"다시 끌어 옮기거나 확정을 눌러 저장하세요":selected.owner>=0?"바로 끌어 옮기세요. 목록에 놓으면 장착이 해제돼요":"원하는 칸을 누르거나 선택한 블록을 바로 끌어 놓으세요");
-                statusLabel=Label(p,status,12,h-42,w-24,36,18,Modified && preview==null?Theme.Coral:Sky,false,TextAnchor.MiddleCenter);
+                    Modified?"놓을 수 없어요. 빨간 블록을 옮기거나 회전하세요.":
+                    selected.owner>=0?"바로 끌어 옮기세요. 목록에 놓으면 장착이 해제돼요":"원하는 칸을 누르거나 선택한 블록을 바로 끌어 놓으세요");
+                if(Editable && !Modified && CanReplace(selected))status=GuideHint;
+                long change=0;
+                if(preview!=null)status=PreviewIncome(out change);
+                statusLabel=Label(p,status,12,h-42,w-24,36,preview==null?18:21,
+                    (Modified && preview==null) || change<0?Theme.Coral:preview!=null?Mint:Sky,preview!=null,TextAnchor.MiddleCenter);
                 DrawChanges(p,w,h);
             }
 
@@ -300,6 +341,14 @@ namespace MusicTycoon.ArtistOn
             void Tap(int i)
             {
                 var b=grid.filled[i];
+                if(UpgradeFits(grid,artist,selected,b,out int matchingTurn))
+                {
+                    turn=matchingTurn;
+                    target=b.anchor;
+                    removing=false;
+                    Message();
+                    return;
+                }
                 if (b!=null && (b!=selected || !Modified)) { Select(b);return; }
                 if (!Editable) { Message(selected==null?"블록을 먼저 선택해 주세요":"잠금을 먼저 풀어 주세요");return; }
                 removing=false; target=i;
@@ -310,20 +359,22 @@ namespace MusicTycoon.ArtistOn
                 if (!Editable || preview==null || dragging || rank>artist.Rank) return;
                 var before=grid;
                 long oldPay=agency.Work(artist);
-                bool recalled=removing;
+                bool recalled=removing,swapped=exchange!=null;
                 if (recalled) {
                     if (!Recall(agency,selected)) { Message("블록의 잠금과 장착 상태를 확인하세요"); return; }
                     Sfx.Play("button",.74f);
                     equipped=false;
                 }
                 else {
-                    if (!Manual(State,artist,rank,selected,turn,target)) {Message("위치를 다시 확인해 주세요");return;}
+                    bool applied=swapped?SwapUpgrade(State,artist,rank,selected,turn,target,exchange)
+                        :Manual(State,artist,rank,selected,turn,target);
+                    if(!applied){Message("위치를 다시 확인해 주세요");return;}
                     Sfx.Play(Stats(agency,artist).boards[rank].Complete?"unlock":"gauge",1f+.06f*selected.grade);
                 }
                 var after=Stats(agency,artist).boards[rank];
                 Pick(null);
                 RecordChanges(before,after,oldPay,agency.Work(artist));
-                Message(recalled?"보관함에 돌려놓았어요":after.Complete?"퍼즐 완성   ·   보상을 선택하세요":"배치를 확정했어요",true);
+                Message(swapped?"교체 완료   ·   기존 블록은 보관함으로 돌아갔어요":recalled?"보관함에 돌려놓았어요":after.Complete?"퍼즐 완성   ·   보상을 선택하세요":"배치를 확정했어요",true);
             }
         }
     }

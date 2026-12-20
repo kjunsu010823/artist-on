@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "cn.lys.aibridge": "https://github.com/liyingsong99/AIBridge.git#c2ca7820d1bb0dcdeda899d7c55240f81b9a5f95",
     "com.unity.ugui": "2.6.0",
     "com.unity.modules.androidjni": "1.0.0",
     "com.unity.modules.audio": "1.0.0",

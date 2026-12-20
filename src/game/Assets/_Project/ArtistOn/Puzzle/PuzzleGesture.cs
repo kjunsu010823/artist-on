@@ -135,7 +135,13 @@ namespace MusicTycoon.ArtistOn
                     if(block!=selected || (!projected && index!=0))Pick(block);
                     UpdateBlockCard();
                     ClearChanges();
-                    if(statusLabel){statusLabel.color=Mint;statusLabel.text="선택했어요. 손을 떼지 않고 끌어 주세요";}
+                    snap=null;
+                    ShowTargets();
+                    if(statusLabel!=null)
+                    {
+                        statusLabel.color=guide!=null?Gold:Mint;
+                        statusLabel.text=guide!=null?GuideHint:"선택했어요. 손을 떼지 않고 끌어 주세요";
+                    }
                     dragging=true;finger=e.pointerId;
                     grip=projected?index-target:index!=0?index-block.anchor:0;
                     vacant=new Grid(State,artist,rank,selected);
@@ -164,6 +170,7 @@ namespace MusicTycoon.ArtistOn
                         preview=Preview(State,artist,rank,selected,turn,NoSlot,true);
                         if(preview!=null){Commit();return;}
                     }
+                    if(snap!=null){turn=snap.turn;target=snap.anchor;snap=null;}
                     if(target==NoSlot)Pick(null);
                     else hint=null;
                     Draw();
@@ -202,10 +209,10 @@ namespace MusicTycoon.ArtistOn
                     int slot=anchor+offset;
                     bool outside=(uint)slot>=Size || grid.map.weight[slot]==0;
                     bool occupied=!outside && grid.filled[slot]!=null && grid.filled[slot]!=selected;
-                    if(outside || occupied)
+                    if(!valid && (outside || occupied))
                         Ui.Icon(cell,"close",unit*.47f,Color.white,unit*.25f,unit*.25f);
-                    // A blocked cell must still allow the resident block to be grabbed.
-                    if(!occupied)Attach(cell,selected,slot,true);
+                    // 重叠时仍由选中块接收拖动，保留手指按住的格子。能否确认由预览另行判断。
+                    Attach(cell,selected,slot,true);
                 }
                 return group;
             }
@@ -234,6 +241,31 @@ namespace MusicTycoon.ArtistOn
                 ghost.anchoredPosition=new Vector2(px-Col(grip)*unit,-py+Row(grip)*unit);
                 if(recallPrompt && removing!=release)
                     recallPrompt.text=release?"손을 떼면 장착이 해제돼요":"여기로 끌어 놓으면 보관함으로 돌아가요";
+                // 按手指指向的旧块预览旋转，离开时恢复原方向和抓取点。只在确认时改库存。
+                var under=inside?grid.filled[Origin+y*Step+x]:null;
+                var replacement=UpgradeFits(grid,artist,selected,under,out _)?under:null;
+                if(replacement!=snap)
+                {
+                    snap=replacement;
+                    int child=0;
+                    foreach(int offset in Shape(selected,snap?.turn??turn))
+                    {
+                        var rt=(RectTransform)ghost.GetChild(child++);
+                        rt.anchoredPosition=new Vector2(Col(offset)*unit+1,-Row(offset)*unit-1);
+                        rt.GetComponent<Image>().color=snap==null?Ink[selected.trait]:Theme.Alpha(Ink[selected.trait],.5f);
+                    }
+                }
+                if(snap!=null)
+                {
+                    int anchor=snap.anchor-Origin;
+                    ghost.anchoredPosition=new Vector2(cursor.x-point.x+Col(anchor)*unit,-cursor.y+point.y-Row(anchor)*unit);
+                    if(statusLabel!=null)
+                    {
+                        statusLabel.color=Gold;
+                        statusLabel.text=$"★{snap.grade+1} → ★{selected.grade+1}   ·   손을 떼고 교체를 확인하세요";
+                    }
+                    return;
+                }
                 target=destination;removing=release;
                 bool ok=inside && vacant.Fits(selected,turn,target);
                 Color c=ok?Ink[selected.trait]:release?Gold:Theme.Hex(0xED6972);

@@ -251,15 +251,13 @@ namespace MusicTycoon.ArtistOn
             {
                 var plan=batch;
                 batch=null;
-                var results=new int[4];
+                var results=new List<PuzzleBlock>();
                 if(plan==null || !plan.Apply(agency,results))
                 {
                     Message("보관함이 바뀌었어요. 재료를 다시 선택해 주세요.");
                     return;
                 }
-                picked.Clear(); inspected=null; bagScroll=null; bagGrades=15; dialog=Dialog.Bag;
-                Sfx.Play("unlock");
-                Message("재료 "+plan.Total+"개 소모   /   "+MixCounts(results)+" 획득",true);
+                ShowMixResult(plan.count,results);
             }
         }
     }

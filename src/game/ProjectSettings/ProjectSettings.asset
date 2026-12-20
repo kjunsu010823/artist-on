@@ -623,7 +623,8 @@ PlayerSettings:
   webWasm2023: 1
   webEnableSubmoduleStrippingCompatibility: 0
   webProgressiveAssetLoading: 0
-  scriptingDefineSymbols: {}
+  scriptingDefineSymbols:
+    Android: AIBRIDGE_RUNTIME_AUTO_INJECT_DISABLED
   additionalCompilerArguments: {}
   platformArchitecture: {}
   scriptingBackend:

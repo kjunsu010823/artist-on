@@ -11,7 +11,7 @@ namespace MusicTycoon.ArtistOn
     {
         sealed partial class Panel
         {
-            enum Dialog { None, Bag, Mix, Sell, Effects, Encore, Manager, CompletionInfo, RecallAll }
+            enum Dialog { None, Bag, Mix, MixResult, Sell, Effects, Encore, Manager, CompletionInfo, RecallAll }
             Dialog dialog;
             ScrollRect inventoryScroll, bagScroll;
             RectTransform modal, blockCard;
@@ -26,19 +26,16 @@ namespace MusicTycoon.ArtistOn
                 var space=new bool?[ShapesOf.Length];
                 foreach (var b in State.blocks) {
                     if (OnThisBoard(b)) on.Add(b);
-                    else if (Eligible(artist,b) && (space[b.shape]??=grid.HasSpace(b))) bag.Add(b);
+                    else if (Eligible(artist,b) && ((space[b.shape]??=grid.HasSpace(b)) || CanReplace(b))) bag.Add(b);
                 }
                 var visible=equipped?on:bag;
                 float half=(w-26)*.5f;
                 void Filter(bool onlyOn) { equipped=onlyOn; inventoryScroll=null; Select(null); }
                 Btn(p,"사용 가능 "+bag.Count,10,10,half,46,()=>Filter(false),!equipped);
+                if(equipped && bag.Exists(CanReplace))UpgradeBadge(p,half-10,5,24);
                 Btn(p,"장착 "+on.Count,16+half,10,half,46,()=>Filter(true),equipped);
-                float y=h-268;
-                BlockGroups(p,visible,10,62,w-20,y-66,false,ref inventoryScroll);
-                timer=Label(p,Timer(),10,y,w-20,34,17,Theme.Muted,false,TextAnchor.MiddleCenter);
-                if (IsFull(agency))
-                    Btn(p,"보관함 가득 참  ·  조합하기  ›",10,y+36,w-20,45,OpenMix,false,true,true);
-                else Btn(p,"보관함 · 조합",10,y+36,w-20,45,()=>OpenBag(null));
+                float footer=selected!=null?142:78;
+                BlockGroups(p,visible,10,66,w-20,h-66-footer,false,ref inventoryScroll);
                 blockCard=null;
                 UpdateBlockCard();
             }
@@ -47,31 +44,37 @@ namespace MusicTycoon.ArtistOn
             void UpdateBlockCard()
             {
                 Dispose(blockCard);
-                float w=inventory.rect.width,half=(w-26)*.5f;
-                var p=blockCard=Ui.Place(Ui.Node(inventory,"Block details"),0,inventory.rect.height-179,w,179);
+                float w=inventory.rect.width, height=selected==null?78:142;
+                var p=blockCard=Box(inventory,"Block details",0,inventory.rect.height-height,w,height,Deep);
+                p.GetComponent<Image>().raycastTarget=true;
                 if (selected==null) {
-                    Completion(p,w,0);
-                    Label(p,"블록을 누르면 능력치가 보여요",10,88,w-20,34,18,Theme.Ink,true,TextAnchor.MiddleCenter);
-                    Label(p,"0.25초간 누른 뒤 끌어 보세요",10,122,w-20,34,17,Sky,false,TextAnchor.MiddleCenter);
+                    bool canRecall=equipped && State.blocks.Exists(item=>OnThisBoard(item) && !item.locked);
+                    bool full=IsFull(agency);
+                    float action=full?186:154;
+                    if(canRecall) Btn(p,"모두 해제",w-action-136,12,116,54,()=>{dialog=Dialog.RecallAll;Draw();});
+                    float available=w-action-(canRecall?160:44);
+                    timer=Label(p,Timer(),16,8,available,62,18,full?Gold:Theme.Muted);
+                    if(full)Btn(p,"가득 참 · 조합하기",w-action-12,12,action,54,OpenMix,false,true,true);
+                    else Btn(p,"보관함 · 조합",w-action-12,12,action,54,()=>OpenBag(null));
                     return;
                 }
                 var b=selected;
                 bool onBoard=b.owner>=0;
-                Btn(p,b.locked?"잠금 해제":"잠금",10,0,half,45,()=>{
+                Btn(p,b.locked?"잠금 해제":"잠금",w-128,10,116,56,()=>{
                     b.locked=!b.locked;State.revision++;
                     Pick(b.locked && !onBoard?null:b);
                     Message(null,true);
                 });
-                Btn(p,onBoard?"회수":"조합",16+half,0,half,45,()=>{
+                Btn(p,onBoard?"회수":"조합",w-128,74,116,56,()=>{
                     if (!onBoard) {OpenBag(b);return;}
                     removing=true;target=NoSlot;Message();
                 },removing,Editable);
 
-                var panel=Box(p,"Block attributes",10,53,w-20,116,Theme.Hex(0x112F40),12);
+                var panel=Box(p,"Block attributes",10,10,w-148,120,Theme.Hex(0x112F40),12);
                 Edge(panel,Line,12);
                 Tile(panel,b,6,6,90,104,false);
-                float inner=w-138;
-                Label(panel,"퍼즐 능력치",106,5,inner*.60f,30,18,Theme.Ink,true);
+                float inner=w-266;
+                Label(panel,"블록 효과",106,5,inner*.60f,30,18,Theme.Ink,true);
                 Label(panel,Sessions[b.session],106+inner*.60f,5,inner*.40f,30,16,Sky,true,TextAnchor.MiddleRight);
                 Box(panel,"Rule",106,37,inner,1,Line,1);
                 Label(panel,"분당 보수",106,40,inner*.47f,32,17,Theme.Ink);
@@ -103,9 +106,12 @@ namespace MusicTycoon.ArtistOn
                 });
                 int[] counts=new int[4];
                 foreach(var block in blocks)counts[Group(block)]++;
-                const float gap=8,header=36,tileH=112;
+                const float gap=8,header=36;
                 float inner=w-14;
-                int columns=Mathf.Max(3,Mathf.FloorToInt((inner+gap)/(manual?110:96)));
+                // Preserve tile positions when the selected-block footer appears.
+                float stride=manual?110:inventory.rect.height<480?108:136;
+                float tileH=manual?112:Mathf.Clamp((inventory.rect.height-180)/3-gap,96,142);
+                int columns=Mathf.Max(3,Mathf.FloorToInt((inner+gap)/stride));
                 float tileW=(inner+gap)/columns-gap;
                 float height=0;
                 foreach(int size in counts)
@@ -126,7 +132,12 @@ namespace MusicTycoon.ArtistOn
                         var block=blocks[index++];
                         bool active=manual?picked.Contains(block):block==selected;
                         var tile=Tile(list,block,(i%columns)*(tileW+gap),top+(i/columns)*(tileH+gap),tileW,tileH,active);
-                        if(!manual){Attach(tile,block,0);continue;}
+                        if(!manual)
+                        {
+                            if(!equipped && CanReplace(block))UpgradeBadge(tile,tileW-29,2,27);
+                            Attach(tile,block,0);
+                            continue;
+                        }
                         if(inspected==block)Edge(tile,Gold,10,2,1);
                         if(active)Ui.Icon(tile,"check",18,Mint,5,5);
                         BagClick(tile,()=>ChooseIngredient(block));
@@ -141,11 +152,11 @@ namespace MusicTycoon.ArtistOn
             {
                 var tile=Box(p,"Block "+b.uid,x,y,w,h,active?Line:Card,10);
                 if (active) Edge(tile,Mint,10);
-                float side=Mathf.Min(80,w-2,h-30);
+                float side=Mathf.Min(108,w-4,h-30);
                 Mini(tile,b,b==selected?turn:b.turn,w*.5f,(h-24)*.5f,side,side);
                 Label(tile,Stars(b.grade),3,h-26,w-6,23,17,Gold,true,TextAnchor.MiddleCenter);
                 if (b.locked) Ui.Place(Ui.Icon(tile,"lock",16,Theme.Ink).rectTransform,w-19,4,16,16);
-                else if(b.heldForLayout) Label(tile,"회수",w-38,1,36,20,13,Sky,true,TextAnchor.MiddleCenter);
+                else if(b.heldForLayout) Label(tile,"회수",2,1,36,20,13,Sky,true,TextAnchor.MiddleCenter);
                 return tile;
             }
             static void Mini(Transform p,PuzzleBlock b,int t,float cx,float cy,float w,float h,Color? tint=null)
@@ -172,6 +183,7 @@ namespace MusicTycoon.ArtistOn
             {
                 var shade=modal=Box(page,"Modal",0,0,w,h,Theme.Alpha(Theme.Track,.82f));
                 shade.GetComponent<Image>().raycastTarget=true;
+                if(dialog==Dialog.MixResult){MixResultView(shade,w,h);return;}
                 if(dialog==Dialog.CompletionInfo){CompletionInfo(shade,w,h);return;}
                 if(dialog==Dialog.RecallAll){RecallPrompt(shade,w,h);return;}
                 if(dialog==Dialog.Manager){MixView(shade,w,h);return;}
@@ -330,8 +342,9 @@ namespace MusicTycoon.ArtistOn
                     } else {
                         var b=Combine(agency,picked[0].grade,picked[0],picked.ToArray());
                         if (b==null) {Message("조합 재료를 다시 확인해 주세요");return;}
-                        picked.Clear(); inspected=b; bagScroll=null; bagGrades=15;
-                        Sfx.Play("unlock");Message(Stars(b.grade)+"  "+Sessions[b.session]+" 블록을 얻었어요",true);
+                        var inputs=new int[4];
+                        inputs[picked[0].grade]=3;
+                        ShowMixResult(inputs,new List<PuzzleBlock>{b});
                     }
                 },false,true,true);
             }
@@ -352,14 +365,34 @@ namespace MusicTycoon.ArtistOn
                     }
                 } else {
                     var totals=Stats(agency,artist);
-                    Label(p,artist.name+"    ·    분당 기본 보수  "+totals.pay.ToString("N0")+"원",24,80,600,63,24,Color.white,true);
-                    for(int i=0;i<5;i++) {
-                        Box(p,"Color key",24,166+i*45,18,18,Ink[i],5);
-                        Label(p,i==2?"훈련비 절감":Effects[i],57,151+i*45,334,46,21,Sky,true);
-                        Label(p,"+"+(totals.bonus[i]*100).ToString("0.##")+"%",413,151+i*45,210,46,22,Sky,true,TextAnchor.MiddleRight);
+                    var pay=Box(p,"Payout",24,80,600,68,Theme.Hex(0x193D42));
+                    Label(pay,artist.name+"  ·  근무 시 예상 보수",16,4,300,60,21,Theme.Ink,true);
+                    Label(pay,agency.Work(artist).ToString("N0")+"원 / 분",326,4,256,60,25,Mint,true,TextAnchor.MiddleRight);
+                    void Row(string label,string local,string all,float y,Color color)
+                    {
+                        Label(p,label,28,y,212,40,20,color,true);
+                        Label(p,local,246,y,164,40,20,Theme.Ink,true,TextAnchor.MiddleRight);
+                        Label(p,all,422,y,194,40,20,Mint,true,TextAnchor.MiddleRight);
                     }
-                    Label(p,"판에 놓인 블록에서 기본 보수를 얻어요. 색이 맞으면 유니온 점수가 두 배가 돼요. 운은 ×2 칸마다 1% 상승해요.\n\n모두 채우면 가장 낮은 별 개수에 따라 한 구역이 강화돼요.\n1성 15%   ·   2성 25%   ·   3성 35%   ·   4성 45%",
-                        24,399,600,190,19,Gold);
+                    Row("적용 항목",grid.map.name,"전체 합계",158,Theme.Muted);
+                    Box(p,"Rule",26,201,596,1,Line);
+                    Row("블록 기본액",grid.pay.ToString("#,0.##")+"원",totals.pay.ToString("#,0.##")+"원",206,Theme.Ink);
+                    float y=246;
+                    string Percent(double n)=>n>0?"+"+(n*100).ToString("0.##")+"%":"–";
+                    for(int i=0;i<5;i++)
+                    {
+                        if (totals.bonus[i]<=0)continue;
+                        Row(i==2?"훈련비 절감":Effects[i],Percent(grid.bonus[i]),Percent(totals.bonus[i]),y,Ink[i]);
+                        y+=40;
+                    }
+                    Label(p,"블록을 하나라도 장착하면 전체 기본액에 500원이 더해져요.\n같은 색 칸은 효과가 두 배, 운 블록을 ×2 칸에 놓으면 운 +1%.",26,y+2,596,62,18,Theme.Muted);
+                    Label(p,grid.Complete?Stars(grid.minimum)+"  "+Effects[Reward]+" ×"+(1+grid.multiplier).ToString("0.00"):
+                        "완성까지 "+(grid.map.cells.Length-grid.occupied)+"칸",26,531,350,60,21,Gold,true);
+                    Btn(p,"완성 보너스  ›",422,531,198,60,()=>{
+                        previewGrade=grid.occupied==0?0:grid.minimum;
+                        dialog=Dialog.CompletionInfo;
+                        Draw();
+                    });
                 }
             }
         }

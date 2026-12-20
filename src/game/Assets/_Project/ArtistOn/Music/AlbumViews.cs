@@ -125,7 +125,7 @@ namespace MusicTycoon.ArtistOn
             float w=host.rect.width, h=host.rect.height;
             if (w<=0) w=720;
             if (h<=0) h=100;
-            var strip=Block(host,"Music bar",0,0,w,h,Theme.Hex(0x112620),18);
+            var strip=Block(host,"Music bar",0,0,w,h,Theme.Hex(0x101A29),0);
             float y=(h-64)*.5f;
             float key=w>=990?80:60;
             float end=w-12, controls=key*5+(open!=null?key:0), left=end-controls;
@@ -133,7 +133,7 @@ namespace MusicTycoon.ArtistOn
             Jacket(strip,m.current,14,(h-cover)*.5f,cover);
             Word(strip,Titles[m.current],24,Theme.Ink,pos,y+1,left-pos-8,32,true);
             bool roomy=left-pos>=320;
-            Word(strip,roomy?Subtitle(m.current):m.paused?"일시정지":m.current==0?"기본 음악":Genre[(m.current-1)/3],17,Theme.Muted,pos,y+33,left-pos-(roomy?134:62),25);
+            Word(strip,roomy?Subtitle(m.current)+"    ·    방을 탭해 버튼 숨기기":"방 탭 · 버튼 숨기기",17,Theme.Muted,pos,y+33,left-pos-(roomy?134:62),25);
             clock=Word(strip,"",16,Mint,left-(roomy?132:64),y+33,roomy?119:54,25,false,TextAnchor.MiddleRight);
             clock.gameObject.name=roomy?"Long clock":"Short clock";
             if(open!=null) Hit(Ui.Place(Ui.Node(strip,"음악 보관함"),0,0,left,h), open);
@@ -219,6 +219,8 @@ namespace MusicTycoon.ArtistOn
             CloseMovie();
             Resume();
             recording=studio;
+            pickingDuet=false;duetTier=0;releasedBand=false;
+            showRequirements=false;
             confirming=false;
             artworkOpen=ending=false;
             pickSlot=-1;
@@ -242,9 +244,9 @@ namespace MusicTycoon.ArtistOn
             var arrow=Ui.Place(Ui.Node(body,"돌아가기"),10,9,68,64);
             Hit(arrow,Exit);
             Ui.Icon(arrow,"back",28,Theme.Ink,20,18);
-            Word(body,recording?"녹음실":"음악 보관함",31,Theme.Ink,82,8,w-390,64,true);
+            Word(body,recording?"앨범 제작":"음악 보관함",31,Theme.Ink,82,8,recording?150:w-390,64,true);
             KeyButton(body,"앨범 목록","보관함  "+m.Count+"/6",w-297,12,136,56,()=>Mode(false),!recording);
-            KeyButton(body,"정식 제작","정식 발매",w-150,12,130,56,()=>Mode(true),recording);
+            KeyButton(body,"정식 제작","편성",w-150,12,130,56,()=>Mode(true),recording);
             if (recording) Studio(w,h);
             else Collection(w,h);
         }

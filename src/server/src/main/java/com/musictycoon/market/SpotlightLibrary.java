@@ -31,7 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/market/spotlight/tracks")
 class SpotlightLibrary {
     record Track(long id,String title,long genreId,long price,LocalDate lastFeatured,
-                 boolean freeThisWeek,boolean owned,boolean onSale,int vinylPrice) {}
+                 boolean freeThisWeek,boolean owned,boolean onSale,int vinylPrice,String genreCode) {}
     record Order(long expectedPrice) {}
     record Receipt(long trackId,long paid,long balance,boolean alreadyOwned) {}
     record VinylReceipt(long trackId,int paidVinyl,int vinylBalance,boolean alreadyOwned) {}
@@ -60,8 +60,8 @@ class SpotlightLibrary {
     ResponseEntity<List<Track>> library() {
         LocalDate week=spotlight.current();
         var tracks=jdbc.sql("""
-                SELECT t.id,t.title,t.genre_id,t.price,w.latest,o.track_id IS NOT NULL,t.active,t.vinyl_price
-                FROM spotlight_track t JOIN (
+                SELECT t.id,t.title,t.genre_id,t.price,w.latest,o.track_id IS NOT NULL,t.active,t.vinyl_price,g.code
+                FROM spotlight_track t JOIN genre g ON g.id=t.genre_id JOIN (
                     SELECT track_id,MAX(week_start) latest FROM weekly_spotlight
                     WHERE week_start<=? GROUP BY track_id
                 ) w ON w.track_id=t.id
@@ -70,7 +70,7 @@ class SpotlightLibrary {
                 """).params(week,agency.id()).query((rs,n)->{
                     LocalDate latest=rs.getObject(5,LocalDate.class);
                     return new Track(rs.getLong(1),rs.getString(2),rs.getLong(3),rs.getLong(4),latest,
-                            week.equals(latest),rs.getBoolean(6),rs.getBoolean(7),rs.getInt(8));
+                            week.equals(latest),rs.getBoolean(6),rs.getBoolean(7),rs.getInt(8),rs.getString(9));
                 }).list();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(tracks);
     }

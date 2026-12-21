@@ -73,7 +73,7 @@ class StudioSyncTest extends IntegrationTest {
             assertThat(post(API,a.token(),play(201,1,false)).body().get("performed").asBoolean()).isTrue();
             assertThat(post(API,b.token(),play(202,4,false)).status()).isEqualTo(200);
             assertThat(get(FANS,a.token()).body().get("weekDelta").asInt()).isEqualTo(68);
-            // One online R&B release from A splits A's vote; B contributes a whole R&B vote.
+            // A splits the 30 release points, with 20 performance points for ballad. B votes entirely R&B.
             long genre=genreId("RNB");
             var keys=new org.springframework.jdbc.support.GeneratedKeyHolder();
             jdbc.sql("""
@@ -89,7 +89,7 @@ class StudioSyncTest extends IntegrationTest {
             batch.aggregate(MarketAggregation.Kind.WEEKLY,week);
             spotlight.publish(week.plusWeeks(1));
             assertThat(jdbc.sql("SELECT share_bps FROM spotlight_weight WHERE week_start=? AND genre_id=?")
-                    .params(week.plusWeeks(1),genre).query(Integer.class).single()).isEqualTo(7500);
+                    .params(week.plusWeeks(1),genre).query(Integer.class).single()).isEqualTo(6500);
             var token=relogin(a).token();
             assertThat(get(FANS+"/weekly",token).body().get("mine").get("netFans").asInt()).isEqualTo(68);
             assertThat(post(API,token,play(201,1,true)).body().get("creditedFans").asInt()).isZero();

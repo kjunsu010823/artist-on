@@ -2,6 +2,18 @@
 
 Spring Boot 4 · Java 21 · Gradle · MySQL 8.4 · Flyway
 
+## 일일 트렌드와 주간 음원 차트
+
+서버에서 발매가 확정된 `release` 기록을 집계한다. 한국 시간 기준으로 종료된 전일과 이전 주(월요일~일요일)를 처리하며, 최초 가동 시 직전 기간부터 시작한다. 이후 중단된 기간은 5분마다 최대 7개씩 복구한다.
+
+- `GET /api/v1/market/trends?date=2026-12-20`은 장르별 발매 수, 매출, 발매 점유율 및 전일 점유율 차이를 반환한다. 비율은 basis point 단위로 10000이 100%다.
+- `GET /api/v1/market/charts?weekStart=2026-12-14&genreId=0`은 전체 또는 개별 장르의 상위 50개 발매 기록을 반환한다. 평점과 매출은 각 차트의 최대값 대비 비율을 계산한 후 각각 50% 반영한다. 동점은 평점, 매출, 발매 ID 순으로 결정한다.
+- 날짜를 생략하면 최근 종료된 기간을 조회한다. 아직 집계되지 않은 기간은 `MARKET_NOT_READY` 404를 반환한다. 종료되지 않은 기간은 400이다. 기존 플레이어 인증을 사용한다.
+- 운영 환경에서는 기존 worker 프로필에서만 실행한다. `musictycoon.jobs.market-daily-ms`, `musictycoon.jobs.market-weekly-ms`로 실행 간격을 설정할 수 있다.
+- `market_snapshot`의 기간 키와 집계 결과는 같은 트랜잭션으로 확정되므로 재시도와 동시 실행에도 중복되지 않는다. Spring Batch 전환 시 `MarketAggregation.aggregate(kind, period)`를 JobParameter 기반 Tasklet에서 재사용할 수 있다.
+
+검증 명령은 `.\gradlew.bat test --tests 'com.musictycoon.market.*'`이다.
+
 뼈대 🟦 김준수. 패키지 주인은 [../README.md](../README.md) 5장.
 
 - `com.musictycoon.common` · `wallet` · `account` · `music` · `production` · `summary` · `admin` · `ops` 🟦

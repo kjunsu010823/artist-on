@@ -15,6 +15,48 @@ namespace MusicTycoon.ArtistOn
                 if(!passed)throw new InvalidOperationException("Puzzle mix: "+test);
             }
 
+            var economy=new Agency{guided=false,money=9999};
+            Init(economy);
+            Check(!ExpandStorage(economy,0) && economy.money==9999,"insufficient funds");
+            economy.money=200000000;
+            for(int step=0;step<10;step++)
+            {
+                economy.rank=step<1?0:step<3?1:step<6?2:3;
+                Check(ExpandStorage(economy,step) && !ExpandStorage(economy,step),"single purchase");
+                if(step==0 || step==2 || step==5)Check(!ExpandStorage(economy,step+1),"agency gate");
+            }
+            economy.rooms[0]=3;
+            Check(economy.spent==157310000 && Capacity(economy)==330 && !ExpandStorage(economy,10),"storage ceiling");
+            for(int grade=0;grade<4;grade++)
+            for(int level=1;level<=3;level++)
+            {
+                economy.staff[0]=grade;
+                economy.rooms[1]=level;
+                economy.puzzle.blocks.Clear();
+                Advance(economy,3600);
+                Check(Stock(economy.puzzle)==(60+15*grade)*(4+level)/5 &&
+                    economy.puzzle.blocks.All(block=>block.grade<=Math.Min(grade,1)),"supply tiers");
+            }
+            economy.puzzle.blocks.Clear();
+            for(int attempt=1;attempt<=3;attempt++)
+            {
+                economy.seed=15000;
+                while(Stock(economy.puzzle)<3)Issue(economy.puzzle,2,0,0,0);
+                var output=Combine(economy,2,null);
+                Check(output.grade==2 && economy.puzzle.sMixFailures==attempt,"shared failure counter");
+            }
+            economy.puzzle.blocks.Clear();
+            economy=JsonUtility.FromJson<Agency>(JsonUtility.ToJson(economy));
+            Init(economy);
+            Check(Capacity(economy)==330 && MixChance(economy,2)==100,"persist upgrades and pity");
+            for(int n=0;n<3;n++)Issue(economy.puzzle,2,0,0,0);
+            economy.puzzle.autoMix=2;
+            AutoCombine(economy);
+            Check(economy.puzzle.blocks.Single().grade==3 && economy.puzzle.sMixFailures==0 &&
+                MixChance(economy,2)==50,"guaranteed upgrade resets");
+            economy.staff[0]=2;
+            Check(MixChance(economy,2)==20 && DrawGrade(2,79)==0 && DrawGrade(2,80)==1,"A manager odds");
+
             // A 21/3/3 selection uses 27 inputs, never 27 rolls.
             var a=new Agency();
             a.staff[0]=3;
@@ -94,7 +136,7 @@ namespace MusicTycoon.ArtistOn
             Check(IsFull(a) && Stock(s)==Capacity(a),"full threshold");
             seed=a.seed;
             Advance(a,3617);
-            Check(Stock(s)==Capacity(a) && s.timer==0 && a.seed==seed,"no pending offer or catch-up while full");
+            Check(Stock(s)==Capacity(a) && s.supplyProgress==0 && a.seed==seed,"no pending offer or catch-up while full");
             Check(Sell(a,s.blocks[0]),"free one slot");
             Advance(a,59);
             Check(Stock(s)==49,"resume without backlog");
@@ -277,6 +319,14 @@ namespace MusicTycoon.ArtistOn
                     Click("전체");CheckStock("대상 0개");
                     Click("전체");Click("Filter 0");CheckStock("제외");
                     Click("자동 조합");CheckStock("대상 1개");
+                    game.money=50000;
+                    Click("창고 확장");
+                    Check(TryBack(frame) && game.money==50000,"cancel purchase");
+                    Click("창고 확장");
+                    var purchase=Find("확장하기").onClick;
+                    purchase.Invoke();
+                    purchase.Invoke();
+                    Check(game.money==40000 && game.puzzle.storageUpgrades==1,"purchase exactly once");
                 }
                 finally {UnityEngine.Object.DestroyImmediate(host);}
             }

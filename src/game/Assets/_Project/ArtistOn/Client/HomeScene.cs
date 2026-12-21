@@ -243,7 +243,7 @@ namespace MusicTycoon.ArtistOn
             if(lv==0)return "미건설";
             return r switch{
                 0=>"보관함 "+Puzzles.StorageCapacity(agency,lv)+"칸",
-                1=>"외주 수익 +"+(lv-1)*10+"%",
+                1=>$"외주 +{(lv-1)*10}% · 생산 +{(lv-1)*20}%",
                 2=>"경험치 +"+(lv-1)*10+"%",
                 3=>"녹음 "+(lv==1?10:lv==2?7.5:5)+"분",
                 _=>"완전 회복 "+Agency.FullRestSeconds(lv)/60+"분"

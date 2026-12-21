@@ -16,6 +16,7 @@ namespace MusicTycoon.ArtistOn
         public List<PuzzleBlock> blocks = new List<PuzzleBlock>();
         public int nextId = 1, timer, seniorDraws;
         public bool starter;
+        public int supplyProgress, storageUpgrades, sMixFailures;
         public int autoMix = -1;
         // One bit per stable shape id. A mirrored piece has its own id.
         public int autoExcluded;
@@ -40,6 +41,13 @@ namespace MusicTycoon.ArtistOn
             if (s.encore == null || s.encore.Length != 16) Array.Resize(ref s.encore, 16);
             if (s.cache == null) {
                 MigrateShapes(s);
+                // 기존 타이머의 경과 비율을 새 생산 단위로 옮긴다.
+                if(s.timer>0 && Manager(a)>=0)
+                {
+                    int period=Manager(a) switch {0=>60,1=>120,2=>180,_=>Senior(a)?270:300};
+                    s.supplyProgress=Math.Min(s.timer,period-1)*3600/period;
+                    s.timer=0;
+                }
                 s.cache = new Totals[4];
                 for (int i=0;i<s.encore.Length;i++) if ((uint)s.encore[i]>=4) s.encore[i]=0;
                 foreach (var p in s.blocks) s.nextId = Math.Max(s.nextId, p.uid + 1);
@@ -55,7 +63,27 @@ namespace MusicTycoon.ArtistOn
         static int Manager(Agency a) => a.staff == null || a.staff.Length == 0 ? -1 : a.staff[0];
         static int Office(Agency a) => a.rooms == null || a.rooms.Length == 0 ? 1 : Math.Max(1, a.rooms[0]);
         internal static int StorageCapacity(Agency a,int officeLevel) =>
-            Math.Min(130, 50 + 20 * a.rank + 10 * (officeLevel - 1));
+            Math.Min(130, 50 + 20 * a.rank + 10 * (officeLevel - 1)) + SlotPack*(a.puzzle?.storageUpgrades ?? 0);
+        const int SlotPack=20;
+        static readonly int[] StorageCosts={
+            10000,100000,200000,1000000,2000000,4000000,
+            10000000,20000000,40000000,80000000
+        };
+        static readonly int[] StorageLimits={1,3,6,10};
+        static int StorageCost(Agency a) =>
+            a.puzzle.storageUpgrades<StorageCosts.Length ? StorageCosts[a.puzzle.storageUpgrades] : 0;
+        static int RequiredStorageRank(Agency a) =>
+            Array.FindIndex(StorageLimits,limit=>a.puzzle.storageUpgrades<limit);
+
+        static bool ExpandStorage(Agency a,int expectedStep)
+        {
+            int cost=StorageCost(a);
+            if(cost<=0 || expectedStep!=a.puzzle.storageUpgrades || RequiredStorageRank(a)>a.rank ||
+                !a.Spend(cost))return false;
+            a.puzzle.storageUpgrades++;
+            a.puzzle.revision++;
+            return true;
+        }
         static int Capacity(Agency a) => StorageCapacity(a,Office(a));
         static int Stock(PuzzleState s)
         {
@@ -64,15 +92,14 @@ namespace MusicTycoon.ArtistOn
             return k;
         }
         static bool Senior(Agency a) => Manager(a) == 3 && a.Max;
-        static int Interval(Agency a)=>SupplyInterval(Manager(a),Senior(a));
-        internal static int SupplyInterval(int grade,bool senior)
+        internal static int HourlySupply(int grade,int workshop) =>
+            grade<0 ? 0 : (60+grade*15)*(4+Math.Clamp(workshop,1,3))/5;
+        static int SupplyRate(Agency a) => HourlySupply(Manager(a),a.rooms?.Length>1 ? a.rooms[1] : 1);
+
+        static int MixChance(Agency a,int grade)
         {
-            switch (grade) {
-                case 0: return 60;
-                case 1: return 120;
-                case 2: return 180;
-                default: return senior ? 270 : 300;
-            }
+            if(grade!=2 || Manager(a)!=3)return Odds[grade];
+            return a.puzzle.sMixFailures>=3 ? 100 : 50;
         }
 
         static PuzzleBlock Issue(PuzzleState s, int g, int session, int shape, int trait)
@@ -82,15 +109,7 @@ namespace MusicTycoon.ArtistOn
             s.revision++;
             return p;
         }
-        static int DrawGrade(int rank, int roll)
-        {
-            switch(rank) {
-                case 3: return roll < 10 ? 0 : roll < 35 ? 1 : roll < 80 ? 2 : 3;
-                case 2: return roll < 25 ? 0 : roll < 70 ? 1 : 2;
-                case 1: return roll < 60 ? 0 : 1;
-                default: return 0;
-            }
-        }
+        static int DrawGrade(int rank,int roll) => rank>=1 && roll>=80 ? 1 : 0;
         static PuzzleBlock Draw(Agency a, int grade)
         {
             int shape = DrawShape(a);
@@ -141,22 +160,24 @@ namespace MusicTycoon.ArtistOn
             if (seconds <= 0 || Manager(a) < 0) return;
             Init(a);
             var s = a.puzzle;
-            int period = Interval(a), cap = Capacity(a), stock = Stock(s);
+            // 초마다 시간당 생산량을 더해 3,600 단위마다 한 개를 지급한다.
+            const int period=3600;
+            int cap=Capacity(a), stock=Stock(s);
             if (stock >= cap && s.autoMix < 0) return;
-            long available = (long)s.timer + seconds;
+            long available = s.supplyProgress + (long)seconds*SupplyRate(a);
             while (available >= period)
             {
                 available -= period;
                 if (stock < cap) Draw(a,DrawGrade(Manager(a),a.Roll(100)));
                 if (s.autoMix>=0) AutoCombine(a);
                 int next = Stock(s);
-                if (next >= cap && s.autoMix < 0) { s.timer = 0; return; }
+                if (next >= cap && s.autoMix < 0) { s.supplyProgress = 0; return; }
                 // Auto mixing still runs on its regular tick. If no batch freed
                 // space, the same inventory cannot change on later offline ticks.
                 if (next >= cap && next == stock) { available %= period; break; }
                 stock = next;
             }
-            s.timer = (int)available;
+            s.supplyProgress = (int)available;
         }
 
         static bool Material(PuzzleBlock p, int grade) => p != null && p.owner < 0 && !p.locked && p.grade == grade;
@@ -188,7 +209,10 @@ namespace MusicTycoon.ArtistOn
         {
             var bag=a.puzzle.blocks;
             bag.Remove(x); bag.Remove(y); bag.Remove(z);
-            return Draw(a,x.grade + (a.Roll(100) < Odds[x.grade] ? 1 : 0));
+            bool upgraded=a.Roll(100)<MixChance(a,x.grade);
+            if(x.grade==2 && Manager(a)==3)
+                a.puzzle.sMixFailures=upgraded ? 0 : a.puzzle.sMixFailures+1;
+            return Draw(a,x.grade + (upgraded ? 1 : 0));
         }
         static long Price(PuzzleBlock p) => (long)Count(p) * (100L << (p.grade*2));
         static bool Sell(Agency a, PuzzleBlock p)

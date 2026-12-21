@@ -236,7 +236,7 @@ namespace MusicTycoon.ArtistOn
             var stock=Plate(view,"Puzzle stock",20,94,201,56,Theme.Alpha(full?Theme.Amber:Mint,.12f),14);
             Txt(stock,"보관함",19,Theme.Ink,12,0,63,56,true);
             Txt(stock,$"{count} / {capacity}",22,full?Theme.AmberTop:Mint,74,0,114,56,true).alignment=TextAnchor.MiddleRight;
-            var help=Txt(view,full?"보관함이 가득 차 수급이 멈췄어요.":"멤버를 선택해 퍼즐을 맞춰 보세요.",19,Theme.Muted,236,92,w-432,60);
+            var help=Txt(view,full?"조합하기에서 창고를 확장할 수 있어요.":"멤버를 선택해 퍼즐을 맞춰 보세요.",19,Theme.Muted,236,92,w-432,60);
             Btn(view,"조합하기",w-174,93,154,58,OpenMix,1).interactable=a.artists.Count>0;
             int cols=w>=1030?4:2,rows=4/cols;
             float cw=(w-30)/cols,ch=(h-178)/rows;

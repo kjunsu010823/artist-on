@@ -93,6 +93,7 @@ namespace MusicTycoon.ArtistOn
                 float artWidth=rows?Mathf.Min(195,ch*.94f):cw-16;
                 var art=Ui.Portrait(tile,Portraits.Find(Names[offer.id]));
                 Ui.Place(art,8,8,artWidth,rows?ch-16:ch-168);
+                PotentialRim(art,offer.grade);
                 float tx=rows?artWidth+30:10,tw=rows?cw-tx-220:cw-20,ty=rows?ch/2-34:ch-156;
                 Txt(tile,Names[offer.id],22,Theme.Ink,tx,ty,tw,34,true,!rows);
                 var label=Txt(tile,grade,21,Rarity[offer.grade],tx,ty+34,tw,33,true,!rows);
@@ -175,7 +176,7 @@ namespace MusicTycoon.ArtistOn
                 float x=Pad+(rows?0:i*(cw+gap)),y=top+(rows?i*(ch+gap):0);
                 var card=Plate(view,"Candidate "+slot,x,y,cw,ch,selected?Theme.Raised:Theme.Surface);
                 float artWidth=rows?Mathf.Min(ch*.92f,234):Mathf.Min(cw-20,(ch-112)*1.36f);
-                Ui.Place(Ui.Portrait(card,Portraits.Find(Names[id])),rows?10:(cw-artWidth)*.5f,10,artWidth,rows?ch-20:ch-112);
+                PotentialRim(Ui.Place(Ui.Portrait(card,Portraits.Find(Names[id])),rows?10:(cw-artWidth)*.5f,10,artWidth,rows?ch-20:ch-112),3);
                 float tx=rows?artWidth+40:8,tw=rows?cw-tx-76:cw-16,ty=rows?ch/2-41:ch-94;
                 Txt(card,Names[id],26,Theme.Ink,tx,ty,tw,42,true,!rows);
                 var current=a.Find(id);

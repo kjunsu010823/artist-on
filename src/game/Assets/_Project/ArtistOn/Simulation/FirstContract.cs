@@ -51,7 +51,8 @@ namespace MusicTycoon.ArtistOn
         {
             var a=new Artist{id=id,name=Names[id],potential=grade};
             a.session=a.Main;
-            a.xp[a.Main]=rank>=2?13162:rank==1?120:60;
+            // Agency promotion must not grant a personal puzzle tier on signing.
+            a.xp[a.Main]=rank==0?60:120;
             artists.Add(a);
             return a;
         }

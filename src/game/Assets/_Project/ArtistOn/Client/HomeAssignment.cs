@@ -12,6 +12,7 @@ namespace MusicTycoon.ArtistOn
             var member=a.Find(artistId);
             if(member==null)return "멤버를 찾을 수 없어요.";
             if(member.Room==destination)return "이미 이 방에 있어요.";
+            if(a.Held(member) || (a.Producing && destination==3))return null;
             if(destination==3 && member.joinNextRecording)return "다음 녹음에 합류할 예정이에요.";
             int energy=a.CurrentEnergy(member);
             if(destination==4 && energy>=120)return "이미 체력이 가득 찼어요.";

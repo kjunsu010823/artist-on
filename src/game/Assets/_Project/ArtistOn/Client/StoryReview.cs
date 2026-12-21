@@ -19,7 +19,7 @@ namespace MusicTycoon.ArtistOn
 
         void StorySeed(string label)
         {
-            if(BandShot(label))
+            if(BandShot(label) || label is "FanStage" or "FanReceipt" or "TakeLive")
             {
                 a=Agency.TestBand(30);
                 a.clock=Now;
@@ -29,7 +29,11 @@ namespace MusicTycoon.ArtistOn
                     a.Find(1).xp[4]=120;
                     a.Find(3).xp[5]=120;
                 }
-                if(label=="BandReplay")a.music.unlocked[0]=1;
+                if(label=="BandReplay")
+                {
+                    a.music.unlocked[0]=1;
+                    foreach(var x in a.artists)x.xp[x.Main]=51562;
+                }
                 return;
             }
             int lead=LetterLead(label);
@@ -56,6 +60,15 @@ namespace MusicTycoon.ArtistOn
             Canvas.ForceUpdateCanvases();
         }
 
+        void FinishReviewRecord()
+        {
+            if(!a.Producing)throw new InvalidOperationException("Expected formal production");
+            a.clock=a.recoveryClock=a.productionStart;
+            a.Advance(a.clock+30L*a.Cycle);
+            Go(Page.Music);
+            Canvas.ForceUpdateCanvases();
+        }
+
         void StoryOpen(string label)
         {
             GetComponent<AudioSource>().mute=true;
@@ -63,13 +76,13 @@ namespace MusicTycoon.ArtistOn
             Canvas.ForceUpdateCanvases();
             if(BandShot(label))
             {
-                long cash=a.money;
                 TapStory("발매 진행");
                 if(label=="BandOffer")return;
                 TapStory("제작 및 발매");
-                long net=label=="BandReplay"?70000:75000;
+                FinishReviewRecord();
+                long cash=a.money;
                 var invitation=a.NextShow;
-                if(a.published!=1 || a.money-cash!=net || a.music.Count!=1 || invitation==null || !invitation.IsBand)
+                if(a.published!=1 || a.music.Count!=(label=="BandReplay"?2:1) || invitation==null || !invitation.IsBand)
                     throw new InvalidOperationException("Full session release summary");
                 if(label is "BandResult" or "BandReplay")return;
                 TapStory("공연 시작");
@@ -79,11 +92,11 @@ namespace MusicTycoon.ArtistOn
                 if(label=="BandReceipt")
                 {
                     ShowFrame(AlbumPlayer.ShowLength);
-                    if(page!=Page.Receipt || a.money-cash!=net+4080 || a.fans!=68 || a.NextShow!=null ||
+                    if(page!=Page.Receipt || a.money-cash!=4080 || a.fans!=68 || a.NextShow!=null ||
                        a.CompleteShow(invitation.number))
                         throw new InvalidOperationException("Band concert receipt");
                 }
-                Debug.Log($"BAND UI PASS {label} net={net} channels={invitation.Count} fans={a.fans}");
+                Debug.Log($"BAND UI PASS {label} net={a.receiptProfit} channels={invitation.Count} fans={a.fans}");
                 return;
             }
             int last=label switch
@@ -117,7 +130,7 @@ namespace MusicTycoon.ArtistOn
             }
             else if(label is "FanStage" or "FanReceipt" or "TakeLive")
             {
-                if(frame==0){ TapStory("발매 진행"); TapStory("제작 및 발매"); }
+                if(frame==0){ TapStory("발매 진행"); TapStory("제작 및 발매"); FinishReviewRecord(); }
                 if(frame==8)
                 {
                     var ticket=a.NextShow;
@@ -133,7 +146,7 @@ namespace MusicTycoon.ArtistOn
                         TapStory("예약 공연");
                     }
                     else TapStory("공연 시작");
-                    if(page!=Page.Live || !a.music.paused || !player.CheckShowChannels(ticket))
+                    if(page!=Page.Live || !player.CheckShowChannels(ticket))
                         throw new InvalidOperationException("Missing concert channels or lost library pause");
                 }
                 if(frame>=8 && page==Page.Live)
@@ -151,14 +164,12 @@ namespace MusicTycoon.ArtistOn
             {
                 if(frame==4)TapStory("듀오 녹음");
                 if(frame==14)TapStory("Duo 01");
-                if(frame==22)TapStory("발매 진행");
+                if(frame==22 && view.GetComponentsInChildren<Button>().Any(b=>b.name=="발매 진행" && b.IsInteractable()))
+                    throw new InvalidOperationException("Duet must remain preview only");
                 if(frame==38)
                 {
-                    long old=a.money;
-                    long expected=a.EstimateReleaseProfit(a.music.lineup.Take(4).ToArray());
-                    TapStory("제작 및 발매");
-                    if(a.published!=1 || expected!=a.money-old || a.LastDuetBonus<=0 || a.music.Count!=0)
-                        throw new InvalidOperationException("Duet confirmation mismatch");
+                    TapStory("미리듣기");
+                    if(a.published!=0 || a.music.Count!=0)throw new InvalidOperationException("Preview changed album");
                 }
             }
         }

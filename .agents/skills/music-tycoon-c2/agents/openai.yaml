@@ -1,0 +1,4 @@
+interface:
+  display_name: "음악 타이쿤 C2 캐릭터 제작"
+  short_description: "SD 카툰 기본 자세와 의상 보정 리깅을 제작하고 동작을 검증합니다"
+  default_prompt: "$music-tycoon-c2로 음악 타이쿤의 확정 캐릭터를 C2 방식으로 제작해 줘."

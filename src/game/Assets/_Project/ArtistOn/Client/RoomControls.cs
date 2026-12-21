@@ -70,14 +70,15 @@ namespace MusicTycoon.ArtistOn
                     0=>"관리직  "+a.staff.Count(x=>x>=0)+" / 4명",
                     1=>"외주 중  "+n+" / 4명",
                     2=>"연습 중  "+n+" / 4명",
-                    3=>"정기 녹음  "+n+" / 4명",
+                    3=>a.Producing?"정식 제작  4 / 4명":"정기 녹음  "+n+" / 4명",
                     _=>"회복 중  "+n+" / 4명"
                 };
                 detail.text=roomId switch {
                     0=>"공용 보관함  "+a.puzzle.blocks.Count(b=>b.owner<0)+" / "+Puzzles.StorageCapacity(a,a.rooms[0])+"칸",
                     1=>n==0?"외주 퍼즐에 블록을 놓고 일을 시작하세요.":"분당 수입  "+Cash(active.Sum(a.Work))+"원",
                     2=>n==0?"멤버를 선택하고 연습할 파트를 정하세요.": "연습비  "+SignedRate(-rates.tuition)+"/분    ·    30초마다  +"+active.Sum(a.LessonXp).ToString("0.##")+" EXP",
-                    3=>n==0?"한 명부터 녹음할 수 있어요.":"팀 진행률  "+(100*a.studioTicks/a.Cycle)+"%    ·    평균 "+SignedRate(rates.Studio)+"/분",
+                    3=>a.Producing?(a.WaitingForRest?"정식 제작  ·  회복 후 자동 재개":$"정식 제작  ·  4인 고정  ·  {100*a.studioTicks/a.Cycle}%"):
+                        n==0?"한 명부터 녹음할 수 있어요.":"팀 진행률  "+(100*a.studioTicks/a.Cycle)+"%    ·    평균 "+SignedRate(rates.Studio)+"/분",
                     _=>"완전 회복 최대 "+FullRestSeconds(a.rooms[4])/60+"분    ·    "+(a.Automated?"회복 후 자동 복귀":"회복 후 대기")
                 };
                 if(studioFill!=null)studioFill.anchorMax=new Vector2(n==0?0:a.studioTicks/(float)a.Cycle,1);
@@ -116,6 +117,11 @@ namespace MusicTycoon.ArtistOn
         void UpdateRoomTimer()
         {
             if(!roomTimer)return;
+            if(roomId==3 && a.Producing && (a.WaitingForRest || a.studioTicks>=a.Cycle))
+            {
+                roomTimer.text=a.WaitingForRest?"체력 회복 중":"제작비 대기";
+                return;
+            }
             if(roomId==0){roomTimer.text=a.Automated?"자동 운영 중":"수동 운영";return;}
             long seconds=0;
             foreach(var x in a.artists)
@@ -162,6 +168,17 @@ namespace MusicTycoon.ArtistOn
         void WithRecordingWarning(Artist x,int next,Action perform,Artist outgoing=null,Action reserved=null)
         {
             if(recordingWarning!=null || RewardsOpen)return;
+            if(a.Producing && (next==3 || a.Held(x) || a.Held(outgoing)))
+            {
+                view.SetAsLastSibling();
+                Confirm("제작을 취소하시겠습니까?\n진행률을 초기화하고 네 자리를 다시 편성합니다.",()=>{
+                    if(!a.Producing){Notify("이미 발매가 끝났어요.");return;}
+                    a.EndProduction();
+                    Save();
+                    Go(Page.Studio);
+                });
+                return;
+            }
             if(next>0 && next<4 && a.CurrentEnergy(x)<1)
             {
                 Notify(x.rest>0?"체력이 1 이상이면 바로 이동할 수 있어요.":"휴게실에서 체력을 회복해 주세요.");

@@ -219,6 +219,8 @@ namespace MusicTycoon.ArtistOn
             CloseMovie();
             Resume();
             recording=studio;
+            cancelling=false;
+            if(Receipt())return;
             pickingDuet=false;duetTier=0;releasedBand=false;
             showRequirements=false;
             confirming=false;
@@ -329,7 +331,7 @@ namespace MusicTycoon.ArtistOn
                 else
                 {
                     Word(item,"제작하기",18,Tint(id),ww-113,mid-18,96,36,true,TextAnchor.MiddleRight);
-                    Hit(item,()=>{m.genre=(id-1)/3;Mode(true);});
+                    Hit(item,()=>{if(!agency.Producing)m.genre=(id-1)/3;Mode(true);});
                 }
             }
             UpdateProgress();

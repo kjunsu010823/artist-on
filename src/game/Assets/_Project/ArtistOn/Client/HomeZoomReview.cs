@@ -49,6 +49,7 @@ namespace MusicTycoon.ArtistOn
                 a.rank=3;
                 a.staff=new[]{0,1,2,3};
             }
+            if(label.StartsWith("HQManage",StringComparison.Ordinal))a.money=5000000000L;
             if(label=="HQFirst")a.staff=new[]{0,-1,-1,-1};
             if(label=="HQLevel1")for(int r=0;r<5;r++)a.rooms[r]=1;
             if(label=="HQHigh" || label.StartsWith("HQFloorHigh",StringComparison.Ordinal))a.rank=3;
@@ -105,6 +106,77 @@ namespace MusicTycoon.ArtistOn
                 return;
             }
             if(label.StartsWith("HQGrowth",StringComparison.Ordinal)){ReviewGrowth(label);return;}
+            if(label=="HQManager")
+            {
+                Ai.ArtistOnAiPanel.Preview(view);
+                return;
+            }
+            if(label.StartsWith("HQRecord",StringComparison.Ordinal))
+            {
+                a.music=new MusicState();
+                player.Init(a,null);
+                a.money=5000000;
+                a.studioTicks=0;
+                foreach(var member in a.artists)
+                {
+                    member.rest=member.job=0;
+                    member.energy=90;
+                    member.xp[member.Main]=120;
+                }
+                Go(Page.Studio);
+                TapSeat("멤버 자동 배정");
+                TapSeat("발매 진행");
+                TapSeat("제작 및 발매");
+                Require(a.Producing && a.artists.All(a.Held),"production");
+                if(label=="HQRecordRoom" || label=="HQRecordReassign")
+                {
+                    Go(Page.Home);
+                    OpenRoom(3);
+                    Canvas.ForceUpdateCanvases();
+                    world.RenderFrame(13);
+                    for(int i=0;i<4;i++)Require(roomSeats[3,i].id==a.fixedParts[i] &&
+                        RecordingPart(i)==Agency.Parts[a.music.genre][i],"fixed room part "+i);
+                    TapSeat("Room slot 0");
+                    Require(review && a.Producing,"fixed room confirmation");
+                    TapSeat(label=="HQRecordRoom"?"취소":"확인");
+                    Require(label=="HQRecordRoom"?a.Producing:page==Page.Studio && !a.Producing,"room edit");
+                }
+                if(label=="HQRecordDrop")
+                {
+                    Go(Page.Home);
+                    DropArtist(0,2);
+                    Require(review!=null && a.Producing,"change guard");
+                    TapSeat("확인");
+                    Require(page==Page.Studio && !a.Producing,"reopen slots");
+                }
+                if(label=="HQRecordCancel" || label=="HQRecordEdit")
+                {
+                    TapSeat("발매 진행");
+                    if(label=="HQRecordEdit")
+                    {
+                        TapSeat("제작 취소 확인");
+                        Require(!a.Producing && a.artists.All(x=>x.job==0),"edit");
+                    }
+                }
+                if(label=="HQRecordDone")
+                {
+                    a.clock=a.recoveryClock=a.productionStart;
+                    a.Advance(a.clock+30*a.Cycle);
+                    Go(Page.Music);
+                    Require(a.music.Count==1 && !a.Producing && a.receiptTrack==0,"receipt");
+                }
+                return;
+            }
+            if(label.Length==8 && label.StartsWith("HQFocus",StringComparison.Ordinal))
+            {
+                Go(Page.Idle);
+                SetFocusRoom(label[label.Length-1]-'0',true);
+                QuietFocus(true);
+                Canvas.ForceUpdateCanvases();
+                world.RenderFrame(14);
+                Require(world.RainVisible,"Focus background missing "+label);
+                return;
+            }
             if(label.StartsWith("HQFloor",StringComparison.Ordinal))
             {
                 int room=label[^1]-'0';
@@ -113,6 +185,8 @@ namespace MusicTycoon.ArtistOn
                 world.Move(pivot,pivot,50);
                 SyncHomeZoom();
                 world.RenderFrame(12);
+                Require(world.TryRoomRect(room,out var pinched) && pinched.yMin*h>=98 &&
+                    (1-pinched.yMax)*h>=(SideShortcuts?93:166),"pinch before pan");
                 world.Move(Vector2.zero,new Vector2(room==2?-10:10,4),1);
                 world.RenderFrame(14);
                 Require(world.TryRoomRect(room,out var edge),"pan to street");
@@ -185,6 +259,7 @@ namespace MusicTycoon.ArtistOn
                 Require(page==Page.Room && roomId==id,"detail");
                 Canvas.ForceUpdateCanvases();
                 world.RenderFrame(14);
+                Require(!world.RainVisible,"focus art leaked into room controls");
                 if(lounge && label!="HQLoungeFull")
                 {
                     TapSeat(label=="HQLoungeRest"?"Room slot 0":"Room slot 1");
@@ -243,9 +318,16 @@ namespace MusicTycoon.ArtistOn
 
         void CheckStaffManagement(int id)
         {
-            staffInfo.GetComponentsInChildren<Button>().Single(b=>b.name=="Manage staff").onClick.Invoke();
-            if(page!=Page.Office || StaffInfoOpen || !view.GetComponentsInChildren<Button>().Any(b=>b.name=="Staff info "+id))
-                throw new InvalidOperationException("Selected employee lost");
+            int grade=a.staff[id];
+            long price=a.StaffPrice(id),funds=a.money;
+            var action=staffInfo.GetComponentsInChildren<Button>().Single(b=>b.name=="Upgrade staff "+id);
+            bool allowed=grade<3 && a.StaffRankNeeded(id)<=a.rank && price<=funds;
+            if(action.interactable!=allowed)throw new InvalidOperationException("Staff upgrade gate");
+            if(!allowed)return;
+            action.onClick.Invoke();
+            if(page!=Page.Home || !StaffInfoOpen || a.staff[id]!=grade+1 || a.money!=funds-price ||
+                !staffInfo.Find("Staff profile/Staff tier "+Agency.Grades[grade+1]+"/Active"))
+                throw new InvalidOperationException("Direct staff upgrade");
         }
 
         void CheckHomeControls(string label)

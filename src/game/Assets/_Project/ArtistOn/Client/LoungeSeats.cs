@@ -59,7 +59,20 @@ namespace MusicTycoon.ArtistOn
         {
             var art=Portraits.Find((uint)member.id<Names.Length?Names[member.id]:member.name);
             if(!art && (uint)member.id<CardArt.Length)art=Resources.Load<Texture2D>(CardArt[member.id]);
-            Ui.Place(Ui.Portrait(parent,art,12),x,y,width,height);
+            PotentialRim(Ui.Place(Ui.Portrait(parent,art,12),x,y,width,height),member.potential);
+        }
+
+        static void PotentialRim(RectTransform portrait,int grade)
+        {
+            var tint=Puzzles.BoardColor(Mathf.Clamp(grade,0,3));
+            var rim=Ui.Shape(portrait,"Potential rim",Shapes.Ring(12,grade==3?4:3),tint);
+            Ui.Fill(rim.rectTransform);
+            if(grade!=3)return;
+            LoungeGold(rim,true);
+            var inner=Ui.Fill(Ui.Shape(portrait,"S filigree",Shapes.Ring(7,1.5f),Theme.Hex(0xFFF2B9)).rectTransform);
+            inner.offsetMin=new Vector2(6,6);
+            inner.offsetMax=-inner.offsetMin;
+            Ui.Icon(portrait,"star",22,Theme.AmberTop,9,9);
         }
 
         // 绑定到原有的每秒刷新。体力变化时保留卡片和按钮的触摸区域。

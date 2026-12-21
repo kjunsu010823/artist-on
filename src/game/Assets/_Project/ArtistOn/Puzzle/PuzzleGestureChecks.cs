@@ -251,7 +251,7 @@ namespace MusicTycoon.ArtistOn
                 x.xp[x.Main]=51562;
                 var locked=Issue(state,0,x.Main,1,0);
                 locked.locked=true;
-                Issue(state,3,(x.Main+1)%6,4,0);
+                var untrained=Issue(state,3,(x.Main+1)%6,4,0);
                 var other=Issue(state,0,x.Main,0,0);
                 Check(Manual(state,x,1,other,0,Origin+Step),"separate board fixture");
                 var lines=new[]{0,6,2,9}.Select((shape,g)=>Issue(state,g,x.Main,shape,0)).ToArray();
@@ -259,7 +259,15 @@ namespace MusicTycoon.ArtistOn
                     .GetComponentsInChildren<PuzzleGesture>().Select(item=>item.name).ToArray();
                 var byStars=lines.Reverse().Select(b=>"Block "+b.uid).ToArray();
                 root.GetComponentInChildren<PuzzlePanel>().refresh();
-                Check(InventoryIds().SequenceEqual(byStars),"only usable pieces, highest stars first");
+                string[] StoredIds()=>state.blocks.Where(b=>b.owner<0).OrderByDescending(b=>b.grade)
+                    .ThenBy(b=>b.shape).ThenBy(b=>b.uid).Select(b=>"Block "+b.uid).ToArray();
+                Check(InventoryIds().SequenceEqual(StoredIds()) && InventoryIds().Length==6,"all stored pieces, highest stars first");
+                float Opacity(PuzzleBlock b)=>Find<PuzzleGesture>("Block "+b.uid).transform.Find("Square").GetComponent<Image>().color.a;
+                Check(Opacity(locked)<Opacity(lines[0]) && Opacity(untrained)<Opacity(lines[3]),"only restricted shapes are dim");
+                TapBlock("Block "+untrained.uid);
+                Check(!VisibleButton("배치 확정") && VisibleButton("조합") && TryBack(frame),"untrained piece inspect only");
+                TapBlock("Block "+locked.uid);
+                Check(VisibleButton("잠금 해제") && !Find<Button>("조합").interactable && TryBack(frame),"locked piece visible");
                 for(int g=0;g<4;g++)
                     Check(Manual(state,x,0,lines[g],0,Origin+g*Step),"equip line "+g);
                 root.GetComponentInChildren<PuzzlePanel>().refresh();
@@ -271,14 +279,14 @@ namespace MusicTycoon.ArtistOn
                 Check(Find<Button>("배치 확정").interactable && lines[0].anchor==Origin && saves==3,
                     "selected equipped list tile moves immediately without saving");
                 Click("취소");
-                Click("사용 가능 0");
+                Click("보관함 2");
                 var noSpace=Issue(state,2,x.Main,9,0);
                 PreviewFull(a,x);
                 root.GetComponentInChildren<PuzzlePanel>().refresh();
-                Check(InventoryIds().Length==7,"completion switches to equipped pieces");
-                Click("사용 가능 0");
-                Check(!root.GetComponentsInChildren<PuzzleGesture>().Any(t=>t.name.StartsWith("Block ")),
-                    "no placement candidates on a full board");
+                Check(InventoryIds().SequenceEqual(StoredIds()) && InventoryIds().Length==3,"full board keeps bag visible");
+                Check(Opacity(noSpace)<1,"no-space block is dim");
+                TapBlock("Block "+noSpace.uid);
+                Check(!VisibleButton("배치 확정") && VisibleButton("조합") && TryBack(frame),"non-fitting block remains inspectable");
                 Click("보관함 · 조합");
                 var ingredients=Find<ScrollRect>("Bag blocks").content.GetComponentsInChildren<Button>()
                     .Select(b=>b.name).OrderBy(name=>name);

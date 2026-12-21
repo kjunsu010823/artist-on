@@ -105,7 +105,11 @@ namespace MusicTycoon.ArtistOn
         {
             var x=Find(id);
             if(x==null)AddArtist(id,grade);
-            else x.potential=Math.Max(x.potential,grade);
+            else if(grade>x.potential)
+            {
+                x.potential=grade;
+                x.pendingPotential=grade;
+            }
         }
 
         // Local agent, not another player. Reserve the bid up front, settle once on the next visit.

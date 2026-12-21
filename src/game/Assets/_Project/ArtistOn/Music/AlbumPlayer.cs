@@ -197,6 +197,7 @@ namespace MusicTycoon.ArtistOn
             {
                 refreshAt = Time.unscaledTime+.2f;
                 UpdateProgress();
+                if(panel!=null && !artworkOpen && Receipt())return;
                 if (panel != null && recording && !artworkOpen && pickSlot < 0) UpdateStudio();
             }
         }

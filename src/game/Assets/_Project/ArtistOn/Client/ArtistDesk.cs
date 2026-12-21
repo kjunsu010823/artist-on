@@ -30,7 +30,7 @@ namespace MusicTycoon.ArtistOn
                 "같은 멤버도 잠재 등급이 다를 수 있어요.";
             Txt(view,lead,26,Theme.Ink,Pad,91,w-252,42,true);
             Txt(view,hint,21,Theme.Muted,Pad,133,w-252,34);
-            Btn(view,"모의 경매  ›",w-Pad-184,92,184,74,()=>Go(Page.Auction));
+            Btn(view,"경매장  ›",w-Pad-184,92,184,74,()=>Go(Page.Exchange));
             if(offers) ScoutOffers();
             else ScoutOptions();
             reveal=false;

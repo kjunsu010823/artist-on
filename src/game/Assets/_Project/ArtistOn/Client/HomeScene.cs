@@ -107,8 +107,8 @@ namespace MusicTycoon.ArtistOn
                 if(Application.isPlaying)Destroy(mask.gameObject);else DestroyImmediate(mask.gameObject);
             }
             Ui.Touch(Ui.Fill(Ui.Node(mask,"Dismiss")),CloseMenu);
-            var names=new[]{"아티스트","관리직","아티스트 영입","모의 경매","외주 퍼즐","건설 모드","재무 장부","설정"};
-            var links=new[]{Page.People,Page.Office,Page.Scout,Page.Auction,Page.PuzzleRoster,Page.Build,Page.Money,Page.Options};
+            var names=new[]{"아티스트","관리직","아티스트 영입","경매장","외주 퍼즐","건설 모드","재무 장부","설정"};
+            var links=new[]{Page.People,Page.Office,Page.Scout,Page.Exchange,Page.PuzzleRoster,Page.Build,Page.Money,Page.Options};
             var icons=new[]{"user","briefcase","userplus","gavel","console","upgrade","chart","settings"};
             if(news)
             {

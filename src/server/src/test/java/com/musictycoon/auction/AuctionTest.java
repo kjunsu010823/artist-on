@@ -92,6 +92,12 @@ class AuctionTest extends IntegrationTest {
         assertThat(board.toString()).doesNotContain("limit_rank", "limitRank", "agencyId", "guestKey");
         assertThat(board.get("lots").valueStream().map(l -> l.get("session").asString()))
                 .hasSize(3).doesNotHaveDuplicates();
+        if (grade.equals("S")) {
+            JsonNode featured = board.get("lots").get(0);
+            assertThat(featured.get("name").asString()).isEqualTo("반박");
+            assertThat(featured.get("session").asString()).isEqualTo("보컬");
+            assertThat(featured.get("skills").size()).isEqualTo(6);
+        }
         record Skill(String name, int experience, int limit) {}
         for (JsonNode lot : board.get("lots")) {
             assertThat(lot.get("potentialGrade").asString()).isEqualTo(grade);
@@ -120,6 +126,10 @@ class AuctionTest extends IntegrationTest {
         }
         long start = lot(board, 0).get("startPrice").asLong();
         JsonNode leading = ok(bid(p, board, 0, start));
+        JsonNode leader = lot(leading, 0).get("bidders").get(0);
+        assertThat(leader.get("mine").asBoolean()).isTrue();
+        assertThat(leader.get("amount").asLong()).isEqualTo(start);
+        assertThat(leader.get("name").asString()).isNotBlank();
         assertThat(lot(leading, 0).get("minimumBid").asLong()).isEqualTo(start + (grade.equals("S") ? 75 : 50));
     }
 

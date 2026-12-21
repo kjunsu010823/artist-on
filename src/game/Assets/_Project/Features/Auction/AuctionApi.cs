@@ -61,10 +61,15 @@ namespace MusicTycoon.Features.Auction
             public int version, rank;
             public string name, potentialGrade, session, status, blockedReason;
             public bool mine, outbid, hasBid;
+            public Skill[] skills;
+            public Bidder[] bidders;
             public bool CanBid => status == "OPEN" && minimumBid > 0 && string.IsNullOrEmpty(blockedReason);
             internal long Held => mine && status == "OPEN" ? currentPrice : 0;
             internal string Specialty => session + "  ·  " + (rank == 2 ? "숙련" : "실무");
         }
+
+        [Serializable] public sealed class Skill { public string name; public int rank; }
+        [Serializable] public sealed class Bidder { public string name; public long amount; public bool mine; }
 
         [Serializable] public sealed class Refund
         {

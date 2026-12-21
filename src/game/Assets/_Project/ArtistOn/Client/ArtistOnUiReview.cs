@@ -491,6 +491,7 @@ namespace MusicTycoon.ArtistOn
                 tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 tex.Apply();
                 File.WriteAllBytes(file, tex.EncodeToPNG());
+                if(label=="HallIntro" && width==1460)CaptureExchange(file,cam,target,tex);
                 if(WeeklyShots.Contains(label) && page==Page.Weekly)ReviewType(file,label,view);
                 else if(PuzzleShots.Contains(label) && label.StartsWith("Mix",StringComparison.Ordinal))
                     ReviewType(file,label,view.GetComponentsInChildren<RectTransform>().Single(r=>r.name=="Mix result"));

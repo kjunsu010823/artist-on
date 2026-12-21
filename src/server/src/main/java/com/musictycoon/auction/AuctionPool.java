@@ -33,6 +33,7 @@ class AuctionPool {
         List<String> names = new ArrayList<>(NAMES);
         Collections.shuffle(sessions);
         Collections.shuffle(names);
+        long vocal = jdbc.sql("SELECT id FROM session WHERE code = 'VOCAL'").query(Long.class).single();
         int[] weights = Arrays.stream(config.get("auction.grade.weights").split(",", -1))
                 .map(String::trim).mapToInt(Integer::parseInt).toArray();
         if (weights.length != 3 || Arrays.stream(weights).anyMatch(w -> w < 0) || Arrays.stream(weights).sum() != 100)
@@ -42,7 +43,10 @@ class AuctionPool {
             int roll = ThreadLocalRandom.current().nextInt(100);
             String grade = roll < weights[0] ? "S" : roll < weights[0] + weights[1] ? "A" : "B";
             long price = config.getLong("auction.start." + grade);
-            long artistId = createArtist(names.get(i), grade, sessions.get(i), sessions, ranks);
+            // Feature the guest vocalist when the first slot rolls S. Keep three distinct sessions.
+            if (i == 0 && grade.equals("S")) Collections.swap(sessions, 0, sessions.indexOf(vocal));
+            String name = grade.equals("S") && sessions.get(i) == vocal ? "반박" : names.get(i);
+            long artistId = createArtist(name, grade, sessions.get(i), sessions, ranks);
             jdbc.sql("""
                             INSERT INTO auction_lot (round_id, artist_id, main_session_id, start_price, current_price)
                             VALUES (?, ?, ?, ?, ?)

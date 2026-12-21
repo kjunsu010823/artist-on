@@ -15,7 +15,8 @@ namespace MusicTycoon.ArtistOn
             "Staff", "Finance", "Profile", "Alerts", "Options", "Scout", "Offers", "Local",
             "Locked", "Held", "OnlineOpen", "OnlineLeading", "OnlineBid", "OnlineRaise",
             "OnlinePoor", "OnlineLarge", "OnlineRevised", "OnlineClosed", "OnlinePreview",
-            "OnlineStart", "OnlineFirst", "OnlineFull", "CoolDown", "StaffFull", "OfficeFull", "LowCash"
+            "OnlineStart", "OnlineFirst", "OnlineFull", "CoolDown", "StaffFull", "OfficeFull", "LowCash",
+            "HallIntro","HallWait","HallOpen","HallBid","HallExtend","HallWon"
         };
 
         static readonly string[] SlotShots={
@@ -36,6 +37,7 @@ namespace MusicTycoon.ArtistOn
         }
         void ReviewMenu(string label)
         {
+            if(label.StartsWith("Hall",StringComparison.Ordinal)){ReviewExchange(label);return;}
             if(label.StartsWith("Online",StringComparison.Ordinal))
             {
                 view.gameObject.SetActive(false);
@@ -269,8 +271,8 @@ namespace MusicTycoon.ArtistOn
             long balance=a.money;
             if(label=="Manage")
             {
-                Tap("모의 경매");
-                if(page!=Page.Auction || auctionOrigin!=Page.Home)throw new InvalidOperationException("Auction route");
+                Tap("경매장");
+                if(page!=Page.Exchange || exchangeOrigin!=Page.Home)throw new InvalidOperationException("Auction route");
                 Tap("돌아가기");
                 if(page!=Page.Home)throw new InvalidOperationException("Auction return");
             }

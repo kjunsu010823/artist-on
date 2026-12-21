@@ -12,7 +12,7 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp : MonoBehaviour
     {
-        enum Page { Title, Home, Build, People, Office, Scout, Auction, PuzzleRoster, Puzzle, Mail, Alerts, Profile, Studio, Music, Money, Options, Idle, Room, Moment, Live, Receipt, Weekly }
+        enum Page { Title, Home, Build, People, Office, Scout, Auction, PuzzleRoster, Puzzle, Mail, Alerts, Profile, Studio, Music, Money, Options, Idle, Room, Moment, Live, Receipt, Weekly, Exchange }
         Agency a;
         AgencyStore store;
         AgencyWorld world;
@@ -160,6 +160,7 @@ namespace MusicTycoon.ArtistOn
         {
             if(!loaded)return;
             float t=Time.unscaledTime;
+            if(page==Page.Exchange)TickExchange();
             if(page==Page.Weekly && WeeklyTick())return;
             CountListening();
             CheckPlays(t);
@@ -186,6 +187,7 @@ namespace MusicTycoon.ArtistOn
                 if(page==Page.Idle && (player.CloseFocusQueue() || CloseFocusRooms()))return;
                 if(page==Page.Idle && focusQuiet){QuietFocus(false);return;}
                 if((page==Page.Studio||page==Page.Music) && player.CloseStudioDialog())return;
+                if(page==Page.Exchange){ExchangeBack();return;}
                 if(page==Page.Weekly){WeeklyBack();return;}
                 if(Guiding){if(review)Destroy(review.gameObject);else SkipTour();return;}
                 if(page==Page.Puzzle){if(!Puzzles.TryBack(view))Go(puzzleOrigin);return;}
@@ -249,6 +251,8 @@ namespace MusicTycoon.ArtistOn
         void Go(Page p)
         {
             if(Guiding && p!=Page.Home)return;
+            if(page==Page.Exchange && p!=page)LeaveExchange();
+            if(p==Page.Exchange && page!=p)BeginExchange();
             if(page==Page.Weekly && p!=Page.Weekly)LeaveWeekly();
             world.CancelTouches();
             if(page==Page.Live && p!=Page.Live){world.Concert(null);player.EndSong();}
@@ -309,6 +313,7 @@ namespace MusicTycoon.ArtistOn
                 case Page.Options: Options();break;
                 case Page.Office: Office();break;
                 case Page.Scout: Scout();break;
+                case Page.Exchange: DrawExchange();break;
                 case Page.Auction: Auction();break;
                 case Page.People: People();break;
                 case Page.Room: RoomControls();break;

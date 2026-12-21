@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
+import com.musictycoon.artist.ArtistRanks;
 import com.musictycoon.artist.OfficeRoster;
 import com.musictycoon.common.config.GameConfig;
 import com.musictycoon.common.error.ApiException;
@@ -26,7 +27,9 @@ class AuctionService {
                  List<Lot> lots, List<Lot> preview, List<Refund> refunds) {}
     record Lot(long id, int version, long artistId, String name, String potentialGrade, String session, int rank,
                long startPrice, long currentPrice, long minimumBid, String status, boolean mine, boolean outbid,
-               boolean hasBid, String blockedReason) {}
+               boolean hasBid, String blockedReason, List<Skill> skills, List<Bidder> bidders) {}
+    record Skill(String name, int rank) {}
+    record Bidder(String name, long amount, boolean mine) {}
     record Refund(long mailId, String name, long amount) {}
     private record Round(long id, Instant closesAt, int extensions, String status) {}
     private record Price(long floor, long percent) {
@@ -116,6 +119,32 @@ class AuctionService {
     }
 
     private List<Lot> lots(long roundId, Player p, Price price, boolean open) {
+        ArtistRanks ranks = ArtistRanks.load(config);
+        var skills = new java.util.HashMap<Long, List<Skill>>();
+        jdbc.sql("""
+                SELECT l.id, s.name, sk.exp FROM auction_lot l
+                JOIN artist_skill sk ON sk.artist_id = l.artist_id JOIN session s ON s.id = sk.session_id
+                WHERE l.round_id = ? ORDER BY l.id, s.id
+                """).param(roundId).query((r, n) -> {
+                    skills.computeIfAbsent(r.getLong(1), k -> new java.util.ArrayList<>())
+                            .add(new Skill(r.getString(2), ranks.rankOf(r.getInt(3))));
+                    return true;
+                }).list();
+        var bidders = new java.util.HashMap<Long, List<Bidder>>();
+        if (open) {
+            jdbc.sql("""
+                    SELECT lot_id, name, amount, own FROM (
+                        SELECT b.lot_id, a.name, MAX(b.amount) amount, b.agency_id = ? own,
+                               ROW_NUMBER() OVER (PARTITION BY b.lot_id ORDER BY (b.agency_id = ?), MAX(b.amount) DESC) pos
+                        FROM bid b JOIN agency a ON a.id = b.agency_id
+                        WHERE b.round_id = ? GROUP BY b.lot_id, b.agency_id, a.name
+                    ) ranked WHERE pos <= 3 OR own ORDER BY lot_id, pos
+                    """).params(p.id(), p.id(), roundId).query((r, n) -> {
+                        bidders.computeIfAbsent(r.getLong(1), k -> new java.util.ArrayList<>())
+                                .add(new Bidder(r.getString(2), r.getLong(3), r.getBoolean(4)));
+                        return true;
+                    }).list();
+        }
         return jdbc.sql("""
                         SELECT l.id, l.version, a.id, a.name, a.potential_grade, s.name, l.start_price,
                                l.current_price, l.status, l.top_bid_id, b.agency_id,
@@ -133,7 +162,8 @@ class AuctionService {
                     if (reason.isEmpty() && min - (mine ? p.held() : 0) > p.balance()) reason = "재화가 부족해요.";
                     return new Lot(id, r.getInt(2), r.getLong(3), r.getString(4), r.getString(5), r.getString(6),
                             "S".equals(r.getString(5)) ? 2 : 1, r.getLong(7), r.getLong(8), min, r.getString(9),
-                            mine, !mine && r.getBoolean(12), hasBid, reason);
+                            mine, !mine && r.getBoolean(12), hasBid, reason, skills.getOrDefault(id, List.of()),
+                            bidders.getOrDefault(id, List.of()));
                 }).list();
     }
 

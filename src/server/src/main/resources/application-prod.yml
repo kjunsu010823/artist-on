@@ -20,6 +20,16 @@ spring:
     hikari:
       # RDS db.t4g.micro allows about 60-80 connections: two colors x 10 + worker + admin tools (ADR-028).
       maximum-pool-size: ${MUSIC_TYCOON_DB_POOL:10}
+      # QA R-05: fail well inside the game's 8 s request timeout so the player sees a 503 (ApiExceptionHandler),
+      # not a client timeout. Hikari's own default is 30 s. Must stay above validation-timeout.
+      connection-timeout: ${MUSIC_TYCOON_DB_CONNECT_WAIT_MS:3000}
+      validation-timeout: ${MUSIC_TYCOON_DB_VALIDATE_MS:1000}
+      data-source-properties:
+        # Connector/J: no TCP connect may hang past 3 s, and no statement may wait on a silent socket for ever
+        # (a cut network otherwise holds the request thread until the OS gives up). Flyway and the worker jobs
+        # run short statements on this data size; raise the env value before a long migration.
+        connectTimeout: ${MUSIC_TYCOON_DB_TCP_CONNECT_MS:3000}
+        socketTimeout: ${MUSIC_TYCOON_DB_SOCKET_MS:10000}
 
 management:
   endpoints.web.exposure.include: health,info,prometheus

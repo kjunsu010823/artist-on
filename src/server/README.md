@@ -2,6 +2,24 @@
 
 Spring Boot 4 · Java 21 · Gradle · MySQL 8.4 · Flyway
 
+## 일일 트렌드와 주간 음원 차트
+
+서버에서 발매가 확정된 `release` 기록을 집계한다. 한국 시간 기준으로 종료된 전일과 이전 주(월요일~일요일)를 처리하며, 최초 가동 시 직전 기간부터 시작한다. 이후 중단된 기간은 5분마다 최대 7개씩 복구한다.
+
+- `GET /api/v1/market/trends?date=2026-12-20`은 장르별 발매 수, 매출, 발매 점유율 및 전일 점유율 차이를 반환한다. 비율은 basis point 단위로 10000이 100%다.
+- `GET /api/v1/market/charts?weekStart=2026-12-14&genreId=0`은 전체 또는 개별 장르의 상위 50개 발매 기록을 반환한다. 평점과 매출은 각 차트의 최대값 대비 비율을 계산한 후 각각 50% 반영한다. 동점은 평점, 매출, 발매 ID 순으로 결정한다.
+- 날짜를 생략하면 최근 종료된 기간을 조회한다. 아직 집계되지 않은 기간은 `MARKET_NOT_READY` 404를 반환한다. 종료되지 않은 기간은 400이다. 기존 플레이어 인증을 사용한다.
+- 운영 환경에서는 기존 worker 프로필에서만 실행한다. `musictycoon.jobs.market-daily-ms`, `musictycoon.jobs.market-weekly-ms`, `musictycoon.jobs.market-reward-ms`로 실행 간격을 설정할 수 있다.
+- Scheduler가 Spring Batch 6.1의 JobOperator로 `marketSnapshotJob`과 `weeklyRewardJob`을 시작한다. 같은 기간과 업무 종류는 같은 JobInstance를 사용한다. 실패한 Job은 다음 스케줄러 실행 때 재시작한다. JobRepository 메타데이터는 Flyway가 관리하며 부팅 시 Job 자동 실행은 꺼 두었다.
+- `market_snapshot`의 기간 키와 집계 결과는 같은 트랜잭션으로 확정된다. 주간 보상은 전체 TOP 50에서 기획사별 최고 순위 한 건을 사용한다. 지급 계획에 1위 1000원, 2~3위 600원, 4~10위 300원, 11~50위 100원을 확정한다. 운영자는 `market.reward.*` 설정에 초기 보상액을 조절할 수 있다.
+- 정산은 지급 계획 Step과 우편 발송 Step으로 나뉜다. 우편을 10건씩 커밋하고 `weekly_chart_reward`의 기획사·주차 키와 우편 출처 키로 재실행 시 중복을 차단한다. 플레이어는 기존 우편함에서 보상을 수령한다.
+- 처리 중 SQL 예외는 다음 실행에서 복구한다. 강제 프로세스 종료 시 MySQL 세션 락이 해제되어 새 워커가 중단된 JobExecution과 실행 중 Step을 실패로 정리한 뒤 동일 JobInstance를 재시작한다. 완료된 Step과 지급 기록을 유지한다. 복구 스캔은 `musictycoon.jobs.market-recovery-ms` 간격(기본 5초)으로 수행한다.
+- 세션 락을 사용하는 새 워커를 처음 배포할 때는 이전 버전 워커를 정상 종료한 뒤 시작한다. 운영 워커의 DB 풀은 잡 실행용 연결 외에 락 전용 연결 1개를 수용해야 한다(운영 기본값 10). 동일 스키마의 모든 시장 Job이 같은 락을 사용한다.
+
+검증 명령은 `.\gradlew.bat test --tests 'com.musictycoon.market.*'`이다. 부하 테스트는 별도 MySQL Testcontainers 인스턴스에서 `$env:MARKET_BENCHMARK='1'; .\gradlew.bat test --tests 'com.musictycoon.market.MarketLoadTest'`로 실행한다. 1만 건과 10만 건의 고정 데이터에서 준비 시간을 제외하고 집계당 4회 측정한다.
+
+프로세스 강제 종료 및 HTTP 부하 재현은 `tools/market_crash_load.py`를 사용한다. 스크립트는 별도의 MySQL 컨테이너와 API·워커 프로세스를 시작하며, 운영 DB와 접속 정보를 사용하지 않는다. `--jar`, `--label before|after`, `--out` 옵션을 전달한다.
+
 뼈대 🟦 김준수. 패키지 주인은 [../README.md](../README.md) 5장.
 
 - `com.musictycoon.common` · `wallet` · `account` · `music` · `production` · `summary` · `admin` · `ops` 🟦

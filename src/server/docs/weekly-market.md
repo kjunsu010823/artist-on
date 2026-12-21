@@ -18,20 +18,23 @@ SELECT id, '테스트 음원', 'ballad_demo_01', 100, FALSE FROM genre WHERE cod
 UPDATE spotlight_track SET active=TRUE WHERE asset_key='ballad_demo_01';
 ```
 
-판매를 종료하면 active를 false로 바꾼다. 기소장자의 재생 권한과 이미 공개된 주의 무료 이용권이 유지되므로 파일과 기존 ID는 보존한다. 가격은 게임 지갑 화폐 기준이다.
+판매를 종료하면 active를 false로 바꾼다. 기소장자의 재생 권한과 이미 공개된 주의 무료 이용권이 유지되므로 파일과 기존 ID는 보존한다. 게임 지갑 화폐 가격 price와 바이닐 가격 vinyl_price를 따로 관리한다. 바이닐 기본 가격은 곡당 100개이며 운영자가 곡별로 조정할 수 있다.
 
 ## 클라이언트 연동
 
 | 요청 | 응답 및 동작 |
 | --- | --- |
 | GET /api/v1/market/spotlight | weekStart, expiresAt, pick, weights. 미공개면 pick이 비어 있다. shareBps는 행동 비중, weightBps는 선정 확률이다. 100단위가 1%다. |
-| GET /api/v1/market/spotlight/tracks | 현재 및 이전 공개곡. freeThisWeek, owned, onSale, price로 표시한다. |
+| GET /api/v1/market/spotlight/tracks | 현재 및 이전 공개곡. freeThisWeek, owned, onSale, price, vinylPrice로 표시한다. |
 | GET /api/v1/market/spotlight/tracks/{id}/audio | 무료 주간 또는 영구 소장 시 MP3를 반환한다. 새 요청마다 권한을 검사한다. 미공개 404, 만료 403, 파일 누락 503이다. |
 | POST /api/v1/market/spotlight/tracks/{id}/purchase | JSON 예시 `{"expectedPrice":100}`. 서버 가격과 일치해야 한다. 이미 소장했으면 paid가 0이고 alreadyOwned가 true다. |
+| POST /api/v1/market/spotlight/tracks/{id}/exchange | JSON 예시 `{"expectedPrice":100}`. 바이닐을 차감해 같은 영구 소장 권한을 얻는다. 이미 소장한 곡은 추가 차감하지 않는다. |
 | GET /api/v1/market/fans | 서버에 기록된 totalFans, weekDelta, weekStart, firstRankedWeek, 미완료 초대권 최대 50건을 반환한다. |
 | POST /api/v1/market/fans/encores/{releaseId}/complete | 요청 본문 없이 공연 완료를 확정한다. 다른 기획사 초대권은 사용할 수 없고 재시도 시 추가 획득량은 0이다. |
-| GET /api/v1/market/fans/weekly | 기본은 직전 주다. weekStart에 종료된 주의 월요일을 지정할 수 있다. 공동 50위까지 items에 포함하고 순위권 밖 내 순위도 mine에 반환한다. 순증이 양수가 아니면 mine은 비어 있다. |
-| POST /api/v1/mail/{id}/claim | 기존 우편 수령 API로 지급한다. |
+| GET /api/v1/market/fans/weekly | 기본은 직전 주다. weekStart에 종료된 주의 월요일을 지정할 수 있다. 공동 50위까지 items에 포함하고 순위권 밖 내 순위도 mine에 반환한다. participantCount는 전체 참가자 수다. 발송된 주간 칭호의 titleCode와 titleName을 포함한다. 순증이 양수가 아니면 mine은 비어 있다. |
+| GET /api/v1/market/fans/rewards | 이번 주 activeTitle과 만료 시각 (칭호가 없으면 activeTitle 필드는 생략), 보유 vinylBalance, 순위 업적 진행도 progress, 달성 기록 achievements를 조회한다. |
+| GET /api/v1/mail | 바이닐 수량과 주간 칭호 정보 rankingTitle을 확인한다. |
+| POST /api/v1/mail/{id}/claim | 기존 우편 수령 API로 바이닐을 지급한다. |
 
 무료 감상 만료는 새 HTTP 요청에 적용한다. 완전히 내려받은 음원 파일의 기기 내 사용을 서버가 회수할 수 없으므로 클라이언트는 무료 캐시와 영구 소장 캐시를 구분해야 한다.
 
@@ -42,17 +45,55 @@ UPDATE spotlight_track SET active=TRUE WHERE asset_key='ballad_demo_01';
 Flyway 적용 다음 월요일부터 첫 온전한 경쟁 주차를 시작한다. 이전 주차의 기존 차트 우편은 종전 규칙으로 마무리한다. 이후에는 발매 차트 조회는 유지하면서 팬 순위만 지급에 사용한다. 전환 경계는 fan_policy.first_week에 한 번 기록한다. 배포 시 API와 배치 작업자를 같은 버전으로 맞춘다.
 
 - 주간 스냅샷은 fan_event의 주간 증감 합계가 양수인 기획사를 내림차순으로 정렬한다. 같은 수치는 공동 순위이며 다음 순위를 건너뛴다. 현재 게임은 팬 이탈을 발생시키지 않지만 음수 이벤트를 집계할 수 있다.
-- 기존 market.reward.first, top3, top10, top50 설정값을 보상 계획에 고정한다. 출시 초기 설정은 1000, 600, 300, 100이다. 공동 50위가 있으면 메일이 50통을 넘을 수 있다.
-- 기존 주차와 기획사 유일 키를 재사용하고 신규 우편 출처는 WEEKLY_FANS다. 우편 생성과 발송 마커는 10건씩 커밋한다. 실패한 페이지부터 복구한다.
+- 팬 순증이 양수인 전체 기획사를 보상 대상으로 확정하고 참가 수를 fan_week에 기록한다. 순위 및 백분위 중 가장 높은 구간의 칭호 하나와 바이닐을 지급한다. 공동 순위는 동일한 구간을 적용하며 백분위는 순위 × 100 / 전체 참가자 수로 판정한다.
+- 기존 주차와 기획사 유일 키와 우편 출처 WEEKLY_FANS를 재사용한다. 신규 팬 랭킹 정산에서 골드 대신 칭호와 바이닐을 지급한다. 이미 확정된 구간/골드 보상 계획은 기존 내용으로 마무리한다.
+- 칭호는 우편 발송 이후 다음 경쟁 주간 월요일 0시부터 그다음 월요일 0시까지 자동 활성화한다. 발송이 지연되어도 주간 종료 시각은 유지한다. 바이닐은 우편함에서 수령하며 기존 우편 수령 기한을 적용하고 수령 후 보유 수량에는 만료가 없다. 신규 팬 랭킹 우편은 100건씩 일괄 삽입하고 같은 트랜잭션에서 발송 마커를 갱신한다. 이전 차트 우편은 기존 10건 페이지를 유지한다. 실패한 페이지부터 복구한다.
+
+| 구간 (높은 순위 우선) | 칭호 | 바이닐 |
+| --- | --- | ---: |
+| 1위 | 시대의 아이콘 | 50 |
+| 2위 | 차트의 지배자 | 45 |
+| 3위 | 흥행의 주역 | 40 |
+| 4~10위 | 스타 메이커 | 35 |
+| 상위 10% | 트렌드세터 | 30 |
+| 상위 30% | 라이징 스타 | 25 |
+| 상위 50% | 주목받는 기획사 | 20 |
+| 나머지 전체 참가자 | 꿈을 키우는 기획사 | 15 |
+
+칭호 이름과 바이닐 수량은 fan_reward_tier에서 관리하며 계획 확정 시 값을 복사한다. 운영 설정 편집은 신규 계획부터 적용한다. 팬 순증이 0 이하인 기획사는 참가자 수에 포함하지 않는다. 바이닐 교환과 기존 게임 재화 구매 모두 기획사 행 잠금과 소장 유일 키를 공유한다. 소장 기록에는 결제 방법과 사용액을 남긴다.
+
+### 업적 달성 기록
+
+fan_ranking에 주별 순위와 순증을 계속 보존한다. 최초 TOP 10, 최초 1위, 누적 1위 3회/10회, 연속 3주 1위, 누적 52주 참여의 최초 달성 주차를 fan_achievement에 저장한다. 이미 마감된 과거 순위에서 데이터도 채운다. 기획사와 업적 코드의 유일 키로 중복 기록을 방지하며 나중에 과거 주차가 채워지면 최초 달성 주차도 보정한다. 영구 보상은 후속 개발에서 해당 기록을 사용한다.
 
 ## 검증 재현
 
 서버 루트에서 Docker와 JDK 21을 사용한다. 대량 테스트는 격리된 MySQL 8.4 Testcontainers 전용이다. 운영 DB에 테스트 데이터를 쓰지 않는다.
 
 ```powershell
-./gradlew.bat test --tests "*Spotlight*Test" --tests "*WeeklyFanTest" --tests "*WeeklyRewardsTest"
+./gradlew.bat test --tests "*Spotlight*Test" --tests "*WeeklyFanTest" --tests "*WeeklyRewardsTest" --tests "*FanAchievementsTest" --tests "*FanRewardMigrationTest"
 $env:WEEKLY_LOAD = "1"
 ./gradlew.bat test --rerun-tasks --tests "*WeeklyLoadTest"
 ```
 
-WeeklyLoadTest는 기획사 10,000곳, 발매 100,000건, 팬 원장 100,000건을 생성한다. 예정 순위와 순증 전수 비교, 14번째 수신자 실패 주입, 10건 커밋 확인, 재실행 후 공동 50위를 포함한 51건 확인을 수행한다. DB 제약 조건으로 발송 오류를 주입한다. 처리 시간은 테스트 XML의 WEEKLY_LOAD 행에 남는다.
+WeeklyLoadTest는 기획사 10,000곳, 발매 100,000건, 팬 원장 100,000건을 생성한다. 예정 순위와 순증 전수 비교, 절대 순위와 백분위 경계의 공동 순위 및 8개 보상 구간 검사, 114번째 수신자 실패 주입, 100건 커밋 확인, 재실행 후 10,000건 전수 및 바이닐 합계 검사를 수행한다. DB 제약 조건으로 발송 오류를 주입한다. 처리 시간은 테스트 XML의 WEEKLY_LOAD 행에 남는다.
+
+## 2026-12-21 로컬 검증 기록
+
+MySQL 8.4 Testcontainers, JDK 21, Windows 로컬에서 최종 테스트 238건 중 237건 통과, 실패 0건, 기존 선택 실행 비교 시험 MarketLoadTest 1건 제외. 신규 WeeklyLoadTest는 실행했다.
+
+| 구간 | 우편 건수 | 바이닐 |
+| --- | ---: | ---: |
+| 1위 | 1 | 50 |
+| 2위 | 1 | 45 |
+| 3위 | 1 | 40 |
+| 4~10위 | 7 | 245 |
+| 상위 10% | 991 | 29,730 |
+| 상위 30% | 2,000 | 50,000 |
+| 상위 50% | 2,000 | 40,000 |
+| 나머지 참가자 | 4,999 | 74,985 |
+| 합계 | 10,000 | 195,095 |
+
+경계 공동 순위가 포함된 결과다. 초기 10건씩 처리한 구현의 복구 시간은 28,355.3ms였다. 100건 단위 일괄 삽입으로 변경한 최종 테스트에서는 첫 100건 커밋 뒤 114번째 수신자 제약 위반을 발생시켰다. 실패 처리 719.9ms, 복구 2,925.9ms, 최종 발송 10,000건, 중복·누락 0건이다. 팬 순위와 기존 차트 스냅샷 집계는 1,985.8ms였다. 정산 도중 보상 설정을 바꿔도 계획에 확정된 수량이 유지됐다. 이는 로컬 DB 오류 주입 시험의 측정값이다.
+
+기존 마이그레이션 상태에서 과거 팬 순위와 골드 지급 기록을 직접 만든 뒤 신규 마이그레이션을 적용하는 시험도 통과했다. 과거 우편이 보존되고 최초 업적 달성 주차가 채워졌다. 52주 업적, 비연속 3회 1위와 연속 3주 1위, 제목 만료 경계, 만료 뒤 바이닐 수령, 동시 음원 교환을 검증했다.

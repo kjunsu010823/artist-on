@@ -24,8 +24,8 @@ class FanController {
     record Ticket(long releaseId,int newFans) {}
     record Profile(long totalFans,long weekDelta,LocalDate weekStart,LocalDate firstRankedWeek,List<Ticket> pending) {}
     record Result(long releaseId,int newFans,boolean alreadyCompleted) {}
-    record Standing(long agencyId,String agencyName,long netFans,int rank) {}
-    record Leaderboard(LocalDate weekStart,Standing mine,List<Standing> items) {}
+    record Standing(long agencyId,String agencyName,long netFans,int rank,String titleCode,String titleName) {}
+    record Leaderboard(LocalDate weekStart,int participantCount,Standing mine,List<Standing> items) {}
     private final JdbcClient jdbc;
     private final CurrentAgency current;
     private final GameClock clock;
@@ -83,11 +83,16 @@ class FanController {
         if (!ranking.finalized(week))
             throw new ApiException(HttpStatus.NOT_FOUND,"FAN_RANK_NOT_READY","팬 순위 집계 전입니다.");
         var rows=jdbc.sql("""
-                SELECT r.agency_id,a.name,r.net_fans,r.position_no FROM fan_ranking r JOIN agency a ON a.id=r.agency_id
+                SELECT r.agency_id,a.name,r.net_fans,r.position_no,p.title_code,p.title_name
+                FROM fan_ranking r JOIN agency a ON a.id=r.agency_id
+                LEFT JOIN weekly_chart_reward p ON p.week_start=r.week_start AND p.agency_id=r.agency_id
+                    AND p.sent_at IS NOT NULL
                 WHERE r.week_start=? AND (r.position_no<=50 OR r.agency_id=?) ORDER BY r.position_no,r.agency_id
                 """).params(week,agency)
-                .query((rs,n)->new Standing(rs.getLong(1),rs.getString(2),rs.getLong(3),rs.getInt(4))).list();
-        return new Leaderboard(week,rows.stream().filter(s->s.agencyId()==agency).findFirst().orElse(null),
+                .query((rs,n)->new Standing(rs.getLong(1),rs.getString(2),rs.getLong(3),rs.getInt(4),rs.getString(5),rs.getString(6))).list();
+        int participantCount=jdbc.sql("SELECT participant_count FROM fan_week WHERE week_start=?")
+                .param(week).query(Integer.class).single();
+        return new Leaderboard(week,participantCount,rows.stream().filter(s->s.agencyId()==agency).findFirst().orElse(null),
                 rows.stream().filter(s->s.rank()<=50).toList());
     }
 }

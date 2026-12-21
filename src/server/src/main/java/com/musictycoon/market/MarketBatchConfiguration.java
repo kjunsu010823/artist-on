@@ -60,10 +60,10 @@ class MarketBatchConfiguration {
                     lock.verifyOwner();
                     LocalDate week = LocalDate.parse(contribution.getStepExecution().getJobExecution()
                             .getJobParameters().getString("period"));
-                    int sent = rewards.deliverPage(week);
+                    var page = rewards.deliverPage(week);
                     lock.verifyOwner();
-                    contribution.incrementWriteCount(sent);
-                    return sent == WeeklyRewards.PAGE_SIZE ? RepeatStatus.CONTINUABLE : RepeatStatus.FINISHED;
+                    contribution.incrementWriteCount(page.sent());
+                    return page.more() ? RepeatStatus.CONTINUABLE : RepeatStatus.FINISHED;
                 }, transactionManager).build();
         return new JobBuilder("weeklyRewardJob", repository).start(plan).next(deliver).build();
     }

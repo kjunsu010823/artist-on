@@ -61,6 +61,24 @@ class SpotlightLibraryTest extends IntegrationTest {
                 var guest=relogin(other);
                 assertThat(get(url+"/audio",guest.token()).status()).isEqualTo(403);
                 assertThat(get(url+"/audio",owner.token()).status()).isEqualTo(200);
+                assertThat(post(url+"/exchange",guest.token(),body).code()).isEqualTo("INSUFFICIENT_VINYL");
+                jdbc.sql("""
+                        INSERT INTO item_inventory(agency_id,item_id,quantity)
+                        SELECT ?,id,150 FROM item WHERE code='VINYL'
+                        """).param(other.agencyId()).update();
+                assertThat(post(url+"/exchange",guest.token(),"{\"expectedPrice\":1}").code()).isEqualTo("PRICE_CHANGED");
+                var vinylParallel=CompletableFuture.supplyAsync(()->post(url+"/exchange",guest.token(),body));
+                var exchange=post(url+"/exchange",guest.token(),body);
+                var repeated=vinylParallel.join();
+                assertThat(exchange.status()).isEqualTo(200);
+                assertThat(repeated.status()).isEqualTo(200);
+                assertThat(exchange.body().get("paidVinyl").asInt()+repeated.body().get("paidVinyl").asInt()).isEqualTo(100);
+                assertThat(exchange.body().get("vinylBalance").asInt()).isEqualTo(50);
+                assertThat(balance(other.agencyId())).isEqualTo(50);
+                assertThat(post(url+"/purchase",guest.token(),body).body().get("alreadyOwned").asBoolean()).isTrue();
+                assertThat(jdbc.sql("SELECT payment_type FROM spotlight_ownership WHERE agency_id=? AND track_id=?")
+                        .params(other.agencyId(),id).query(String.class).single()).isEqualTo("VINYL");
+                assertThat(get(url+"/audio",guest.token()).status()).isEqualTo(200);
                 var item=get(ROOT+"/tracks",owner.token()).body().get(0);
                 assertThat(item.get("owned").asBoolean()).isTrue();
                 assertThat(item.get("freeThisWeek").asBoolean()).isFalse();

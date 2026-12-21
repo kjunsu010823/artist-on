@@ -44,10 +44,10 @@ class WeeklyLoadTest extends IntegrationTest {
                 SELECT id,id,agency_id,genre_id,'load',4,80,800,TRUE,? FROM production
                 WHERE id BETWEEN 30000000 AND 30099999
                 """).param(at).update()).isEqualTo(100000);
-        // Nine positive changes, one correction. Agencies 49 and 50 (zero based) tie for 50th.
+        // Nine positive changes, one correction. Ties at rank 50 and all three percentile boundaries.
         assertThat(jdbc.sql("INSERT INTO fan_event(agency_id,source_type,source_id,delta,occurred_at) "+numbers+"""
                 SELECT 30000000+MOD(n,10000),'LOAD',n,
-                    IF(n>=90000,-1,10001-IF(MOD(n,10000)=50,49,MOD(n,10000))),?
+                    IF(n>=90000,-1,10001-IF(MOD(n,10000) IN (50,1000,3000,5000),MOD(n,10000)-1,MOD(n,10000))),?
                 FROM numbers
                 """).param(at).update()).isEqualTo(100000);
         jdbc.sql("""
@@ -69,13 +69,13 @@ class WeeklyLoadTest extends IntegrationTest {
             double ranking=ms(start);
             assertThat(jdbc.sql("""
                     SELECT COUNT(*) FROM fan_ranking WHERE week_start=?
-                    AND position_no=IF(agency_id=30000050,50,agency_id-29999999)
+                    AND position_no=IF(agency_id IN (30000050,30001000,30003000,30005000),agency_id-30000000,agency_id-29999999)
                     AND net_fans=9*(10002-position_no)-1
                     """).param(week).query(Integer.class).single()).isEqualTo(10000);
             var params=new JobParametersBuilder().addString("period",week.toString()).toJobParameters();
             jdbc.sql("""
                     ALTER TABLE mail ADD CONSTRAINT ck_inject_fan_failure
-                    CHECK (source_type<>'WEEKLY_FANS' OR agency_id<>30000013)
+                    CHECK (source_type<>'WEEKLY_FANS' OR agency_id<>30000113)
                     """).update();
             start=System.nanoTime();
             try {
@@ -84,18 +84,45 @@ class WeeklyLoadTest extends IntegrationTest {
                 jdbc.sql("ALTER TABLE mail DROP CHECK ck_inject_fan_failure").update();
             }
             double fail=ms(start);
-            assertThat(delivered(week)).isEqualTo(10);
+            assertThat(delivered(week)).isEqualTo(100);
             start=System.nanoTime();
-            var recovered=batch.execute(reward,params);
+            // A change in the master reward table must not alter an already frozen plan.
+            jdbc.sql("UPDATE fan_reward_tier SET vinyl_qty=99 WHERE code='PARTICIPANT'").update();
+            org.springframework.batch.core.job.JobExecution recovered;
+            try {
+                recovered=batch.execute(reward,params);
+            } finally {
+                jdbc.sql("UPDATE fan_reward_tier SET vinyl_qty=15 WHERE code='PARTICIPANT'").update();
+            }
             double resume=ms(start);
             assertThat(batch.execute(reward,params).getId()).isEqualTo(recovered.getId());
-            assertThat(delivered(week)).isEqualTo(51);
+            assertThat(delivered(week)).isEqualTo(10000);
             assertThat(jdbc.sql("""
                     SELECT COUNT(*) FROM weekly_chart_reward WHERE week_start=? AND sent_at IS NOT NULL
-                    AND reward_source='WEEKLY_FANS' AND amount=CASE WHEN chart_rank=1 THEN 1000
-                    WHEN chart_rank<=3 THEN 600 WHEN chart_rank<=10 THEN 300 ELSE 100 END
-                    """).param(week).query(Integer.class).single()).isEqualTo(51);
-            System.out.printf("WEEKLY_LOAD seedMs=%.1f trendMs=%.1f snapshotMs=%.1f faultMs=%.1f resumeMs=%.1f sent=10->51%n",
+                        AND reward_source='WEEKLY_FANS' AND amount=0
+                        AND vinyl_qty=CASE WHEN chart_rank=1 THEN 50 WHEN chart_rank=2 THEN 45 WHEN chart_rank=3 THEN 40
+                            WHEN chart_rank<=10 THEN 35 WHEN chart_rank<=1000 THEN 30 WHEN chart_rank<=3000 THEN 25
+                            WHEN chart_rank<=5000 THEN 20 ELSE 15 END
+                        AND title_code=CASE WHEN chart_rank=1 THEN 'FIRST' WHEN chart_rank=2 THEN 'SECOND'
+                            WHEN chart_rank=3 THEN 'THIRD' WHEN chart_rank<=10 THEN 'TOP10_RANK'
+                            WHEN chart_rank<=1000 THEN 'TOP10_PERCENT' WHEN chart_rank<=3000 THEN 'TOP30_PERCENT'
+                            WHEN chart_rank<=5000 THEN 'TOP50_PERCENT' ELSE 'PARTICIPANT' END
+                    """).param(week).query(Integer.class).single()).isEqualTo(10000);
+            assertThat(jdbc.sql("""
+                    SELECT title_code,COUNT(*) FROM weekly_chart_reward
+                    WHERE week_start=? GROUP BY title_code ORDER BY title_code
+                    """).param(week).query((rs,n)->rs.getString(1)+":"+rs.getInt(2)).list()).containsExactly(
+                            "FIRST:1","PARTICIPANT:4999","SECOND:1","THIRD:1","TOP10_PERCENT:991","TOP10_RANK:7",
+                            "TOP30_PERCENT:2000","TOP50_PERCENT:2000");
+            assertThat(jdbc.sql("""
+                    SELECT SUM(m.item_qty) FROM mail m JOIN weekly_chart_reward r ON r.id=m.source_id
+                    JOIN item i ON i.id=m.item_id AND i.code='VINYL'
+                    WHERE r.week_start=? AND m.source_type='WEEKLY_FANS' AND m.currency_amount=0
+                    """).param(week).query(Long.class).single()).isEqualTo(195095);
+            assertThat(jdbc.sql("""
+                    SELECT COUNT(*) FROM fan_achievement WHERE agency_id BETWEEN 30000000 AND 30009999
+                    """).query(Integer.class).single()).isEqualTo(11);
+            System.out.printf("WEEKLY_LOAD seedMs=%.1f trendMs=%.1f snapshotMs=%.1f faultMs=%.1f resumeMs=%.1f sent=100->10000%n",
                     seed,trend,ranking,fail,resume);
         } finally {
             clock.advance(shift.negated());

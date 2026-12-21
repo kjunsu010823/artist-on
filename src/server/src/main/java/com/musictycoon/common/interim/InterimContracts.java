@@ -135,16 +135,29 @@ public class InterimContracts {
                 MailService.MailType.AUCTION_REFUND, "경매 입찰금 반환",
                 MailService.MailType.ADMIN_GRANT, "운영자 지급",
                 MailService.MailType.REWARD, "보상");
-        return (agencyId, type, amount, sourceType, sourceId) -> {
-            Instant expires = type == MailService.MailType.AUCTION_REFUND ? null
-                    : clock.now().plus(Duration.ofDays(config.getInt("mail.expire.days")));
-            jdbc.sql("""
-                            INSERT INTO mail (agency_id, type, title, currency_amount, source_type, source_id, expires_at)
-                            VALUES (?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE id = id
-                            """)
-                    .params(agencyId, type.name(), titles.get(type), amount, sourceType, sourceId,
-                            expires == null ? null : Timestamp.from(expires))
-                    .update();
+        return new MailService() {
+            @Override
+            public void send(long agencyId, MailType type, long amount, String sourceType, long sourceId) {
+                Instant expires = type == MailType.AUCTION_REFUND ? null
+                        : clock.now().plus(Duration.ofDays(config.getInt("mail.expire.days")));
+                jdbc.sql("""
+                        INSERT INTO mail (agency_id, type, title, currency_amount, source_type, source_id, expires_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE id = id
+                        """).params(agencyId,type.name(),titles.get(type),amount,sourceType,sourceId,
+                                expires == null ? null : Timestamp.from(expires)).update();
+            }
+
+            @Override
+            public void sendItemRewards(java.util.List<ItemReward> rewards) {
+                Instant expires=clock.now().plus(Duration.ofDays(config.getInt("mail.expire.days")));
+                for (ItemReward reward : rewards) {
+                    jdbc.sql("""
+                            INSERT INTO mail(agency_id,type,title,item_id,item_qty,source_type,source_id,expires_at)
+                            VALUES(?,'REWARD',?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=id
+                            """).params(reward.agencyId(),reward.title(),reward.itemId(),reward.quantity(),
+                                    reward.sourceType(),reward.sourceId(),Timestamp.from(expires)).update();
+                }
+            }
         };
     }
 

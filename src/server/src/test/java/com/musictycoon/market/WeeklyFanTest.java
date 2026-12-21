@@ -53,7 +53,9 @@ class WeeklyFanTest extends IntegrationTest {
         long[] ids=new long[4];
         Player winner=newPlayer(200);
         ids[0]=winner.agencyId();
-        for(int i=1;i<4;i++) ids[i]=createAgency(createUser(),1);
+        Player tied=newPlayer(1);
+        ids[1]=tied.agencyId();
+        for(int i=2;i<4;i++) ids[i]=createAgency(createUser(),1);
         Timestamp start=fans.start(week), end=fans.start(week.plusWeeks(1));
         event(ids[0],1,200,start);
         event(ids[0],2,-50,Timestamp.from(end.toInstant().minusSeconds(1)));
@@ -69,6 +71,7 @@ class WeeklyFanTest extends IntegrationTest {
             batch.aggregate(MarketAggregation.Kind.WEEKLY,week);
             var board=get(API+"/weekly",p.token()).body();
             assertThat(board.get("items")).hasSize(3);
+            assertThat(board.get("participantCount").asInt()).isEqualTo(3);
             assertThat(board.get("mine").get("netFans").asLong()).isEqualTo(150);
             assertThat(board.get("items").get(1).get("rank").asInt()).isEqualTo(1);
             assertThat(board.get("items").get(2).get("rank").asInt()).isEqualTo(3);
@@ -81,9 +84,42 @@ class WeeklyFanTest extends IntegrationTest {
                     WHERE r.week_start=? AND m.agency_id=? AND m.source_type='WEEKLY_FANS'
                       AND m.title='주간 팬 랭킹 보상'
                     """).params(week,p.agencyId()).query(Long.class).single();
+            assertThat(get(API+"/weekly",p.token()).body().get("mine").get("titleCode").asString()).isEqualTo("FIRST");
+            var rewardsBeforeClaim=get(API+"/rewards",p.token()).body();
+            assertThat(rewardsBeforeClaim.get("activeTitle").get("name").asString()).isEqualTo("시대의 아이콘");
+            assertThat(rewardsBeforeClaim.get("vinylBalance").asInt()).isZero();
+            assertThat(rewardsBeforeClaim.get("achievements")).hasSize(2);
+            var inbox=get("/api/v1/mail",p.token()).body().get("mails").get(0);
+            assertThat(inbox.get("rankingTitle").get("code").asString()).isEqualTo("FIRST");
+            assertThat(inbox.get("itemQty").asInt()).isEqualTo(50);
+            assertThat(inbox.get("currencyAmount").asLong()).isZero();
             assertThat(post("/api/v1/mail/"+mail+"/claim",p.token(),null).status()).isEqualTo(200);
             assertThat(post("/api/v1/mail/"+mail+"/claim",p.token(),null).status()).isEqualTo(409);
-            assertThat(balance(p.agencyId())).isEqualTo(1200);
+            assertThat(get(API+"/rewards",p.token()).body().get("vinylBalance").asInt()).isEqualTo(50);
+            assertThat(balance(p.agencyId())).isEqualTo(200);
+            clock.advance(Duration.ofDays(7).minusSeconds(1));
+            try {
+                var beforeExpiry=relogin(winner);
+                assertThat(get(API+"/rewards",beforeExpiry.token()).body().get("activeTitle").get("code").asString())
+                        .isEqualTo("FIRST");
+            } finally {
+                clock.advance(Duration.ofDays(7).minusSeconds(1).negated());
+            }
+            clock.advance(Duration.ofDays(7));
+            try {
+                var afterExpiry=get(API+"/rewards",relogin(winner).token()).body();
+                assertThat(afterExpiry.get("activeTitle")).isNull();
+                assertThat(afterExpiry.get("vinylBalance").asInt()).isEqualTo(50);
+                assertThat(afterExpiry.get("achievements")).hasSize(2);
+                var late=relogin(tied);
+                assertThat(post("/api/v1/mail/claim-all",late.token(),null).status()).isEqualTo(200);
+                var lateRewards=get(API+"/rewards",late.token()).body();
+                assertThat(lateRewards.get("activeTitle")).isNull();
+                assertThat(lateRewards.get("vinylBalance").asInt()).isEqualTo(50);
+                assertThat(balance(tied.agencyId())).isEqualTo(1);
+            } finally {
+                clock.advance(Duration.ofDays(7).negated());
+            }
         } finally {
             clock.advance(shift.negated());
         }

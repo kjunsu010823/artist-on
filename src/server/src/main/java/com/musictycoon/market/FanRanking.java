@@ -18,7 +18,10 @@ class FanRanking {
     private final JdbcClient jdbc;
     private final GameClock clock;
 
-    FanRanking(JdbcClient jdbc, GameClock clock) {
+    private final FanAchievements achievements;
+
+    FanRanking(JdbcClient jdbc, GameClock clock, FanAchievements achievements) {
+        this.achievements=achievements;
         this.jdbc=jdbc;
         this.clock=clock;
     }
@@ -57,6 +60,11 @@ class FanRanking {
                 FROM fan_event WHERE occurred_at>=? AND occurred_at<?
                 GROUP BY agency_id HAVING SUM(delta)>0
                 """).params(week,start(week),start(week.plusWeeks(1))).update();
+        jdbc.sql("""
+                UPDATE fan_week SET participant_count=(SELECT COUNT(*) FROM fan_ranking WHERE week_start=?)
+                WHERE week_start=?
+                """).params(week,week).update();
+        achievements.capture(week);
     }
 
     boolean finalized(LocalDate week) {

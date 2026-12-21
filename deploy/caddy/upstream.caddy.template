@@ -1,6 +1,9 @@
 # Written by bin/deploy.sh from upstream.caddy.template (the live api color).
+# Liveness, not readiness (QA-D-003): there is one live color, so marking it down when the database is away only made
+# Caddy wait lb_try_duration and answer an empty 503. Kept up, the api answers 503 SERVICE_UNAVAILABLE within 3 s
+# itself. deploy.sh still checks readiness (database included) before it switches to a new color.
 reverse_proxy api-COLOR:8080 {
-	health_uri /actuator/health/readiness
+	health_uri /actuator/health/liveness
 	health_interval 5s
 	health_timeout 2s
 	lb_try_duration 5s

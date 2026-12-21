@@ -38,7 +38,7 @@ management:
       probes:
         enabled: true
       group:
-        # Caddy and deploy.sh route only to a color whose database is reachable.
+        # deploy.sh switches only to a color whose database is reachable. Caddy checks liveness (QA-D-003).
         readiness:
           include: readinessState,db
   info:

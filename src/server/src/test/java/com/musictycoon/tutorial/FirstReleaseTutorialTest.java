@@ -56,7 +56,7 @@ class FirstReleaseTutorialTest extends IntegrationTest {
 
     @Test
     void skippingBeforeRecruitSurvivesReloginAndPreservesBothFirstTimeBenefits() {
-        Player p = newPlayer(600);
+        Player p = fundedPlayer(600);
         assertState(p, SKIP, "SKIPPED");
         Timestamp skipped = milestones(p).skipped();
         assertThat(skipped).isNotNull();
@@ -79,7 +79,7 @@ class FirstReleaseTutorialTest extends IntegrationTest {
 
     @Test
     void skippingDuringProductionDoesNotCancelOrAutoReleaseTheSong() {
-        Player p = newPlayer(600);
+        Player p = fundedPlayer(600);
         long id = startFreeSong(p, recruit(p));
         assertState(p, SKIP, "SKIPPED");
         clock.advance(Duration.ofSeconds(10));
@@ -91,7 +91,7 @@ class FirstReleaseTutorialTest extends IntegrationTest {
 
     @Test
     void cancelledSongReturnsToStudioWithFreeRetry() {
-        Player p = newPlayer(600);
+        Player p = fundedPlayer(600);
         long artist = recruit(p);
         long id = startFreeSong(p, artist);
         assertThat(post(PRODUCTIONS + "/" + id + "/cancel", p.token(), null).status()).isEqualTo(200);
@@ -105,7 +105,7 @@ class FirstReleaseTutorialTest extends IntegrationTest {
 
     @Test
     void existingBandSkipsRecruitAndExistingReleaseTakesPrecedenceOverLateSkip() {
-        Player p = newPlayer(600);
+        Player p = fundedPlayer(600);
         long artist = createArtist(p.agencyId(), Map.of("VOCAL", 120));
         assertState(p, OPEN, "STUDIO");
         long id = startFreeSong(p, artist);
@@ -123,8 +123,8 @@ class FirstReleaseTutorialTest extends IntegrationTest {
             assertThat(post(path, null, "{}").status()).isEqualTo(401);
             assertThat(post(path, noAgency, "{}").code()).isEqualTo("NO_AGENCY");
         }
-        Player p = newPlayer(600);
-        Player other = newPlayer(600);
+        Player p = fundedPlayer(600);
+        Player other = fundedPlayer(600);
         assertState(p, SKIP, "SKIPPED");
         assertState(other, OPEN, "RECRUIT");
         assertThat(milestones(other)).isEqualTo(new Milestones(null, null));

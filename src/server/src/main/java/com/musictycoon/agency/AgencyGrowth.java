@@ -8,4 +8,9 @@ public interface AgencyGrowth {
 
     /** 현재 기획사 레벨의 매출 배율을 반환한다. 예를 들어 1.05는 5% 증가다. */
     BigDecimal revenueMultiplier(long agencyId);
+
+    /** Reuse a level already read under the agency lock, before any display-only clamping. */
+    static BigDecimal multiplierAtLevel(int level, BigDecimal step) {
+        return BigDecimal.ONE.add(step.multiply(BigDecimal.valueOf(level - 1L)));
+    }
 }

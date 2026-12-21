@@ -88,6 +88,7 @@ namespace MusicTycoon.Features.Gig
         private void OnDisable()
         {
             HubReadClient.SessionChanged -= SessionChanged;
+            if (busy && dialog != null) FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
             preferredArtistId = artist?.id ?? 0;
             StopAllCoroutines();
             CloseDialog();
@@ -132,7 +133,6 @@ namespace MusicTycoon.Features.Gig
             dirty = true;
             selectedOffer = null;
             notice = error?.message ?? "일감 정보를 확인하지 못했어요.";
-            FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
         }
 
         private void Received(Board data, string message)
@@ -146,8 +146,7 @@ namespace MusicTycoon.Features.Gig
             CloseDialog();
             receivedAt = Time.realtimeSinceStartupAsDouble;
             // Also recheck outside work that could release a member or a recording booth.
-            refreshAfter = Array.Exists(data.artists, a => a.status == "TRAINING" || a.status == "PRODUCING")
-                ? 15 : int.MaxValue;
+            refreshAfter = int.MaxValue;
             foreach (var item in data.active)
                 refreshAfter = Math.Min(refreshAfter, Math.Max(1, item.remainingSeconds));
 
@@ -186,7 +185,6 @@ namespace MusicTycoon.Features.Gig
             busy = false;
             dirty = true;
             notice = message;
-            FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
         }
 
         internal static Skill BestSkill(Artist member)
@@ -264,6 +262,7 @@ namespace MusicTycoon.Features.Gig
             Board result = null;
             ApiError error = null;
             yield return GigApi.Start(artist, quote, data => result = data, e => error = e);
+            FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
             while (Time.realtimeSinceStartupAsDouble < releaseAt) yield return null;
             if (error != null) Failed(error);
             else Received(result, message);

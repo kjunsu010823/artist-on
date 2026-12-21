@@ -37,6 +37,7 @@ namespace MusicTycoon.Features.Facilities
         {
             public int agencyLevel;
             public long balance;
+            internal long Quote => HubHudState.QuoteBalance(balance);
             public Facility[] facilities;
 
             public string Blocked(Facility item)
@@ -44,7 +45,7 @@ namespace MusicTycoon.Features.Facilities
                 if (item.Maxed) return "최고 단계";
                 if (item.WaitingForTraining) return "훈련이 끝나면 개선할 수 있어요";
                 if (agencyLevel < item.requiredLevel) return $"기획사 Lv.{item.requiredLevel}";
-                if (balance < item.cost) return $"{item.cost - balance:N0} 모자라요";
+                if (Quote < item.cost) return $"{item.cost - Quote:N0} 모자라요";
                 return null;
             }
 

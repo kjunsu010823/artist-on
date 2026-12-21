@@ -1,0 +1,109 @@
+# Isolated regression lab. No public ports or connections to a development DB.
+name: artist-on-load
+services:
+  db:
+    image: mysql:8.4.6
+    cpuset: "${LOAD_DB_CPUS:-12-15}"
+    environment:
+      MYSQL_DATABASE: music_tycoon
+      MYSQL_USER: tester
+      MYSQL_PASSWORD: ${LOAD_DB_PASSWORD:?set a temporary test password}
+      MYSQL_ROOT_PASSWORD: ${LOAD_ROOT_PASSWORD:?set a separate temporary root password}
+      TZ: Asia/Seoul
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--innodb-buffer-pool-size=134217728"]
+    volumes:
+      - type: bind
+        source: ${LOAD_SNAPSHOT:?path to the test-only SQL snapshot}
+        target: /docker-entrypoint-initdb.d/01-before.sql
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      # The runner checks the whole requested guest roster once after the restore.
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u tester music_tycoon -Nse 'select 1 from agency limit 0'"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+  redis:
+    image: redis:7.4-alpine
+    profiles: [redis]
+    user: redis
+    cpuset: "${LOAD_REDIS_CPUS:-${LOAD_K6_CPUS:-0-3}}"
+    environment:
+      REDIS_PASSWORD: "${LOAD_REDIS_PASSWORD:-}"
+    tmpfs:
+      - /tmp
+    # Keep the password out of the Redis command line and the host filesystem.
+    command:
+      - sh
+      - -ec
+      - |
+        test -n "$$REDIS_PASSWORD"
+        umask 077
+        printf 'requirepass %s\n' "$$REDIS_PASSWORD" > /tmp/redis.conf
+        exec redis-server /tmp/redis.conf --maxmemory 128mb --maxmemory-policy allkeys-lru --save '' --appendonly no
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -qx PONG"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  api:
+    image: ${LOAD_JRE_IMAGE:-eclipse-temurin:21-jre}
+    user: "10001"
+    entrypoint: ["java", "-jar", "/app/app.jar"]
+    cpuset: "${LOAD_API_CPUS:-4-11}"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MUSIC_TYCOON_DB_URL: jdbc:mysql://db:3306/music_tycoon?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+      MUSIC_TYCOON_DB_USER: tester
+      MUSIC_TYCOON_DB_PASSWORD: ${LOAD_DB_PASSWORD:?set a temporary test password}
+      MUSIC_TYCOON_ACCEPT_COUNT: ${MUSIC_TYCOON_ACCEPT_COUNT:-1024}
+      MUSIC_TYCOON_HTTP_THREADS: ${MUSIC_TYCOON_HTTP_THREADS:-24}
+      MUSIC_TYCOON_METRICS_TOKEN: "${LOAD_METRICS_TOKEN:-}"
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "${SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE:-10}"
+      GAME_HUD_WORKERS: "${GAME_HUD_WORKERS:-0}"
+      GAME_HUD_GOAL_CACHE: "${LOAD_HUD_GOALS:-false}"
+      GAME_RULES_MODE: "${LOAD_RULES_MODE:-off}"
+      GAME_RULES_REDIS_HOST: redis
+      GAME_RULES_REDIS_PASSWORD: "${LOAD_REDIS_PASSWORD:-}"
+      SERVER_TOMCAT_MBEANREGISTRY_ENABLED: "true"
+      TZ: Asia/Seoul
+    volumes:
+      - type: bind
+        source: ${LOAD_JAR:?path to the server bootJar}
+        target: /app/app.jar
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/actuator/health | grep -q UP"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  k6:
+    image: grafana/k6:2.4.0
+    user: "${LOAD_UID:-12345}"
+    cpuset: "${LOAD_K6_CPUS:-0-3}"
+    profiles: [load]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      GOMAXPROCS: ${LOAD_K6_PROCS:-4}
+      K6_WEB_DASHBOARD: "true"
+      K6_WEB_DASHBOARD_PORT: "-1"
+      K6_WEB_DASHBOARD_PERIOD: 1s
+    volumes:
+      - ./burst.k6.js:/scripts/burst.k6.js:ro
+      - type: bind
+        source: ${LOAD_GUESTS:?path to matching dummy guest keys}
+        target: /scripts/guests.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - ${LOAD_OUTPUT:?path to an empty results directory}:/out
+networks:
+  default:
+    internal: true

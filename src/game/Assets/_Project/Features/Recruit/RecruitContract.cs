@@ -109,7 +109,7 @@ namespace MusicTycoon.Features.Recruit
             string roster = blocked == null ? $"{board.ownedCount} → {board.ownedCount + 1}" : board.ownedCount.ToString();
             Row("users", board.reserved > 0 ? $"명단 · 예약 {board.reserved}" : "명단", $"{roster} / {board.capacity}", 6);
             Row("coin", blocked == null ? "영입 뒤 재화" : "보유 재화", blocked == null
-                ? $"{board.balance:N0} → {board.balance - artist.cost:N0}" : $"{board.balance:N0}", 47);
+                ? $"{board.Quote:N0} → {board.Quote - artist.cost:N0}" : $"{board.Quote:N0}", 47);
             if (blocked == null)
                 Ui.Place(Ui.Button(panel, "계약 확정", ButtonKind.Primary, "영입하기", "coin", $"{artist.cost:N0}", sign),
                     pad, buttonY, content, 72);

@@ -97,14 +97,14 @@ namespace MusicTycoon.Features.Facilities
             bool success = !string.IsNullOrEmpty(notice);
             footer = Ui.Line(page, success ? notice : Hint, 20, success ? Theme.Teal : Theme.Muted, 20, h - 50,
                 w - 40, 34, false, TextAnchor.MiddleCenter);
-            if (pending != null) ShowConfirm(pending, board.balance, busy);
+            if (pending != null) ShowConfirm(pending, board.Quote, busy);
         }
 
         private void Agency(Board board, float width, bool enabled)
         {
             var chip = Ui.Chip(page, $"기획사 Lv.{board.agencyLevel}", Theme.Amber, "upgrade");
             chip.name = "Facility agency";
-            float wallet = Mathf.Max(127, 62 + board.balance.ToString("N0").Length * 14);
+            float wallet = Mathf.Max(127, 62 + board.Quote.ToString("N0").Length * 14);
             Ui.Place(chip, width - 260 - wallet - chip.sizeDelta.x, -62, chip.sizeDelta.x, 40);
             var button = Ui.Touch(chip, () =>
             {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using MusicTycoon.Core.Net;
+using MusicTycoon.Features.Hub;
 
 namespace MusicTycoon.Features.Training
 {
@@ -12,6 +13,7 @@ namespace MusicTycoon.Features.Training
         {
             public int practiceLevel, seatCapacity, durationSeconds, expGain;
             public long balance, cost;
+            internal long Quote => HubHudState.QuoteBalance(balance);
             public Artist[] artists;
             public Active[] active;
             public Result[] recent;

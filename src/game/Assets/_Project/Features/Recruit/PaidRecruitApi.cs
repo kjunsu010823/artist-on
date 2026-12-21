@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using MusicTycoon.Core.Net;
+using MusicTycoon.Features.Hub;
 
 namespace MusicTycoon.Features.Recruit
 {
@@ -25,6 +26,7 @@ namespace MusicTycoon.Features.Recruit
         [Serializable] internal sealed class Board
         {
             public long boardId, balance;
+            internal long Quote => HubHudState.QuoteBalance(balance);
             public int remainingSeconds, refreshCost, agencyLevel, ownedCount, capacity, reserved;
             public Candidate[] items;
             public Artist[] roster;
@@ -35,7 +37,7 @@ namespace MusicTycoon.Features.Recruit
                 if (option.recruited) return "영입 완료";
                 if (Full) return reserved > 0 ? "경매 자리 예약 중" : "정원 가득 참";
                 if (agencyLevel < option.requiredLevel) return $"기획사 Lv.{option.requiredLevel} 필요";
-                if (balance < option.cost) return $"재화 {option.cost - balance} 부족";
+                if (Quote < option.cost) return $"재화 {option.cost - Quote} 부족";
                 return null;
             }
         }

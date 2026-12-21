@@ -25,6 +25,28 @@ services:
       timeout: 3s
       retries: 30
 
+  # Optional local shared cache. Keep its port off the host and source the password from the shell.
+  redis:
+    profiles: ["cache"]
+    image: redis:7.4-alpine
+    user: redis
+    tmpfs: ["/tmp"]
+    environment:
+      REDISCLI_AUTH: ${GAME_RULES_REDIS_PASSWORD:-}
+    command:
+      - sh
+      - -ec
+      - |
+        test -n "$${REDISCLI_AUTH}" || { echo "Set GAME_RULES_REDIS_PASSWORD"; exit 1; }
+        umask 077
+        printf 'requirepass %s\n' "$${REDISCLI_AUTH}" > /tmp/redis.conf
+        exec redis-server /tmp/redis.conf --maxmemory 128mb --maxmemory-policy allkeys-lru --save "" --appendonly no
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   api:
     profiles: ["api", "console"]
     build: .
@@ -32,6 +54,13 @@ services:
       MUSIC_TYCOON_DB_URL: jdbc:mysql://db:3306/music_tycoon?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
       MUSIC_TYCOON_DB_USER: music_tycoon
       MUSIC_TYCOON_DB_PASSWORD: ${MUSIC_TYCOON_DB_PASSWORD:-music_tycoon_local}
+      MUSIC_TYCOON_ACCEPT_COUNT: ${MUSIC_TYCOON_ACCEPT_COUNT:-1024}
+      GAME_RULES_MODE: ${GAME_RULES_MODE:-off}
+      GAME_RULES_REDIS_HOST: redis
+      GAME_RULES_REDIS_PASSWORD: ${GAME_RULES_REDIS_PASSWORD:-}
+      MUSIC_TYCOON_HTTP_THREADS: ${MUSIC_TYCOON_HTTP_THREADS:-24}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: ${SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE:-10}
+      GAME_HUD_WORKERS: ${GAME_HUD_WORKERS:-0}
       MUSIC_TYCOON_JWT_SECRET: ${MUSIC_TYCOON_JWT_SECRET:-local-development-secret-change-me-0001}
       MUSIC_TYCOON_DEV_FIXTURES: ${MUSIC_TYCOON_DEV_FIXTURES:-true}
       MUSIC_TYCOON_ADMIN_BOOTSTRAP_PASSWORD: ${MUSIC_TYCOON_ADMIN_BOOTSTRAP_PASSWORD:-local-admin-1234}

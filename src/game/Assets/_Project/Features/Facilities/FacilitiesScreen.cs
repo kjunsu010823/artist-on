@@ -15,6 +15,7 @@ namespace MusicTycoon.Features.Facilities
         private RectTransform page;
         private FacilitiesView view;
         private Board board;
+        private long shownQuote;
         private Facility pending;
         private Vector2 size;
         private string focus = "OFFICE", notice;
@@ -84,6 +85,7 @@ namespace MusicTycoon.Features.Facilities
             }
             if (pending != null)
             {
+                FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
                 var improved = Array.Find(data.facilities, f => f.type == pending.type);
                 if (improved.level > pending.level) view.Improved(pending);
             }
@@ -96,19 +98,18 @@ namespace MusicTycoon.Features.Facilities
             notice = message;
             busy = false;
             dirty = true;
-            FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
         }
 
         private void Failed(ApiError error)
         {
             // A response can be lost after the debit. Read authoritative levels before allowing another upgrade.
+            if (pending != null) FindAnyObjectByType<HubHudSync>()?.RefreshFacilities();
             view.Close();
             pending = null;
             board = null;
             busy = false;
             dirty = true;
             notice = error?.message ?? "시설 정보를 확인하지 못했어요.";
-            FindAnyObjectByType<HubHudSync>()?.RefreshFacilities();
         }
 
         private void Select(Facility item)
@@ -156,6 +157,11 @@ namespace MusicTycoon.Features.Facilities
 
         private void LateUpdate()
         {
+            if (!busy && pending == null && board != null && shownQuote != board.Quote)
+            {
+                shownQuote = board.Quote;
+                dirty = true;
+            }
             // Let the hub see the overlay for the entire Update pass, including Android Back.
             if (pending != null && !busy && Input.GetKeyDown(KeyCode.Escape)) Back();
             if (!busy && board != null && pending == null && Time.unscaledTime >= refreshAt)

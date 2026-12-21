@@ -1,5 +1,7 @@
 package com.musictycoon.tutorial;
 
+import com.musictycoon.wallet.IdleSettlement;
+
 import java.sql.Timestamp;
 
 import com.musictycoon.common.time.GameClock;
@@ -15,10 +17,12 @@ class TutorialService {
 
     private record Flags(boolean completed, boolean skipped) {}
 
+    private final IdleSettlement idle;
     private final JdbcClient jdbc;
     private final GameClock clock;
 
-    TutorialService(JdbcClient jdbc, GameClock clock) {
+    TutorialService(IdleSettlement idle, JdbcClient jdbc, GameClock clock) {
+        this.idle = idle;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -45,6 +49,7 @@ class TutorialService {
             // Production uses tutorial_done_at to price the first song. Skipping only hides the guide.
             jdbc.sql("UPDATE agency SET tutorial_skipped_at = ? WHERE id = ?")
                     .params(Timestamp.from(clock.now()), agencyId).update();
+            idle.settle(agencyId);
             return State.SKIPPED;
         }
 
@@ -65,6 +70,7 @@ class TutorialService {
         if (released.isEmpty()) return false;
         jdbc.sql("UPDATE agency SET tutorial_done_at = ? WHERE id = ?")
                 .params(released.get(), agencyId).update();
+        idle.settle(agencyId);
         return true;
     }
 

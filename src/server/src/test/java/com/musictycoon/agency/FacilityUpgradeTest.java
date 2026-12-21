@@ -102,11 +102,11 @@ class FacilityUpgradeTest extends IntegrationTest {
         clock.advance(Duration.ofSeconds(299));
         assertThat(card(board(p), "PRACTICE").get("trainingBlocked").asBoolean()).isTrue();
         assertThat(upgrade(p, "PRACTICE", 1, 900).code()).isEqualTo("TRAINING_IN_PROGRESS");
-        assertThat(balance(p.agencyId())).isEqualTo(4300);
+        assertThat(balance(p.agencyId())).isEqualTo(4300 - 347); // 10 training ticks with only fixed costs
         clock.advance(Duration.ofSeconds(1));
         JsonNode upgraded = ok(upgrade(p, "PRACTICE", 1, 900));
         assertThat(card(upgraded, "PRACTICE").get("trainingBlocked").asBoolean()).isFalse();
-        assertThat(upgraded.get("balance").asLong()).isEqualTo(3400);
+        assertThat(upgraded.get("balance").asLong()).isEqualTo(3400 - 347);
         assertThat(jdbc.sql("""
                         SELECT after_exp FROM training WHERE artist_id IN (?, ?) AND status = 'COMPLETED'
                         """).params(first, second).query(Integer.class).list()).containsExactly(80, 80);
@@ -145,7 +145,7 @@ class FacilityUpgradeTest extends IntegrationTest {
     }
 
     private Player player(int level, long balance) {
-        Player p = newPlayer(balance);
+        Player p = fundedPlayer(balance);
         jdbc.sql("UPDATE agency SET level = ?, tutorial_done_at = CURRENT_TIMESTAMP WHERE id = ?")
                 .params(level, p.agencyId()).update();
         jdbc.sql("INSERT INTO facility (agency_id, type) VALUES (?, 'OFFICE'), (?, 'STUDIO'), (?, 'PRACTICE')")

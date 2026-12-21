@@ -82,6 +82,16 @@ public abstract class IntegrationTest {
                 created.get("guestKey").asString());
     }
 
+    /** Completed onboarding requires a verifiable opening balance before any idle credit. */
+    protected Player fundedPlayer(long currency) {
+        Player p = newPlayer(currency);
+        if (currency > 0) jdbc.sql("""
+                INSERT INTO currency_ledger (agency_id,delta,balance_after,reason,ref_type,ref_id)
+                VALUES (?, ?, ?, 'START_FUNDS', 'agency', ?)
+                """).params(p.agencyId(), currency, currency, p.agencyId()).update();
+        return p;
+    }
+
     /** Logs the same guest in again: tests that move the clock past an hour need a fresh token. */
     protected Player relogin(Player p) {
         String token = post("/api/v1/auth/guest/session", null, "{\"guestKey\":\"" + p.guestKey() + "\"}")

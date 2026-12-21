@@ -12,13 +12,12 @@ namespace MusicTycoon.Features.Hub
     // The HUD has activity names, but no member IDs, booth counts or recording slots.
     internal sealed class HubRoomData
     {
-        private const int PollSeconds = 15;
         private readonly AgencyHub owner;
         private readonly HubRoomView view;
         private HubRoomId? room;
         private Coroutine loading;
         private int version, revision;
-        private double pollAt, expiresAt, checkedHudAt;
+        private double expiresAt, checkedHudAt;
 
         internal HubRoomData(AgencyHub owner, HubRoomView view)
         {
@@ -57,23 +56,20 @@ namespace MusicTycoon.Features.Hub
 
             double now = Time.realtimeSinceStartupAsDouble;
             // Training reads list artists on jobs but only the HUD gives their end times.
-            if (room == HubRoomId.Lounge && HubHudState.Current is HubHudSnapshot hud &&
+            if ((room == HubRoomId.Lounge || room == HubRoomId.Practice) && HubHudState.Current is HubHudSnapshot hud &&
                 hud.Activities != null && checkedHudAt != hud.ReceivedAt)
             {
                 checkedHudAt = hud.ReceivedAt;
                 foreach (var job in hud.Activities)
-                    if (job?.kind == "GIG" && !job.done && hud.ReceivedAt + job.remainingSeconds > now)
+                    if (job != null && !job.done && hud.ReceivedAt + job.remainingSeconds > now)
                         expiresAt = Math.Min(expiresAt, hud.ReceivedAt + job.remainingSeconds);
             }
 
             if (now >= expiresAt)
             {
-                // Do not mark an artist or booth free until the server confirms it.
-                owner.GetComponent<HubHudSync>()?.RefreshSoon();
+                // The HUD has its own once-per-activity deadline, even while a room is open.
                 Enter(room.Value);
             }
-            else if (now >= pollAt)
-                loading = owner.StartCoroutine(Read(room.Value, revision));
         }
 
         private bool Current(int request) => request == revision && version == GameSession.Version && CanRead;
@@ -103,7 +99,6 @@ namespace MusicTycoon.Features.Hub
             if (!Current(request)) yield break;
             loading = null;
             double now = Time.realtimeSinceStartupAsDouble;
-            pollAt = now + PollSeconds;
             expiresAt = double.PositiveInfinity;
             checkedHudAt = -1;
             if (candidates != null)

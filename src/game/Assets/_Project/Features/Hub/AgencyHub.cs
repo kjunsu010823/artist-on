@@ -125,7 +125,8 @@ namespace MusicTycoon.Features.Hub
             // Keep the HUD reachable above registered feature screens. Only its buttons intercept touches.
             hudSafe = Node(transform, "Safe HUD area");
             header = new HubHeader(hudSafe, () => FacilitiesScreen.OpenFor("OFFICE"), Back,
-                () => OpenRoute("Mail", "우편함"), () => OpenRoute("Notification", "알림함"), OpenSettings);
+                () => OpenRoute("Mail", "우편함"), () => OpenRoute("Notification", "알림함"), OpenSettings,
+                () => sync?.RefreshFacilities());
             notice = Surface(hudSafe, "Route status", new Color32(69, 57, 46, 252));
             noticeText = ui.Text(notice, "Message", "", 21, Ink, TextAnchor.MiddleCenter);
             Fill(noticeText.rectTransform);
@@ -228,9 +229,8 @@ namespace MusicTycoon.Features.Hub
                 RefreshCards();
                 if (!guiding) sync?.RefreshSoon();
             }
-            if (!home) return;
-            if (entering) sync?.RefreshSoon();
             if (activities.Tick()) sync?.RefreshSoon();
+            if (!home) return;
             if (!Application.isPlaying || !GameSession.IsLoggedIn || !GameSession.HasAgency ||
                 HubReadClient.IsPreviewSession) return;
             bool expired = links.Tick();
@@ -384,7 +384,6 @@ namespace MusicTycoon.Features.Hub
         {
             UIRouter.CloseAll();
             ShowRoom(-1);
-            sync?.RefreshSoon();
         }
 
         public void GoToStudio()
@@ -476,7 +475,7 @@ namespace MusicTycoon.Features.Hub
             {
                 roomVisible = true;
                 roomView.Show(Rooms[selected].Id);
-                RetryRoom();
+                roomData.Enter(Rooms[selected].Id);
                 layoutDirty = true;
             }
             roomData.Tick();

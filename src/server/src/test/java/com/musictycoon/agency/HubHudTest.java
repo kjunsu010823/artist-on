@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import com.musictycoon.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
@@ -113,6 +115,24 @@ class HubHudTest extends IntegrationTest {
     }
 
     @Test
+    void lowerUnlockOrderBeatsAStrongerGenre() {
+        Player p = releasedPlayer(1000);
+        for (int i = 0; i < 4; i++) createArtist(p.agencyId(), Map.of("PIANO", 1200));
+        assertThat(goal(p).get("genreName").asString()).isEqualTo("발라드");
+
+        // Unlock ballad 1 using the existing release. R&B 1 now comes before the stronger ballad 2.
+        jdbc.sql("""
+                        INSERT INTO unlocked_song (agency_id, song_id, release_id)
+                        SELECT r.agency_id, pr.target_song_id, r.id
+                        FROM `release` r JOIN production pr ON pr.id = r.production_id
+                        WHERE r.agency_id = ?
+                        """).param(p.agencyId()).update();
+        JsonNode goal = assertGoal(p, "TRAIN", 60, 66, 0);
+        assertThat(goal.get("genreName").asString()).isEqualTo("R&B");
+        assertThat(goal.get("unlockOrder").asInt()).isEqualTo(1);
+    }
+
+    @Test
     void goalAsksForAHigherLevelWhenOnlyRevenueIsOutOfReachAndEndsAfterTheLastSong() {
         Player p = releasedPlayer(1000);
         for (int i = 0; i < 4; i++) createArtist(p.agencyId(),
@@ -122,8 +142,54 @@ class HubHudTest extends IntegrationTest {
         assertThat(revenue).isGreaterThan(1000); // 100 points sell for 1,000 at level 1
         JsonNode goal = assertGoal(p, "AGENCY_LEVEL", 15, 100, 0);
         assertThat(goal.get("unlockOrder").asInt()).isEqualTo(3);
+        level(p, 2, 100);
+        assertGoal(p, "CHALLENGE", 100, 100, 320); // level 2 makes 100 points worth 1,050
         unlockUpTo(p, 3);
         assertThat(hud(p).has("goal")).isFalse();
+    }
+
+    @Test
+    void finishingTheCatalogueTakesPrecedenceOverAnEmptyRoster() {
+        Player p = releasedPlayer(1000);
+        assertGoal(p, "FIRST_RECRUIT", 0, 4, 0);
+        unlockUpTo(p, 3);
+        assertThat(hud(p).has("goal")).isFalse();
+    }
+
+    @Test
+    void trainingIsVisibleWithoutAGigOrRecording() {
+        Player p = releasedPlayer(600);
+        long artist = createArtist(p.agencyId(), PRACTICAL);
+        Reply training = post("/api/v1/trainings", p.token(), "{\"artistId\":" + artist + ",\"sessionId\":"
+                + sessionId("VOCAL") + ",\"expectedCost\":50}");
+        assertThat(training.status()).as("%s", training.body()).isBetween(200, 201);
+        JsonNode activities = hud(p).get("activities");
+        assertThat(kinds(activities)).isEqualTo("TRAINING");
+        assertThat(activities.get(0).get("title").asString()).isEqualTo("보컬");
+        assertThat(hud(newPlayer(600)).get("activities").size()).isZero();
+    }
+
+    @Test
+    void concurrentFirstReadsBothSeeTheSameSinglePayout() throws Exception {
+        Player p = newPlayer(0);
+        long worker = createArtist(p.agencyId(), Map.of());
+        long gig = jdbc.sql("SELECT id FROM gig WHERE code = 'PART_TIME'").query(Long.class).single();
+        Reply assigned = post("/api/v1/gigs", p.token(), "{\"artistId\":" + worker + ",\"gigId\":" + gig
+                + ",\"expectedPay\":80,\"expectedMinutes\":10}");
+        assertThat(assigned.status()).as("%s", assigned.body()).isBetween(200, 201);
+        clock.advance(Duration.ofMinutes(10));
+        Player back = relogin(p);
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = pool.submit(() -> hud(back));
+            var second = pool.submit(() -> hud(back));
+            JsonNode paid = first.get(20, TimeUnit.SECONDS);
+            assertThat(second.get(20, TimeUnit.SECONDS)).isEqualTo(paid);
+            assertThat(paid.get("balance").asLong()).isEqualTo(80);
+            assertThat(paid.get("notifications").asInt()).isEqualTo(1);
+            assertThat(paid.get("activities").size()).isZero();
+        }
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM currency_ledger WHERE agency_id = ? AND reason = 'GIG_PAY'")
+                .param(p.agencyId()).query(Integer.class).single()).isEqualTo(1);
     }
 
     @Test
@@ -151,9 +217,15 @@ class HubHudTest extends IntegrationTest {
 
         clock.advance(Duration.ofMinutes(10));
         JsonNode after = hud(p);
-        assertThat(after.get("balance").asLong()).isEqualTo(before + 80); // read after the payout
+        assertThat(after.get("balance").asLong()).isEqualTo(before + 80 - 694); // gig once, 20 fixed-cost ticks
+        assertThat(jdbc.sql("SELECT SUM(delta) FROM currency_ledger WHERE agency_id=? AND reason='GIG_PAY'")
+                .param(p.agencyId()).query(Long.class).single()).isEqualTo(80);
         assertThat(kinds(after.get("activities"))).doesNotContain("GIG");
         assertThat(after.get("agencyExp").asInt()).isEqualTo(25);
+        assertThat(after.get("notifications").asLong()).isPositive();
+        JsonNode repeated = hud(p);
+        assertThat(repeated.get("balance")).isEqualTo(after.get("balance"));
+        assertThat(repeated.get("notifications")).isEqualTo(after.get("notifications"));
     }
 
     // ---------- helpers ----------
@@ -198,15 +270,20 @@ class HubHudTest extends IntegrationTest {
         long song = start(p, "BALLAD", Map.of("VOCAL", singer));
         clock.advance(Duration.ofSeconds(10));
         assertThat(post("/api/v1/productions/" + song + "/release", p.token(), null).status()).isEqualTo(200);
-        post("/api/v1/tutorial/open", p.token(), null);
+        // This legacy band lost its only member before the online contract became available.
         jdbc.sql("UPDATE artist SET status = 'DISCARDED' WHERE id = ?").param(singer).update();
+        post("/api/v1/tutorial/open", p.token(), null);
         clock.advance(Duration.ofHours(1));
         money(p, currency);
         return relogin(p);
     }
 
     private void money(Player p, long currency) {
+        long delta = currency - balance(p.agencyId());
+        if (delta == 0) return;
         jdbc.sql("UPDATE agency SET currency = ? WHERE id = ?").params(currency, p.agencyId()).update();
+        jdbc.sql("INSERT INTO currency_ledger(agency_id,delta,balance_after,reason) VALUES (?,?,?,'TEST_ADJUSTMENT')")
+                .params(p.agencyId(), delta, currency).update();
     }
 
     private void level(Player p, int level, int exp) {

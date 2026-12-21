@@ -21,9 +21,26 @@ public class GameConfig {
     static final String CACHE = GameConfig.class.getName() + ".CACHE";
 
     private final JdbcClient jdbc;
+    private final RuleSnapshots snapshots;
 
-    public GameConfig(JdbcClient jdbc) {
+    public GameConfig(JdbcClient jdbc, RuleSnapshots snapshots) {
         this.jdbc = jdbc;
+        this.snapshots = snapshots;
+    }
+
+    /** Only request-scoped player reads can use committed snapshots. No job or operator cache. */
+    public boolean canPinSnapshot() {
+        Map<String, String> seen = seenByThisRequest();
+        return snapshots.enabled() && seen != null && seen.isEmpty();
+    }
+
+    /** On a miss find() keeps its usual transactional read, including read-your-own-writes. */
+    public boolean pinSnapshot(String revision) {
+        if (revision == null || !canPinSnapshot()) return false;
+        var rules = snapshots.peek(revision);
+        if (rules == null || rules.isEmpty()) return false;
+        RequestContextHolder.currentRequestAttributes().setAttribute(CACHE, rules, RequestAttributes.SCOPE_REQUEST);
+        return true;
     }
 
     public Optional<String> find(String key) {

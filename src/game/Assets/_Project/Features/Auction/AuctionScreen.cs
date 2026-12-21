@@ -51,6 +51,7 @@ namespace MusicTycoon.Features.Auction
         private void OnDisable()
         {
             HubReadClient.SessionChanged -= ResetSession;
+            if (sending) FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
             StopAllCoroutines();
             CloseDialog();
         }
@@ -106,11 +107,11 @@ namespace MusicTycoon.Features.Auction
             board = null;
             sending = reading = false;
             dirty = true;
-            FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
         }
 
         private void ReadFailed(ApiError error)
         {
+            if (sending) FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
             sending = false;
             Failed(error);
         }
@@ -169,7 +170,10 @@ namespace MusicTycoon.Features.Auction
                 notice = message;
                 hideAt = Now + 5;
             }
-            if (changed || sending) FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
+            // Other players' bid prices and timer updates have no effect on this wallet.
+            if (sending || old != null && (old.held != data.held || old.ownedCount != data.ownedCount ||
+                    !data.SameRefunds(old)))
+                FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
             dirty |= changed || sending || message != null;
             sending = reading = false;
             if (changed) view.Changed(old, data);

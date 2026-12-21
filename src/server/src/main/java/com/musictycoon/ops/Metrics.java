@@ -98,8 +98,8 @@ class Metrics {
     static final String MISMATCH = """
             SELECT a.id, a.name, a.currency, l.balance_after
             FROM agency a
-            JOIN (SELECT agency_id, MAX(id) last_id FROM currency_ledger GROUP BY agency_id) m ON m.agency_id = a.id
-            JOIN currency_ledger l ON l.id = m.last_id
-            WHERE l.balance_after <> a.currency
+            LEFT JOIN (SELECT agency_id, MAX(id) last_id FROM currency_ledger GROUP BY agency_id) m ON m.agency_id = a.id
+            LEFT JOIN currency_ledger l ON l.id = m.last_id
+            WHERE l.balance_after <> a.currency OR (m.last_id IS NULL AND a.currency <> 0)
             """;
 }

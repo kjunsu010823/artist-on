@@ -37,7 +37,6 @@ class JdbcAgencyGrowth implements AgencyGrowth {
     public BigDecimal revenueMultiplier(long agencyId) {
         int level = jdbc.sql("SELECT level FROM agency WHERE id = ?")
                 .param(agencyId).query(Integer.class).single();
-        BigDecimal step = config.getDecimal("agency.revenue.step");
-        return BigDecimal.ONE.add(step.multiply(BigDecimal.valueOf(level - 1L)));
+        return AgencyGrowth.multiplierAtLevel(level, config.getDecimal("agency.revenue.step"));
     }
 }

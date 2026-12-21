@@ -132,6 +132,9 @@ namespace MusicTycoon.Features.Mail
                 Failed(new ApiError { message = "우편 정보를 확인할 수 없어요." });
                 return;
             }
+            long? previous = board?.unclaimedCount ?? HubHudState.Current?.UnclaimedMail;
+            if (sending || previous.HasValue && previous != data.unclaimedCount)
+                FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
             bool resetScroll = board == null || sending;
             board = data;
             busy = sending = false;
@@ -146,7 +149,6 @@ namespace MusicTycoon.Features.Mail
                 refreshAt = Math.Min(refreshAt, now + Math.Max(1, next));
             }
             view.Draw(board, inventory, message, resetScroll);
-            FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
         }
 
         private void Failed(ApiError error)
@@ -154,7 +156,7 @@ namespace MusicTycoon.Features.Mail
             bool reconcile = sending;
             busy = sending = false;
             board = null;
-            FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
+            if (reconcile) FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
             // A lost POST response does not mean a lost grant. Only repeat the read.
             string message = error?.code switch
             {

@@ -5,6 +5,9 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,19 +21,20 @@ import org.springframework.web.server.ResponseStatusException;
 public final class HubReadController {
     private final HubAccountIdentity identity;
     private final HubReadRepository repository;
-    private final HubHudService hudService;
+    private final HudDispatch hud;
 
     public record Items<T>(List<T> items) {}
 
-    public HubReadController(HubAccountIdentity identity, HubReadRepository repository, HubHudService hudService) {
+    public HubReadController(HubAccountIdentity identity, HubReadRepository repository, HudDispatch hud) {
         this.identity = identity;
         this.repository = repository;
-        this.hudService = hudService;
+        this.hud = hud;
     }
 
     @GetMapping("/hud")
-    public ResponseEntity<HubHudService.Hud> hud() throws SQLException {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(hudService.read());
+    @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = HubHudService.Hud.class)))
+    public Object hud() throws SQLException {
+        return hud.read();
     }
 
     @GetMapping("/recruit-candidates")

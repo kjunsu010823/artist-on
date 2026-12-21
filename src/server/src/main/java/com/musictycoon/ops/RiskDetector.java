@@ -97,17 +97,28 @@ class RiskDetector implements OpsTasks.Source {
         // Mail is money an operator or the auction already accounted for.
         jdbc.sql("""
                         SELECT a.user_id, SUM(l.delta), COUNT(*) FROM currency_ledger l JOIN agency a ON a.id = l.agency_id
-                        WHERE l.created_at >= ? AND l.delta > 0 AND l.reason NOT IN ('MAIL_CLAIM', 'START_FUNDS')
+                        WHERE l.created_at >= ? AND l.delta > 0 AND l.reason NOT IN ('MAIL_CLAIM', 'START_FUNDS', 'IDLE_WORK')
                         GROUP BY a.user_id HAVING SUM(l.delta) > ?
                         """).params(hour, INCOME_PER_HOUR).query(r -> {
             report(r.getLong(1), "INCOME_SPIKE", (int) Math.min(95, 50 + r.getLong(2) / INCOME_PER_HOUR * 10),
                     evidence("1시간 수입", r.getLong(2), "건수", r.getLong(3)));
         });
+        // Check the signed amount against an actual server-computed interval, including capped returns.
+        jdbc.sql("""
+                        SELECT a.user_id, l.id, l.delta FROM currency_ledger l JOIN agency a ON a.id=l.agency_id
+                        LEFT JOIN settlement_history h ON h.agency_id=l.agency_id AND h.through_epoch=l.ref_id
+                        WHERE l.created_at >= ? AND l.reason IN ('IDLE_WORK','IDLE_BILL')
+                          AND (h.agency_id IS NULL OR NOT (l.ref_type <=> 'settlement_history')
+                               OR l.delta <> IF(l.reason='IDLE_WORK', h.earned, -h.paid))
+                        LIMIT 50
+                        """).param(hour).query(r -> {
+            report(r.getLong(1), "LEDGER_MISMATCH", 95, evidence("자동 정산 원장 번호", r.getLong(2), "변동", r.getLong(3)));
+        });
         // Only spending is a choice a person made just then; timers pay out while they sleep.
         jdbc.sql("""
                         SELECT a.user_id, COUNT(DISTINCT FLOOR(UNIX_TIMESTAMP(l.created_at) / 3600)), COUNT(*)
                         FROM currency_ledger l JOIN agency a ON a.id = l.agency_id
-                        WHERE l.created_at >= ? AND l.delta < 0
+                        WHERE l.created_at >= ? AND l.delta < 0 AND l.reason <> 'IDLE_BILL'
                         GROUP BY a.user_id HAVING COUNT(DISTINCT FLOOR(UNIX_TIMESTAMP(l.created_at) / 3600)) >= ?
                         """).params(Timestamp.from(now.minus(24, ChronoUnit.HOURS)), ACTIVE_HOURS).query(r -> {
             report(r.getLong(1), "NEVER_SLEEPS", 30 + r.getInt(2) * 2, evidence("활동한 시간대", r.getInt(2), "지출 횟수", r.getLong(3)));

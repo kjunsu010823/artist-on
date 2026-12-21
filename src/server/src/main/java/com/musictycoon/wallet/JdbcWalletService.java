@@ -5,6 +5,7 @@ import java.util.NoSuchElementException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Conditional UPDATE so two requests can never take the same money: the row lock from the UPDATE also makes the
@@ -12,9 +13,11 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 class JdbcWalletService implements WalletService {
+    private final IdleSettlement idle;
     private final JdbcClient jdbc;
 
-    JdbcWalletService(JdbcClient jdbc) {
+    JdbcWalletService(IdleSettlement idle, JdbcClient jdbc) {
+        this.idle = idle;
         this.jdbc = jdbc;
     }
 
@@ -22,11 +25,12 @@ class JdbcWalletService implements WalletService {
     @Transactional
     public long spend(long agencyId, long amount, String reason, Ref ref) {
         check(amount, reason);
+        idle.settle(agencyId);
         int changed = jdbc.sql("UPDATE agency SET currency = currency - ? WHERE id = ? AND currency >= ?")
                 .params(amount, agencyId, amount)
                 .update();
         if (changed == 0) {
-            balance(agencyId); // throws when the agency does not exist
+            stored(agencyId); // throws when the agency does not exist
             throw new InsufficientCurrencyException();
         }
         return record(agencyId, -amount, reason, ref);
@@ -36,6 +40,7 @@ class JdbcWalletService implements WalletService {
     @Transactional
     public long earn(long agencyId, long amount, String reason, Ref ref) {
         check(amount, reason);
+        idle.settle(agencyId);
         int changed = jdbc.sql("UPDATE agency SET currency = currency + ? WHERE id = ?")
                 .params(amount, agencyId)
                 .update();
@@ -45,6 +50,13 @@ class JdbcWalletService implements WalletService {
 
     @Override
     public long balance(long agencyId) {
+        if (TransactionSynchronizationManager.isCurrentTransactionReadOnly())
+            return idle.preview(agencyId, stored(agencyId));
+        if (TransactionSynchronizationManager.isActualTransactionActive()) idle.settle(agencyId);
+        return stored(agencyId);
+    }
+
+    private long stored(long agencyId) {
         return jdbc.sql("SELECT currency FROM agency WHERE id = ?")
                 .param(agencyId)
                 .query(Long.class)
@@ -53,7 +65,7 @@ class JdbcWalletService implements WalletService {
     }
 
     private long record(long agencyId, long delta, String reason, Ref ref) {
-        long balance = balance(agencyId);
+        long balance = stored(agencyId);
         jdbc.sql("""
                         INSERT INTO currency_ledger (agency_id, delta, balance_after, reason, ref_type, ref_id)
                         VALUES (?, ?, ?, ?, ?, ?)

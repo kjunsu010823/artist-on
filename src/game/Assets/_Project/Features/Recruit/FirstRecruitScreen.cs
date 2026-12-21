@@ -46,6 +46,7 @@ namespace MusicTycoon.Features.Recruit
         private void OnDisable()
         {
             HubReadClient.SessionChanged -= Reload;
+            if (busy && confirming) FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
             StopAllCoroutines();
         }
 
@@ -71,6 +72,7 @@ namespace MusicTycoon.Features.Recruit
 
         private void Failed(ApiError error)
         {
+            if (confirming) FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
             busy = slow = false;
             dirty = true;
             if (error?.code == "REROLL_LIMIT" && result != null)

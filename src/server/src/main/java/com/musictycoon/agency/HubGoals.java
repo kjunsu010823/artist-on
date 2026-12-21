@@ -1,6 +1,7 @@
 package com.musictycoon.agency;
 
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import com.musictycoon.agency.FacilityRules.Card;
 import com.musictycoon.agency.FacilityRules.Type;
@@ -18,30 +19,56 @@ class HubGoals {
     private static final int BAND = 4;
 
     /** taken: members plus the places held for leading auction bids. levelExp: total experience where each level starts. */
-    record Agency(long id, int level, int exp, int[] levelExp, long balance, int artists, int taken, int capacity,
-                  int officeLevel, boolean guideRunning) {}
+    record Agency(long id, int rawLevel, int exp, int[] levelExp, long balance, int artists, int taken, int capacity,
+                  int officeLevel, boolean guideRunning, boolean hasReleased) {
+        int level() { return Math.clamp(rawLevel, 1, levelExp.length); }
+    }
 
     private final ProductionQuery productions;
     private final FacilityRules facilities;
     private final GameConfig config;
+    private final HudChallenges challenges;
 
-    HubGoals(ProductionQuery productions, FacilityRules facilities, GameConfig config) {
+    HubGoals(ProductionQuery productions, FacilityRules facilities, GameConfig config, HudChallenges challenges) {
+        this.challenges = challenges;
         this.productions = productions;
         this.facilities = facilities;
         this.config = config;
     }
 
-    Goal next(Agency a, Optional<Active> active) {
-        if (a.guideRunning() && !productions.hasReleased(a.id())) return null;
-        Optional<Challenge> next = productions.nextChallenge(a.id());
+    Goal next(Agency a, Optional<Active> active, long userId, HudChallenges.Key key) {
+        if (a.guideRunning() && !a.hasReleased()) return null;
+        // A small full office may also need a score when the office has no upgrade left.
+        // Keep that uncommon branch lazy. Never cache an incomplete score for this state.
+        if (active.isEmpty() && challenges.enabled() && key.catalogue() != null
+                && (a.artists() >= BAND || a.taken() < a.capacity() || !a.hasReleased()
+                    || facilities.card(Type.OFFICE, a.officeLevel(), false).next() != null)) {
+            var facts = challenges.find(userId, key, () -> {
+                var next = productions.nextCandidate(a.id());
+                var score = a.artists() >= BAND && a.hasReleased()
+                        ? next.map(c -> c.evaluate(a.rawLevel())) : Optional.<Challenge>empty();
+                return new HudChallenges.Facts(next.isPresent(), score);
+            });
+            return cached(a, facts);
+        }
+        var next = productions.nextCandidate(a.id());
         if (next.isEmpty()) return null;
+        return choose(a, active, () -> next.get().evaluate(a.rawLevel()));
+    }
+
+    Goal cached(Agency a, HudChallenges.Facts facts) {
+        if ((a.guideRunning() && !a.hasReleased()) || !facts.hasCandidate()) return null;
+        return choose(a, Optional.empty(), facts.score()::orElseThrow);
+    }
+
+    private Goal choose(Agency a, Optional<Active> active, Supplier<Challenge> score) {
         if (a.artists() == 0 && active.isEmpty()) return new Goal(Code.FIRST_RECRUIT, 0, BAND, 0, null, 0);
         if (active.isPresent()) {
             Active song = active.get();
             return new Goal(song.done() ? Code.RELEASE : Code.RECORDING, song.parts(), BAND, 0, song.genreName(),
                     song.unlockOrder());
         }
-        if (!productions.hasReleased(a.id())) return new Goal(Code.FIRST_SONG, 0, 0, 0, null, 0);
+        if (!a.hasReleased()) return new Goal(Code.FIRST_SONG, 0, 0, 0, null, 0);
 
         if (a.artists() < BAND) {
             if (a.taken() < a.capacity()) return pay(a, new Goal(Code.RECRUIT, a.artists(), BAND, recruitCost(a), null, 0));
@@ -52,7 +79,10 @@ class HubGoals {
                         : pay(a, new Goal(Code.UPGRADE_OFFICE, a.capacity(), office.next().capacity(), office.cost(), null, 0));
         }
 
-        Challenge song = next.get();
+        return challenge(a, score.get());
+    }
+
+    private Goal challenge(Agency a, Challenge song) {
         if (song.bestScore() < song.neededScore()) {
             // No amount of training reaches the revenue target yet: the agency has to grow first.
             if (song.neededScore() > song.maxScore() && a.level() < a.levelExp().length)

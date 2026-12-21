@@ -17,9 +17,77 @@ namespace MusicTycoon.Features.Hub
         public int unlockOrder;
     }
 
+    [Serializable] public sealed class HubIdleIncome
+    {
+        public int goldPerMinute, secondsToTick, workTicks, restTicks, dailyBill, billCarry, supportTicks;
+        public bool working;
+    }
+
+    // A display-only cursor. Neither the snapshot balance nor any outgoing request is changed.
+    internal sealed class IdleEstimate
+    {
+        private const int TicksPerDay = 2880, MaxTicks = 30 * TicksPerDay;
+        private const int WorkPeriod = 150, RestPeriod = 8, RegularBill = 190000;
+        private readonly int pay;
+        private readonly bool working;
+        private int work, rest, bill, carry, support, ticks;
+        private double next;
+        private long value;
+
+        private IdleEstimate(HubIdleIncome income, long balance, double receivedAt)
+        {
+            value = balance;
+            next = receivedAt + income.secondsToTick;
+            pay = income.goldPerMinute / 2;
+            working = income.working;
+            work = income.workTicks;
+            rest = income.restTicks;
+            bill = income.dailyBill;
+            carry = income.billCarry;
+            support = income.supportTicks;
+        }
+
+        internal static IdleEstimate Create(HubIdleIncome income, long balance, double receivedAt)
+        {
+            if (income == null || balance < 0 || income.goldPerMinute < 0 || income.secondsToTick is < 1 or > 30 ||
+                income.workTicks is < 0 or >= WorkPeriod || income.restTicks is < 0 or > RestPeriod ||
+                income.restTicks > 0 && income.workTicks != 0 || income.billCarry is < 0 or >= TicksPerDay ||
+                income.dailyBill < 0 || income.supportTicks is < 0 or > TicksPerDay)
+                return null;
+            return new IdleEstimate(income, balance, receivedAt);
+        }
+
+        internal long At(double now)
+        {
+            // Consume each elapsed tick once, including on return from background.
+            while (ticks < MaxTicks && now >= next)
+            {
+                if (rest > 0) rest--;
+                else if (working)
+                {
+                    value += Math.Min(long.MaxValue - value, pay);
+                    if (++work == WorkPeriod)
+                    {
+                        work = 0;
+                        rest = RestPeriod;
+                    }
+                }
+                long accrued = (long)carry + bill;
+                value = Math.Max(0, value - accrued / TicksPerDay);
+                carry = (int)(accrued % TicksPerDay);
+                if (support > 0 && --support == 0) bill = RegularBill;
+                ticks++;
+                next += 30;
+            }
+            return value;
+        }
+    }
+
     public readonly struct HubHudSnapshot
     {
         public long Balance { get; }
+        internal IdleEstimate Estimate { get; }
+        internal long DisplayBalance => Estimate?.At(Time.realtimeSinceStartupAsDouble) ?? Balance;
         public long UnclaimedMail { get; }
         public long Notifications { get; }
         public string AgencyName { get; }
@@ -44,7 +112,7 @@ namespace MusicTycoon.Features.Hub
         public HubHudSnapshot(long balance, long unclaimedMail, long notifications,
             string agencyName = null, int agencyLevel = 0, int agencyExp = -1, int levelStartExp = -1,
             int? nextLevelExp = null, int artistCount = -1, int artistCapacity = 0,
-            HubActivity[] activities = null, HubGoal goal = null)
+            HubActivity[] activities = null, HubGoal goal = null, HubIdleIncome idle = null)
         {
             Balance = balance;
             UnclaimedMail = unclaimedMail;
@@ -59,6 +127,7 @@ namespace MusicTycoon.Features.Hub
             Activities = activities;
             Goal = string.IsNullOrWhiteSpace(goal?.code) ? null : goal;
             ReceivedAt = Time.realtimeSinceStartupAsDouble;
+            Estimate = IdleEstimate.Create(idle, balance, ReceivedAt);
         }
 
         // A read receipt must not restart activity timers or drop the other cards.
@@ -79,6 +148,24 @@ namespace MusicTycoon.Features.Hub
         public static event Action Changed;
 
         public static void Set(HubHudSnapshot? snapshot) => Publish(snapshot, false);
+
+        // This only enables a quote. A newer debit must not be masked by an older estimate.
+        internal static long QuoteBalance(long balance) =>
+            Current is { } hud && hud.Estimate != null
+                ? QuoteBalance(balance, hud.Balance, hud.DisplayBalance) : balance;
+
+        internal static long QuoteBalance(long board, long confirmed, long displayed) =>
+            board >= confirmed ? Math.Max(board, displayed) : board;
+
+        // A notification may confirm a server-side change while the client is in another screen.
+        internal static bool NeedsReconciliation(string type, HubActivity[] jobs) => type switch
+        {
+            "AUCTION_OUTBID" or "AUCTION_WON" => true,
+            "GIG_DONE" => jobs != null && Array.Exists(jobs, job => job?.kind == "GIG"),
+            "TRAINING_DONE" => jobs != null && Array.Exists(jobs, job => job?.kind == "TRAINING"),
+            "PRODUCTION_DONE" => jobs != null && Array.Exists(jobs, job => job?.kind == "PRODUCTION" && !job.done),
+            _ => false
+        };
 
         internal static void Publish(HubHudSnapshot? snapshot, bool connectionLost)
         {

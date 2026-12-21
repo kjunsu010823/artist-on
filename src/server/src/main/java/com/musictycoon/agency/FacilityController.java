@@ -30,7 +30,7 @@ class FacilityController {
 
     @GetMapping
     ResponseEntity<FacilityService.Board> board() {
-        return noStore(facilities.board(current.id()));
+        return noStore(facilities.currentBoard(current.userId()).orElseGet(() -> facilities.board(current.id())));
     }
 
     @PostMapping("/upgrade")

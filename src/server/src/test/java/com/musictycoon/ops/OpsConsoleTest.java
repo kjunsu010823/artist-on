@@ -20,8 +20,12 @@ import com.musictycoon.support.IntegrationTest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.annotation.DirtiesContext;
 import tools.jackson.databind.JsonNode;
 
+// The console queries the whole schema. Other suites intentionally create unfunded or
+// incomplete fixture ledgers and would fill its 20-row mismatch page before these cases run.
+@DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_CLASS)
 class OpsConsoleTest extends IntegrationTest {
     private static final String OPS = "/admin/api/ops";
 
@@ -379,6 +383,21 @@ class OpsConsoleTest extends IntegrationTest {
         risks.scanGame();
         assertThat(risks.cases("OPEN", p.userId(), 10)).hasSize(1);
         jdbc.sql("DELETE FROM currency_ledger WHERE agency_id = ?").param(p.agencyId()).update();
+    }
+
+    @Test
+    void missingOpeningBalanceAndUnbackedIdlePayoutAreBothVisible() {
+        Player missing = newPlayer(400);
+        Player forged = newPlayer(500);
+        jdbc.sql("""
+                INSERT INTO currency_ledger(agency_id,delta,balance_after,reason,ref_type,ref_id,created_at)
+                VALUES (?,500,500,'IDLE_WORK','settlement_history',42,?)
+                """).params(forged.agencyId(), Timestamp.from(clock.instant())).update();
+        risks.scanGame();
+        for (Player p : List.of(missing, forged)) {
+            assertThat(risks.cases("OPEN", p.userId(), 10)).extracting(RiskDetector.Case::kind)
+                    .containsExactly("LEDGER_MISMATCH");
+        }
     }
 
     // ---- audit and operators ----

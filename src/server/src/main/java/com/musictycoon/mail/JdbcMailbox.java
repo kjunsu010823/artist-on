@@ -79,7 +79,7 @@ class JdbcMailbox implements MailService, MailQuery {
 
     @Override
     public long countUnclaimed(long agencyId) {
-        return jdbc.sql("SELECT COUNT(*) FROM mail m WHERE m.agency_id = ? AND m.claimed_at IS NULL AND " + VISIBLE)
+        return jdbc.sql("SELECT COUNT(*) FROM mail m WHERE m.agency_id = ? AND " + UNCLAIMED)
                 .params(agencyId, Timestamp.from(clock.now().truncatedTo(ChronoUnit.SECONDS)))
                 .query(Long.class).single();
     }

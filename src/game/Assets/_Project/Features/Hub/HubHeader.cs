@@ -19,9 +19,10 @@ namespace MusicTycoon.Features.Hub
         private readonly Image settingsIcon;
         private readonly Sprite preferences, login;
         private float width;
-        private bool wide, atHome, local;
+        private bool wide, atHome, local, estimated;
         private string currentTitle;
-        private long? target;
+        private long? target, confirmed;
+        private IdleEstimate estimate;
         private long start, shown;
         private double changedAt;
         internal RectTransform Back { get; }
@@ -50,7 +51,7 @@ namespace MusicTycoon.Features.Hub
         }
 
         internal HubHeader(RectTransform safe, UnityAction openAgency, UnityAction onBack, UnityAction openMail,
-            UnityAction openNotifications, UnityAction openSettings)
+            UnityAction openNotifications, UnityAction openSettings, UnityAction retry = null)
         {
             root = Ui.Node(safe, "Agency HUD");
             var backdrop = Ui.Shape(root, "HUD background", null, Theme.Alpha(Theme.Bg, .88f), Image.Type.Simple);
@@ -93,10 +94,11 @@ namespace MusicTycoon.Features.Hub
             login = Resources.Load<Sprite>("Icons/ic_user");
 
             warning = Ui.Shape(root, "Connection banner", Shapes.Fill(10), Theme.Alpha(Theme.Bg, .96f)).rectTransform;
-            disconnected = Ui.Label(warning, "연결이 끊겼어요. 다시 연결하고 있어요", Theme.Caption, Theme.Coral,
+            disconnected = Ui.Label(warning, "연결이 끊겼어요. 눌러서 다시 연결", Theme.Caption, Theme.Coral,
                 true, TextAnchor.MiddleCenter);
             disconnected.name = "Connection warning";
             Ui.Fill(disconnected.rectTransform);
+            if (retry != null) Ui.Touch(Ui.Fill(Ui.Node(warning, "Reconnect")), retry);
             warning.gameObject.SetActive(false);
         }
 
@@ -134,7 +136,9 @@ namespace MusicTycoon.Features.Hub
             warning.gameObject.SetActive(lost);
             ShowCount(mailCount, state?.UnclaimedMail ?? 0);
             ShowCount(unreadCount, state?.Notifications ?? 0);
-            SetBalance(state?.Balance);
+            confirmed = state?.Balance;
+            estimate = state?.Estimate;
+            SetBalance();
             if (state is { HasAgency: true } data)
             {
                 level.text = "Lv." + data.AgencyLevel;
@@ -144,24 +148,29 @@ namespace MusicTycoon.Features.Hub
             UpdateAgency(state);
         }
 
-        private void SetBalance(long? value)
+        private void SetBalance()
         {
-            if (target == value) return;
+            long? value = estimate?.At(Time.realtimeSinceStartupAsDouble) ?? confirmed;
+            bool preview = value != confirmed;
+            if (target == value && preview == estimated) return;
+            bool changed = target != value;
+            estimated = preview;
             bool initial = !target.HasValue;
             target = value;
             if (value == null) balance.text = "—";
-            else if (initial) ShowBalance(value.Value);
+            else if (initial || !changed) ShowBalance(value.Value);
             else
             {
                 start = shown;
                 changedAt = Time.unscaledTimeAsDouble;
-                Sfx.Play("coin_gain");
+                if (!estimated) Sfx.Play("coin_gain");
             }
             ArrangeWallet();
         }
 
         internal void Tick()
         {
+            if (estimate != null) SetBalance();
             if (target == null || shown == target) return;
             double fraction = (Time.unscaledTimeAsDouble - changedAt) / CountSeconds;
             long next = fraction >= 1 ? target.Value :
@@ -175,7 +184,7 @@ namespace MusicTycoon.Features.Hub
             balance.text = Format(value);
         }
 
-        private static string Format(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
+        private string Format(long value) => (estimated ? "~" : "") + value.ToString("N0", CultureInfo.InvariantCulture);
 
         private void ArrangeWallet()
         {

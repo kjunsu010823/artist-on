@@ -7,13 +7,18 @@ plugins {
 java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
 repositories { mavenCentral() }
 
+def sharedJava = file('../../src/server/src/main/java')
+def liveDispatch = new File(sharedJava, 'com/musictycoon/agency/hub/HudDispatch.java')
 sourceSets.main.java {
-    srcDir '../../src/server/src/main/java'
+    srcDir sharedJava
     include 'com/musictycoon/agency/hub/**', 'com/musictycoon/hubpreview/**'
+    // The preview uses a synchronous dispatcher in its own source tree.
+    exclude { it.file == liveDispatch }
 }
 
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'io.swagger.core.v3:swagger-annotations:3.0.0'
     implementation 'com.mysql:mysql-connector-j'
 }
 

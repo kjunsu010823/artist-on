@@ -242,7 +242,7 @@ namespace MusicTycoon.Features.Training
         private void Footer(Board board, Artist selected, Skill skill, bool busy, string blocked, float x, float y, float w)
         {
             bool full = board.active.Length >= board.seatCapacity;
-            bool shortfall = !full && selected.status == "IDLE" && !skill.capped && board.balance < board.cost;
+            bool shortfall = !full && selected.status == "IDLE" && !skill.capped && board.Quote < board.cost;
             float left = w - 252;
             var summary = Ui.Line(page, $"{selected.name} · {skill.name}", 24, Theme.Ink, x, y,
                 left - 154, 36, true);
@@ -287,7 +287,7 @@ namespace MusicTycoon.Features.Training
             Ui.Line(panel, $"{artist.name} · {skill.name} 훈련", 28, Theme.Ink, 24, 18, 492, 46, true);
             Ui.Line(panel, $"{RecruitWidgets.Rank(skill.rank)}   {skill.exp:N0}   ·   경험치 최대 +{board.expGain}",
                 22, Theme.Teal, 24, 68, 492, 40);
-            Ui.Shrink(Ui.Line(panel, $"잔액   {board.balance:N0} → {board.balance - board.cost:N0}",
+            Ui.Shrink(Ui.Line(panel, $"잔액   {board.Quote:N0} → {board.Quote - board.cost:N0}",
                 22, Theme.Muted, 24, 112, 492, 36), 20);
             Ui.Place(Ui.Shape(panel, "Separator", null, Theme.Line, Image.Type.Simple), 24, 166, 492, 2);
             Ui.Line(panel, $"훈련비 {board.cost:N0} · {Duration(board.durationSeconds)} 뒤 자동 완료",

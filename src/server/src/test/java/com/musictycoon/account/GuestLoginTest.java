@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 
 import com.musictycoon.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
@@ -58,6 +59,29 @@ class GuestLoginTest extends IntegrationTest {
         long days = jdbc.sql("SELECT COUNT(*) FROM login_history WHERE user_id = ?").param(userId)
                 .query(Long.class).single();
         assertThat(days).isEqualTo(2);
+    }
+
+    @Test
+    void sameDayRenewalKeepsFirstVisitAndMidnightStartsANewKoreanDay() {
+        ZoneId korea = ZoneId.of("Asia/Seoul");
+        Instant midnight = clock.instant().atZone(korea).toLocalDate().plusDays(2).atStartOfDay(korea).toInstant();
+        clock.advance(Duration.between(clock.instant(), midnight.minusSeconds(10)));
+        Player p = newPlayer(100);
+        String json = "{\"guestKey\":\"" + p.guestKey() + "\"}";
+
+        clock.advance(Duration.ofSeconds(5));
+        Reply renewal = post("/api/v1/auth/guest/session", null, json);
+        assertThat(renewal.status()).isEqualTo(200);
+        assertThat(renewal.body().get("hasAgency").asBoolean()).isTrue();
+        assertThat(Instant.parse(renewal.body().get("previousLoginAt").asString())).isEqualTo(midnight.minusSeconds(10));
+
+        clock.advance(Duration.ofSeconds(5));
+        Reply next = post("/api/v1/auth/guest/session", null, json);
+        assertThat(next.status()).isEqualTo(200);
+        assertThat(Instant.parse(next.body().get("previousLoginAt").asString())).isEqualTo(midnight.minusSeconds(5));
+        assertThat(jdbc.sql("SELECT first_login_at FROM login_history WHERE user_id = ? ORDER BY login_date")
+                .param(p.userId()).query((rs, n) -> rs.getTimestamp(1).toInstant()).list())
+                .containsExactly(midnight.minusSeconds(10), midnight);
     }
 
     @Test

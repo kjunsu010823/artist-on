@@ -8,7 +8,11 @@ public interface HubHudService {
     /** Null fields are left out of the JSON: nextLevelExp at the top level, goal while the first guide runs and after the last unlock. */
     record Hud(long balance, long unclaimedMail, long notifications,
                String agencyName, int agencyLevel, int agencyExp, int levelStartExp, Integer nextLevelExp,
-               int artistCount, int artistCapacity, List<Activity> activities, Goal goal) {}
+               int artistCount, int artistCapacity, List<Activity> activities, Goal goal, Idle idle) {}
+
+    /** UI projection only. Spend checks always use a fresh server settlement. */
+    record Idle(int goldPerMinute, int secondsToTick, int workTicks, int restTicks, int supportTicks,
+                int dailyBill, int billCarry, boolean working) {}
 
     enum Kind { PRODUCTION, GIG, TRAINING }
 

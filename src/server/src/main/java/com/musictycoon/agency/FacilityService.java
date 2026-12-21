@@ -3,6 +3,12 @@ package com.musictycoon.agency;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Optional;
+import java.sql.Timestamp;
+
+import com.musictycoon.common.time.GameClock;
+import com.musictycoon.common.config.GameConfig;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.musictycoon.agency.FacilityRules.Card;
 import com.musictycoon.agency.FacilityRules.Type;
@@ -19,18 +25,51 @@ import org.springframework.transaction.annotation.Transactional;
 class FacilityService {
     record Board(int agencyLevel, long balance, List<Card> facilities) {}
 
+    private final GameConfig config;
+    private final GameClock clock;
     private final JdbcClient jdbc;
     private final FacilityRules rules;
     private final WalletService wallet;
     private final TrainingCompletion training;
     private final GigCompletion gigs;
 
-    FacilityService(JdbcClient jdbc, FacilityRules rules, WalletService wallet, TrainingCompletion training, GigCompletion gigs) {
+    FacilityService(GameConfig config, GameClock clock, JdbcClient jdbc, FacilityRules rules, WalletService wallet, TrainingCompletion training, GigCompletion gigs) {
+        this.config = config;
+        this.clock = clock;
         this.jdbc = jdbc;
         this.rules = rules;
         this.wallet = wallet;
         this.training = training;
         this.gigs = gigs;
+    }
+
+    /** On entry the HUD has usually just settled this agency. Read one consistent board when safe. */
+    public Optional<Board> currentBoard(long userId) {
+        if (!config.canPinSnapshot() || TransactionSynchronizationManager.isActualTransactionActive())
+            return Optional.empty();
+        record Ready(int level, long balance, String revision, int office, int practice, int studio) {}
+        var board = jdbc.sql("""
+                        SELECT a.level, a.currency, v.revision,
+                               COALESCE(o.level,1), COALESCE(p.level,1), COALESCE(s.level,1)
+                        FROM agency a JOIN user_account u ON u.id=a.user_id
+                        JOIN game_config_revision v ON v.singleton=1
+                        LEFT JOIN agency_settlement st ON st.agency_id=a.id
+                        LEFT JOIN facility o ON o.agency_id=a.id AND o.type='OFFICE'
+                        LEFT JOIN facility p ON p.agency_id=a.id AND p.type='PRACTICE'
+                        LEFT JOIN facility s ON s.agency_id=a.id AND s.type='STUDIO'
+                        WHERE u.id=? AND u.status='ACTIVE'
+                          AND (st.settled_through > ? OR (st.agency_id IS NULL
+                            AND a.tutorial_done_at IS NULL AND a.tutorial_skipped_at IS NULL))
+                          AND NOT EXISTS (SELECT 1 FROM gig_assignment g
+                                          WHERE g.agency_id=a.id AND g.status='IN_PROGRESS')
+                          AND NOT EXISTS (SELECT 1 FROM artist r JOIN training t ON t.active_artist_id=r.id
+                                          WHERE r.owner_agency_id=a.id)
+                        """).params(userId, Timestamp.from(clock.now().minusSeconds(30)))
+                .query((r,n) -> new Ready(r.getInt(1), r.getLong(2), r.getString(3),
+                        r.getInt(4), r.getInt(5), r.getInt(6))).optional();
+        return board.filter(row -> config.pinSnapshot(row.revision())).map(row -> new Board(
+                row.level(), row.balance(), List.of(rules.card(Type.OFFICE, row.office(), false),
+                rules.card(Type.PRACTICE, row.practice(), false), rules.card(Type.STUDIO, row.studio(), false))));
     }
 
     @Transactional

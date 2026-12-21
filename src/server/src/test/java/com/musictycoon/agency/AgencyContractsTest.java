@@ -90,7 +90,7 @@ class AgencyContractsTest extends IntegrationTest {
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void productionRejectsDeliveryAndTrainingConflictsWithoutChargingOrLockingOtherArtists() {
-        Player p = newPlayer(600);
+        Player p = fundedPlayer(600);
         long id = p.agencyId();
         jdbc.sql("UPDATE agency SET tutorial_done_at = CURRENT_TIMESTAMP WHERE id = ?").param(id).update();
         long vocal = createArtist(id, Map.of());

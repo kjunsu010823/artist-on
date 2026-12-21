@@ -116,7 +116,7 @@ namespace MusicTycoon.Features.Recruit
                 board.Full ? Theme.Coral : Theme.Ink, "users");
             count.name = "명단";
             float cw = Mathf.Max(136, count.sizeDelta.x);
-            float walletWidth = Mathf.Max(127, 62 + board.balance.ToString("N0").Length * 14);
+            float walletWidth = Mathf.Max(127, 62 + board.Quote.ToString("N0").Length * 14);
             Ui.Place(count, wide ? w - 260 - walletWidth - cw : 20, wide ? -62 : y + 10, cw, 40);
             // The shared HUD is drawn after the page. Only the landscape roster shortcut sits on that row.
             if (wide)
@@ -132,8 +132,8 @@ namespace MusicTycoon.Features.Recruit
             Ui.Place(clock, w - 408, y + 10, 189, 40);
             timer = clock.GetComponentInChildren<Text>();
             var change = Ui.Button(page, "지금 교체",
-                board.Full || board.balance < board.refreshCost ? ButtonKind.Blocked : ButtonKind.Secondary,
-                "지금 교체", board.Full || board.balance < board.refreshCost ? "lock" : "coin",
+                board.Full || board.Quote < board.refreshCost ? ButtonKind.Blocked : ButtonKind.Secondary,
+                "지금 교체", board.Full || board.Quote < board.refreshCost ? "lock" : "coin",
                 board.refreshCost.ToString("N0"), refresh, height: 60);
             change.GetComponentInChildren<Text>().fontSize = 20;
             Ui.Place(change, w - 208, y, 188, 60);
@@ -222,10 +222,10 @@ namespace MusicTycoon.Features.Recruit
             }
             else if (board.Full)
                 (kind, caption, icon, value) = (ButtonKind.Secondary, "세션 보기", "info", null);
-            else if (board.agencyLevel < item.requiredLevel || board.balance < item.cost)
+            else if (board.agencyLevel < item.requiredLevel || board.Quote < item.cost)
             {
                 caption = board.agencyLevel < item.requiredLevel ? $"기획사 Lv.{item.requiredLevel} 필요"
-                    : $"{item.cost - board.balance:N0} 모자라요";
+                    : $"{item.cost - board.Quote:N0} 모자라요";
                 (kind, icon, value) = (ButtonKind.Blocked, "lock", null);
             }
             var action = Ui.Button(face, "영입하기", kind, caption, icon, value, () => choose(item), height: 64);
@@ -255,7 +255,7 @@ namespace MusicTycoon.Features.Recruit
             Ui.Line(panel, "후보를 지금 교체할까요?", 30, Theme.Ink, 24, 14, 492, 52, true);
             Ui.Line(panel, notice ?? "새 후보 3명을 불러와요.\n이미 영입한 아티스트는 명단에 남아요.",
                 22, notice == null ? Theme.Muted : Theme.Coral, 24, 75, 492, 74);
-            Ui.Line(panel, $"비용 {board.refreshCost:N0}   ·   잔액 {board.balance:N0} → {board.balance - board.refreshCost:N0}",
+            Ui.Line(panel, $"비용 {board.refreshCost:N0}   ·   잔액 {board.Quote:N0} → {board.Quote - board.refreshCost:N0}",
                 24, Theme.Amber, 24, 158, 492, 46, true);
             Ui.Place(Ui.Button(panel, "취소", ButtonKind.Secondary, "취소", click: cancel), 24, 226, 208, 72);
             Ui.Place(Ui.Button(panel, "교체 확정", ButtonKind.Primary, "교체 확정", click: confirm), 244, 226, 272, 72);

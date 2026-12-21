@@ -199,9 +199,15 @@ namespace MusicTycoon.Features.Notification
             {
                 // The first successful snapshot is history. Only subsequent arrivals get a toast.
                 for (int i = rows.Length - 1; i >= 0; i--)
-                    if (!initial && view == null && !rows[i].read && rows[i].notificationId > newest &&
-                        !(rows[i].type == "PRODUCTION_DONE" && Time.unscaledTime < studioQuietUntil))
-                        pending.Enqueue(rows[i]);
+                {
+                    var row = rows[i];
+                    if (initial || row.notificationId <= newest) continue;
+                    if (HubHudState.NeedsReconciliation(row.type, HubHudState.Current?.Activities))
+                        hud.RefreshSoon();
+                    if (view == null && !row.read &&
+                        !(row.type == "PRODUCTION_DONE" && Time.unscaledTime < studioQuietUntil))
+                        pending.Enqueue(row);
+                }
                 initial = false;
                 foreach (var row in rows) newest = Math.Max(newest, row.notificationId);
                 // Preserve older loaded pages, scroll position and touch targets on quiet polls.

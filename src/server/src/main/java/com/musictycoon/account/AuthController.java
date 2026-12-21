@@ -1,8 +1,11 @@
 package com.musictycoon.account;
 
 import java.time.Instant;
+import java.util.concurrent.CompletionStage;
 
+import com.musictycoon.common.LoginBacklog;
 import com.musictycoon.common.auth.CurrentAgency;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -33,11 +36,16 @@ class AuthController {
     }
 
     private final AccountService accounts;
+    private final GuestLogins logins;
+    private final LoginBacklog backlog;
     private final GoogleIdTokens google;
     private final CurrentAgency current;
 
-    AuthController(AccountService accounts, GoogleIdTokens google, CurrentAgency current) {
+    AuthController(AccountService accounts, GoogleIdTokens google, CurrentAgency current, GuestLogins logins,
+                   LoginBacklog backlog) {
+        this.backlog = backlog;
         this.accounts = accounts;
+        this.logins = logins;
         this.google = google;
         this.current = current;
     }
@@ -49,9 +57,11 @@ class AuthController {
     }
 
     @PostMapping("/guest/session")
-    ResponseEntity<SessionResponse> loginGuest(@Valid @RequestBody GuestLogin body) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(SessionResponse.of(accounts.loginGuest(body.guestKey())));
+    CompletionStage<ResponseEntity<SessionResponse>> loginGuest(@Valid @RequestBody GuestLogin body,
+                                                                  HttpServletRequest request) {
+        backlog.track(request);
+        return logins.login(body.guestKey()).thenApply(session -> ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore()).body(SessionResponse.of(session)));
     }
 
     @PostMapping("/google")

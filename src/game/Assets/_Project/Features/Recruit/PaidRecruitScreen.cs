@@ -17,6 +17,7 @@ namespace MusicTycoon.Features.Recruit
         private RectTransform page, dialog;
         private PaidRecruitView view;
         private Board board;
+        private long shownQuote;
         private Vector2 lastSize;
         private double expires, showProgressAt;
         private string notice, progress;
@@ -44,6 +45,7 @@ namespace MusicTycoon.Features.Recruit
         private void OnDisable()
         {
             HubReadClient.SessionChanged -= Reload;
+            if (busy && dialog != null) FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
             StopAllCoroutines();
             CloseDialog();
         }
@@ -102,6 +104,7 @@ namespace MusicTycoon.Features.Recruit
 
         private void PurchaseFailed(ApiError error, Candidate quoted)
         {
+            FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
             // Only read the current board. Never replay a debit, even if its response was lost.
             if (error?.code == "RECRUIT_BOARD_CHANGED")
             {
@@ -120,7 +123,12 @@ namespace MusicTycoon.Features.Recruit
             busy = flip = false;
             dirty = true;
             notice = error?.message ?? "후보 정보를 확인하지 못했어요.";
+        }
+
+        private void Purchased(Board data)
+        {
             FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
+            Received(data, "");
         }
 
         private void Received(Board data, string result)
@@ -139,7 +147,6 @@ namespace MusicTycoon.Features.Recruit
             busy = false;
             dirty = true;
             notice = result;
-            FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
         }
 
         private void SetSort(int index)
@@ -172,7 +179,7 @@ namespace MusicTycoon.Features.Recruit
         }
 
         private bool CanOpen => board != null && dialog == null && !busy;
-        private bool CanRefresh => CanOpen && !board.Full && board.balance >= board.refreshCost;
+        private bool CanRefresh => CanOpen && !board.Full && board.Quote >= board.refreshCost;
 
         private void ShowRoster()
         {
@@ -192,7 +199,7 @@ namespace MusicTycoon.Features.Recruit
             dialog = view.Contract(quoted, candidate, Dismiss, () =>
             {
                 if (busy || dialog == null || board != quoted || board.Blocked(candidate) != null || Expired()) return;
-                Request(Confirm(candidate, data => Received(data, ""), error => PurchaseFailed(error, candidate)), "영입하는 중…");
+                Request(Confirm(candidate, Purchased, error => PurchaseFailed(error, candidate)), "영입하는 중…");
             }, message);
         }
 
@@ -210,7 +217,7 @@ namespace MusicTycoon.Features.Recruit
                 Request(Refresh(quoted, data =>
                 {
                     flip = true;
-                    Received(data, "");
+                    Purchased(data);
                 }, error => PurchaseFailed(error, null)), "교체하는 중…");
             }, message);
         }
@@ -247,6 +254,11 @@ namespace MusicTycoon.Features.Recruit
 
         private void LateUpdate()
         {
+            if (!busy && dialog == null && board != null && shownQuote != board.Quote)
+            {
+                shownQuote = board.Quote;
+                dirty = true;
+            }
             Vector2 size = page.rect.size;
             if (size.x <= 0 || size.y <= 0) return;
             int seconds = Math.Max(0, (int)Math.Ceiling(expires - Time.realtimeSinceStartupAsDouble));

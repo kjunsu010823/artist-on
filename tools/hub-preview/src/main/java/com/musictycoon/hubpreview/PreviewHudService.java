@@ -42,7 +42,7 @@ class PreviewHudService implements HubHudService {
                 // The read-only fixtures have no progression rules, capacity settings or activity feed.
                 // Zero level and capacity keep those optional cards hidden in the preview.
                 return new Hud(rows.getLong("currency"), rows.getLong("unclaimed"), rows.getLong("unread"),
-                        null, 0, 0, 0, null, 0, 0, null, null);
+                        null, 0, 0, 0, null, 0, 0, null, null, null);
             }
         }
     }

@@ -1,5 +1,7 @@
 package com.musictycoon.auction;
 
+import com.musictycoon.wallet.IdleSettlement;
+
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
@@ -46,6 +48,7 @@ class AuctionService {
         }
     }
 
+    private final IdleSettlement idle;
     private final JdbcClient jdbc;
     private final GameClock clock;
     private final GameConfig config;
@@ -53,8 +56,9 @@ class AuctionService {
     private final MailService mail;
     private final NotificationService notifications;
 
-    AuctionService(JdbcClient jdbc, GameClock clock, GameConfig config, WalletService wallet,
+    AuctionService(IdleSettlement idle, JdbcClient jdbc, GameClock clock, GameConfig config, WalletService wallet,
                    MailService mail, NotificationService notifications) {
+        this.idle = idle;
         this.jdbc = jdbc;
         this.clock = clock;
         this.config = config;
@@ -83,7 +87,9 @@ class AuctionService {
     @Transactional(readOnly = true)
     public Board board(long agency) {
         Instant now = clock.now();
-        Player p = player(agency);
+        Player stored = player(agency);
+        Player p = new Player(agency, idle.preview(agency, stored.balance()), stored.owned(),
+                stored.capacity(), stored.topLot(), stored.held(), stored.guest());
         Round last = jdbc.sql("""
                         SELECT id, closes_at, extend_count, status FROM auction_round
                         WHERE status IN ('OPEN', 'CLOSED') AND opens_at <= ? ORDER BY opens_at DESC LIMIT 1

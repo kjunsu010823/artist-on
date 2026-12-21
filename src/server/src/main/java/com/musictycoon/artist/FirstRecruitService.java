@@ -1,5 +1,7 @@
 package com.musictycoon.artist;
 
+import com.musictycoon.wallet.IdleSettlement;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,10 +31,12 @@ class FirstRecruitService {
     private static final Map<String, Integer> LIMITS = Map.of(
             "VOCAL", 3, "PIANO", 2, "STRINGS", 1, "DRUM", 2, "SYNTH_PAD", 3, "BASS", 1);
 
+    private final IdleSettlement idle;
     private final JdbcClient jdbc;
     private final GameConfig config;
 
-    FirstRecruitService(JdbcClient jdbc, GameConfig config) {
+    FirstRecruitService(IdleSettlement idle, JdbcClient jdbc, GameConfig config) {
+        this.idle = idle;
         this.jdbc = jdbc;
         this.config = config;
     }
@@ -85,6 +89,7 @@ class FirstRecruitService {
                         """).params(candidate.artistId(), candidate.id(), rollNumber).update();
         jdbc.sql("UPDATE recruit_candidate SET status = 'RECRUITED', selected_roll = ? WHERE id = ?")
                 .params(rollNumber, candidate.id()).update();
+        idle.settle(agencyId);
         return offer(new Candidate(candidate.id(), candidate.artistId(), candidate.name(), candidate.grade(), rollNumber));
     }
 

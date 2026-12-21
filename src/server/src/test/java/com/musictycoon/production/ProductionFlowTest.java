@@ -144,7 +144,7 @@ class ProductionFlowTest extends IntegrationTest {
 
     @Test
     void paidProductionCostsAndSameGenreStreakCutsRevenue() {
-        Player p = newPlayer(1000);
+        Player p = fundedPlayer(1000);
         finishTutorial(p);
         long vocal = createArtist(p.agencyId(), Map.of("VOCAL", 120));
         long piano = createArtist(p.agencyId(), Map.of());
@@ -169,7 +169,7 @@ class ProductionFlowTest extends IntegrationTest {
 
     @Test
     void songsUnlockInOrderAndTheLastOneReachesTheEnding() {
-        Player p = newPlayer(10_000);
+        Player p = fundedPlayer(10_000);
         finishTutorial(p);
         jdbc.sql("UPDATE agency SET level = 5 WHERE id = ?").param(p.agencyId()).update(); // the highest level, revenue x1.20
         List<Long> band = new ArrayList<>();
@@ -231,7 +231,7 @@ class ProductionFlowTest extends IntegrationTest {
     /** economy.md D-18: two experts and two skilled players are enough for a flagship from agency level 4. */
     @Test
     void flagshipUnlocksAtLevelFourWithTwoExpertsAndTwoSkilled() {
-        Player p = newPlayer(10_000);
+        Player p = fundedPlayer(10_000);
         finishTutorial(p);
         jdbc.sql("UPDATE agency SET level = 4 WHERE id = ?").param(p.agencyId()).update();
         Map<String, Long> slots = Map.of("VOCAL", createArtist(p.agencyId(), Map.of("VOCAL", 1200)),
@@ -251,7 +251,7 @@ class ProductionFlowTest extends IntegrationTest {
 
     @Test
     void rulesRefuseBadStartsAndLeaveNothingBehind() {
-        Player p = newPlayer(100);
+        Player p = fundedPlayer(100);
         finishTutorial(p);
         long mine = createArtist(p.agencyId(), Map.of("VOCAL", 0));
         long theirs = createArtist(newPlayer(0).agencyId(), Map.of());
@@ -281,7 +281,7 @@ class ProductionFlowTest extends IntegrationTest {
 
     @Test
     void runningProductionCanBeCancelledForHalfTheCost() {
-        Player p = newPlayer(1000);
+        Player p = fundedPlayer(1000);
         finishTutorial(p);
         long vocal = createArtist(p.agencyId(), Map.of("VOCAL", 120));
         long piano = createArtist(p.agencyId(), Map.of());
@@ -338,7 +338,7 @@ class ProductionFlowTest extends IntegrationTest {
 
     @Test
     void finishedProductionsNotifyAndShowInTheAwaySummary() {
-        Player p = newPlayer(1000);
+        Player p = fundedPlayer(1000);
         finishTutorial(p);
         long vocal = createArtist(p.agencyId(), Map.of());
         java.time.Instant since = clock.instant();

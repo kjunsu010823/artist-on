@@ -17,8 +17,6 @@ namespace MusicTycoon.Features.Settings
     [DisallowMultipleComponent, RequireComponent(typeof(RectTransform))]
     public sealed class SettingsScreen : MonoBehaviour
     {
-        [Serializable] private sealed class Hud { public string agencyName; }
-
         private const float SaveDelay = .5f, RetryDelay = 5;
 
         private KitPage page;
@@ -33,10 +31,24 @@ namespace MusicTycoon.Features.Settings
 
         private void Awake() => page = new KitPage(transform, HubRoomId.Lounge);
 
-        private void OnEnable() => Load();
+        private void OnEnable()
+        {
+            HubHudState.Changed += UpdateAgency;
+            agency = HubHudState.Current?.AgencyName;
+            Load();
+        }
+
+        private void UpdateAgency()
+        {
+            string name = HubHudState.Current?.AgencyName;
+            if (agency == name) return;
+            agency = name;
+            if (values != null && !failed) Draw();
+        }
 
         private void OnDisable()
         {
+            HubHudState.Changed -= UpdateAgency;
             version++;
             StopAllCoroutines();
             CloseSheet();
@@ -78,12 +90,6 @@ namespace MusicTycoon.Features.Settings
                 failure = error.code == "NETWORK" ? "인터넷 연결을 확인하고 다시 시도해 주세요." : error.message;
                 Draw();
             }));
-            StartCoroutine(ApiClient.Get<Hud>("api/v1/hub/hud", hud =>
-            {
-                if (mine != version || string.IsNullOrEmpty(hud.agencyName) || hud.agencyName == agency) return;
-                agency = hud.agencyName;
-                if (values != null && !failed) Draw();
-            }, _ => { }));
         }
 
         // ---------- drawing ----------

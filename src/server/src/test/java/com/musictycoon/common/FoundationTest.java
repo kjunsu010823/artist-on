@@ -28,8 +28,12 @@ class FoundationTest extends IntegrationTest {
                         SELECT COUNT(*) FROM information_schema.tables
                         WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'
                         """).query(Long.class).single();
-        // 33 game tables and the 12 of the operations console
-        assertThat(tables).isEqualTo(48);
+        // 48 existing tables plus the idle checkpoint and interval history.
+        assertThat(tables).isEqualTo(50);
+        assertThat(jdbc.sql("""
+                SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()
+                  AND table_name IN ('agency_settlement', 'settlement_history')
+                """).query(Long.class).single()).isEqualTo(2);
         assertThat(jdbc.sql("SELECT COUNT(*) FROM genre_session").query(Long.class).single()).isEqualTo(8);
     }
 

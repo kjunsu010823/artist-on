@@ -42,6 +42,91 @@ $env:MUSIC_TYCOON_DEV_FIXTURES = "true"; .\gradlew.bat bootRun
 - 메신저 경보: `MUSIC_TYCOON_ALERT_WEBHOOK_URL`에 Mattermost · Slack · Discord의 수신 웹훅 주소를 넣는다. 비우면 콘솔에만 표시한다. 주소는 비밀이므로 저장소에 올리지 않는다
 - Google 로그인: `MUSIC_TYCOON_GOOGLE_CLIENT_IDS`에 Android · 웹 OAuth 클라이언트 ID를 쉼표로. 비우면 503 `GOOGLE_NOT_CONFIGURED`
 
+## 동시 접속과 DB 연결 대기
+
+API 컨테이너도 아래 환경변수를 읽는다. Compose 실행 중 값을 바꾸면 API 컨테이너를 다시 생성한다. [Linux k6 동시 로그인 시험](../../tools/load-test/README.md)은 독립된 테스트 DB와 전용 네트워크에서 동시 접속을 재현하고 TCP 대기열 초과와 요청 성공률을 기록한다.
+
+| 환경변수 | 기본값 | 역할 |
+|---|---:|---|
+| `MUSIC_TYCOON_ACCEPT_COUNT` | 1024 | Tomcat이 운영체제에 요청하는 수신 대기열 크기. 실제 크기는 OS에 따라 달라진다. |
+| `MUSIC_TYCOON_HTTP_THREADS` | 24 | 동기 HTTP 요청을 처리하는 최대 스레드 수. HikariCP 연결 10개 기준의 시작값이다. |
+| `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE` | 10 | API 인스턴스 하나에서 로그인·HUD·일반 요청·배치가 공유하는 HikariCP의 최대 DB 연결 수. |
+| `GAME_HUD_WORKERS` | 0 | 0이면 최대 DB 연결 수와 10 중 작은 값을 사용한다. 양수로 지정하면 풀 크기와 독립적으로 비동기 HUD 작업자 수를 정한다. |
+
+커넥션 풀만 비교할 때는 `GAME_HUD_WORKERS=10`으로 고정한다. 작업자 수를 비교할 때는 먼저 선택한 풀 크기를 유지한다. 각 회차에서 Prometheus의 `hikaricp_connections_max`와 `game_hud_workers_limit`이 설정과 일치하는지 확인하고 `game_hud_workers_active`, `game_hud_reads_pending`, `hikaricp_connections_pending`을 함께 비교한다.
+
+부하 시험에서는 한꺼번에 로그인하는 경우와 로그인 시각을 분산해 HUD·알림을 조회하는 경우를 분리한다. k6의 TCP 연결 거부 건수는 서버까지 도달한 요청 수와 함께 확인한다. 로그인에 실패하면 후속 조회 수가 줄어들므로 완료 건수가 같은 실행끼리 지연 시간을 비교한다.
+
+스레드 수를 줄이면 일부 대기가 HTTP 요청 처리 전으로 옮겨갈 수 있다. 클라이언트의 로그인·HUD p95와 처리량, `hikaricp_connections_pending`, 커넥션 획득·점유 시간의 구간 평균을 같이 확인한다. 장시간 외부 호출이 많거나 DB 풀 크기를 변경한 환경은 별도로 재측정한다. 이전 Tomcat 기본 설정으로 비교하려면 `MUSIC_TYCOON_ACCEPT_COUNT=100`, `MUSIC_TYCOON_HTTP_THREADS=200`을 지정하고 서버를 재시작한다.
+
+## HUD의 공통 설정 캐시 (TS-052)
+
+HUD가 기획사 잠금을 잡고 완료된 일감을 정산한 뒤, 기존 요약 SQL에서 미수령 우편 수와 발매 여부를 함께 조회한다. 이때 읽은 기획사 레벨을 추천에 재사용한다. 잠금 해제 후보가 없으면 추천을 생략하고, 점수가 필요한 목표에서만 편성 점수를 계산한다.
+
+| `GAME_RULES_MODE` | 범위 |
+| --- | --- |
+| `off` (기본값) | SQL 개선과 기존 요청 안의 설정 재사용. 별도 테이블이나 캐시 서비스 없이 동작한다. |
+| `local` | 플레이어 HUD에서 버전이 일치하는 `game_config` 사본을 Caffeine으로 재사용한다. |
+| `redis` | 동일한 Caffeine 경로에 Redis 7.4 공유 사본을 추가한다. 기동과 비동기 적재·갱신에 Redis를 사용한다. |
+| `redis-only` | Caffeine 인스턴스를 만들지 않는다. 정산 중 설정을 이미 읽은 경우를 제외하고 HUD 요청마다 버전에 맞는 사본을 Redis에서 직접 읽는다. |
+
+잔액·원장·활동 정산·운영자와 배치의 직접 조회는 MySQL에 둔다. 지급 처리 중 이미 읽은 설정은 요청 끝까지 유지한다. HUD 전체를 캐시하지 않는다. 곡과 일감의 변경 가능한 열은 계속 DB에서 읽는다.
+
+### 로컬 Docker Compose에서 활성화
+
+1. 기존 절차로 DB와 API를 먼저 실행해 Flyway를 끝낸다. 캐시를 사용할 DB에만 소유자 권한으로 [선택 설치 SQL](src/main/resources/db/optional/game-config-cache.sql)을 적용한다. 기존 테이블에 열을 추가하지 않고 버전 행 전용 테이블 1개와 DML 트리거 3개를 만든다. 캐시 활성화 전에 실행하고 복원한 DB에도 다시 적용한다. 기존 48개 테이블의 스키마 검사를 유지하기 위해 자동 마이그레이션과 분리했다.
+2. 아래 명령은 이 디렉터리의 로컬 Compose DB 전용이다. PowerShell에서 실행한다. 운영 환경에서는 비밀 저장소를 사용한다.
+
+```powershell
+Get-Content -Raw -Encoding utf8 ./src/main/resources/db/optional/game-config-cache.sql |
+  docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -u root music_tycoon'
+if ($LASTEXITCODE) { throw '설치 SQL을 확인하세요.' }
+$env:GAME_RULES_MODE = 'local'
+docker compose --profile api up -d --build --wait api
+
+# 공유 캐시를 함께 시험할 때만 사용한다. 같은 환경 변수를 재기동 중에도 유지한다.
+# Redis 단독 비교에는 아래 모드를 'redis-only'로 설정한다.
+$env:GAME_RULES_MODE = 'redis'
+$env:GAME_RULES_REDIS_PASSWORD = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+docker compose --profile cache up -d --wait redis
+docker compose --profile api --profile cache up -d --build --wait api
+```
+
+컨테이너 이름 `redis`와 포트 6379를 내부망에서만 사용한다. Compose 밖에서는 `GAME_RULES_REDIS_HOST`, `GAME_RULES_REDIS_PORT`, `GAME_RULES_REDIS_PASSWORD`를 지정한다. 이 연결 설정은 격리된 로컬 단일 노드용이다. 캐시 메모리는 128MB이며 디스크 저장을 사용하지 않는다.
+
+### 갱신과 장애 처리
+
+- INSERT, UPDATE, DELETE는 `game_config_revision`의 UUID를 같은 트랜잭션에서 바꾼다. 앱 계정에서 세 트리거를 조회할 수 있어야 한다. 트리거를 우회하는 TRUNCATE·테이블 교체·복원 작업 전에는 캐시를 끈다.
+- 요청이 버전을 읽을 때 공유 잠금을 걸어 패치와의 경계를 유지한다. 캐시에 그 버전이 없으면 현재 요청은 원래 DB 경로를 사용한다. 별도 스레드가 커밋된 사본을 읽어 동일 버전만 적재한다. Caffeine을 사용하는 두 모드는 최근 버전 최대 3개를 보관하며 30초 경과 후 다음 접근에서 비동기로 갱신한다.
+- `redis-only`에서는 DB 연결과 잠금을 보유한 상태에서 Redis 응답과 역직렬화를 기다린다. Jedis 연결은 동시 DB 연결 10개와 적재 작업 1개에 맞춰 최대 11개다. `redis` 모드는 비동기 작업용으로 최대 2개를 사용한다. 단독 모드에서 누락 또는 오류가 발생하면 요청은 직접 DB를 읽고 백그라운드 적재는 한 번에 하나만 진행한다.
+- Redis 키는 `ao:v1:rules:<revision>`이다. 24시간에 최대 10%의 임의 시간을 더해 만료한다. 연결 및 응답 제한은 각각 200ms다. Redis 장애 시 MySQL에서 다시 읽는다. 캐시 장애로 골드 지급을 재시도하지 않는다.
+- 인증된 Prometheus 지표에서 `game_rules_local_hit_total`, `game_rules_local_miss_total`, `game_rules_db_load_total`, `game_rules_redis_{hit,miss,write,error}_total`을 확인한다. 전체 조회 SQL 횟수는 별도로 MySQL에서 확인한다.
+- 복구 시 `GAME_RULES_MODE`를 `local` 또는 `off`로 바꾸고 API를 다시 기동한다. 운영 데이터와 원장을 지우지 않는다. 격리된 부하 시험은 [회귀 시험 도구](../../tools/load-test/README.md)를 사용한다.
+
+## 로그인 직후 첫 HUD 조회 (TS-053)
+
+- 게스트 세션 재발급 요청은 로그인 전용 작업자 4개가 처리한다. MVC 비동기 응답으로 대기 중인 Tomcat 스레드를 반환한다. DB 트랜잭션을 열기 전 서로 다른 키를 최대 32개까지 묶는다. 작업자는 묶음 생성 후 1ms가 지날 때까지만 추가로 기다린다. 대기열에서 이미 지난 시간은 여기에 포함한다. 같은 키의 중복 방문은 별도 묶음으로 넘기며 단독 요청은 개별 트랜잭션으로 처리한다.
+- 로그인 대기열에는 묶음 128개까지 들어간다. 대기열이 가득 차 새 묶음을 받지 못하거나 작업 시작까지 5초 이상 걸리면 쓰기 전에 HTTP 503과 `LOGIN_BUSY`를 반환한다. 실행 중인 SQL의 제한 시간은 별도다. 클라이언트는 자동으로 쓰기를 재전송하지 않는다.
+- Prometheus의 `game_login_groups_pending`, `game_login_writers_active`, `game_login_group_wait_seconds`로 대기 묶음 수, 작업 중인 스레드 수, 묶음 생성부터 작업 시작까지의 시간을 관찰한다. 묶음 공통 SQL은 대표 요청 한 건에 기록하며 성공·실패와 응답 크기는 각 응답이 끝날 때 집계한다.
+- 계정 행을 잠근 뒤 활성 게스트에 대해 마지막 로그인 시각과 한국 날짜별 이력을 함께 기록한다. 잠겨 있거나 정지·미등록 상태인 계정은 기존 개별 검사 경로를 거친다. 입력 순서와 무관하게 게스트 키의 해시로 결과를 연결하고 커밋이 완료된 뒤 응답한다. 커밋 실패 시 같은 묶음에 포함된 최대 32명의 로그인이 실패할 수 있다. 결과를 알 수 없는 쓰기를 임의로 재시도하지 않는다. 그룹 처리를 끄려면 JVM 설정 `-Dgame.login.group-enabled=false`를 사용한다.
+- 정산 등으로 거래가 필요한 HUD 조회는 활성 계정 확인과 기획사 잠금을 한 문장으로 처리한다. 잠금을 얻고 난 시각을 기준으로 일감·훈련·제작 유무를 확인한다. 일감이 진행 중이면 기존 정산 절차를 실행한 뒤 잔액과 알림 등을 다시 조회한다. 활동이 없을 때만 관련 상세 조회를 생략한다.
+- MySQL Connector/J의 `useLocalSessionState`를 사용한다. 연결의 격리 수준이나 자동 커밋 상태는 JDBC API로 관리한다. 임의의 세션 변경 SQL을 추가하면 드라이버가 기억하는 상태와 불일치할 수 있다.
+- `GAME_RULES_MODE=local`로 시험할 때는 위의 설정 버전 테이블과 트리거가 필요하다. 골드와 사용자별 HUD는 캐시하지 않는다. 부하 시험에서 첫 요청은 `hud_first_ms`, 7번째부터 12번째까지는 `hud_tail_ms`로 확인한다.
+
+### 로그인 응답과 반복 HUD 조회 (TS-053 후속)
+
+- `V20261220_1530__notification_unread.sql`은 기획사별 미확인 알림을 세기 위한 `(agency_id, read_at)` 인덱스를 추가한다. 시간순 목록 인덱스도 유지한다. 스키마 변경 전 해당 인덱스 이름의 중복 여부와 쓰기 부하를 확인한다.
+- Connector/J의 서버 준비 문장 캐시는 물리 연결마다 최대 64개의 SQL을 재사용한다. SQL 길이 제한은 8,192자로 뒀다. 응답 본문, 유저별 재화 또는 로그인 토큰은 이 캐시에 저장되지 않는다. 운영 환경에서는 MySQL의 `Prepared_stmt_count`와 전체 DB 연결 수를 함께 본다.
+- Spring MVC에서 아직 완료되지 않은 게스트 재접속 응답이 24개 이상이면 `GET /api/v1/hub/hud`의 읽기 작업을 전용 실행기로 넘긴다. 완료된 결과만 웹 스레드로 다시 전달한다. Spring Security와 요청별 설정, SQL 추적 문맥을 유지한다. 대기 중인 로그인 응답과 HUD 대기열 길이가 모두 임계값 미만일 때 동기 조회로 돌아간다. 새 동기 조회가 먼저 기다리던 HUD를 계속 앞지르는 현상을 줄이기 위해서다.
+- 비동기 HUD 작업자는 다른 요청과 같은 HikariCP 연결 풀을 공유한다. `GAME_HUD_WORKERS` 또는 JVM 옵션 `-Dgame.hud.workers`로 작업자 수를 조정한다. 대기 중인 작업이 3,072개에 도달하면 직접 조회로 돌아간다. 동시에 마지막 슬롯을 두고 경쟁해 작업을 제출하지 못한 요청에는 503 `HUD_BUSY`를 반환한다. `-Dgame.hud.login-threshold=0`으로 부하 분기를 끌 수 있다.
+- Prometheus에서 `game_login_responses_pending`, `game_hud_offloaded_total`, `game_hud_reads_pending`과 `game_hud_worker_wait_seconds`를 관찰한다. 읽기 작업 수와 큐 대기는 로그인 응답의 재배정 지연과 별도로 집계한다.
+- 점수 캐시는 기본값이 꺼짐이다. 로컬 Caffeine 모드에서만 선택할 수 있다. 서버 시작 전에 DB 소유자가 트래픽을 중지한 상태에서 `src/main/resources/db/optional/game-config-cache.sql`과 `src/main/resources/db/optional/hud-goal-cache.sql`을 순서대로 적용한다. `GAME_RULES_MODE=local`과 JVM 옵션 `-Dgame.hud.goal-cache=true`를 지정한다. 설치 확인은 전체 트리거 3개와 18개, 각 버전 테이블의 공통 키를 사용한다. TRUNCATE, DDL, 복원 후에는 재설치 후 서버를 시작한다.
+- 추천 캐시는 계정당 한 항목을 보관한다. 기획사 ID, 레벨, 멤버 수, 경매 예약 수, 사무실 레벨, 발매 여부, 게임 설정·곡 목록·기획사별 버전을 대조한다. 4인 이상 발매 기획사는 곡 도전 점수·조건을, 점수가 필요 없는 모집·사무실 확장 단계는 다음 곡 존재 여부만 재사용한다. 최대 16,384개, 마지막 사용 후 5분간 보관한다. 작은 팀이 사무실을 더 확장할 수 없고 빈자리도 없으면 기존 계산을 유지한다.
+- `game_hud_goal_hit_total`과 `game_hud_goal_miss_total`은 추천 정보 조회만 센다. 곡·장르·장르별 세션은 공통 버전, 멤버·스킬·곡 해금은 해당 기획사 버전을 같은 트랜잭션에서 갱신한다. 전송된 멤버는 양쪽 기획사를 갱신한다. 쓰기 부하와 잠금 경합을 함께 확인한다. 끄려면 JVM 옵션을 false로 바꾸고 모든 인스턴스를 재시작한다. 옵션을 꺼도 트리거는 남으므로 쓰기 비용을 제거하려면 모든 인스턴스에서 끈 뒤 별도 점검 시간에 관련 트리거와 버전 테이블을 제거한다.
+- `game.hud.goal-cache=true`일 때 유휴 HUD는 이미 인증한 계정으로 캐시를 먼저 찾는다. 저장한 정보가 있으면 한 번의 비잠금 SELECT로 활성 계정의 소유 기획사와 버전, 잔액·알림·우편·활동을 같은 시점에 확인한다. 요청에 해당 버전의 게임 규칙을 고정할 수 있고 모든 조건이 일치할 때만 DB에서 읽은 값과 추천 정보로 응답을 만든다. 동시에 진행 중인 거래는 커밋된 이후 시작한 조회에서 보인다. 재화·우편·알림·정산·최종 행동은 캐시하지 않는다.
+- 계정·버전 불일치, 설정 미스, 진행 중인 일감·훈련·제작 등은 기존 READ COMMITTED 거래에서 계정과 기획사를 재확인하고 필요한 정산과 조회를 수행한다. 기존 거래 안에서도 단일 조회를 생략한다. `-Dgame.hud.snapshot=false`로 단일 조회 경로만 끌 수 있다. `game_hud_snapshot_total`로 해당 경로에서 처리한 건수를 확인한다. 기존 점수 캐시용 스키마 외에 추가 설치는 필요 없다.
+- `hud_tail_ms`는 한 사용자당 12회 중 7~12번째 HUD를 합친 시간 분포다. `hud_first_ms`, `login_total_ms`와 함께 비교한다.
+
 ## 기획실 첫 아티스트 무료 영입 (안세영)
 
 로그인한 기획사의 첫 후보와 회차별 초기 경험치를 서버에서 관리한다. 모든 요청은 `POST /api/v1/artists/first-recruit/` 아래에 있으며 공용 로그인 토큰을 사용한다.
@@ -140,3 +225,18 @@ Docker 실행 후 `src/server`에서 `.\gradlew.bat test --tests "*GigTest"`로 
 ## 세영 담당 연동 계약
 
 [`com.musictycoon`](./src/main/java/com/musictycoon) 아래에 아티스트 점유·성장, 기획사 성장, 시설·부스 조회, 우편·알림용 Java 21 인터페이스가 있다. [공용 메서드 분담](../README.md#4-서로-부르는-메서드)에 따라 제작·발매와 지갑 연동에 사용한다. Spring 빈과 DB 트랜잭션은 서버 뼈대가 연결된 뒤 각 기능에서 구현한다.
+
+## 온라인 방치 수입 정산
+
+온라인 Unity는 로그인, 앱 복귀, 연결 회복, 재화·활동 변경, 활동 종료 시 HUD를 요청한다. 서버는 게스트·Google 로그인에서 정산을 먼저 끝내고 토큰을 반환한다. 세션이 살아 있는 앱 복귀는 `GET /api/v1/hub/hud`로 처리한다. 종료 요청이나 마지막 접속 시각은 정산 근거로 사용하지 않는다. 알림함의 5초 조회와 기존 일감·훈련 완료 작업은 별도로 동작한다.
+
+### 금액과 시간
+
+- Flyway `V20261220_1640__idle_settlement.sql`이 `agency_settlement`와 `settlement_history`를 추가한다. DB 연결의 UTC 설정을 유지한다. 기존 잔액과 원장은 그대로 둔다. 기획사별 마지막 원장이 없는데 잔액이 양수이거나 잔액이 다르면 도입 전에 복구해야 한다.
+- `game.idle.enroll`의 기본값은 `true`다. 튜토리얼 완료 또는 건너뛰기와 멤버 보유를 모두 만족한 시점부터 적용한다. 기성 계정은 첫 유효 이벤트에서 가장 먼저 등록된 보유 멤버를 대표로 삼고 시간을 설정한다. 도입 이전 시간은 지급하지 않는다. 기존 계약은 신규 등록을 꺼도 계속 처리한다.
+- 온라인 규칙 1은 로컬 `b792207` 창립 직후 C등급 기본 외주를 모델링한다. 첫 체력은 100, 완전 회복 뒤 120이다. 외주 30초당 279골드, 완충 기준 근무 150틱 뒤 휴식 8틱이다. 2,880틱까지 지원 적용 일 고정비 100,000골드, 이후 190,000골드다. 틱마다 수입을 먼저 더하고 잔액 내에서 고정비를 내며 나머지는 정수로 이월한다. 대표 멤버가 훈련·기간제 일감·제작 중이면 외주 수입을 멈춘다. 훈련·일감은 종료 배치가 지연되어도 예정 종료 시각 뒤 외주를 재개한다. 제작은 멤버 점유 해제까지 멈춘다.
+- 서버의 완료된 30초 단위만 계산한다. 첫 86,400틱까지 적용하고 초과 틱을 기록한 뒤 기준 시각도 전진시킨다. 예를 들어 95초에 정산하면 3틱을 처리하고 남은 5초가 다음 구간에 포함된다. 화면의 `idle` 필드로 계산한 예상 잔액은 참고용이다. 서버가 인증된 소속, DB 상태, 단가와 잔액을 검사한다.
+- 기획사 행을 먼저 잠그고 직전 구간, 원장, 새 잔액, 업무 상태를 함께 커밋한다. `IDLE_WORK`와 `IDLE_BILL`은 기획사와 종료 시각으로 정산 이력을 참조한다. 실패한 소비는 정산을 포함해 롤백한다. 정산 구간은 시작과 끝이 각각 고유하다. 기존 명령은 각 API의 가격·상태·버전 검사를 유지한다. 임의의 소비 명령을 자동 재시도해서는 안 된다.
+- 계산 범위는 첫 외주 계약 한 명이다. 온라인의 기존 3종 시설, 유료 훈련, 정액 일감은 고유 규칙을 유지한다. 다른 멤버별 외주, 퍼즐 편집, 직원 승급, 대출, 자동 녹음과 로컬 세이브 이관은 포함하지 않는다. 이 프로필의 고정비와 기존 온라인 상품 가격이 같은 경제에 적용되므로 서비스 출시 전에 밸런스를 검토한다. 규칙 1의 단가를 직접 덮어쓰면 미처리 구간의 보상이 바뀐다. 새 규칙은 발효 시각과 별도 버전으로 분리해야 한다.
+
+검증에는 `IdleSettlementTest`, `StarterContractTest`와 [k6 혼합 플레이 시험](../../tools/load-test/README.md)을 사용한다.

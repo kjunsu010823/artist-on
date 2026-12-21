@@ -17,6 +17,7 @@ namespace MusicTycoon.Features.Training
         private TrainingView view;
         private Picture room;
         private Board board;
+        private long shownQuote;
         private Artist artist;
         private long requestedArtistId;
         private Skill skill;
@@ -55,6 +56,7 @@ namespace MusicTycoon.Features.Training
         private void OnDisable()
         {
             HubReadClient.SessionChanged -= SessionChanged;
+            if (busy && dialog != null) FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
             requestedArtistId = 0;
             StopAllCoroutines();
             CloseDialog();
@@ -97,7 +99,6 @@ namespace MusicTycoon.Features.Training
             busy = false;
             dirty = true;
             notice = error?.message ?? "훈련 정보를 확인하지 못했어요.";
-            FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
         }
 
         private void Received(Board data, string message)
@@ -120,7 +121,6 @@ namespace MusicTycoon.Features.Training
             refreshAfter = int.MaxValue;
             foreach (var member in data.artists)
             {
-                if (member.status == "ON_GIG") refreshAfter = Math.Min(refreshAfter, 15);
                 if (member.status != "IDLE" && member.remainingSeconds > 0)
                     refreshAfter = Math.Min(refreshAfter, member.remainingSeconds);
             }
@@ -148,7 +148,6 @@ namespace MusicTycoon.Features.Training
                 room.SetAllDirty();
             }
             if (UIRouter.Current == gameObject) AgencyHub.SetTitle($"연습실 Lv.{data.practiceLevel}", null);
-            FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
         }
 
         private Skill SelectedSkill(Artist member, Skill previous = null)
@@ -199,7 +198,7 @@ namespace MusicTycoon.Features.Training
             if (board.active.Length >= board.seatCapacity) return "자리가 모두 찼어요";
             if (artist.status != "IDLE") return TrainingView.Status(artist.status);
             if (skill.capped) return "지금은 더 오르지 않아요";
-            if (board.balance < board.cost) return $"{board.cost - board.balance:N0} 모자라요";
+            if (board.Quote < board.cost) return $"{board.cost - board.Quote:N0} 모자라요";
             return null;
         }
 
@@ -225,6 +224,8 @@ namespace MusicTycoon.Features.Training
             Board result = null;
             ApiError error = null;
             yield return TrainingApi.Start(artist, skill, board.cost, data => result = data, e => error = e);
+            // Even a lost reply can follow a committed debit. Never replay the POST.
+            FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
             while (Time.realtimeSinceStartupAsDouble < releaseAt) yield return null;
             if (error != null) Failed(error);
             else Received(result, started);
@@ -238,6 +239,11 @@ namespace MusicTycoon.Features.Training
 
         private void LateUpdate()
         {
+            if (!busy && dialog == null && board != null && shownQuote != board.Quote)
+            {
+                shownQuote = board.Quote;
+                dirty = true;
+            }
             // Let the hub see the overlay for the entire Update phase, so Back closes only the modal.
             if (!busy && dialog != null && Input.GetKeyDown(KeyCode.Escape)) CloseDialog();
             var size = page.rect.size;

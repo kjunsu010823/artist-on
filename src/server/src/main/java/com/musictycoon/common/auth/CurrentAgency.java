@@ -45,10 +45,14 @@ public class CurrentAgency {
 
     /** The agency of the current player, if the account is active and has created one. */
     public Optional<Long> find() {
+        return find(false);
+    }
+
+    private Optional<Long> find(boolean lockAgency) {
         return jdbc.sql("""
                         SELECT a.id FROM agency a JOIN user_account u ON u.id = a.user_id
                         WHERE a.user_id = ? AND u.status = 'ACTIVE'
-                        """)
+                        """ + (lockAgency ? " FOR UPDATE OF a" : ""))
                 .param(userId())
                 .query(Long.class)
                 .optional();
@@ -59,7 +63,16 @@ public class CurrentAgency {
      * logs in again and shows why), 403 NO_AGENCY when the agency is not created yet.
      */
     public long id() {
-        return find().orElseThrow(() -> {
+        return requireId(false);
+    }
+
+    /** Resolve and lock only the agency, in the caller's transaction. Read dependent state after this returns. */
+    public long idForUpdate() {
+        return requireId(true);
+    }
+
+    private long requireId(boolean lockAgency) {
+        return find(lockAgency).orElseThrow(() -> {
             String status = jdbc.sql("SELECT status FROM user_account WHERE id = ?").param(userId())
                     .query(String.class).optional().orElse("ACTIVE");
             return "ACTIVE".equals(status)

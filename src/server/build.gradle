@@ -18,6 +18,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'com.github.ben-manes.caffeine:caffeine'
+    implementation 'redis.clients:jedis'
     implementation 'org.flywaydb:flyway-mysql'
     implementation 'net.ttddyy:datasource-proxy:1.11.2'
     runtimeOnly 'io.micrometer:micrometer-registry-prometheus'

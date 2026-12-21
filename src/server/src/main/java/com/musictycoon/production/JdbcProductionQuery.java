@@ -25,15 +25,12 @@ class JdbcProductionQuery implements ProductionQuery {
     private final GameClock clock;
     private final GameConfig config;
     private final ProductionRules rules;
-    private final AgencyGrowth agencyGrowth;
 
-    JdbcProductionQuery(JdbcClient jdbc, GameClock clock, GameConfig config, ProductionRules rules,
-                        AgencyGrowth agencyGrowth) {
+    JdbcProductionQuery(JdbcClient jdbc, GameClock clock, GameConfig config, ProductionRules rules) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.config = config;
         this.rules = rules;
-        this.agencyGrowth = agencyGrowth;
     }
 
     @Override
@@ -51,7 +48,7 @@ class JdbcProductionQuery implements ProductionQuery {
                                (SELECT COUNT(*) FROM production_slot ps WHERE ps.production_id = p.id)
                         FROM production p JOIN genre g ON g.id = p.genre_id JOIN song s ON s.id = p.target_song_id
                         LEFT JOIN unlocked_song u ON u.agency_id = p.agency_id AND u.song_id = s.id
-                        WHERE p.agency_id = ? AND p.status IN ('IN_PROGRESS', 'DONE')
+                        WHERE p.agency_id = ? AND p.active_slot = 1
                         """)
                 .param(agencyId)
                 .query((rs, n) -> {
@@ -62,15 +59,10 @@ class JdbcProductionQuery implements ProductionQuery {
                 }).optional();
     }
 
-    @Override
-    public boolean hasReleased(long agencyId) {
-        return jdbc.sql("SELECT EXISTS(SELECT 1 FROM `release` WHERE agency_id = ?)")
-                .param(agencyId).query(Boolean.class).single();
-    }
+    private record Song(long genreId, String genreName, int order, int score, long revenue) {}
 
     @Override
-    public Optional<Challenge> nextChallenge(long agencyId) {
-        record Song(long genreId, String genreName, int order, int score, long revenue) {}
+    public Optional<Candidate> nextCandidate(long agencyId) {
         List<Song> locked = jdbc.sql("""
                         SELECT g.id, g.name, s.unlock_order, s.required_score, s.required_revenue
                         FROM song s JOIN genre g ON g.id = s.genre_id AND g.released = TRUE
@@ -81,24 +73,28 @@ class JdbcProductionQuery implements ProductionQuery {
                 .query((rs, n) -> new Song(rs.getLong(1), rs.getString(2), rs.getInt(3), rs.getInt(4), rs.getLong(5)))
                 .list();
         if (locked.isEmpty()) return Optional.empty();
+        return Optional.of(level -> evaluate(agencyId, level, locked));
+    }
 
-        // The genre that is further behind comes first; between equals, the one this band already plays better.
-        Map<Long, Integer> best = bestScores(agencyId);
-        Song next = locked.get(0);
-        for (Song song : locked)
-            if (song.order() == next.order()
-                    && best.getOrDefault(song.genreId(), 0) > best.getOrDefault(next.genreId(), 0)) next = song;
+    private Challenge evaluate(long agencyId, int level, List<Song> locked) {
+        // The query orders released genres by unlock order. Only those tied for first need a score.
+        int order = locked.getFirst().order();
+        List<Song> contenders = locked.stream().takeWhile(song -> song.order() == order).toList();
+        Map<Long, Integer> best = bestScores(agencyId, contenders.stream().map(Song::genreId).toList());
+        Song next = contenders.getFirst();
+        for (Song song : contenders)
+            if (best.getOrDefault(song.genreId(), 0) > best.getOrDefault(next.genreId(), 0)) next = song;
 
-        BigDecimal perPoint = agencyGrowth.revenueMultiplier(agencyId)
+        BigDecimal perPoint = AgencyGrowth.multiplierAtLevel(level, config.getDecimal("agency.revenue.step"))
                 .multiply(BigDecimal.valueOf(rules.revenuePerPoint()));
         int forRevenue = BigDecimal.valueOf(next.revenue()).divide(perPoint, 0, RoundingMode.CEILING).intValueExact();
         int top = rules.score(Collections.nCopies(PARTS, rules.rankBonus().size() - 1));
-        return Optional.of(new Challenge(next.genreName(), next.order(), best.getOrDefault(next.genreId(), 0),
-                Math.max(next.score(), forRevenue), top, rules.cost(PARTS)));
+        return new Challenge(next.genreName(), next.order(), best.getOrDefault(next.genreId(), 0),
+                Math.max(next.score(), forRevenue), top, rules.cost(PARTS));
     }
 
     /** One member per part. Four parts and a small roster keep the exact assignment cheap. */
-    private Map<Long, Integer> bestScores(long agencyId) {
+    private Map<Long, Integer> bestScores(long agencyId, List<Long> genreIds) {
         record Skill(long genreId, long artistId, int part, int exp) {}
         ArtistRanks ranks = ArtistRanks.load(config);
         List<Integer> bonus = rules.rankBonus();
@@ -106,11 +102,11 @@ class JdbcProductionQuery implements ProductionQuery {
         Map<Long, Map<Long, int[]>> genres = new HashMap<>();
         for (Skill skill : jdbc.sql("""
                         SELECT gs.genre_id, a.id, gs.slot_order, COALESCE(sk.exp, 0)
-                        FROM artist a JOIN genre g ON g.released = TRUE JOIN genre_session gs ON gs.genre_id = g.id
+                        FROM artist a JOIN genre_session gs ON gs.genre_id IN (:genreIds)
                         LEFT JOIN artist_skill sk ON sk.artist_id = a.id AND sk.session_id = gs.session_id
-                        WHERE a.owner_agency_id = ? AND a.status <> 'DISCARDED'
+                        WHERE a.owner_agency_id = :agencyId AND a.status <> 'DISCARDED'
                         """)
-                .param(agencyId)
+                .param("genreIds", genreIds).param("agencyId", agencyId)
                 .query((rs, n) -> new Skill(rs.getLong(1), rs.getLong(2), rs.getInt(3), rs.getInt(4))).list())
             genres.computeIfAbsent(skill.genreId(), g -> new HashMap<>())
                     .computeIfAbsent(skill.artistId(), a -> new int[PARTS])[skill.part() - 1] =

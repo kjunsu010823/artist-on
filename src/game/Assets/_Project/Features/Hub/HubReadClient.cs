@@ -40,11 +40,12 @@ namespace MusicTycoon.Features.Hub
             public int artistCapacity;
             public HubActivity[] activities;
             public HubGoal goal;
+            public HubIdleIncome idle;
 
             // The server omits nextLevelExp at the top level and goal during the first guide.
             internal HubHudSnapshot Snapshot() => new(balance, unclaimedMail, notifications,
                 agencyName, agencyLevel, agencyExp, levelStartExp, nextLevelExp > 0 ? nextLevelExp : null,
-                artistCount, artistCapacity, activities, goal);
+                artistCount, artistCapacity, activities, goal, idle);
         }
 
         private static Uri server;

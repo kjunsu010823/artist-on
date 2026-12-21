@@ -20,8 +20,12 @@ public interface ProductionQuery {
 
     Optional<Active> active(long agencyId);
 
-    /** Empty once every song of the released genres is unlocked. */
-    Optional<Challenge> nextChallenge(long agencyId);
+    /** Evaluate only when the HUD needs a score, in the same transaction as the candidate lookup. */
+    @FunctionalInterface
+    interface Candidate {
+        Challenge evaluate(int agencyLevel);
+    }
 
-    boolean hasReleased(long agencyId);
+    /** Empty once every song of the released genres is unlocked. */
+    Optional<Candidate> nextCandidate(long agencyId);
 }

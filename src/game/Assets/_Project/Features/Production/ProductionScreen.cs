@@ -73,7 +73,7 @@ namespace MusicTycoon.Features.Production
         private long openSession = -1;
         private bool askingCancel, sheetIsNew, busy, releaseUnknown;
         private string failure;
-        private long? shownBalance;
+        private long? shownBalance, shownEstimate;
         private float endsAtRealtime, resultAt, noticeUntil;
         private int version;
 
@@ -87,6 +87,7 @@ namespace MusicTycoon.Features.Production
 
         private void OnDisable()
         {
+            if (busy) RefreshHud();
             version++;
             StopAllCoroutines();
             busy = askingCancel = CheckingCompletion = false;
@@ -114,8 +115,15 @@ namespace MusicTycoon.Features.Production
             if (mode == Mode.Board && !busy && Balance != shownBalance)
             {
                 shownBalance = Balance;
+                shownEstimate = Quote;
                 if (Board.artists != null && Board.artists.Any(a => a.status == "ON_GIG")) Reload();
                 else Build();
+            }
+            // A change in the quote alone never reloads the board or frees an artist.
+            if (mode == Mode.Board && !busy && shownEstimate != Quote)
+            {
+                shownEstimate = Quote;
+                Build();
             }
             // The local countdown only tells us when to read again. Never release on a timer.
             if (mode == Mode.Progress && !busy && !CheckingCompletion && !CanRelease && SecondsLeft <= 0)
@@ -132,6 +140,7 @@ namespace MusicTycoon.Features.Production
         // ---------- data ----------
 
         private static long? Balance => HubHudState.Current is { } hud ? hud.Balance : null;
+        private static long? Quote => HubHudState.Current?.DisplayBalance;
 
         private void Reload()
         {
@@ -167,6 +176,7 @@ namespace MusicTycoon.Features.Production
                         ?? data.genres?.FirstOrDefault(g => !g.target.allUnlocked) ?? data.genres?.FirstOrDefault();
                     KeepValidPicks();
                     shownBalance = Balance;
+                    shownEstimate = Quote;
                     mode = Mode.Board;
                     if (releaseUnknown) SetNotice("발매했어요. 결과를 불러오지 못했어요");
                 }
@@ -241,7 +251,7 @@ namespace MusicTycoon.Features.Production
             {
                 Parts = parts, Score = score, Target = Genre.target, Cost = cost, Seconds = plan?.seconds ?? 0,
                 Revenue = Board.scoring?.Revenue(score, Genre.streakPenaltyPercent) ?? 0,
-                Missing = Balance is { } balance && balance < cost ? cost - balance : 0
+                Missing = Quote is { } balance && balance < cost ? cost - balance : 0
             };
         }
 
@@ -453,6 +463,7 @@ namespace MusicTycoon.Features.Production
         private void Failed(int mine, ApiError error, params string[] reload)
         {
             if (mine != version) return;
+            RefreshHud();
             busy = false;
             if (error.code == "BOOTH_BUSY") BoothBusy = true;
             SetNotice(error.message);

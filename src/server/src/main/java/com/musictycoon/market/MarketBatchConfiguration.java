@@ -16,12 +16,14 @@ import org.springframework.transaction.PlatformTransactionManager;
 class MarketBatchConfiguration {
     @Bean
     Job marketSnapshotJob(JobRepository repository, PlatformTransactionManager transactionManager,
-                          MarketAggregation aggregation) {
+                          MarketAggregation aggregation, MarketWorkerLock lock) {
         Step aggregate = new StepBuilder("aggregateMarket", repository)
                 .tasklet((contribution, chunk) -> {
+                    lock.verifyOwner();
                     var parameters = contribution.getStepExecution().getJobExecution().getJobParameters();
                     aggregation.aggregate(MarketAggregation.Kind.valueOf(parameters.getString("kind")),
                             LocalDate.parse(parameters.getString("period")));
+                    lock.verifyOwner();
                     return RepeatStatus.FINISHED;
                 }, transactionManager).build();
         return new JobBuilder("marketSnapshotJob", repository).start(aggregate).build();
@@ -29,19 +31,23 @@ class MarketBatchConfiguration {
 
     @Bean
     Job weeklyRewardJob(JobRepository repository, PlatformTransactionManager transactionManager,
-                        WeeklyRewards rewards) {
+                        WeeklyRewards rewards, MarketWorkerLock lock) {
         Step plan = new StepBuilder("planWeeklyRewards", repository)
                 .tasklet((contribution, chunk) -> {
+                    lock.verifyOwner();
                     LocalDate week = LocalDate.parse(contribution.getStepExecution().getJobExecution()
                             .getJobParameters().getString("period"));
                     rewards.plan(week);
+                    lock.verifyOwner();
                     return RepeatStatus.FINISHED;
                 }, transactionManager).build();
         Step deliver = new StepBuilder("deliverWeeklyRewards", repository)
                 .tasklet((contribution, chunk) -> {
+                    lock.verifyOwner();
                     LocalDate week = LocalDate.parse(contribution.getStepExecution().getJobExecution()
                             .getJobParameters().getString("period"));
                     int sent = rewards.deliverPage(week);
+                    lock.verifyOwner();
                     contribution.incrementWriteCount(sent);
                     return sent == WeeklyRewards.PAGE_SIZE ? RepeatStatus.CONTINUABLE : RepeatStatus.FINISHED;
                 }, transactionManager).build();

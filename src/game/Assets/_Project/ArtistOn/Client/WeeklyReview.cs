@@ -11,9 +11,9 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp
     {
-        bool weeklyFixture;
+        bool weeklyFixture,previewLink;
         static readonly string[] WeeklyShots={"WeeklyAlbum","WeeklyMenu","WeeklyProfile","WeeklyMail",
-            "WeeklyConnect","WeeklyTrend","WeeklyOrder","WeeklyEmpty","WeeklyFans","WeeklyPending","WeeklyUnranked","WeeklyRewards","WeeklyTiers","WeeklyClaimed","WeeklyNoTitle",
+            "WeeklyConnect","WeeklyLink","WeeklyTrend","WeeklyOrder","WeeklyEmpty","WeeklyFans","WeeklyPending","WeeklyUnranked","WeeklyRewards","WeeklyTiers","WeeklyClaimed","WeeklyNoTitle",
             "WeeklyRewardsHelp","WeeklyTrendHelp","WeeklyOrderHelp","WeeklyShortage"};
         static string NextMonday()
         {
@@ -26,6 +26,7 @@ namespace MusicTycoon.ArtistOn
             if(help)label=label.Substring(0,label.Length-4);
             weeklyOrigin=Page.Music;
             weeklyFixture=label!="WeeklyConnect";
+            previewLink=label=="WeeklyLink";
             benefits=new Benefits{vinylBalance=125};
             feature=new Feature{expiresAt=NextMonday(),
                 pick=new Pick{genreId=2,genreName="R&B",trackId=11,title="비가 그친 새벽"},
@@ -168,6 +169,7 @@ namespace MusicTycoon.ArtistOn
                 Check(scroll.content.anchoredPosition.y>0);
                 Debug.Log("WEEKLY FANS PASS ties mine-outside-top50 "+w+"x"+h);
             }
+            if(label=="WeeklyLink")Check(Has("기록 연결") && Has("조회만 하기"));
             if(label=="WeeklyPending")Check(Has("정산 대기"));
             if(label=="WeeklyUnranked")Check(Has("순위 없음") && Has("0명"));
             if(label=="WeeklyTrend")

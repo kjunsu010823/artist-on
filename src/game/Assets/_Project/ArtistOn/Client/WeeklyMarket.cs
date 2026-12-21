@@ -66,7 +66,7 @@ namespace MusicTycoon.ArtistOn
             LeaveWeekly();
             weeklyVersion=GameSession.Version;
             weeklyError=null;
-            if(WeeklyOnline)RunWeekly(FetchWeekly());
+            if(WeeklyOnline && !OfferLink)RunWeekly(FetchWeekly());
             else Go(Page.Weekly);
         }
         void LeaveWeekly()
@@ -112,6 +112,9 @@ namespace MusicTycoon.ArtistOn
         {
             int id=requestId;
             if(weeklyTab==WeeklyTab.Rewards){yield return FetchRewards();yield break;}
+            if(syncing){while(syncing && Current(id))yield return null;}
+            else if(CanSync && a.PendingPlays)yield return SendPlays(false);
+            if(!Current(id))yield break;
             if(weeklyTab==WeeklyTab.Fans){yield return FetchFans(id);yield break;}
             Feature week=null;
             Library library=null;
@@ -169,7 +172,7 @@ namespace MusicTycoon.ArtistOn
                 bool configured=!GameSession.Server.Host.EndsWith(".invalid",StringComparison.OrdinalIgnoreCase);
                 var card=Plate(body,"Connect",0,(h-390)/2,width,238,Theme.Surface);
                 Txt(card,"온라인 기획사",29,Mint,20,18,width-40,56,true,true);
-                Txt(card,configured?"기기에 저장된 발매와 팬 수는 서버 기록과 따로 관리돼요.":"서버 주소가 설정된 Studio에서 이용할 수 있어요.",21,Theme.Ink,20,76,width-40,46,false,true);
+                Txt(card,configured?"로그인하면 이 기기의 발매와 공연 기록을 연결할 수 있어요.":"서버 주소가 설정된 Studio에서 이용할 수 있어요.",21,Theme.Ink,20,76,width-40,46,false,true);
                 Btn(card,configured?"로그인":"돌아가기",width/2-134,144,268,68,()=>{
                     if(!configured){WeeklyBack();return;}
                     loginOpen=true;
@@ -177,6 +180,7 @@ namespace MusicTycoon.ArtistOn
                 },1);
                 return;
             }
+            if(OfferLink){LinkPage(body,width);return;}
             if(weeklyBusy || weeklyError!=null)
             {
                 Txt(body,weeklyError??"서버에 연결 중…",23,Theme.Ink,20,(h-260)/2,width-40,90,true,true);

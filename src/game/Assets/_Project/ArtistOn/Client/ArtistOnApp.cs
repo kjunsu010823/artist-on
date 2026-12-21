@@ -3,6 +3,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using MusicTycoon.Core.Net;
 using MusicTycoon.Core.UI;
 using MusicTycoon.Core.UI.Kit;
 using static MusicTycoon.ArtistOn.Agency;
@@ -95,6 +96,7 @@ namespace MusicTycoon.ArtistOn
                 player.Init(a,Save);
             }
             loaded=true;
+            restoreGuest=!GameSession.IsLoggedIn;
             Progress(true);
             Go(a.artists.Count==0 && !a.Founding?Page.Title:Page.Home);
 #if ARTIST_ON_STAGE
@@ -157,6 +159,7 @@ namespace MusicTycoon.ArtistOn
             if(!loaded)return;
             float t=Time.unscaledTime;
             if(page==Page.Weekly && WeeklyTick())return;
+            CheckPlays(t);
             hud?.Tick();
             world.Interactive=CanExplore;
             if (page==Page.Home && CanExplore) WarmArtistDetails();

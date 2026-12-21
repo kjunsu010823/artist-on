@@ -21,7 +21,7 @@ namespace MusicTycoon.ArtistOn
 
     public sealed partial class Agency
     {
-        public string studioOwner;
+        public string studioOwner,studioGuestServer;
         public List<StudioPlay> studioPlays;
         internal bool PendingPlays => studioPlays!=null && studioPlays.Exists(p=>p.Pending);
 

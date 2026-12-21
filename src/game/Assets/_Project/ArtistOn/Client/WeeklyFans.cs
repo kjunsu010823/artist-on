@@ -51,6 +51,9 @@ namespace MusicTycoon.ArtistOn
             float half=(width-12)/2;
             var now=Plate(body,"This week",0,0,half,166,Theme.Hex(0x173B3D),20);
             Txt(now,"이번 주 팬 순증",21,Mint,22,11,half-44,40,true);
+            string label=SyncLabel();
+            if(label=="기록 연결")Btn(now,label,half-136,84,120,64,()=>{declinedVersion=-1;ReloadWeekly();},2);
+            else Txt(now,label,18,Theme.Ink,half-176,12,158,40).alignment=TextAnchor.MiddleRight;
             Txt(now,Delta(fanStats.weekDelta),34,Theme.Ink,22,53,half-44,54,true);
             Txt(now,$"온라인 팬  {fanStats.totalFans:N0}명",20,Theme.Ink,22,111,half-44,38);
             var mine=board?.mine;
@@ -67,7 +70,7 @@ namespace MusicTycoon.ArtistOn
                 string message=board!=null?"지난주에는 참여한 기획사가 없어요.":initial?
                     "첫 집계 주간  ·  "+WeekLabel(fanStats.firstRankedWeek):"지난주 순위를 정산하고 있어요.";
                 Txt(body,message,24,Theme.Ink,10,250,width-20,90,true,true);
-                Txt(body,"서버에서 4인 음반 발매 후 앙코르 공연을 완료하면 팬이 늘어요.",20,Theme.Muted,10,342,width-20,70,false,true);
+                Txt(body,"정식 발매 후 앙코르 공연을 마치면 팬이 늘어요.",20,Theme.Muted,10,342,width-20,70,false,true);
                 return;
             }
             var list=MemberScroll(null,body,236,width,height-236,board.items.Length*73);

@@ -337,7 +337,9 @@ namespace MusicTycoon.Core.Qa
             t = Now();
             yield return Wait("maintenance visible on the hub", () => HubHudState.ConnectionLost || Showing("점검"), 60);
             Measure("maintenance visible on the hub", t);
-            Pass("hub shows: " + (ShowingText("점검") ?? ShowingText("연결") ?? "?"));
+            // QA-D-008: the hub shows the operator's maintenance text, not the lost-connection banner.
+            yield return Wait("maintenance text on the hub banner", () => Showing("QA 점검 중"), 10);
+            Pass("hub shows: " + ShowingText("점검"));
             yield return Shot("maintenance-hub");
             yield return Tap("Auction entry", "market");
             t = Now();
@@ -348,17 +350,9 @@ namespace MusicTycoon.Core.Qa
             yield return Await("maintenance-off");
             t = Now();
             bool MarketNormal() => !string.IsNullOrEmpty(Label("Auction clock")) && !Showing("점검");
-            for (double until = Now() + 30; Now() < until && !MarketNormal();) yield return null;
-            if (MarketNormal()) Measure("market screen normal by itself after maintenance off", t);
-            else
-            {
-                // A screen opened during maintenance has no board to refresh: it waits for the player.
-                Debug.Log($"{Tag}OBSERVE market screen still shows \"{ShowingText("점검")}\" 30 s after maintenance ended");
-                yield return Shot("stale-market");
-                yield return Tap("다시 확인", "retry");
-                yield return Wait("market screen normal after 다시 확인", MarketNormal, 20);
-                Measure("market screen normal after the player taps 다시 확인", t);
-            }
+            // QA-D-009: a screen opened during maintenance reads again on its own (every 5 s), no tap needed.
+            yield return Wait("market screen normal by itself after maintenance off", MarketNormal, 30);
+            Measure("market screen normal by itself after maintenance off", t);
             UIRouter.CloseAll();
             yield return Wait("hub banner gone", () => !HubHudState.ConnectionLost, 60);
             Measure("hub normal after maintenance off", t);
@@ -639,6 +633,8 @@ namespace MusicTycoon.Core.Qa
                 yield return null;
             }
             Debug.Log($"{Tag}MEASURE token renewals in 60 s with the clock ahead count={renewals}");
+            // QA-D-010: expiry counts from when the token arrived, so a wrong phone clock does not renew it.
+            Check(renewals <= 1, $"no renewal storm with the clock ahead ({renewals} in 60 s)");
             Check(GameSession.IsLoggedIn && !LoginVisible(), "still logged in");
             yield return Shot("clock-ahead");
             yield return Await("clock-restore");

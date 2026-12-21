@@ -76,14 +76,17 @@ namespace MusicTycoon.Features.Hub
     {
         public static HubHudSnapshot? Current { get; private set; }
         public static bool ConnectionLost { get; private set; }
+        /// <summary>The server's maintenance text (with its end time) while the HUD read is refused for maintenance.</summary>
+        public static string Maintenance { get; private set; }
         public static event Action Changed;
 
         public static void Set(HubHudSnapshot? snapshot) => Publish(snapshot, false);
 
-        internal static void Publish(HubHudSnapshot? snapshot, bool connectionLost)
+        internal static void Publish(HubHudSnapshot? snapshot, bool connectionLost, string maintenance = null)
         {
             Current = snapshot;
             ConnectionLost = connectionLost;
+            Maintenance = connectionLost ? maintenance : null;
             Changed?.Invoke();
         }
 
@@ -92,6 +95,7 @@ namespace MusicTycoon.Features.Hub
         {
             Current = null;
             ConnectionLost = false;
+            Maintenance = null;
             Changed = null;
         }
     }

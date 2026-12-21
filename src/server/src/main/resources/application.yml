@@ -5,6 +5,14 @@ spring:
     url: ${MUSIC_TYCOON_DB_URL:jdbc:mysql://127.0.0.1:13306/music_tycoon?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}
     username: ${MUSIC_TYCOON_DB_USER:music_tycoon}
     password: ${MUSIC_TYCOON_DB_PASSWORD:music_tycoon_local}
+    hikari:
+      data-source-properties:
+        # QA-D-006: fewer database round trips per request. Connector/J keeps autocommit, isolation and read-only
+        # in the connection object instead of asking the server (SELECT @@session.transaction_isolation) and
+        # skips sending an unchanged value. Read-only transactions stay read-only in Spring but no longer send
+        # SET SESSION TRANSACTION READ ONLY / READ WRITE around every read. Both matter when the database is slow.
+        useLocalSessionState: true
+        readOnlyPropagatesToServer: false
   flyway:
     locations: classpath:db/migration
     # Both people add migrations named by date and time; allow ones that land out of order in local DBs.

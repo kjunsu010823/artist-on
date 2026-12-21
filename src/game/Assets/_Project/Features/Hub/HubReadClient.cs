@@ -108,10 +108,15 @@ namespace MusicTycoon.Features.Hub
 #endif
 
         internal static IEnumerator GetHud(Action<HubHudSnapshot> success, Action<string> failure) =>
+            GetHud(success, (ApiError error) => failure(error.message));
+
+        // The error keeps its code so the HUD can tell maintenance (MAINTENANCE, operator text with the end time)
+        // from a lost connection (QA-D-008).
+        internal static IEnumerator GetHud(Action<HubHudSnapshot> success, Action<ApiError> failure) =>
             Get("hud", (Hud data) =>
             {
                 if (data.balance < 0 || data.unclaimedMail < 0 || data.notifications < 0)
-                    failure(InvalidResponse);
+                    failure(Invalid());
                 else
                     success(data.Snapshot());
             }, failure);
@@ -123,7 +128,7 @@ namespace MusicTycoon.Features.Hub
                         string.IsNullOrWhiteSpace(c.name) || c.cost < 0 || c.requiredLevel < 1))
                     failure(InvalidResponse);
                 else success(data.items);
-            }, failure);
+            }, (ApiError error) => failure(error.message));
 
         public static IEnumerator GetProductionGenres(Action<HubProductionGenre[]> success, Action<string> failure) =>
             Get("production-genres", (Genres data) =>
@@ -132,9 +137,11 @@ namespace MusicTycoon.Features.Hub
                         string.IsNullOrWhiteSpace(g.name) || g.sessions == null || Array.Exists(g.sessions, string.IsNullOrWhiteSpace)))
                     failure(InvalidResponse);
                 else success(data.items);
-            }, failure);
+            }, (ApiError error) => failure(error.message));
 
         private const string InvalidResponse = "서버 응답을 확인할 수 없습니다.";
+        private static ApiError Invalid() => new() { code = "INVALID_RESPONSE", message = InvalidResponse };
+        private static ApiError Failed(string message, long status) => new() { code = "NETWORK", message = message, status = status };
 
         private static UnityWebRequest Request(Uri uri)
         {
@@ -157,11 +164,11 @@ namespace MusicTycoon.Features.Hub
             catch (ArgumentException) { return null; }
         }
 
-        private static IEnumerator Get<T>(string path, Action<T> success, Action<string> failure) where T : class, new()
+        private static IEnumerator Get<T>(string path, Action<T> success, Action<ApiError> failure) where T : class, new()
         {
             if (!HasSession)
             {
-                failure("로그인 연결을 기다리고 있습니다.");
+                failure(Failed("로그인 연결을 기다리고 있습니다.", 0));
                 yield break;
             }
             int version = sessionVersion;
@@ -170,7 +177,7 @@ namespace MusicTycoon.Features.Hub
             {
                 yield return ApiClient.Get<T>("api/v1/hub/" + path,
                     value => { if (version == sessionVersion) success(value); },
-                    error => { if (version == sessionVersion) failure(error.message); });
+                    error => { if (version == sessionVersion) failure(error); });
                 yield break;
             }
             using var request = Request(new Uri(server, "api/v1/hub/" + path));
@@ -184,11 +191,11 @@ namespace MusicTycoon.Features.Hub
             }
             if (request.result != UnityWebRequest.Result.Success || request.responseCode != 200)
             {
-                failure("서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.");
+                failure(Failed("서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.", request.responseCode));
                 yield break;
             }
             T data = Parse<T>(request.downloadHandler.text);
-            if (data == null) failure(InvalidResponse);
+            if (data == null) failure(Invalid());
             else success(data);
         }
 

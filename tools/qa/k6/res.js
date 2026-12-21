@@ -86,5 +86,5 @@ export function handleSummary(x) {
   }
   for (const [k, v] of Object.entries(x.metrics)) if (v.thresholds) for (const [t, r] of Object.entries(v.thresholds)) if (!t.includes('>=0')) lines.push(`${r.ok ? 'PASS' : 'FAIL'}\tRES-02 ${k} ${t}`);
   const t = caseSummary(x) + lines.join('\n') + '\n';
-  return { stdout: t, [`${__ENV.OUT || '.'}/cases.txt`]: t, [`${__ENV.OUT || '.'}/summary.json`]: JSON.stringify(x) };
+  return { stdout: t, [`${__ENV.OUT || '.'}/cases.txt`]: t, [`${__ENV.OUT || '.'}/summary.json`]: JSON.stringify(Object.assign({}, x, { setup_data: undefined })) };
 }

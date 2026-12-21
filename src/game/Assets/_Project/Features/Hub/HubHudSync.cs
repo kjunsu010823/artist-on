@@ -9,6 +9,9 @@ namespace MusicTycoon.Features.Hub
     public sealed class HubHudSync : MonoBehaviour
     {
         private const float PollInterval = 15;
+        // While the HUD read fails (lost connection or maintenance) check more often, so the hub clears soon after the
+        // server is back (QA-D-008).
+        private const float RetryInterval = 5;
         private float nextRefresh;
         private bool fetching;
         private bool paused;
@@ -27,7 +30,7 @@ namespace MusicTycoon.Features.Hub
                 return;
             }
             if (count != hud.Notifications)
-                HubHudState.Publish(hud.With(count), HubHudState.ConnectionLost);
+                HubHudState.Publish(hud.With(count), HubHudState.ConnectionLost, HubHudState.Maintenance);
         }
 
         private void OnEnable()
@@ -81,7 +84,11 @@ namespace MusicTycoon.Features.Hub
                     {
                         if (revision != readRevision) snapshot = snapshot.With(latestUnread);
                         HubHudState.Set(snapshot);
-                    }, _ => HubHudState.Publish(HubHudState.Current, true));
+                    }, (ApiError error) =>
+                    {
+                        HubHudState.Publish(HubHudState.Current, true, error.code == "MAINTENANCE" ? error.message : null);
+                        nextRefresh = Time.unscaledTime + RetryInterval;
+                    });
                     if (loadFacilities && GameSession.HasAgency && !HubReadClient.IsPreviewSession)
                     {
                         loadFacilities = false;

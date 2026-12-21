@@ -60,6 +60,8 @@ for c in $LEVELS; do
     -e WARM="$(scale "$c" 60)" -e WARM_FOR=60 -e MEASURE="$(scale "$c" "$MEASURE_PER_CORE")" -e MEASURE_FOR=$MEASURE_FOR \
     -e RATES="$rates" -v "$here/../k6:/k6:ro" -v "$out_w:/out" \
     grafana/k6:1.4.0 run --quiet --summary-export "/out/k6-$c.json" /k6/rps.js > "$OUT/k6-$c.log" 2>&1 || true
+  # QA-D-007: the export carries setup_data, here 100 player tokens. Results are committed, so drop it.
+  "$PYTHON" -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d.pop("setup_data",None); json.dump(d,open(p,"w"),indent=4)' "$OUT/k6-$c.json" || true
   kill "$SAMPLER" 2> /dev/null; SAMPLER=
   docker rm mtscale-k6 > /dev/null
   printf '{"cpus": %s, "rates": [%s], "api_mem_peak": "%s", "db_mem_peak": "%s"}\n' \

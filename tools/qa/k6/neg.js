@@ -170,5 +170,5 @@ export default function () {
 
 export function handleSummary(d) {
   const t = caseSummary(d);
-  return { stdout: t, [`${__ENV.OUT || '.'}/cases.txt`]: t, [`${__ENV.OUT || '.'}/summary.json`]: JSON.stringify(d) };
+  return { stdout: t, [`${__ENV.OUT || '.'}/cases.txt`]: t, [`${__ENV.OUT || '.'}/summary.json`]: JSON.stringify(Object.assign({}, d, { setup_data: undefined })) };
 }

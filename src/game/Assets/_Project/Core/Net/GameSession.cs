@@ -46,7 +46,11 @@ namespace MusicTycoon.Core.Net
         /// <summary>Last visit before this login (ISO-8601), empty on the first one. Feeds the away summary.</summary>
         public static string PreviousLoginAt { get; private set; }
         public static bool IsLoggedIn => !string.IsNullOrEmpty(AccessToken);
-        /// <summary>When the access token stops working (server time).</summary>
+        /// <summary>
+        /// When the access token stops working, on this device's clock: the moment it arrived plus the token's own
+        /// lifetime. Comparing the server's expiry with a device clock that runs ahead made every fresh token look
+        /// expired and renewed it every check (QA-D-010).
+        /// </summary>
         public static DateTimeOffset ExpiresAt { get; private set; }
         /// <summary>Logged in with the stored guest key, so the token can be renewed without asking the player.</summary>
         public static bool ViaGuestKey { get; private set; }
@@ -91,7 +95,7 @@ namespace MusicTycoon.Core.Net
             ViaGuestKey = viaGuestKey;
             ViaGoogle = viaGoogle;
             if (viaGoogle) RememberGoogle();
-            ExpiresAt = ParseTime(session.expiresAt);
+            ExpiresAt = LocalExpiry(session);
             AccessToken = session.accessToken;
             UserId = session.userId;
             HasAgency = session.hasAgency;
@@ -112,14 +116,40 @@ namespace MusicTycoon.Core.Net
         {
             Version++;
             AccessToken = session.accessToken;
-            ExpiresAt = ParseTime(session.expiresAt);
+            ExpiresAt = LocalExpiry(session);
             try { HubReadClient.BindSession(Server.AbsoluteUri, AccessToken); }
             catch (ArgumentException e) { Debug.LogWarning("Hub session not bound: " + e.Message); }
         }
 
-        private static DateTimeOffset ParseTime(string iso) =>
-            DateTimeOffset.TryParse(iso, System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.AssumeUniversal, out var t) ? t : DateTimeOffset.UtcNow.AddMinutes(55);
+        [Serializable] private sealed class TokenTimes { public long iat; public long exp; }
+
+        /// <summary>
+        /// Now (device clock) plus the token's lifetime. The lifetime is exp − iat from the token itself, both in
+        /// server time, so a wrong device clock cancels out. Falls back to the server's expiresAt, then to 55 minutes.
+        /// </summary>
+        internal static DateTimeOffset LocalExpiry(AuthApi.SessionResponse session)
+        {
+            var now = DateTimeOffset.UtcNow;
+            var lifetime = TokenLifetime(session.accessToken);
+            if (lifetime > TimeSpan.Zero) return now + lifetime;
+            return DateTimeOffset.TryParse(session.expiresAt, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeUniversal, out var t) ? t : now.AddMinutes(55);
+        }
+
+        internal static TimeSpan TokenLifetime(string jwt)
+        {
+            try
+            {
+                var parts = jwt?.Split('.');
+                if (parts == null || parts.Length != 3) return TimeSpan.Zero;
+                string payload = parts[1].Replace('-', '+').Replace('_', '/');
+                payload = payload.PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=');
+                var times = JsonUtility.FromJson<TokenTimes>(System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(payload)));
+                long seconds = times.exp - times.iat;
+                return times.iat > 0 && seconds > 0 && seconds <= 86400 * 30 ? TimeSpan.FromSeconds(seconds) : TimeSpan.Zero;
+            }
+            catch (Exception) { return TimeSpan.Zero; }
+        }
 
         /// <summary>Linking to Google retires the guest key; the next login goes through Google.</summary>
         internal static void ForgetGuestKey()

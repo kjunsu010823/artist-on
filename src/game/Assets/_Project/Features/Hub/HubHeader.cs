@@ -14,6 +14,7 @@ namespace MusicTycoon.Features.Hub
         private const float Side = 64, Inset = 20, Step = 76;
         private const double CountSeconds = .4;
         private readonly RectTransform root, agency, emblem, progress, money, coin, mail, alerts, settings;
+        private const string ConnectionLostText = "연결이 끊겼어요. 다시 연결하고 있어요";
         private readonly Text agencyName, level, title, balance, mailCount, unreadCount, disconnected;
         private Text localRate;
         internal void ShowIncome(string label,Color tint)
@@ -110,8 +111,8 @@ namespace MusicTycoon.Features.Hub
             login = Resources.Load<Sprite>("Icons/ic_user");
 
             warning = Ui.Shape(root, "Connection banner", Shapes.Fill(10), Theme.Alpha(Theme.Bg, .96f)).rectTransform;
-            disconnected = Ui.Label(warning, "연결이 끊겼어요. 다시 연결하고 있어요", Theme.Caption, Theme.Coral,
-                true, TextAnchor.MiddleCenter);
+            disconnected = Ui.Shrink(Ui.Label(warning, ConnectionLostText, Theme.Caption, Theme.Coral,
+                true, TextAnchor.MiddleCenter), 16);
             disconnected.name = "Connection warning";
             Ui.Fill(disconnected.rectTransform);
             warning.gameObject.SetActive(false);
@@ -149,6 +150,11 @@ namespace MusicTycoon.Features.Hub
         {
             settingsIcon.sprite = preview ? login : preferences;
             warning.gameObject.SetActive(lost);
+            // Maintenance shows the operator's text and end time; anything else is a lost connection (QA-D-008).
+            string maintenance = HubHudState.Maintenance;
+            bool down = string.IsNullOrWhiteSpace(maintenance);
+            disconnected.text = down ? ConnectionLostText : maintenance;
+            disconnected.color = down ? Theme.Coral : Theme.Amber;
             ShowCount(mailCount, state?.UnclaimedMail ?? 0);
             ShowCount(unreadCount, state?.Notifications ?? 0);
             SetBalance(state?.Balance);

@@ -20,7 +20,9 @@ namespace MusicTycoon.Features.Auction
         private Vector2 lastSize;
         private string notice;
         private bool reading, sending, dirty, results, showingRefunds, revised;
-        private double receivedAt, hideAt;
+        private double receivedAt, hideAt, retryAt;
+        // With no board (maintenance, lost connection) the screen reads again on its own (QA-D-009).
+        private const double RetrySeconds = 5;
         private int elapsed;
 
         private bool Interactive => !sending && board != null && dialog == null;
@@ -84,7 +86,8 @@ namespace MusicTycoon.Features.Auction
             if (board == null)
             {
                 dirty = true;
-                notice = "경매 정보를 확인하고 있어요.";
+                // Keep the last reason (for example the maintenance text) on screen while reading again.
+                notice ??= "경매 정보를 확인하고 있어요.";
             }
             StartCoroutine(AuctionApi.Get(data => Receive(data, null), Failed));
         }
@@ -106,6 +109,7 @@ namespace MusicTycoon.Features.Auction
             board = null;
             sending = reading = false;
             dirty = true;
+            retryAt = Now + RetrySeconds;
             FindAnyObjectByType<HubHudSync>()?.RefreshSoon();
         }
 
@@ -292,7 +296,12 @@ namespace MusicTycoon.Features.Auction
 
         private void Update()
         {
-            if (sending || board == null) return;
+            if (sending) return;
+            if (board == null)
+            {
+                if (!reading && GameSession.HasAgency && Now >= retryAt) Refresh();
+                return;
+            }
             if (notice != null && Now >= hideAt)
             {
                 notice = null;

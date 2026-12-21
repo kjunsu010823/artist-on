@@ -8,8 +8,8 @@
 | --- | --- | --- |
 | 윤하람 | [일러스트](haram/illustration.png) | [피치 카툰](haram/cartoon.png) |
 | 플럼 | [일러스트](plum/illustration.png) | [피치 카툰](plum/cartoon.png) |
-| 세이지 | [일러스트](sage/illustration.png) | [피치 카툰](sage/cartoon.png) |
-| 네이비 | [일러스트](navy/illustration.png) | [피치 카툰](navy/cartoon.png) |
+| 세이지 | [일러스트](sage/illustration.png) | [가사집을 든 포즈](sage/cartoon.png) · [정면 기본 자세](sage/front.png) |
+| 네이비 | [일러스트](navy/illustration.png) | [노래하는 포즈](navy/cartoon.png) · [정면 기본 자세](navy/front.png) |
 
 ## 「불 꺼진 방」 뮤직비디오
 

@@ -47,6 +47,8 @@ class SpotlightLibraryTest extends IntegrationTest {
             var first=post(url+"/purchase",buyer.token(),body);
             var second=parallel.join();
             assertThat(first.status()).isEqualTo(200);
+            assertThat(first.body().get("balance").asLong()).isEqualTo(250);
+            assertThat(second.body().get("balance").asLong()).isEqualTo(250);
             assertThat(second.status()).isEqualTo(200);
             assertThat(first.body().get("paid").asLong()+second.body().get("paid").asLong()).isEqualTo(100);
             assertThat(jdbc.sql("SELECT currency FROM agency WHERE id=?").param(buyer.agencyId())
@@ -74,6 +76,7 @@ class SpotlightLibraryTest extends IntegrationTest {
                 assertThat(repeated.status()).isEqualTo(200);
                 assertThat(exchange.body().get("paidVinyl").asInt()+repeated.body().get("paidVinyl").asInt()).isEqualTo(100);
                 assertThat(exchange.body().get("vinylBalance").asInt()).isEqualTo(50);
+                assertThat(repeated.body().get("vinylBalance").asInt()).isEqualTo(50);
                 assertThat(balance(other.agencyId())).isEqualTo(50);
                 assertThat(post(url+"/purchase",guest.token(),body).body().get("alreadyOwned").asBoolean()).isTrue();
                 assertThat(jdbc.sql("SELECT payment_type FROM spotlight_ownership WHERE agency_id=? AND track_id=?")

@@ -18,6 +18,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -75,10 +76,10 @@ class SpotlightLibrary {
     }
 
     @PostMapping("/{id}/purchase")
-    @Transactional
+    @Transactional(isolation=Isolation.READ_COMMITTED)
     Receipt buy(@PathVariable long id,@RequestBody Order order) {
         long owner=agency.id();
-        // Serialize purchases before checking ownership; wallet and grant commit together.
+        // Read the post-lock balance even when current agency lookup preceded a competing purchase.
         jdbc.sql("SELECT id FROM agency WHERE id=? FOR UPDATE").param(owner).query(Long.class).single();
         Entry track=entry(id,owner,true);
         if (track.owned()) return new Receipt(id,0,wallet.balance(owner),true);
@@ -93,7 +94,7 @@ class SpotlightLibrary {
     }
 
     @PostMapping("/{id}/exchange")
-    @Transactional
+    @Transactional(isolation=Isolation.READ_COMMITTED)
     VinylReceipt exchange(@PathVariable long id,@RequestBody Order order) {
         long owner=agency.id();
         jdbc.sql("SELECT id FROM agency WHERE id=? FOR UPDATE").param(owner).query(Long.class).single();

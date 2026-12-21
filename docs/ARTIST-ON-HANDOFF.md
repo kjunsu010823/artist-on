@@ -2,7 +2,11 @@
 
 ## 현재 기준
 
-ARTIST ON Studio의 게임 소스는 `master`에 통합되어 있다. 기존 Android 실기기 검증 빌드는 `454e232`이며, 7개 후속 커밋은 병합 커밋 `878f40a`에 포함되었다. 현재 master의 HEAD와 노션 상태를 확인한 후 작업을 시작한다.
+새 작업은 원격 `master`의 최신 커밋에서 시작한다. 2026-12-21 기준으로 [세션 숙련도와 종합 랭크](https://app.notion.com/p/43d5a8be18fd81f7a517c2bcaea71875)는 MR !75에 통합했다. 세션별 Lv.1~100과 종합 랭크는 별도이며 기존 등급 단위 경험치 바를 유지한다.
+
+- 퍼즐 변경 `9a6846c`은 [퍼즐 규칙](ai-corpus/artiston/rules-puzzle.md)과 [기획사 규칙](ai-corpus/artiston/rules-agency.md)을 참고한다. 작업실 레벨에 따라 생산량이 증가한다. A·S 블록은 조합으로 얻고 창고는 골드로 20칸씩 확장한다.
+- [관리직 스킬트리 기획](https://app.notion.com/p/43d5a8be18fd81519dcae4f8a520e7e9) 중 직무별 스킬과 포인트는 미구현이다. 별도 요청 전까지 보류한다.
+- 퍼즐 변경을 적용한 `ed5e7f8` 기반 빌드에서 Unity 검사 451개, Galaxy S23+ 덮어쓰기, 실행 전 저장 파일 2개 해시 일치, 실행 후 A급 기획사 및 멤버 4명 로딩을 확인했다. 실제 계정에서 골드 구매는 하지 않았다. 이후 합류한 QA 수정 `ec77793`은 이 기기 빌드에 포함되지 않았다.
 
 ## 새 PC 설정
 
@@ -33,11 +37,11 @@ $project = (Resolve-Path 'src/game').Path
 & $unity -batchmode -quit -projectPath $project -buildTarget Android -executeMethod MusicTycoon.ArtistOn.Editor.ArtistOnBuild.Run -artistStudio -logFile "$project/artiston-build.log"
 ```
 
-로그에서 LOCAL_TEST PASS와 Build Finished, Result: Success를 확인한다. APK는 `src/game/Builds/ArtistOn-Studio.apk`로 생성된다. 기존 기기에 업데이트하려면 패키지명 com.musictycoon.game.artistonstudio 및 APK 서명이 일치해야 한다. 기존 PC의 테스트 서명 키와 기기 저장은 안전하게 별도 이전한다. AI 서버 접근 설정은 운영 담당자와 확인한다. 인증 정보는 Git에 포함하지 않는다.
+로그에서 LOCAL_TEST PASS와 Build Finished, Result: Success를 확인한다. APK는 `src/game/Builds/ArtistOn-Studio.apk`로 생성된다. 기존 기기에 업데이트하려면 패키지명 com.musictycoon.game.artistonstudio 및 APK 서명이 일치해야 한다. 기존 PC의 테스트 서명 키 `debug.keystore`는 암호화해 별도로 이전한다. 새 PC의 자동 생성 키로 덮어쓰지 않는다. 기기에서 `Android/data/com.musictycoon.game.artistonstudio/files/studio-0.json`과 `studio-1.json`을 백업한다. 설치본과 새 APK의 인증서 SHA-256을 대조하고 일치할 때만 `adb install -r`로 업데이트한다. 서명이 다르면 삭제하지 않고 중단한다. AI 서버 접근 설정은 운영 담당자와 확인한다. 인증 정보는 Git에 포함하지 않는다.
 
 ## Codex 작업 시작 요청
 
-> AGENTS.md와 src/game/AGENTS.md, tools/artist-on-harness/README.md를 읽고 원격 master와 노션 기능별 작업 내역을 대조해 줘. 현재 게임은 ARTIST_ON_LOCAL 기반 ARTIST ON Studio야. C2 캐릭터 작업 시 .agents/skills/music-tycoon-c2/SKILL.md를 적용해. 현재 HEAD, 최신 개발 기록, 이전 구현과 남은 검증 항목을 확인하고 요청한 작업을 진행해.
+> AGENTS.md, docs/ARTIST-ON-HANDOFF.md, src/game/AGENTS.md, tools/artist-on-harness/README.md를 읽고 원격 master와 노션 기능별 작업 내역을 대조해 줘. 현재 게임은 ARTIST_ON_LOCAL 기반 ARTIST ON Studio야. C2 캐릭터 작업 시 .agents/skills/music-tycoon-c2/SKILL.md를 적용해. 현재 HEAD, 최신 개발 기록, 이전 구현과 남은 검증 항목을 확인하고 요청한 작업을 진행해.
 
 ## 개발 이력
 

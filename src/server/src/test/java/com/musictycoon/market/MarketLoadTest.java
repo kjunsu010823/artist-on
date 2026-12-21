@@ -52,6 +52,11 @@ class MarketLoadTest extends IntegrationTest {
                     assertThat(actual).isEqualTo(fingerprint);
                     System.out.printf("MARKET_BENCH,%d,%s,%d,%.3f,%s%n",size,kind,trial,ms,actual);
                 }
+                List<String> batchRows = rows(kind, week);
+                clear(kind, week);
+                assertThat(aggregation.aggregate(kind, week)).isTrue();
+                assertThat(rows(kind, week)).containsExactlyElementsOf(batchRows);
+                System.out.printf("MARKET_EXACT,%d,%s,%d%n",size,kind,batchRows.size());
             }
             // Force the same publication failure before the transaction commits.
             clear(Kind.DAILY,week);
@@ -109,5 +114,16 @@ class MarketLoadTest extends IntegrationTest {
 
     private Timestamp boundary(LocalDate date) {
         return Timestamp.from(date.atStartOfDay(SEOUL).toInstant());
+    }
+
+    private List<String> rows(Kind kind, LocalDate week) {
+        if (kind == Kind.DAILY) return jdbc.sql("""
+                SELECT CONCAT_WS(':',genre_id,release_count,revenue,share_bps,previous_share_bps)
+                FROM trend_daily WHERE trend_date=? ORDER BY genre_id
+                """).param(week).query(String.class).list();
+        return jdbc.sql("""
+                SELECT CONCAT_WS(':',genre_id,`rank`,release_id,popularity)
+                FROM chart_entry WHERE week_start=? ORDER BY genre_id,`rank`
+                """).param(boundary(week)).query(String.class).list();
     }
 }

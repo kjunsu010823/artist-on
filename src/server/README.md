@@ -9,10 +9,13 @@ Spring Boot 4 · Java 21 · Gradle · MySQL 8.4 · Flyway
 - `GET /api/v1/market/trends?date=2026-12-20`은 장르별 발매 수, 매출, 발매 점유율 및 전일 점유율 차이를 반환한다. 비율은 basis point 단위로 10000이 100%다.
 - `GET /api/v1/market/charts?weekStart=2026-12-14&genreId=0`은 전체 또는 개별 장르의 상위 50개 발매 기록을 반환한다. 평점과 매출은 각 차트의 최대값 대비 비율을 계산한 후 각각 50% 반영한다. 동점은 평점, 매출, 발매 ID 순으로 결정한다.
 - 날짜를 생략하면 최근 종료된 기간을 조회한다. 아직 집계되지 않은 기간은 `MARKET_NOT_READY` 404를 반환한다. 종료되지 않은 기간은 400이다. 기존 플레이어 인증을 사용한다.
-- 운영 환경에서는 기존 worker 프로필에서만 실행한다. `musictycoon.jobs.market-daily-ms`, `musictycoon.jobs.market-weekly-ms`로 실행 간격을 설정할 수 있다.
-- `market_snapshot`의 기간 키와 집계 결과는 같은 트랜잭션으로 확정되므로 재시도와 동시 실행에도 중복되지 않는다. Spring Batch 전환 시 `MarketAggregation.aggregate(kind, period)`를 JobParameter 기반 Tasklet에서 재사용할 수 있다.
+- 운영 환경에서는 기존 worker 프로필에서만 실행한다. `musictycoon.jobs.market-daily-ms`, `musictycoon.jobs.market-weekly-ms`, `musictycoon.jobs.market-reward-ms`로 실행 간격을 설정할 수 있다.
+- Scheduler가 Spring Batch 6.1의 JobOperator로 `marketSnapshotJob`과 `weeklyRewardJob`을 시작한다. 같은 기간과 업무 종류는 같은 JobInstance를 사용한다. 실패한 Job은 다음 스케줄러 실행 때 재시작한다. JobRepository 메타데이터는 Flyway가 관리하며 부팅 시 Job 자동 실행은 꺼 두었다.
+- `market_snapshot`의 기간 키와 집계 결과는 같은 트랜잭션으로 확정된다. 주간 보상은 전체 TOP 50에서 기획사별 최고 순위 한 건을 사용한다. 지급 계획에 1위 1000원, 2~3위 600원, 4~10위 300원, 11~50위 100원을 확정한다. 운영자는 `market.reward.*` 설정에 초기 보상액을 조절할 수 있다.
+- 정산은 지급 계획 Step과 우편 발송 Step으로 나뉜다. 우편을 10건씩 커밋하고 `weekly_chart_reward`의 기획사·주차 키와 우편 출처 키로 재실행 시 중복을 차단한다. 플레이어는 기존 우편함에서 보상을 수령한다.
+- 처리 중 SQL 예외는 다음 실행에서 복구한다. 강제 프로세스 종료로 JobExecution이 STARTED 상태로 남으면 운영자가 워커 종료를 확인하고 해당 Job/Step 실행의 상태를 정리한 후 재시작해야 한다. 자동 강제 종료 상태 복구는 별도 운영 기능으로 남겨 둔다.
 
-검증 명령은 `.\gradlew.bat test --tests 'com.musictycoon.market.*'`이다.
+검증 명령은 `.\gradlew.bat test --tests 'com.musictycoon.market.*'`이다. 부하 테스트는 별도 MySQL Testcontainers 인스턴스에서 `$env:MARKET_BENCHMARK='1'; .\gradlew.bat test --tests 'com.musictycoon.market.MarketLoadTest'`로 실행한다. 1만 건과 10만 건의 고정 데이터에서 준비 시간을 제외하고 집계당 4회 측정한다.
 
 뼈대 🟦 김준수. 패키지 주인은 [../README.md](../README.md) 5장.
 

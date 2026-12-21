@@ -62,7 +62,7 @@ class JdbcMailbox implements MailService, MailQuery {
         String title = switch (type) {
             case AUCTION_REFUND -> "경매 입찰금 반환";
             case ADMIN_GRANT -> "운영자 지급";
-            case REWARD -> "보상";
+            case REWARD -> "WEEKLY_CHART".equals(sourceType) ? "주간 음원 차트 보상" : "보상";
         };
         Instant now = clock.now().truncatedTo(ChronoUnit.SECONDS);
         Timestamp expires = type == MailType.AUCTION_REFUND ? null

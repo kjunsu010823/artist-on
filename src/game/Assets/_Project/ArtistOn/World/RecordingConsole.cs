@@ -8,7 +8,7 @@ namespace MusicTycoon.ArtistOn
         const int Wood=0x924A30, Oak=0xC67A39, Dark=0x281B25, Ink=0x191827, Trim=0xE89F4F;
         const float Mid=3.31f, Screen=2.51f, Top=.985f, Pixel=.00405f, Spine=4.31f;
         const float HeadY=1.797f, SleeveZ=-.891f;
-        readonly Transform tally, playhead, fader, hand, head;
+        readonly Transform tally, playhead, fader, hand, head, hood, vuLeft, vuRight;
         readonly float travel;
         internal readonly Transform Room, Operator;
 
@@ -18,8 +18,11 @@ namespace MusicTycoon.ArtistOn
             tally=room.Find("Recording.Tally");
             playhead=room.Find("Recording.Playhead");
             travel=playhead.localScale.x;
+            vuLeft=room.Find("Recording.Left");
+            vuRight=room.Find("Recording.Right");
             Operator=room.Find("Recording.Technician");
             if(Operator==null)return;
+            hood=Operator.Find("Hood");
             head=Operator.Find("Monitor");
             hand=Operator.Find("Hand");
             fader=Operator.Find("Fader");
@@ -30,13 +33,19 @@ namespace MusicTycoon.ArtistOn
             if(tally.gameObject.activeSelf!=occupied)tally.gameObject.SetActive(occupied);
             var pose=RainFacility.EngineerPose(now,beat,strength,playing);
             playhead.localPosition=Vector3.right*((occupied?pose.w:0)-.5f)*travel;
+            float gain=occupied?Mathf.Clamp01(.25f+.42f*strength+.22f*pose.y):.04f;
+            vuLeft.localScale=new Vector3(1,gain,1);
+            vuRight.localScale=new Vector3(1,Mathf.Clamp01(gain+(occupied?.13f*pose.z:0)),1);
             if(Operator==null || !Operator.gameObject.activeSelf)return;
             if(!occupied)pose*=.15f;
             // 同一个位移向量驱动指尖和推子。头部的转轴放在后领之下。
             var slide=Vector3.down*(pose.x*Pixel);
+            // Keep the fingertips with the fader. Move the shoulders around the seated waist.
+            float lift=.009f*Mathf.Sin(now*2.45f)-.007f*pose.y;
+            hood.localPosition=new Vector3(-.012f*pose.z,lift,-.866f);
             hand.localPosition=slide+Vector3.forward*SleeveZ;
             fader.localPosition=slide;
-            head.localPosition=new Vector3(Spine-.009f*pose.z,HeadY-.014f*pose.y,-.93f);
+            head.localPosition=new Vector3(Spine-.022f*pose.z,HeadY+lift-.014f*pose.y,-.93f);
             head.localRotation=Quaternion.Euler(0,0,-1.03f*pose.z-.46f*pose.y);
         }
 
@@ -135,6 +144,15 @@ namespace MusicTycoon.ArtistOn
             var cursor=new Furnishing();
             cursor.Box(Screen/(width-.21f),y,.653f,.013f,.818f,.015f,0xF5EAC1);
             cursor.Bake(room,"Recording.Playhead").transform.localScale=new Vector3(width-.21f,1,1);
+            // Stereo meters share the two outer edges of the waveform monitor.
+            for(int side=-1;side<=1;side+=2)
+            {
+                var meter=new Furnishing();
+                for(int j=0;j<10;j++)
+                    meter.Box(0,j*.073f,0,.035f,.053f,.014f,j<7?0x56E9C3:j<9?0xFFC562:0xFF7854);
+                var bar=meter.Bake(room,side<0?"Recording.Left":"Recording.Right").transform;
+                bar.localPosition=new Vector3(Screen+side*(width*.5f-.047f),y-.36f,.634f);
+            }
             if(level==1)return;
 
             var parent=new GameObject("Recording.Technician"){layer=AgencyWorld.Layer}.transform;
@@ -171,13 +189,20 @@ namespace MusicTycoon.ArtistOn
             Print(parent,"Hood",new Vector3(0,0,-.866f),
                 (722,1279,1322),(729,1218,1334),(744,1149,1345),(759,1135,1360),
                 (778,1119,1371),(793,1102,1387),(836,1077,1403),(885,1040,1393),(940,1013,1380));
-            Print(parent,"Monitor",new Vector3(Spine,HeadY,-.93f),
+            var monitor=Print(parent,"Monitor",new Vector3(Spine,HeadY,-.93f),
                 (492,1197,1214),(498,1186,1244),(510,1182,1267),(517,1154,1279),
                 (528,1138,1291),(536,1132,1297),(544,1124,1326),(556,1117,1340),
                 (564,1115,1347),(571,1115,1349),(582,1108,1349),(590,1108,1357),
                 (607,1115,1363),(620,1116,1365),(635,1127,1364),(644,1141,1357),
                 (659,1136,1348),(674,1134,1338),(700,1145,1314),(707,1156,1301),
                 (718,1183,1276),(728,1194,1271),(736,1194,1232));
+            // A small brass headphone shell and enamel insert follow the same head pivot.
+            var cans=new Furnishing();
+            cans.Disc(-.372f,.218f,-.014f,.105f,.132f,.026f,0x532938);
+            cans.Disc(-.378f,.222f,-.040f,.091f,.116f,.023f,0xFFB246);
+            cans.Disc(-.382f,.221f,-.064f,.064f,.083f,.017f,0x492536);
+            cans.Box(-.383f,.224f,-.084f,.029f,.064f,.009f,0xFFC97A);
+            cans.Bake(monitor,"Studio headphones");
             float tip=level==2?864:901;
             // 最高级控制台的手更靠右。末端推子始终与当前原画同一指尖对齐。
             int d=level==2?0:37;

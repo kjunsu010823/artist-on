@@ -121,7 +121,9 @@ namespace MusicTycoon.ArtistOn
                     float cx=RainVisible?area.width*.5f:studio.center.x*area.width;
                     float y=RainVisible?36:(1-studio.yMax+studio.height*.27f)*area.height;
                     var m=meters[4]??=new Meter(image.rectTransform,4);
-                    m.Set(cx,y,width,done?1:(agency.studioTicks+tick)/agency.Cycle,Theme.Hex(0x6FD5FC),done?-1:0,done?"녹음 완료":null);
+                    bool waiting=agency.WaitingForRest;
+                    m.Set(cx,y,width,done?1:Mathf.Clamp01((agency.studioTicks+(waiting?0:tick))/agency.Cycle),
+                        waiting?Theme.Amber:Theme.Hex(0x6FD5FC),done?-1:0,done?"녹음 완료":waiting?"회복 중":null);
                     shown|=16;
                 }
             }

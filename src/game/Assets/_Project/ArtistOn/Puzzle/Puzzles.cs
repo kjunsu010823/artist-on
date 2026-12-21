@@ -110,6 +110,9 @@ namespace MusicTycoon.ArtistOn
             return false;
         }
 
+        internal static (int count,int capacity) Storage(Agency a) =>
+            (a.puzzle?.blocks==null?0:Stock(a.puzzle),Capacity(a));
+
         public static bool IsFull(Agency a) =>
             a?.puzzle?.blocks!=null && Stock(a.puzzle)>=Capacity(a);
 

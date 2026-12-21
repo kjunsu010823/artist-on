@@ -22,7 +22,7 @@ namespace MusicTycoon.ArtistOn
         public static bool TryBack(RectTransform parent) =>
             parent && parent.GetComponentInChildren<PuzzlePanel>()?.consumeBack?.Invoke()==true;
 
-        public static void Show(RectTransform parent,Agency a,int artistId,Action save,Action back,bool mix=false,Action work=null,Func<Artist,string> netChange=null)
+        public static void Show(RectTransform parent,Agency a,int artistId,Action save,Action back,bool mix=false,Action work=null,Func<Artist,string> netChange=null,bool rosterMix=false)
         {
             Init(a);
             var root=Ui.Fill(Ui.Node(parent,"Outsourcing puzzle"));
@@ -32,7 +32,7 @@ namespace MusicTycoon.ArtistOn
             panel.cancel=view.CancelDrag;
             panel.consumeBack=view.TryBack;
             view.Draw();
-            if (mix && view.artist!=null) view.OpenMix();
+            if (mix && view.artist!=null) {view.directMix=rosterMix;view.OpenMix();}
         }
 
         sealed partial class Panel
@@ -41,6 +41,13 @@ namespace MusicTycoon.ArtistOn
             public Agency agency;
             public Artist artist;
             public Action save,back,work;
+            public bool directMix;
+            void CloseInventory()
+            {
+                if(directMix){back?.Invoke();return;}
+                dialog=Dialog.None;
+                Message();
+            }
             public Func<Artist,string> netChange;
             int lastJob;
             bool lastAvailable;
@@ -60,7 +67,7 @@ namespace MusicTycoon.ArtistOn
             Text timer;
             int Encore => artist.id*4+rank;
             int Reward => State.encore[Encore];
-            bool Editable => selected!=null && !selected.locked;
+            bool Editable => selected!=null && Restriction(selected)==null;
             bool SameSlot => selected!=null && selected.owner>=0 && selected.anchor==target && turn==selected.turn;
             const int NoSlot=int.MinValue;
             bool Modified => selected!=null && (removing || (target!=NoSlot && !SameSlot));
@@ -77,6 +84,7 @@ namespace MusicTycoon.ArtistOn
                 if (dialog!=Dialog.None) {
                     if (dialog==Dialog.MixResult) { CloseMixResult(); return true; }
                     if (dialog==Dialog.Manager && CancelMixSelection()) return true;
+                    if(directMix && (dialog is Dialog.Manager or Dialog.Bag)){CloseInventory();return true;}
                     dialog=dialog is Dialog.Sell or Dialog.Mix or Dialog.Manager ? Dialog.Bag : Dialog.None;
                     Message();
                     return true;
@@ -230,11 +238,8 @@ namespace MusicTycoon.ArtistOn
                 }
                 if(rank>oldRank) { LockedBoard(w,h);return; }
 
-                var before=grid;
                 grid=Stats(agency,artist).boards[rank];
-                if (grid.Complete && (before==null || !before.Complete || before.rank!=rank)) {
-                    equipped=!upgrades; inventoryScroll=null;
-                }
+                Array.Clear(roomByShape,0,roomByShape.Length);
                 preview=Modified ? Preview(State,artist,rank,selected,turn,target,removing) : null;
                 exchange=null;
                 if(Modified && !removing && preview==null && selected.owner<0)
@@ -310,10 +315,11 @@ namespace MusicTycoon.ArtistOn
                     selected==null && grid.Complete?"강화 선택을 눌러 한 구역의 효과를 높이세요":
                     selected==null?"블록과 빈 칸을 차례로 누르거나, 블록을 길게 눌러 끌어 보세요":
                     selected.locked?"잠금을 해제하면 옮길 수 있어요":
+                    !Editable?Restriction(selected)+"  ·  다른 블록이나 판을 선택하세요":
                     Modified?"놓을 수 없어요. 빨간 블록을 옮기거나 회전하세요.":
                     selected.owner>=0?"바로 끌어 옮기세요. 목록에 놓으면 장착이 해제돼요":"원하는 칸을 누르거나 선택한 블록을 바로 끌어 놓으세요");
                 if(Editable && !Modified && CanReplace(selected))status=GuideHint;
-                else if(zoomed && !Modified && hint==null)status="밀어서 이동  ·  블록은 길게 눌러 배치";
+                else if(zoomed && !Modified && hint==null && (selected==null || Editable))status="밀어서 이동  ·  블록은 길게 눌러 배치";
                 long change=0;
                 if(preview!=null)status=PreviewIncome(out change);
                 statusLabel=Label(p,status,12,h-42,w-24,36,preview==null?18:21,
@@ -343,7 +349,7 @@ namespace MusicTycoon.ArtistOn
                     return;
                 }
                 if (b!=null && (b!=selected || !Modified)) { Select(b);return; }
-                if (!Editable) { Message(selected==null?"블록을 먼저 선택해 주세요":"잠금을 먼저 풀어 주세요");return; }
+                if (!Editable) { Message(selected==null?"블록을 먼저 선택해 주세요":Restriction(selected));return; }
                 removing=false; target=i;
                 Message();
             }

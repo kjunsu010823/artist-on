@@ -53,7 +53,7 @@ namespace MusicTycoon.ArtistOn
                     case 3:(band??=new List<Artist>(4)).Add(x);break;
                 }
             }
-            if(band!=null)
+            if(band!=null && !Producing)
             {
                 r.members=band.Count;
                 r.fee=StudioCost(band);

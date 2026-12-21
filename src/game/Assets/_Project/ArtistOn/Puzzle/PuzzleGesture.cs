@@ -118,7 +118,7 @@ namespace MusicTycoon.ArtistOn
                     if(index!=0)Tap(index);
                     else Select(block==selected?null:block);
                 };
-                if(block==null || block.locked)return;
+                if(block==null || Restriction(block)!=null)return;
                 touch.dragImmediately=block==selected;
                 touch.cancel=CancelDrag;
                 touch.begin=e=>{

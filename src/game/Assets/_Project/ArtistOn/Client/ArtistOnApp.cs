@@ -114,6 +114,7 @@ namespace MusicTycoon.ArtistOn
             if (StageProbe.Soak) return;
 #endif
             long now=Now;
+            bool producing=a.Producing;
             int count=RewardProgress(now,returning,out bool settled);
             if(count>0||settled||a.restCompleted)
             {
@@ -121,7 +122,9 @@ namespace MusicTycoon.ArtistOn
                 if(wallet)wallet.text=Cash(a.money)+" 원";
                 RefreshHud();
                 RefreshAfterSettlement();
-                if(!returning && settled && page!=Page.Idle)Notify(a.settlement);
+                if(producing && a.receiptTrack>0 && page is not (Page.Idle or Page.Music or Page.Studio))
+                    Notify($"신곡 발매 완료  ·  외주 수익 +{a.CatalogPercent}%  ·  앨범에서 확인");
+                else if(!returning && settled && page!=Page.Idle)Notify(a.settlement);
             }
         }
         void RefreshAfterSettlement()
@@ -272,6 +275,7 @@ namespace MusicTycoon.ArtistOn
                 else DestroyImmediate(view.gameObject);
             }
             ClearToast();
+            bool rosterMix=openMix && page==Page.PuzzleRoster;
             page=p;
             touched=Time.unscaledTime;
             wallet=null;clockLabel=null;nameField=null;review=null;
@@ -302,7 +306,7 @@ namespace MusicTycoon.ArtistOn
                 case Page.PuzzleRoster: PuzzleRoster();break;
                 case Page.Puzzle:
                     Puzzles.Show(view,a,artist,Save,()=>Go(puzzleOrigin),openMix,BeginContractFromPuzzle,
-                        x=>"순수익 "+SignedRate(a.Income(x,1,puzzleSeat?.previous).Net-a.Income().Net)+"/분");
+                        x=>"순수익 "+SignedRate(a.Income(x,1,puzzleSeat?.previous).Net-a.Income().Net)+"/분",rosterMix);
                     openMix=false;
                     break;
                 case Page.Mail: Inbox(false);break;

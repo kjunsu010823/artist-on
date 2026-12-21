@@ -62,7 +62,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 return true;
             }
-            // Filter the inventory only. This never selects a location for a piece.
+            // Check placement availability without filtering stored blocks.
             internal bool HasSpace(PuzzleBlock p)
             {
                 if (Count(p) > map.cells.Length-occupied) return false;

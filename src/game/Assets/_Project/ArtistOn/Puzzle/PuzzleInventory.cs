@@ -19,19 +19,29 @@ namespace MusicTycoon.ArtistOn
             readonly List<PuzzleBlock> picked=new List<PuzzleBlock>(3);
             PuzzleBlock inspected;
 
+            // 保管箱只按归属筛选。形状能否放下按当前棋盘缓存，替换另行判断。
+            readonly bool?[] roomByShape=new bool?[ShapesOf.Length];
+            bool FitsBoard(PuzzleBlock b)=> (roomByShape[b.shape]??=grid.HasSpace(b)) || CanReplace(b);
+            string Restriction(PuzzleBlock b)
+            {
+                if(b.locked)return "잠금";
+                if(b.owner>=0)return null;
+                if(!Eligible(artist,b))return Sessions[b.session]+" "+Skills[b.grade]+" 필요";
+                return FitsBoard(b)?null:"공간 부족";
+            }
+
             void Inventory(RectTransform p,float w,float h)
             {
                 var on=new List<PuzzleBlock>();
                 var bag=new List<PuzzleBlock>();
-                var space=new bool?[ShapesOf.Length];
                 foreach (var b in State.blocks) {
                     if (OnThisBoard(b)) on.Add(b);
-                    else if (Eligible(artist,b) && ((space[b.shape]??=grid.HasSpace(b)) || CanReplace(b))) bag.Add(b);
+                    else if (b.owner<0) bag.Add(b);
                 }
                 var visible=equipped?on:bag;
                 float half=(w-26)*.5f;
                 void Filter(bool onlyOn) { equipped=onlyOn; inventoryScroll=null; Select(null); }
-                Btn(p,"사용 가능 "+bag.Count,10,10,half,46,()=>Filter(false),!equipped);
+                Btn(p,"보관함 "+bag.Count,10,10,half,46,()=>Filter(false),!equipped);
                 if(equipped && bag.Exists(CanReplace))UpgradeBadge(p,half-10,5,24);
                 Btn(p,"장착 "+on.Count,16+half,10,half,46,()=>Filter(true),equipped);
                 float footer=selected!=null?142:78;
@@ -68,7 +78,7 @@ namespace MusicTycoon.ArtistOn
                 Btn(p,onBoard?"회수":"조합",w-128,74,116,56,()=>{
                     if (!onBoard) {OpenBag(b);return;}
                     removing=true;target=NoSlot;Message();
-                },removing,Editable);
+                },removing,!b.locked);
 
                 var panel=Box(p,"Block attributes",10,10,w-148,120,Theme.Hex(0x112F40),12);
                 Edge(panel,Line,12);
@@ -91,7 +101,7 @@ namespace MusicTycoon.ArtistOn
                 if(blocks.Count==0)
                 {
                     string empty=manual?(bagGrades==0?"표시할 성급을 선택하세요":"조건에 맞는 블록이 없어요"):
-                        equipped?"이 판에 장착한 블록이 없어요":"이 판에 놓을 수 있는 블록이 없어요";
+                        equipped?"이 판에 장착한 블록이 없어요":"보관함이 비어 있어요";
                     Label(parent,empty,x+4,y,w-8,h,18,Theme.Muted,false,TextAnchor.MiddleCenter);
                     scroll=null;
                     return;
@@ -131,7 +141,8 @@ namespace MusicTycoon.ArtistOn
                     {
                         var block=blocks[index++];
                         bool active=manual?picked.Contains(block):block==selected;
-                        var tile=Tile(list,block,(i%columns)*(tileW+gap),top+(i/columns)*(tileH+gap),tileW,tileH,active);
+                        string reason=manual || equipped?null:Restriction(block);
+                        var tile=Tile(list,block,(i%columns)*(tileW+gap),top+(i/columns)*(tileH+gap),tileW,tileH,active,reason);
                         if(!manual)
                         {
                             if(!equipped && CanReplace(block))UpgradeBadge(tile,tileW-29,2,27);
@@ -148,13 +159,21 @@ namespace MusicTycoon.ArtistOn
 
             string Details(PuzzleBlock b) => Sessions[b.session]+"  ·  "+Effects[b.trait]+"  ·  +"+
                 grid.BasePay(b).ToString("0.##")+"원/분";
-            RectTransform Tile(Transform p,PuzzleBlock b,float x,float y,float w,float h,bool active)
+            RectTransform Tile(Transform p,PuzzleBlock b,float x,float y,float w,float h,bool active,string reason=null)
             {
-                var tile=Box(p,"Block "+b.uid,x,y,w,h,active?Line:Card,10);
+                bool dim=reason!=null;
+                var face=dim?Color.Lerp(Card,Deep,.65f):Card;
+                var tile=Box(p,"Block "+b.uid,x,y,w,h,active?Line:face,10);
                 if (active) Edge(tile,Mint,10);
-                float side=Mathf.Min(108,w-4,h-30);
-                Mini(tile,b,b==selected?turn:b.turn,w*.5f,(h-24)*.5f,side,side);
-                Label(tile,Stars(b.grade),3,h-26,w-6,23,17,Gold,true,TextAnchor.MiddleCenter);
+                float foot=reason==null?24:46;
+                float side=Mathf.Min(108,w-4,h-foot-6);
+                // 只淡化拼块，不影响星级、原因和点击区域。
+                var tint=Ink[b.trait];
+                if(dim)tint=Theme.Alpha(Color.Lerp(tint,Theme.Muted,.28f),.62f);
+                Mini(tile,b,b==selected?turn:b.turn,w*.5f,(h-foot)*.5f,side,side,tint);
+                Label(tile,Stars(b.grade),3,h-foot-2,w-6,23,17,Gold,true,TextAnchor.MiddleCenter);
+                if(reason!=null)
+                    Label(tile,reason,3,h-25,w-6,22,16,Theme.Muted,true,TextAnchor.MiddleCenter);
                 if (b.locked) Ui.Place(Ui.Icon(tile,"lock",16,Theme.Ink).rectTransform,w-19,4,16,16);
                 else if(b.heldForLayout) Label(tile,"회수",2,1,36,20,13,Sky,true,TextAnchor.MiddleCenter);
                 return tile;
@@ -244,7 +263,7 @@ namespace MusicTycoon.ArtistOn
                 Edge(p,Line,20);
                 Label(p,"공용 보관함  ·  직접 조합",24,12,w-346,52,26,Theme.Ink,true);
                 Btn(p,"일괄 · 자동 조합",w-313,12,187,52,OpenMix,true);
-                Btn(p,"닫기",w-116,12,96,52,()=>{dialog=Dialog.None;Message();});
+                Btn(p,"닫기",w-116,12,96,52,CloseInventory);
 
                 const float pad=20,top=80,gap=16;
                 float workW=wide?Mathf.Clamp(w*.38f,386,448):w-2*pad;

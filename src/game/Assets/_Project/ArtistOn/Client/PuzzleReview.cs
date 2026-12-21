@@ -9,7 +9,7 @@ namespace MusicTycoon.ArtistOn
 {
     public static partial class Puzzles
     {
-        internal static void SeedBoardGrades(Agency a)
+        internal static void SeedBoardGrades(Agency a,bool full=false)
         {
             var s=a.puzzle;
             s.blocks.Clear();
@@ -36,7 +36,9 @@ namespace MusicTycoon.ArtistOn
                     }
                 }
             }
-            for(int i=0;i<10;i++)Issue(s,i%4,2,i%8,i%5);
+            if(full){a.rank=2;a.rooms[0]=2;}
+            int stock=full?Capacity(a):10;
+            for(int i=0;i<stock;i++)Issue(s,i%4,i<4?a.Find(2).Main:2,i%8,i%5);
         }
     }
 #if UNITY_EDITOR
@@ -77,7 +79,7 @@ namespace MusicTycoon.ArtistOn
             if(!Application.isBatchMode || Application.isPlaying)throw new InvalidOperationException("Use a dedicated review editor");
             System.IO.Directory.CreateDirectory(path);
             int count=0;
-            foreach(string suffix in new[]{"Members","Locked","A","S","Zoom"})
+            foreach(string suffix in new[]{"Members","Promotion","Full","Locked","A","S","Zoom"})
             {
                 string label="BoardGrade"+suffix;
                 var root=new GameObject("Review "+label,typeof(RectTransform),typeof(Canvas),typeof(GraphicRaycaster));
@@ -105,12 +107,25 @@ namespace MusicTycoon.ArtistOn
             {
                 if(!ok)throw new InvalidOperationException($"{label} {w}×{h} {reason}");
             }
-            Puzzles.SeedBoardGrades(a);
+            bool full=label=="BoardGradeFull";
+            var test=Agency.TestBand(0);
+            test.rank=1;
+            test.money=20000000;
+            test.Find(0).xp[0]=1200;
+            test.Find(1).potential=3;
+            var before=test.artists.Select(member=>Puzzles.BoardProgress(test,member,2)).ToArray();
+            Check(test.Promote()=="" && test.rank==2 && before.Count(pair=>pair.cells>0)==1 &&
+                before.SequenceEqual(test.artists.Select(member=>Puzzles.BoardProgress(test,member,2))),"agency promotion");
+            Puzzles.SeedBoardGrades(a,full);
+            foreach(var member in a.artists)member.potential=member.id;
+            a.Find(3).pendingPotential=3;
             string original=JsonUtility.ToJson(a.puzzle);
             Go(Page.PuzzleRoster);
             foreach(var x in a.artists)
             {
                 var tile=view.Find("Puzzle "+x.name);
+                Check(x.pendingPotential==0 && tile.Find("Portrait/Potential rim") &&
+                    (tile.Find("Portrait/S filigree")!=null)==(x.id==3),"potential");
                 int used=0,area=0;
                 for(int i=0;i<4;i++)
                 {
@@ -123,7 +138,24 @@ namespace MusicTycoon.ArtistOn
                 }
                 Check((used,area)==Puzzles.Progress(a,x),"total");
             }
-            if(label=="BoardGradeMembers")return;
+            if(label=="BoardGradePromotion")
+            {
+                Check(view.GetComponentsInChildren<Text>().Count(t=>t.text=="잠재 S 승급")==1,"first reveal");
+                return;
+            }
+            if(full || label=="BoardGradeMembers")
+            {
+                var (stock,capacity)=Puzzles.Storage(a);
+                Check(stock==(full?100:10) && view.Find("Puzzle stock").GetComponentsInChildren<Text>()
+                    .Any(t=>t.text==$"{stock} / {capacity}"),"shared inventory count");
+                TapSeat("조합하기");
+                Check(page==Page.Puzzle && view.GetComponentsInChildren<RectTransform>().Any(t=>t.name=="Mix sheet"),"direct mix");
+                if(full)TapSeat("닫기");
+                else Check(Puzzles.TryBack(view),"mix back");
+                Check(page==Page.PuzzleRoster && original==JsonUtility.ToJson(a.puzzle),"roster return");
+                Check(!view.GetComponentsInChildren<Text>().Any(t=>t.text=="잠재 S 승급"),"promotion replay");
+                return;
+            }
             bool locked=label=="BoardGradeLocked";
             int id=locked?0:label=="BoardGradeA"?2:3;
             TapSeat("Puzzle "+Agency.Names[id]);

@@ -34,6 +34,7 @@ namespace MusicTycoon.ArtistOn
         // incomplete line-ups and avoids assigning a multi-instrumentalist twice.
         void Arrange(bool force,int mask=15)
         {
+            if(agency.Producing){agency.SyncParts();return;}
             int start=Style*4;
             int studio=0;
             foreach(var a in agency.artists)
@@ -79,7 +80,9 @@ namespace MusicTycoon.ArtistOn
                 r.block="기획사에서 녹음실을 먼저 지어 주세요.";
             else if (r.parts==0 && Array.TrueForAll(ids,id=>id<0)) r.block="녹음할 멤버를 한 명 이상 선택하세요.";
             else if (r.cost==0) r.block="한 멤버는 한 파트만 맡을 수 있어요.";
-            else if (!available) r.block="휴식 중이거나 체력이 20 미만인 멤버가 있어요.";
+            else if(m.Available(Target))r.block="이 장르의 음원을 모두 모았어요.";
+            else if(!r.pass)r.block="네 파트와 평점 · 발매 지수를 확인하세요.";
+            else if (!available && (!agency.Automated || agency.rooms[4]<1)) r.block="휴식 중이거나 체력이 20 미만인 멤버가 있어요.";
             else if (agency.money<r.cost) r.block="제작비가 "+Cash(r.cost-agency.money)+" 부족해요.";
             return r;
         }
@@ -87,6 +90,7 @@ namespace MusicTycoon.ArtistOn
         void Publish()
         {
             var r=Assess();
+            if(agency.Producing){AskCancel();return;}
             if (r.block!=null) {confirming=false;feedback=r.block;Draw();return;}
             int id=Target;
             if (!confirming || confirmPrice!=r.cost || confirmProfit!=r.profit || confirmTarget!=id
@@ -98,40 +102,55 @@ namespace MusicTycoon.ArtistOn
             }
             confirming=false;
             StopPreview();
-            duetTier=agency.Duet(r.ids,out duetA,out duetB);
-            if (!agency.ReleaseAt(r.ids,r.at,out long profit,out string reason,out fresh))
-            {
-                feedback=reason;
-                Draw();
-                return;
-            }
-            duetBonus=agency.LastDuetBonus;
-            releasedBand=r.parts==4;
-            releaseId=id;
-            ending=false;
-            artworkOpen=true;
-            feedback=r.parts+"인 발매   ·   평점 "+r.score+"   ·   발매 지수 "+r.index+"   ·   순수익 "+(profit>=0?"+":"")+Cash(profit);
-            if(duetTier>0)feedback=$"순수익 {profit:N0}원   ·   듀오 보너스 +{duetBonus:N0}원 포함";
-            if (releasedBand)
-            {
-                feedback=$"순수익 {profit:N0}원   ·   풀 세션 +{Agency.BandPercent}%   ·   팀워크 +{r.teamPercent}%";
-                if(fresh)feedback+=$"\n신곡 첫 발매 보너스 +{r.firstBonus:N0}원 포함";
-            }
-            if (fresh)
-            {
-                Sfx.Play("unlock");
-                previous.Clear(); bag.Clear();
-                Load(id);
-            }
-            else Sfx.Play("coin_gain");
+            feedback=agency.StartProduction(r.ids,r.at);
+            save?.Invoke();
+            Draw();
+        }
+
+        bool Receipt()
+        {
+            if(agency.receiptTrack<=0)return false;
+            StopPreview();
+            releaseId=agency.receiptTrack;
+            agency.receiptTrack=0;
+            fresh=releasedBand=artworkOpen=true;
+            confirming=ending=showRequirements=false;
+            duetTier=0;
+            feedback=$"순수익 {agency.receiptProfit:N0}원   ·   외주 수익 영구 +{Agency.SongPercent}%  (누적 +{agency.CatalogPercent}%)";
+            previous.Clear();bag.Clear();
+            Sfx.Play("unlock");
+            Load(releaseId);
             save?.Invoke();
             RefreshBar();
-            if (fresh && id==6) Movie();
+            if(releaseId==6)Movie();
             Draw();
+            return true;
+        }
+
+        bool cancelling;
+        void AskCancel()
+        {
+            if(!agency.Producing)return;
+            cancelling=true;
+            Draw();
+        }
+        void CancelDialog(float w,float h)
+        {
+            void Back(){cancelling=false;Draw();}
+            float width=Mathf.Min(w-40,560);
+            var box=Overlay(w,h,width,260,Back);
+            Word(box,"제작을 취소하시겠습니까?",27,Theme.Ink,24,20,width-48,52,true);
+            Word(box,"진행률이 초기화되고 네 자리를 다시 편성할 수 있어요.\n제작비와 체력은 발매할 때만 소모돼요.",19,Theme.Muted,24,76,width-48,74);
+            KeyButton(box,"제작 유지","계속 제작",20,168,width/2-26,68,Back);
+            KeyButton(box,"제작 취소 확인","예, 편성 변경",width/2+6,168,width/2-26,68,()=>{
+                if(!agency.Producing){Back();return;}
+                agency.EndProduction();save?.Invoke();Mode(true);
+            },true);
         }
 
         void SwitchStyle(int style)
         {
+            if(agency.Producing){AskCancel();return;}
             StopPreview();
             m.genre=style;
             feedback="";
@@ -169,18 +188,23 @@ namespace MusicTycoon.ArtistOn
             Hit(goal,()=>{showRequirements=true;Draw();});
 
             float sx=wide?tw+40:20,sy=wide?86:overview+96,rw=w-sx-20;
-            Word(body,"파트 배정",24,Theme.Ink,sx+4,sy,rw-424,54,true);
-            KeyButton(body,"듀오 녹음","듀오",sx+rw-410,sy+1,114,52,()=>{pickingDuet=true;Draw();});
-            KeyButton(body,"배정 초기화","모두 비우기",sx+rw-286,sy+1,138,52,()=>
+            if(agency.Producing)
+                Word(body,"정식 제작 중   ·   4인 편성 고정",24,Mint,sx+4,sy,rw-8,54,true);
+            else
             {
-                StopPreview();
-                for(int i=0;i<4;i++)m.lineup[Style*4+i]=-1;
-                feedback="";save?.Invoke();Draw();
-            });
-            KeyButton(body,"멤버 자동 배정","추천 배정",sx+rw-138,sy+1,138,52,()=>
-            {
-                Arrange(true);feedback="";save?.Invoke();Draw();
-            });
+                Word(body,"파트 배정",24,Theme.Ink,sx+4,sy,rw-424,54,true);
+                KeyButton(body,"듀오 녹음","듀오 듣기",sx+rw-410,sy+1,114,52,()=>{pickingDuet=true;Draw();});
+                KeyButton(body,"배정 초기화","모두 비우기",sx+rw-286,sy+1,138,52,()=>
+                {
+                    StopPreview();
+                    for(int i=0;i<4;i++)m.lineup[Style*4+i]=-1;
+                    feedback="";save?.Invoke();Draw();
+                });
+                KeyButton(body,"멤버 자동 배정","추천 배정",sx+rw-138,sy+1,138,52,()=>
+                {
+                    Arrange(true);feedback="";save?.Invoke();Draw();
+                });
+            }
 
             float bottom=h-92;
             float rh=(bottom-78-sy-64)/4;
@@ -202,7 +226,7 @@ namespace MusicTycoon.ArtistOn
                 Word(row,filled?artist.name:"+ 멤버 선택",22,filled?Mint:Theme.Muted,dx+108,0,142,eh,true);
                 slotStatus[i]=Word(row,"",18,Theme.Muted,dx+252,0,rw-dx-299,eh,false,TextAnchor.MiddleRight);
                 Word(row,"›",28,Theme.Muted,rw-42,0,38,eh,true,TextAnchor.MiddleCenter);
-                Hit(row,()=>{pickSlot=slot;Draw();});
+                Hit(row,()=>{if(agency.Producing){AskCancel();return;}pickSlot=slot;Draw();});
             }
             balanceText=Word(body,"",19,Theme.Muted,238,12,w-552,56,true,TextAnchor.MiddleRight);
             statusText=Word(body,"",23,Mint,sx+4,bottom-71,rw-230,62,true);
@@ -212,10 +236,11 @@ namespace MusicTycoon.ArtistOn
             preview=Hit(hear,TogglePreview);
             Ui.Icon(hear,"headphones",26,Theme.Amber,(pw-130)*.5f,21);
             previewText=Word(hear,"",22,Theme.Amber,(pw-130)*.5f+35,0,112,68,true);
-            release=KeyButton(body,"발매 진행","발매",sx+pw+12,bottom,rw-pw-12,68,Publish,true);
+            release=KeyButton(body,"발매 진행","발매",sx+pw+12,bottom,rw-pw-12,68,()=>{if(agency.Producing)AskCancel();else Publish();},true);
             releaseText=release.GetComponentInChildren<Text>();
             UpdateStudio();
-            if(pickingDuet)SelectPair(w,h);
+            if(cancelling)CancelDialog(w,h);
+            else if(pickingDuet)SelectPair(w,h);
             else if(pickSlot>=0)ChooseMember(w,h);
             else if(confirming)Confirm(w,h);
             else if(showRequirements)Requirements(w,h);
@@ -241,7 +266,7 @@ namespace MusicTycoon.ArtistOn
             if(ruleText!=null)
                 ruleText.text=collected?"이미 보관함에 있는 곡이에요.":r.penalty>0?
                     "발매 지수  −"+r.penalty+"%   ·   "+Timecode(r.wait)+" 후 완화":
-                    "발매는 1명부터, 음원 해금은 네 파트가 필요해요.";
+                    $"신곡마다 외주 수익 영구 +{Agency.SongPercent}%   ·   현재 +{agency.CatalogPercent}%";
             balanceText.text="잔액  "+agency.money.ToString("N0")+"원";
             for (int i=0;i<4;i++)
             {
@@ -256,8 +281,15 @@ namespace MusicTycoon.ArtistOn
             energyText.text=r.block!=null?"":r.duet>0?"듀오 +"+10*r.duet+"% 포함":
                 r.parts==4?"풀 세션 +"+(Agency.BandPercent+r.teamPercent+(r.firstBonus>0?Agency.NewSongPercent:0))+"% 포함":"참여자 1인당 체력 −20";
             energyText.color=r.duet>0 || r.parts==4?Theme.Amber:Theme.Muted;
-            releaseText.text=r.parts>0?(r.duet>0?"듀오 발매":r.parts+"인 발매")+"   ·   제작비 "+r.cost.ToString("N0")+"원":"멤버 선택 후 발매";
-            release.interactable=r.block==null;
+            releaseText.text="제작 및 발매   ·   "+Cash(r.cost)+"원";
+            release.interactable=r.block==null || agency.Producing;
+            if(!release.interactable)releaseText.text=collected?"장르 수집 완료":!r.pass?"해금 조건 미충족":"제작 대기";
+            if(agency.Producing)
+            {
+                releaseText.text="제작 취소";
+                statusText.text=agency.WaitingForRest?"회복 후 자동 재개":agency.money<r.cost?"제작비 충전 대기":"제작 중   "+100*agency.studioTicks/agency.Cycle+"%";
+                energyText.text="남은 제작 "+Timecode(Math.Max(0,agency.Cycle-agency.studioTicks)*30);
+            }
             preview.interactable=Previewing || r.parts>0;
             preview.image.color=Previewing?Theme.Hex(0x483522):Theme.Raised;
             previewText.text=Previewing?"듣기 중지":"미리듣기";
@@ -286,19 +318,6 @@ namespace MusicTycoon.ArtistOn
             Word(box,r.penalty>0?"같은 장르 연속 발매로 지수 −"+r.penalty+"%   ·   "+Timecode(r.wait)+" 후 완화":
                 "세션 숙련도는 평점에, 기획사와 프로듀서 등급은 발매 지수에 반영돼요.",19,Theme.Muted,24,324,ww-48,58);
             KeyButton(box,"조건 닫기","편성으로 돌아가기",22,396,ww-44,68,Close,true);
-        }
-
-        string ReleaseHint(Agency.ReleaseQuote r)
-        {
-            if(r.duet>0)return "듀오 보너스 +"+10*r.duet+"% 포함   ·   새 음원 해금에는 네 파트가 필요해요.";
-            if(r.parts==4)
-            {
-                string perks=$"풀 세션 +{Agency.BandPercent}%   ·   팀워크 +{r.teamPercent}%   ·   4인 공연 초대";
-                if(r.firstBonus>0)return perks+$"\n신곡 해금과 첫 발매 보너스 +{Agency.NewSongPercent}% 포함";
-                return perks+(m.Available(Target)?"\n이 장르의 모든 음원을 모았어요.":"\n신곡을 열려면 평점과 발매 지수를 확인하세요.");
-            }
-            if(m.Available(Target))return "이 장르의 모든 음원을 모았어요. 발매 수익을 받아요.";
-            return "수익을 얻을 수 있어요. 새 음원 해금에는 네 파트가 필요해요.";
         }
 
         RectTransform Overlay(float w,float h,float width,float height,Action close)
@@ -338,6 +357,7 @@ namespace MusicTycoon.ArtistOn
 
         internal bool CloseStudioDialog()
         {
+            if(cancelling){cancelling=false;Draw();return true;}
             if(!recording || (pickSlot<0 && !confirming && !showRequirements && !pickingDuet))return false;
             pickingDuet=false;
             showRequirements=false;
@@ -361,16 +381,16 @@ namespace MusicTycoon.ArtistOn
             Word(box,Titles[Target]+"   ·   "+(a.duet>0?"듀오 발매":a.parts+"인 발매"),28,Theme.Ink,24,18,ww-48,48,true);
             Word(box,NetIncome(a.profit),25,a.profit<0?Theme.Coral:Mint,24,76,ww-48,44,true);
             Word(box,"제작비 "+a.cost.ToString("N0")+"원   ·   참여자 1인당 체력 −20",20,Theme.Muted,24,122,ww-48,39);
-            Word(box,ReleaseHint(a),20,a.pass?Mint:Theme.Ink,24,172,ww-48,62,true);
+            Word(box,$"편성 고정   ·   제작 {agency.Cycle*30/60f:0.#}분   ·   외주 수익 영구 +{Agency.SongPercent}%\n"+(agency.artists.Exists(x=>!Ready(x))?"회복 후 같은 멤버로 자동 시작해요.":"제작 중에는 편성 변경 시 취소 확인이 필요해요."),20,a.pass?Mint:Theme.Ink,24,172,ww-48,62,true);
             if(reset)
             {
                 var warning=Block(box,"Recording reset",20,248,ww-40,72,Theme.Hex(0x382731),12);
                 string notice=agency.artists.Exists(member=>member.joinNextRecording)?
-                    "정기 녹음이 초기화되고 합류 예약이 취소돼요.":"지금 발매하면 팀의 정기 녹음이 초기화돼요.";
+                    "정기 녹음이 초기화되고 합류 예약이 취소돼요.":"제작을 시작하면 팀의 정기 녹음이 초기화돼요.";
                 Word(warning,$"{notice}\n진행률  {100*a.studioTicks/agency.Cycle}%  →  0%",20,Theme.Amber,16,4,ww-72,64,true);
             }
             KeyButton(box,"취소","취소",20,hh-89,ww*.35f,68,()=>{confirming=false;Draw();});
-            KeyButton(box,"제작 및 발매",reset?"녹음 초기화하고 발매":"제작하고 발매",ww*.35f+32,hh-89,ww*.65f-52,68,Publish,true);
+            KeyButton(box,"제작 및 발매",reset?"녹음 초기화 후 제작":"제작 시작",ww*.35f+32,hh-89,ww*.65f-52,68,Publish,true);
         }
 
         void Reward(float w,float h)

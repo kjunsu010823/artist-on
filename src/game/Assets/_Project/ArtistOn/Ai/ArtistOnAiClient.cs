@@ -1,4 +1,4 @@
-#if ARTIST_ON_AI
+#if ARTIST_ON_AI || UNITY_EDITOR
 using System;
 using System.Collections;
 using System.Text;

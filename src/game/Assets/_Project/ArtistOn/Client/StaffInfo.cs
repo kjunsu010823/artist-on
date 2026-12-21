@@ -8,12 +8,11 @@ namespace MusicTycoon.ArtistOn
     public sealed partial class ArtistOnApp
     {
         RectTransform staffInfo;
-        int staffInfoTarget=-1;
         bool StaffInfoOpen=>staffInfo!=null;
 
         // 与 StudioStaff 共用四列图集，截取上身，不生成临时精灵。
         static Rect StaffCrop(int index)=>new((index+.1f)/Staff.Length,.4f,.8f/Staff.Length,.6f);
-        static RawImage StaffPortrait(Transform parent,Texture2D atlas,int index,float x,float y,float size)
+        internal static RawImage StaffPortrait(Transform parent,Texture2D atlas,int index,float x,float y,float size)
         {
             var portrait=Ui.Node(parent,"Staff portrait").gameObject.AddComponent<RawImage>();
             Ui.Place(portrait,x,y,size,size);
@@ -87,7 +86,6 @@ namespace MusicTycoon.ArtistOn
             touched=Time.unscaledTime;
             int grade=a.staff[id];
             bool hired=grade>=0,full=grade==Grades.Length-1;
-            bool fromHome=page==Page.Home;
             const float height=644,pad=24;
             float width=Mathf.Min(w-40,752),inner=width-2*pad;
             staffInfo=Ui.Fill(Ui.Node(safe,"Staff info"));
@@ -141,13 +139,20 @@ namespace MusicTycoon.ArtistOn
                 hired?"지금 승급할 수 있어요.":"지금 채용할 수 있어요.";
             Txt(panel,goal+price,23,Theme.AmberTop,pad,549,inner-200,40,true);
             Txt(panel,requirement,19,Theme.Muted,pad,590,inner-200,31);
-            var manage=Btn(panel,fromHome?"직원 관리  ›":"확인",width-pad-172,555,172,66,()=>{
-                if(!CloseStaffInfo() || !fromHome)return;
-                staffInfoTarget=id;
-                Go(Page.Office);
-                staffInfoTarget=-1;
-            },2);
-            manage.name=fromHome?"Manage staff":"Confirm staff info";
+            bool ready=!full && a.artists.Count>0 && required<=a.rank && cost<=a.money;
+            var action=Btn(panel,full?"최고 랭크":hired?Grades[grade+1]+" 승급":"채용하기",width-pad-172,555,172,66,ready?()=>{
+                if(!panel || !panel.gameObject.activeInHierarchy || a.staff[id]!=grade || RewardsOpen)return;
+                var error=a.Hire(id);
+                if(error!=""){ShowStaffInfo(id);Notify(error);return;}
+                Save();
+                world.Refresh();
+                if(page==Page.Home){RefreshHud();SyncHomeZoom();}
+                else refreshRoom?.Invoke();
+                if(wallet)wallet.text=Cash(a.money)+" 원";
+                ShowStaffInfo(id);
+            }:null,1);
+            action.name="Upgrade staff "+id;
+            UiMotion.Attach(action);
         }
     }
 }

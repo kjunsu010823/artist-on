@@ -48,6 +48,11 @@ namespace MusicTycoon.ArtistOn
         }
         void SyncSeats()
         {
+            if(roomId==3 && a.Producing)
+            {
+                for(int i=0;i<Capacity;i++)roomSeats[3,i]=a.Find(a.fixedParts[i]);
+                return;
+            }
             for(int i=0;i<Capacity;i++)
             {
                 var x=roomSeats[roomId,i];
@@ -75,7 +80,7 @@ namespace MusicTycoon.ArtistOn
                 s.pos=-1;
             if(s.pos>=0 && s.selected!=null && s.selected!=s.previous && InRoom(s.selected))s.selected=null;
             // 计时器每秒更新；只有卡片数据变化才重建按钮，保留手指下的点击目标。
-            string key=s.pos+"/"+s.selected?.id+"/"+(s.pos<0?null:RecommendSeat(s.pos)?.id);
+            string key=a.Producing+"/"+s.pos+"/"+s.selected?.id+"/"+(s.pos<0?null:RecommendSeat(s.pos)?.id);
             for(int i=0;i<Capacity;i++)key+=":"+roomSeats[roomId,i]?.id;
             foreach(var x in a.artists)
             {
@@ -109,6 +114,7 @@ namespace MusicTycoon.ArtistOn
         // 正式发行为固定四声部。定期录音允许独唱，空位只提示当前曲风尚缺的声部。
         int RecordingPart(int pos)
         {
+            if(a.Producing)return Parts[a.music.genre][pos];
             var member=roomSeats[3,pos];
             if(member!=null)return member.Main;
             var parts=Parts[a.music.genre];
@@ -160,6 +166,11 @@ namespace MusicTycoon.ArtistOn
         }
         void SelectSeat(int pos)
         {
+            if(roomId==3 && a.Producing)
+            {
+                WithRecordingWarning(roomSeats[3,pos],3,()=>Go(Page.Studio));
+                return;
+            }
             if(toast!=null && toast.name=="Transfer notice")ClearToast();
             var s=seatPanel;
             s.pos=pos;
@@ -179,12 +190,12 @@ namespace MusicTycoon.ArtistOn
         }
         void RoomShortcut(RectTransform sheet,float width,float height,float pad=22)
         {
-            var label=roomId switch {0=>"아티스트 영입",1=>"외주 퍼즐",2=>"트레이너 관리",3=>"정식 발매",_=>"시설 관리"};
+            var label=roomId switch {0=>"아티스트 영입",1=>"외주 퍼즐",2=>"트레이너 관리",3=>a.Producing?"제작 현황":"정식 발매",_=>"시설 관리"};
             string tip=roomId switch {
                 0=>"새 멤버를 찾아보세요.",
                 1=>"멤버를 누르면 퍼즐을 편집할 수 있어요.",
                 2=>"멤버를 눌러 연습할 파트를 바꿔 보세요.",
-                3=>"빈칸은 추천 파트예요. 누구나 배정할 수 있어요.",
+                3=>a.Producing?"편성이 고정됐어요. 제작 현황에서 취소할 수 있어요.":"빈칸은 추천 파트예요. 누구나 배정할 수 있어요.",
                 _=>"휴식 중에도 다른 방으로 옮길 수 있어요."
             };
             Txt(sheet,tip,19,Theme.Muted,pad,height-82,width-204,72);
@@ -222,12 +233,12 @@ namespace MusicTycoon.ArtistOn
                 DrawMember(node,x,cw,ch,foot,false,false);
                 if(foot>49)
                 {
-                    if(booked)
+                    if(booked || (roomId==3 && a.Producing && x.rest>0))
                     {
                         var badge=Plate(node,"Reserved",7,ch-110,87,28,Theme.AmberTop,8);
-                        Txt(badge,"다음 합류",18,Theme.AmberInk,0,0,87,28,true,true);
+                        Txt(badge,booked?"다음 합류":"회복 중",18,Theme.AmberInk,0,0,87,28,true,true);
                     }
-                    int part=roomId==3?x.Main:x.session;
+                    int part=roomId==3?RecordingPart(pos):x.session;
                     Caption(node,Sessions[part],SessionIcons[part],cw,ch-36,roomId==3?Theme.AmberTop:Mint);
                 }
             }
@@ -271,6 +282,7 @@ namespace MusicTycoon.ArtistOn
             Plate(node,"Face",inset,inset,width-2*inset,height-2*inset,Theme.Hex(0x273044),14);
             Plate(node,"Tint",inset,inset,width-2*inset,artHeight-inset,Theme.Hex((uint)x.id<CardTints.Length?CardTints[x.id]:0x283448),14);
             var portrait=Ui.Place(Ui.Portrait(node,(uint)x.id<CardArt.Length?Resources.Load<Texture2D>(CardArt[x.id]):MusicTycoon.Core.UI.Portraits.Find(x.name),12),inset,inset,width-2*inset,artHeight-inset);
+            PotentialRim(portrait,x.potential);
             var picture=portrait.GetComponentInChildren<Picture>();
             picture.FocusY=1;
             if(dim)picture.color=new Color(1,1,1,.46f);

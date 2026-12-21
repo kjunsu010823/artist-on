@@ -506,6 +506,15 @@ namespace MusicTycoon.ArtistOn
             // Keep the same spot under the fingers while translating and zooming.
             float h = Mathf.Clamp(height / ratio, MinHeight, fit);
             var point = Reframe(centre, previous, current, Window(height), Window(h));
+            // 首层起捏时保持整层在上下工具栏之间，单指平移仍可浏览其他楼层。
+            float pivotY=centre.y+(previous.y-.5f)*height;
+            if(HomeCamera && ratio>1 && pivotY<=SlabY(FloorHeight)+FloorMargin)
+            {
+                float unit=h/image.rectTransform.rect.height;
+                float low=SlabY(FloorHeight)+FloorMargin-h*.5f+homeTop*unit;
+                float high=SlabY(0)-FloorMargin+h*.5f-ManualBottom*unit;
+                point.y=Mathf.Clamp(point.y,low,Mathf.Max(low,high));
+            }
             centre = planned = ClampToBounds(point, h);
             height = plannedHeight = h;
             manual = h < fit - .001f;
@@ -834,7 +843,7 @@ namespace MusicTycoon.ArtistOn
                 atmosphere.Sample(detail ? rooms[focus] : null, focus, now, detail && assigned[focus] > 0,
                     songBeat, detail ? cues[focus] : default, season,strength,GenreOfSong);
             RainVisible = false;
-            if (roomView && focus==2 && detail && show==null && RainPractice.Supports(people))
+            if (idle && roomView && focus==2 && detail && show==null && RainPractice.Supports(people))
             {
                 rain ??= new RainPractice();
                 using (RenderWorld.Auto())
@@ -844,7 +853,7 @@ namespace MusicTycoon.ArtistOn
                         rehearsalBeat,strength,playing || !audioBeat.HasValue,cues[2],fullRoster:true);
                 }
             }
-            else if(roomView && detail && show==null && RainFacility.Supports(focus))
+            else if(idle && roomView && detail && show==null && RainFacility.Supports(focus))
             {
                 facility ??= new RainFacility();
                 using (RenderWorld.Auto())
@@ -975,7 +984,7 @@ namespace MusicTycoon.ArtistOn
         internal void VerifyPracticeSet()
         {
             practice.Check(agency);
-            if (roomView && focus==2 && RainPractice.Supports(people))
+            if (idle && roomView && focus==2 && RainPractice.Supports(people))
             {
                 if (!RainVisible) throw new System.InvalidOperationException("Missing rain practice");
                 rain.Verify(agency);

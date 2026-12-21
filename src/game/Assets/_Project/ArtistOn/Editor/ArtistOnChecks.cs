@@ -312,9 +312,8 @@ namespace MusicTycoon.ArtistOn.Editor
                 "sparse solo keeps drum skill and unrelated studio progress");
             Require(a.Release(new[]{3},out _,out _) && a.studioTicks==0,"studio participant resets recording cycle");
             var music=new MusicState();
-            Require(!music.Commit(0,3,75,900,Epoch) && music.Count==0 && music.releases==1 &&
-                music.Penalty(0,Epoch+1,out _)==10 && music.Penalty(1,Epoch+1,out _)==0,"trio earns but cannot unlock");
-            Require(music.Commit(0,4,75,900,Epoch+1200) && music.Count==1,"quartet still unlocks");
+            Require(!music.Commit(0,3,75,900,Epoch) && music.Count==0 && music.releases==1,"trio earns but cannot unlock");
+            Require(music.Commit(0,4,75,MusicState.Index(75,0,0),Epoch+1) && music.Count==1,"same genre immediately unlocks without a cooldown");
 
             int previousReleases=a.music.releases;
             var host=new GameObject("Recording controls",typeof(RectTransform));

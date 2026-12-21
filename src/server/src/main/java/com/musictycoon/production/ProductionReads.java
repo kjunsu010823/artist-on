@@ -12,7 +12,6 @@ import com.musictycoon.agency.AgencyGrowth;
 import com.musictycoon.agency.FacilityQuery;
 import com.musictycoon.artist.ArtistRanks;
 import com.musictycoon.common.config.GameConfig;
-import com.musictycoon.common.time.GameClock;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -29,7 +28,7 @@ class ProductionReads {
     /** Lets the slot board show the expected score and revenue (SCR-010) with the same formula as the server. */
     record Scoring(int base, List<Integer> rankBonus, long revenuePerPoint, BigDecimal agencyMultiplier) {}
 
-    /** streakPenaltyPercent: the cut a release of this genre would get right now (D-13). */
+    /** streakPenaltyPercent: legacy response field, always zero for new releases. */
     record Genre(long id, String code, String name, List<Session> sessions, Target target, List<Stem> stems,
                  int streakPenaltyPercent) {}
 
@@ -54,17 +53,15 @@ class ProductionReads {
     record CurrentSlot(long sessionId, String sessionName, long artistId, String artistName, int rank) {}
 
     private final JdbcClient jdbc;
-    private final GameClock clock;
     private final ProductionRules rules;
     private final ProductionService productions;
     private final GameConfig config;
     private final FacilityQuery facilities;
     private final AgencyGrowth agencyGrowth;
 
-    ProductionReads(JdbcClient jdbc, GameClock clock, ProductionRules rules, GameConfig config,
+    ProductionReads(JdbcClient jdbc, ProductionRules rules, GameConfig config,
                     FacilityQuery facilities, AgencyGrowth agencyGrowth, ProductionService productions) {
         this.jdbc = jdbc;
-        this.clock = clock;
         this.rules = rules;
         this.config = config;
         this.facilities = facilities;
@@ -166,11 +163,7 @@ class ProductionReads {
                     .param(target.songId())
                     .query((rs, n) -> new Stem(rs.getLong(1), rs.getInt(2), rs.getString(3)))
                     .list();
-            long recent = jdbc.sql("SELECT COUNT(*) FROM `release` WHERE agency_id = ? AND genre_id = ? AND released_at > ?")
-                    .params(agencyId, g.id(), Timestamp.from(clock.now().minus(rules.streakWindow())))
-                    .query(Long.class).single();
-            int streak = rules.streakPenalty(recent).movePointRight(2).intValue();
-            if (target != null) genres.add(new Genre(g.id(), g.code(), g.name(), sessions, target, stems, streak));
+            if (target != null) genres.add(new Genre(g.id(), g.code(), g.name(), sessions, target, stems, 0));
         }
         return genres;
     }

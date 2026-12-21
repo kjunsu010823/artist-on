@@ -40,21 +40,10 @@ class ProductionRules {
         return ranks.stream().mapToInt(rank -> base + (int) bonus[rank]).sum();
     }
 
-    /** Recent releases of the same genre cut revenue by step each, up to max (D-13). */
-    BigDecimal streakPenalty(long recentSameGenre) {
-        BigDecimal penalty = config.getDecimal("streak.step").multiply(BigDecimal.valueOf(recentSameGenre));
-        return penalty.min(config.getDecimal("streak.max"));
-    }
-
-    Duration streakWindow() {
-        return Duration.ofMinutes(config.getLong("streak.window.minutes"));
-    }
-
-    long revenue(int score, BigDecimal agencyMultiplier, BigDecimal penalty) {
+    long revenue(int score, BigDecimal agencyMultiplier) {
         return BigDecimal.valueOf(score)
                 .multiply(BigDecimal.valueOf(config.getLong("revenue.per.point")))
                 .multiply(agencyMultiplier)
-                .multiply(BigDecimal.ONE.subtract(penalty))
                 .setScale(0, RoundingMode.FLOOR)
                 .longValueExact();
     }

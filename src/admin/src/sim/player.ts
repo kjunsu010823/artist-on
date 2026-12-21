@@ -148,7 +148,7 @@ export function live(params: Params, seed: number, horizon: number): Life {
     if (need && plan.parts === 4 && plan.score >= need.score) {
       const now = best(genre, idle, rankNow)
       const money = w.money >= params.cost[3]!
-      const enough = (score: number) => w.revenue(genre, score, w.t + w.length(4)) >= need.revenue
+      const enough = (score: number) => w.revenue(score) >= need.revenue
       if (now.parts === 4 && now.score >= need.score && enough(now.score) && boothFree && money) {
         w.produce(genre, now.cast)
         return true
@@ -222,12 +222,10 @@ export function live(params: Params, seed: number, horizon: number): Life {
     if (boothFree) {
       const cast = (g: number) => best(g, gather ? idle.filter((a) => !gather.includes(a)) : idle, rankNow)
       for (const g of [0, 1]) {
-        // Releasing the same genre now would cut the revenue the next song needs.
-        if (gather && g === genre) continue
         const c = cast(g)
         if (!c.parts || w.money < params.cost[c.parts - 1]!) continue
         const minutes = w.length(c.parts)
-        const profit = w.revenue(g, c.score, w.t + minutes) - params.cost[c.parts - 1]!
+        const profit = w.revenue(c.score) - params.cost[c.parts - 1]!
         const levelWorth = w.level < params.levelExp.length ? c.score * 1.2 : 0
         if (profit > 0) jobs.push({ worth: (profit + levelWorth) / (minutes * c.parts), run: () => w.produce(g, c.cast) })
       }

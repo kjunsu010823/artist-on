@@ -11,7 +11,7 @@ namespace MusicTycoon.ArtistOn
         internal struct ReleaseQuote
         {
             internal int[] ids;
-            internal int duet,parts,score,index,teamPercent,penalty,wait,studioTicks;
+            internal int duet,parts,score,index,teamPercent,studioTicks;
             internal long at,cost,profit,firstBonus;
             internal bool pass;
             internal string block;
@@ -32,7 +32,6 @@ namespace MusicTycoon.ArtistOn
             music??=new MusicState();
             var q=new ReleaseQuote { ids=ids,at=Math.Max(1L,at),cost=RecordCost(ids) };
             int style=music.genre,target=music.Target(style);
-            q.penalty=music.Penalty(style,q.at,out q.wait);
             if(q.cost==0)return q;
             var team=artists.FindAll(x=>Array.IndexOf(ids,x.id)>=0);
             foreach(var member in team)
@@ -42,7 +41,7 @@ namespace MusicTycoon.ArtistOn
                 if(member.job==3)q.studioTicks=studioTicks;
             }
             q.parts=team.Count;
-            q.index=MusicState.Index(q.score,rank,staff[3],q.penalty);
+            q.index=MusicState.Index(q.score,rank,staff[3]);
             q.pass=MusicState.Qualifies(target,q.parts,q.score,q.index);
             q.duet=Duet(ids,out _,out _);
             long net=Margin(team,ids);

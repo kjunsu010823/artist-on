@@ -69,7 +69,7 @@ def test_parse_aliases_ignores_other_sections():
 def test_config_export_matches_known_values():
     cfg = from_migrations()
     assert cfg["production.cost"] == "100,180,250,320"
-    assert cfg["streak.max"] == "0.30"
+    assert not any(key.startswith("streak.") for key in PUBLIC_KEYS)
     assert cfg["auction.start.S"] == "1500"
     assert all(k in cfg for k in PUBLIC_KEYS)
     md = render(cfg, "test")

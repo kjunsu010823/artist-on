@@ -52,9 +52,6 @@ class BalanceCatalog {
         list("평점·매출", "score.rank.bonus", "랭크 보정", "점", RANKS, 0, 25);
         one("평점·매출", "revenue.per.point", "평점 1점당 매출", "재화", 1, 10_000);
         rate("평점·매출", "agency.revenue.step", "기획사 레벨당 매출 배율", "배", 0, 1);
-        one("평점·매출", "streak.window.minutes", "연속 발매 판정 시간", "분", 0, 1440);
-        rate("평점·매출", "streak.step", "연속 발매 감소 (1회)", "배", 0, 1);
-        rate("평점·매출", "streak.max", "연속 발매 감소 한도", "배", 0, 0.9);
         one("성장", "release.artist.exp", "발매 경험치", "exp", 1, 10_000);
         list("성장", "artist.rank.exp", "랭크 기준 (누적 경험치)", "exp", RANKS, 0, 1_000_000);
         list("성장", "agency.level.exp", "기획사 레벨 기준 (누적)", "exp", AGENCY, 0, 1_000_000);

@@ -10,7 +10,7 @@ import com.musictycoon.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 
-/** FR-021 server side: advice equals the real release (T-S02) and the stored streak penalty (T-S08). */
+/** FR-021 server side: advice equals the real release (T-S02) and legacy history (T-S08). */
 class ProductionAdviceTest extends IntegrationTest {
 
     @Test
@@ -23,11 +23,11 @@ class ProductionAdviceTest extends IntegrationTest {
         long drum = createArtist(p.agencyId(), Map.of("DRUM", 1200));
         createArtist(p.agencyId(), Map.of());
 
-        for (int round = 0; round < 3; round++) { // the third round already carries a 20% streak penalty
+        for (int round = 0; round < 3; round++) {
             JsonNode advice = get("/api/v1/productions/advice?genreId=" + genreId("BALLAD"), p.token()).body();
             JsonNode now = advice.get("now");
             assertThat(now.get("slots")).hasSize(4);
-            assertThat(now.get("streakPenaltyPercent").asInt()).isEqualTo(round * 10);
+            assertThat(now.get("streakPenaltyPercent").asInt()).isZero();
 
             Map<Long, Long> slots = new LinkedHashMap<>();
             now.get("slots").forEach(s -> slots.put(s.get("sessionId").asLong(), s.get("artistId").asLong()));
@@ -61,7 +61,7 @@ class ProductionAdviceTest extends IntegrationTest {
     }
 
     @Test
-    void releasesKeepTheStreakPenaltyThatApplied() {
+    void newReleasesHaveNoPenaltyAndLegacyRecordsRemainReadable() {
         Player p = newPlayer(5000);
         finishTutorial(p);
         long vocal = createArtist(p.agencyId(), Map.of("VOCAL", 120));
@@ -73,7 +73,7 @@ class ProductionAdviceTest extends IntegrationTest {
         assertThat(items).hasSize(5);
         int[] newestFirst = new int[5];
         for (int i = 0; i < 5; i++) newestFirst[i] = items.get(i).get("streakPenaltyPercent").asInt();
-        assertThat(newestFirst).containsExactly(30, 30, 20, 10, 0);
+        assertThat(newestFirst).containsExactly(0, 0, 0, 0, 0);
         assertThat(items.get(0).get("songTitle").asString()).isNotBlank();
 
         // The backfill in V20261220_1000 computes the same values from released_at for rows saved before the column.
@@ -96,7 +96,7 @@ class ProductionAdviceTest extends IntegrationTest {
                 SET r.streak_penalty_percent = ROUND(x.pct)
                 """).param(p.agencyId()).update();
         JsonNode again = get("/api/v1/productions/releases?limit=5", p.token()).body().get("items");
-        for (int i = 0; i < 5; i++) assertThat(again.get(i).get("streakPenaltyPercent").asInt()).isEqualTo(newestFirst[i]);
+        for (int i = 0; i < 5; i++) assertThat(again.get(i).get("streakPenaltyPercent").asInt()).isEqualTo(new int[]{30, 30, 20, 10, 0}[i]);
     }
 
     private void finishTutorial(Player p) {

@@ -25,7 +25,7 @@ def purposes(llm):
 
 
 def test_g01_rules_route_answers_from_chunks(searcher, executor):
-    llm = FakeLLM({"plan": plan_of("RULES"), "answer": answer_of("연속 발매는 1번에 10%씩, 최대 30%까지 깎여요.")})
+    llm = FakeLLM({"plan": plan_of("RULES"), "answer": answer_of("같은 장르를 연속 발매해도 매출이 감소하지 않아요.")})
     out = run(make_graph(llm, searcher, executor), "같은 장르 연속 발매하면 매출 얼마나 깎여?")
     assert out["outcome"] == "answered"
     assert out["chunks"] and not out["tool_results"]

@@ -54,31 +54,16 @@ namespace MusicTycoon.ArtistOn
             return style*3+3;
         }
 
-        internal int Penalty(int style, long now, out int wait)
-        {
-            wait = 0;
-            int n = 0;
-            for (int i = style*3; i < style*3+3; i++)
-            {
-                long at = recent[i];
-                if (at <= 0 || at <= now-1200) continue;
-                int left = (int)Math.Min(1200L, at+1200-now);
-                if (wait == 0 || wait > left) wait = left;
-                n++;
-            }
-            return 10*n;
-        }
-
         // Kept separate from cash payouts, which scale with the contract price.
-        internal static int Index(int score, int rank, int producer, int penalty) =>
-            score * 10 * (100 + Mathf.Clamp(rank,0,3)*5 + Agency.ProducerPercent(Mathf.Clamp(producer,0,3))) * (100-penalty) / 10000;
+        internal static int Index(int score, int rank, int producer) =>
+            score * 10 * (100 + Mathf.Clamp(rank,0,3)*5 + Agency.ProducerPercent(Mathf.Clamp(producer,0,3))) / 100;
 
         internal static readonly int[] RequiredScore = { 66,78,90 };
         internal static readonly int[] RequiredIndex = { 650,900,1050 };
         internal static bool Qualifies(int target, int parts, int score, int index) =>
             parts == 4 && score >= RequiredScore[(target-1)%3] && index >= RequiredIndex[(target-1)%3];
 
-        // All releases affect the genre cooldown. Only a complete band can unlock a track.
+        // Keep recent timestamps for save compatibility. Only a complete band can unlock a track.
         internal bool Commit(int style, int parts, int score, int index, long now)
         {
             if(parts<1 || parts>4)return false;

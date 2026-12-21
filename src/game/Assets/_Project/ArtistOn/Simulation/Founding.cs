@@ -116,7 +116,7 @@ namespace MusicTycoon.ArtistOn
             }
         }
         internal int DebutIndex(long at) =>
-            MusicState.Index(DebutScore,rank,staff[3],music.Penalty(0,at,out _));
+            MusicState.Index(DebutScore,rank,staff[3]);
         internal long DebutCost => RecordCost(DebutLineup);
 
         void PublishDebut(long now)

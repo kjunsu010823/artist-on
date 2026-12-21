@@ -104,12 +104,11 @@ namespace MusicTycoon.ArtistOn.Ai
             {
                 int target = m.Target(style);
                 int n = (target - 1) % 3;
-                int penalty = m.Penalty(style, now, out int wait);
                 j.Open().Put("genre", Genres[style]).Put("target", Songs[target - 1])
                     .Put("allUnlocked", m.Available(style * 3 + 3))
                     .Put("requiredScore", MusicState.RequiredScore[n]).Put("requiredIndex", MusicState.RequiredIndex[n])
-                    .Put("penaltyPercent", penalty).Put("penaltyWaitSeconds", wait);
-                Best(j, a, style, target, penalty, now);
+                    .Put("penaltyPercent", 0).Put("penaltyWaitSeconds", 0);
+                Best(j, a, style, target, now);
                 j.Close();
             }
             j.End().List("bonds");
@@ -137,7 +136,7 @@ namespace MusicTycoon.ArtistOn.Ai
 
         // The studio's own recommendation search (Agency.BestLineup, as the recommend button uses it):
         // ready members only, highest part points, main session as the tie-break.
-        static void Best(AiJson j, Agency a, int style, int target, int penalty, long now)
+        static void Best(AiJson j, Agency a, int style, int target, long now)
         {
             var best = a.BestLineup(style);
             int score = 0, parts = 0;
@@ -152,7 +151,7 @@ namespace MusicTycoon.ArtistOn.Ai
                     .Put("rank", x == null ? "" : Agency.Skills[tier]).Close();
             }
             int producer = a.staff != null && a.staff.Length > 3 ? a.staff[3] : -1;
-            int index = MusicState.Index(score, a.rank, producer, penalty);
+            int index = MusicState.Index(score, a.rank, producer);
             long cost = a.RecordCost(best);
             string block = a.rooms[3] <= 0 ? "녹음실 없음" : parts == 0 ? "멤버 없음" : a.money < cost ? "제작비 부족" : "";
             j.End().Put("parts", parts).Put("score", score).Put("index", index).Put("cost", cost)

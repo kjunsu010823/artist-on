@@ -10,7 +10,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The same period-specific transactions can be called from a future Spring Batch tasklet. */
+/** One transaction publishes the period and its completed snapshot. */
 @Service
 public class MarketAggregation {
     public enum Kind { DAILY, WEEKLY }
@@ -18,7 +18,10 @@ public class MarketAggregation {
     private final JdbcClient jdbc;
     private final GameClock clock;
 
-    MarketAggregation(JdbcClient jdbc, GameClock clock) {
+    private final FanRanking fans;
+
+    MarketAggregation(JdbcClient jdbc, GameClock clock, FanRanking fans) {
+        this.fans = fans;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -47,7 +50,10 @@ public class MarketAggregation {
                 """).params(kind.name(), period, Timestamp.from(clock.now())).update();
         if (inserted == 0) return false;
         if (kind == Kind.DAILY) aggregateDaily(period);
-        else aggregateWeekly(period);
+        else {
+            fans.close(period);
+            aggregateWeekly(period);
+        }
         return true;
     }
 

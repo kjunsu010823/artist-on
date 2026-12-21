@@ -34,7 +34,7 @@ TOOLS: dict[str, Tool] = {
              "지금 쉬는 멤버 기준(now)과 모두 돌아왔을 때(ifAllFree)를 함께 준다. genre_id가 필요하다.",
              needs_genre=True),
         Tool("get_recent_releases", "/api/v1/productions/releases",
-             "최근 발매 5건의 평점, 매출, 연속 발매 감소율, 해금 여부. '왜 매출이 낮아?'에 쓴다.", query="limit=5"),
+             "최근 발매 5건의 평점, 매출, 해금 여부. '왜 매출이 낮아?'에 쓴다.", query="limit=5"),
         Tool("get_member_growth", "/api/v1/trainings",
              "멤버별 세션 랭크·경험치, 다음 랭크까지 남은 경험치, 진행 중 훈련, 훈련 비용·시간."),
         Tool("get_facilities", "/api/v1/facilities", "기획실·연습실·녹음실의 지금 단계와 다음 단계 효과·비용·필요 레벨."),

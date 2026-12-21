@@ -12,7 +12,7 @@ final class AiSuggestions {
     private AiSuggestions() {}
 
     static List<String> forGoal(Goal goal) {
-        if (goal == null) return List.of("다음에 뭘 하면 좋을까?", "연속 발매하면 매출이 왜 줄어?", "경매는 언제 열려?");
+        if (goal == null) return List.of("다음에 뭘 하면 좋을까?", "발매 매출을 어떻게 높여?", "경매는 언제 열려?");
         String genre = goal.genreName() == null ? "다음 곡" : goal.genreName() + " 다음 곡";
         return switch (goal.code()) {
             case FIRST_RECRUIT -> List.of("첫 아티스트는 어떻게 뽑아?", "잠재 등급이 뭐야?", "다시 뽑기는 몇 번 돼?");

@@ -143,7 +143,7 @@ class ProductionFlowTest extends IntegrationTest {
     }
 
     @Test
-    void paidProductionCostsAndSameGenreStreakCutsRevenue() {
+    void paidProductionCostsAndSameGenreKeepsRevenue() {
         Player p = newPlayer(1000);
         finishTutorial(p);
         long vocal = createArtist(p.agencyId(), Map.of("VOCAL", 120));
@@ -157,10 +157,10 @@ class ProductionFlowTest extends IntegrationTest {
 
         long second = startAndFinish(p, "BALLAD", Map.of("VOCAL", vocal, "PIANO", piano), Duration.ofMinutes(4));
         assertThat(get("/api/v1/productions/board", p.token()).body().get("genres").get(0)
-                .get("streakPenaltyPercent").asInt()).isEqualTo(10);
+                .get("streakPenaltyPercent").asInt()).isZero();
         JsonNode two = release(p, second);
-        assertThat(two.get("streakPenaltyPercent").asInt()).isEqualTo(10);
-        assertThat(two.get("revenue").asLong()).isEqualTo(297);
+        assertThat(two.get("streakPenaltyPercent").asInt()).isZero();
+        assertThat(two.get("revenue").asLong()).isEqualTo(330);
 
         clock.advance(Duration.ofMinutes(21));
         long third = startAndFinish(p, "BALLAD", Map.of("VOCAL", vocal), Duration.ofMinutes(3));

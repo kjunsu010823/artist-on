@@ -1,6 +1,5 @@
 package com.musictycoon.production;
 
-import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -169,11 +168,7 @@ public class ProductionService {
                 .list();
         Target target = target(production.songId());
         int score = rules.score(slots.stream().map(Slot::rank).toList());
-        long recent = jdbc.sql("SELECT COUNT(*) FROM `release` WHERE agency_id = ? AND genre_id = ? AND released_at > ?")
-                .params(agencyId, production.genreId(), Timestamp.from(now.minus(rules.streakWindow())))
-                .query(Long.class).single();
-        BigDecimal penalty = rules.streakPenalty(recent);
-        long revenue = rules.revenue(score, agencyGrowth.revenueMultiplier(agencyId), penalty);
+        long revenue = rules.revenue(score, agencyGrowth.revenueMultiplier(agencyId));
         boolean passed = slots.size() == 4 && score >= target.requiredScore() && revenue >= target.requiredRevenue();
         long releaseCount = jdbc.sql("SELECT COUNT(*) FROM `release` WHERE agency_id = ?").param(agencyId)
                 .query(Long.class).single();
@@ -186,7 +181,7 @@ public class ProductionService {
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """)
                 .params(productionId, agencyId, production.genreId(), cover, slots.size(), score, revenue,
-                        penalty.movePointRight(2).intValue(), passed, Timestamp.from(now))
+                        0, passed, Timestamp.from(now))
                 .update(keys);
         long releaseId = keys.getKey().longValue();
         int changed = jdbc.sql("UPDATE production SET status = 'RELEASED' WHERE id = ? AND status IN ('IN_PROGRESS', 'DONE')")
@@ -195,6 +190,14 @@ public class ProductionService {
         // A release at the deadline can beat the scheduler. The locked row tells us whether finish already notified.
         if ("IN_PROGRESS".equals(production.status())) notifyCompletion(agencyId);
 
+        // The server can verify the full band from the recording snapshot. Never trust client fan totals.
+        if (slots.size() == 4) {
+            int award = 60 + 2 * slots.stream().mapToInt(Slot::rank).sum();
+            jdbc.sql("""
+                    INSERT INTO encore_ticket(release_id,agency_id,fan_award)
+                    SELECT ?,agency_id,? FROM production WHERE id=? AND cost>0
+                    """).params(releaseId, award, productionId).update();
+        }
         long balance = revenue > 0
                 ? wallet.earn(agencyId, revenue, "RELEASE_REVENUE", new WalletService.Ref("release", releaseId))
                 : wallet.balance(agencyId);
@@ -220,7 +223,7 @@ public class ProductionService {
         String genreName = jdbc.sql("SELECT name FROM genre WHERE id = ?").param(production.genreId())
                 .query(String.class).single();
         return new ReleaseResult(releaseId, productionId, genreName, target.title(), slots.size(), score, revenue,
-                penalty.movePointRight(2).intValue(), balance, target.requiredScore(), target.requiredRevenue(), score,
+                0, balance, target.requiredScore(), target.requiredRevenue(), score,
                 passed, passed && unlocked == null, unlocked, ending, cover);
     }
 

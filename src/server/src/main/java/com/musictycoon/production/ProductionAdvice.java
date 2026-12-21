@@ -1,7 +1,6 @@
 package com.musictycoon.production;
 
 import java.math.BigDecimal;
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -13,14 +12,13 @@ import com.musictycoon.agency.AgencyGrowth;
 import com.musictycoon.artist.ArtistRanks;
 import com.musictycoon.common.config.GameConfig;
 import com.musictycoon.common.error.ApiException;
-import com.musictycoon.common.time.GameClock;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 /**
  * Read-only advice for the AI manager (FR-021): the best lineup for one genre and the latest release results.
- * Every number comes from the same rules the release uses (ProductionRules, agency multiplier, streak penalty), so
+ * Every number comes from the same rules the release uses (ProductionRules, agency multiplier), so
  * what the AI says matches what the player would get if they released now.
  */
 @Service
@@ -55,14 +53,12 @@ public class ProductionAdvice {
     private record Target(String title, int unlockOrder, boolean flagship, int score, long revenue, boolean allUnlocked) {}
 
     private final JdbcClient jdbc;
-    private final GameClock clock;
     private final GameConfig config;
     private final ProductionRules rules;
     private final AgencyGrowth agencyGrowth;
 
-    ProductionAdvice(JdbcClient jdbc, GameClock clock, GameConfig config, ProductionRules rules, AgencyGrowth agencyGrowth) {
+    ProductionAdvice(JdbcClient jdbc, GameConfig config, ProductionRules rules, AgencyGrowth agencyGrowth) {
         this.jdbc = jdbc;
-        this.clock = clock;
         this.config = config;
         this.rules = rules;
         this.agencyGrowth = agencyGrowth;
@@ -81,29 +77,23 @@ public class ProductionAdvice {
         Target target = target(agencyId, genreId);
 
         BigDecimal multiplier = agencyGrowth.revenueMultiplier(agencyId);
-        Instant now = clock.now();
-        long recent = jdbc.sql("SELECT COUNT(*) FROM `release` WHERE agency_id = ? AND genre_id = ? AND released_at > ?")
-                .params(agencyId, genreId, Timestamp.from(now.minus(rules.streakWindow())))
-                .query(Long.class).single();
-        BigDecimal penalty = rules.streakPenalty(recent);
-        int penaltyPercent = penalty.movePointRight(2).intValue();
 
         List<Member> free = members.stream().filter(Member::free).toList();
         List<Pick> nowSlots = picks(free, sessions);
         int nowScore = rules.score(nowSlots.stream().map(Pick::rank).toList());
-        long nowRevenue = rules.revenue(nowScore, multiplier, penalty);
+        long nowRevenue = rules.revenue(nowScore, multiplier);
         boolean nowPasses = passes(nowSlots.size(), nowScore, nowRevenue, target);
         Gap gap = new Gap(Math.max(0, target.score() - nowScore), Math.max(0, target.revenue() - nowRevenue));
         long cost = nowSlots.isEmpty() ? 0 : rules.cost(nowSlots.size());
 
         List<Pick> allSlots = picks(members, sessions);
         int allScore = rules.score(allSlots.stream().map(Pick::rank).toList());
-        long allRevenue = rules.revenue(allScore, multiplier, penalty);
+        long allRevenue = rules.revenue(allScore, multiplier);
         List<String> busy = members.stream().filter(m -> !m.free()).map(Member::name).toList();
 
         return new Advice(genreId, genreName, target.title(), target.unlockOrder(), target.flagship(), target.allUnlocked(),
                 target.score(), target.revenue(), multiplier,
-                new Lineup(nowSlots, nowScore, nowRevenue, penaltyPercent, cost, nowPasses, gap),
+                new Lineup(nowSlots, nowScore, nowRevenue, 0, cost, nowPasses, gap),
                 new IfAllFree(allSlots, allScore, allRevenue, passes(allSlots.size(), allScore, allRevenue, target), busy));
     }
 

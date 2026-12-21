@@ -9,7 +9,7 @@ const params = readParams(CONFIRMED)
 describe('engine', () => {
   it('repeats the two ledgers of economy.md to the coin', () => {
     expect(plans(params)).toEqual([
-      { name: '영입 먼저', minutes: 59, low: 7, end: 931 },
+      { name: '영입 먼저', minutes: 59, low: 40, end: 964 },
       { name: '훈련 먼저', minutes: 81, low: 10, end: 1044 },
     ])
   })

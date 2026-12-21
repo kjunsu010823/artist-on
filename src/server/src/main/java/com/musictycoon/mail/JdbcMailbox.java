@@ -2,6 +2,7 @@ package com.musictycoon.mail;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -18,8 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class JdbcMailbox implements MailService, MailQuery {
     record Board(long currency, long unclaimedCount, int claimedCount, List<Message> mails, List<Item> inventory) {}
+    record RankingTitle(String code,String name,int rank,Instant startsAt,Instant expiresAt) {}
     record Message(long mailId, String type, String title, long currencyAmount, long itemId, String itemName,
-                   int itemQty, String createdAt, String expiresAt, long remainingSeconds, boolean claimed) {}
+                   int itemQty, String createdAt, String expiresAt, long remainingSeconds, boolean claimed, RankingTitle rankingTitle) {}
     record Item(long itemId, String name, int quantity) {}
 
     // Only auction refunds can live forever. Older mail without a stored deadline uses the original 30 days.
@@ -33,8 +35,11 @@ class JdbcMailbox implements MailService, MailQuery {
     static final String VISIBLE = VALID + " AND (m.type = 'AUCTION_REFUND' OR " + DEADLINE + " > ?)";
     private static final String MESSAGES = """
             SELECT m.id, m.type, m.title, m.currency_amount, m.item_id, i.name AS item_name, i.code AS item_code,
-                   m.item_qty, m.created_at, %s AS deadline, a.name AS artist_name
+                   m.item_qty, m.created_at, %s AS deadline, a.name AS artist_name,
+                   r.week_start,r.chart_rank,r.title_code,r.title_name
             FROM mail m LEFT JOIN item i ON i.id = m.item_id
+            LEFT JOIN weekly_chart_reward r ON m.source_type='WEEKLY_FANS' AND m.source_id=r.id
+                 AND m.agency_id=r.agency_id
             LEFT JOIN bid b ON m.type = 'AUCTION_REFUND' AND b.id = m.source_id AND b.agency_id = m.agency_id
             LEFT JOIN auction_lot l ON l.id = b.lot_id LEFT JOIN artist a ON a.id = l.artist_id
             WHERE m.agency_id = ? AND %s
@@ -62,7 +67,11 @@ class JdbcMailbox implements MailService, MailQuery {
         String title = switch (type) {
             case AUCTION_REFUND -> "경매 입찰금 반환";
             case ADMIN_GRANT -> "운영자 지급";
-            case REWARD -> "WEEKLY_CHART".equals(sourceType) ? "주간 음원 차트 보상" : "보상";
+            case REWARD -> switch (sourceType) {
+                case "WEEKLY_CHART" -> "주간 음원 차트 보상";
+                case "WEEKLY_FANS" -> "주간 팬 랭킹 보상";
+                default -> "보상";
+            };
         };
         Instant now = clock.now().truncatedTo(ChronoUnit.SECONDS);
         Timestamp expires = type == MailType.AUCTION_REFUND ? null
@@ -75,6 +84,25 @@ class JdbcMailbox implements MailService, MailQuery {
                         """)
                 .params(agencyId, type.name(), title, amount, sourceType, sourceId, Timestamp.from(now), expires)
                 .update();
+    }
+
+    @Override
+    public void sendItemRewards(List<ItemReward> rewards) {
+        if (rewards.isEmpty()) return;
+        Timestamp now = Timestamp.from(clock.now().truncatedTo(ChronoUnit.SECONDS));
+        Timestamp expires = Timestamp.from(now.toInstant().plus(config.getInt("mail.expire.days"),ChronoUnit.DAYS));
+        List<Object> params = new ArrayList<>();
+        for (ItemReward reward : rewards) {
+            if (reward.itemId()<=0 || reward.quantity()<=0 || reward.sourceType()==null || reward.sourceType().isBlank())
+                throw new IllegalArgumentException("Invalid item reward");
+            params.addAll(List.of(reward.agencyId(),reward.title(),reward.itemId(),reward.quantity(),
+                    reward.sourceType(),reward.sourceId(),now,expires));
+        }
+        String values = String.join(",",java.util.Collections.nCopies(rewards.size(), "(?,'REWARD',?,?,?,?,?,?,?)"));
+        jdbc.sql("""
+                INSERT INTO mail(agency_id,type,title,item_id,item_qty,source_type,source_id,created_at,expires_at)
+                VALUES
+                """+values+" ON DUPLICATE KEY UPDATE id=id").params(params).update();
     }
 
     @Override
@@ -107,11 +135,16 @@ class JdbcMailbox implements MailService, MailQuery {
             String title = r.getString("title") + (artist == null ? "" : " · " + artist);
             String item = ItemNames.display(r.getString("item_code"), r.getString("item_name"));
             if (item != null && title.strip().equals("운영자 지급 ·")) title = "운영자 지급 · " + item;
+            LocalDate week = r.getObject("week_start",LocalDate.class);
+            RankingTitle rankingTitle = r.getString("title_code")==null ? null : new RankingTitle(
+                    r.getString("title_code"),r.getString("title_name"),r.getInt("chart_rank"),
+                    week.plusWeeks(1).atStartOfDay(clock.zone()).toInstant(),
+                    week.plusWeeks(2).atStartOfDay(clock.zone()).toInstant());
             return new Message(r.getLong("id"), r.getString("type"), title, r.getLong("currency_amount"),
                     r.getLong("item_id"), item == null ? "" : item, r.getInt("item_qty"),
                     dates.format(r.getTimestamp("created_at").toInstant()),
                     deadline == null ? "" : dates.format(deadline.toInstant()),
-                    deadline == null ? -1 : deadline.toInstant().getEpochSecond() - now.getEpochSecond(), claimed);
+                    deadline == null ? -1 : deadline.toInstant().getEpochSecond() - now.getEpochSecond(), claimed, rankingTitle);
         }).list();
     }
 }

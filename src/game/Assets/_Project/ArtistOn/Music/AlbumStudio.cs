@@ -264,8 +264,7 @@ namespace MusicTycoon.ArtistOn
             goalText.text=collected?"장르 수집 완료":r.pass?"해금 조건 달성":"음원 해금   "+r.parts+" / 4파트";
             goalText.color=collected||r.pass?Mint:Theme.Ink;
             if(ruleText!=null)
-                ruleText.text=collected?"이미 보관함에 있는 곡이에요.":r.penalty>0?
-                    "발매 지수  −"+r.penalty+"%   ·   "+Timecode(r.wait)+" 후 완화":
+                ruleText.text=collected?"이미 보관함에 있는 곡이에요.":
                     $"신곡마다 외주 수익 영구 +{Agency.SongPercent}%   ·   현재 +{agency.CatalogPercent}%";
             balanceText.text="잔액  "+agency.money.ToString("N0")+"원";
             for (int i=0;i<4;i++)
@@ -315,8 +314,7 @@ namespace MusicTycoon.ArtistOn
             Requirement(0,"서로 다른 멤버",r.parts,4);
             Requirement(1,"평점",r.score,MusicState.RequiredScore[n]);
             Requirement(2,"발매 지수",r.index,MusicState.RequiredIndex[n]);
-            Word(box,r.penalty>0?"같은 장르 연속 발매로 지수 −"+r.penalty+"%   ·   "+Timecode(r.wait)+" 후 완화":
-                "세션 숙련도는 평점에, 기획사와 프로듀서 등급은 발매 지수에 반영돼요.",19,Theme.Muted,24,324,ww-48,58);
+            Word(box,"세션 숙련도는 평점에, 기획사와 프로듀서 등급은 발매 지수에 반영돼요.",19,Theme.Muted,24,324,ww-48,58);
             KeyButton(box,"조건 닫기","편성으로 돌아가기",22,396,ww-44,68,Close,true);
         }
 

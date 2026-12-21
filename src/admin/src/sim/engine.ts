@@ -27,9 +27,6 @@ export interface Params {
   rankBonus: number[]
   perPoint: number
   levelStep: number
-  streakWindow: number
-  streakStep: number
-  streakMax: number
   releaseExp: number
   rankExp: number[]
   levelExp: number[]
@@ -106,9 +103,6 @@ export function readParams(values: BalanceValue[], changes: Record<string, strin
     rankBonus: list('score.rank.bonus'),
     perPoint: one('revenue.per.point'),
     levelStep: one('agency.revenue.step'),
-    streakWindow: one('streak.window.minutes'),
-    streakStep: one('streak.step'),
-    streakMax: one('streak.max'),
     releaseExp: one('release.artist.exp'),
     rankExp: list('artist.rank.exp'),
     levelExp: list('agency.level.exp'),
@@ -182,7 +176,6 @@ export class World {
   levelAt: number[] = [0]
   flow: Record<Source, number> = { release: 0, gig: 0, production: 0, training: 0, facility: 0, recruit: 0 }
   readonly p: Params
-  private recent: { at: number; genre: number }[] = []
   private pending: Pending[] = []
 
   constructor(p: Params) {
@@ -322,11 +315,9 @@ export class World {
     )
   }
 
-  revenue(genre: number, score: number, at: number) {
-    const recent = this.recent.filter((r) => r.genre === genre && at - r.at <= this.p.streakWindow).length
-    const penalty = Math.min(this.p.streakMax, this.p.streakStep * recent)
+  revenue(score: number) {
     // The small addition keeps 0.1-style rounding from losing one coin against the server's decimal arithmetic.
-    return Math.floor(score * this.p.perPoint * (1 + this.p.levelStep * (this.level - 1)) * (1 - penalty) + 1e-6)
+    return Math.floor(score * this.p.perPoint * (1 + this.p.levelStep * (this.level - 1)) + 1e-6)
   }
 
   length(parts: number) {
@@ -345,9 +336,8 @@ export class World {
     for (const m of members) this.artists[m]!.free = end
     this.later(end, () => {
       const score = this.score(genre, cast)
-      const revenue = this.revenue(genre, score, end)
+      const revenue = this.revenue(score)
       this.earn(revenue, 'release')
-      this.recent.push({ at: end, genre })
       this.releases++
       cast.forEach((a, i) => a >= 0 && this.gain(this.artists[a]!, GENRES[genre]![i]!, this.p.releaseExp))
       this.gainAgency(score, end)

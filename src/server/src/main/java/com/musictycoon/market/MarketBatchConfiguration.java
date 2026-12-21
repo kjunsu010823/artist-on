@@ -15,6 +15,20 @@ import org.springframework.transaction.PlatformTransactionManager;
 @Configuration
 class MarketBatchConfiguration {
     @Bean
+    Job spotlightJob(JobRepository repository, PlatformTransactionManager transactionManager,
+                     WeeklySpotlight spotlight, MarketWorkerLock lock) {
+        Step publish = new StepBuilder("publishSpotlight", repository)
+                .tasklet((contribution, chunk) -> {
+                    lock.verifyOwner();
+                    spotlight.publish(LocalDate.parse(contribution.getStepExecution().getJobExecution()
+                            .getJobParameters().getString("period")));
+                    lock.verifyOwner();
+                    return RepeatStatus.FINISHED;
+                }, transactionManager).build();
+        return new JobBuilder("spotlightJob", repository).start(publish).build();
+    }
+
+    @Bean
     Job marketSnapshotJob(JobRepository repository, PlatformTransactionManager transactionManager,
                           MarketAggregation aggregation, MarketWorkerLock lock) {
         Step aggregate = new StepBuilder("aggregateMarket", repository)
@@ -46,10 +60,10 @@ class MarketBatchConfiguration {
                     lock.verifyOwner();
                     LocalDate week = LocalDate.parse(contribution.getStepExecution().getJobExecution()
                             .getJobParameters().getString("period"));
-                    int sent = rewards.deliverPage(week);
+                    var page = rewards.deliverPage(week);
                     lock.verifyOwner();
-                    contribution.incrementWriteCount(sent);
-                    return sent == WeeklyRewards.PAGE_SIZE ? RepeatStatus.CONTINUABLE : RepeatStatus.FINISHED;
+                    contribution.incrementWriteCount(page.sent());
+                    return page.more() ? RepeatStatus.CONTINUABLE : RepeatStatus.FINISHED;
                 }, transactionManager).build();
         return new JobBuilder("weeklyRewardJob", repository).start(plan).next(deliver).build();
     }

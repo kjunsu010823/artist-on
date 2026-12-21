@@ -13,7 +13,7 @@ namespace MusicTycoon.ArtistOn
             if (facility==null || !RainVisible) throw new InvalidOperationException("Missing painted room");
             if(focus==3)
             {
-                // 实时演奏没有静态动作图集。在独立的编辑器舞台重放三个等级和全部配员。
+                // 실시간 연주에는 정적 동작 아틀라스가 없다. 별도 에디터 무대에서 세 레벨과 모든 인원 배정을 재현한다.
                 ReviewRecordingTakes(false,folder);
                 return;
             }
@@ -23,7 +23,7 @@ namespace MusicTycoon.ArtistOn
 
     internal sealed partial class RainFacility
     {
-        // 复制材质，固定天气、灯和音乐。每次仅允许一位成员的一个动作改变。
+        // 머티리얼을 복제하고 날씨, 조명, 음악을 고정한다. 한 번에 멤버 한 명의 동작 하나만 변경한다.
         internal void SnapshotControls(string folder)
         {
             if (cast!=Vector4.one || Walking) throw new InvalidOperationException("Four stationary members required");

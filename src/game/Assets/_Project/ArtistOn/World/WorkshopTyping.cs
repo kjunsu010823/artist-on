@@ -3,7 +3,7 @@ using static UnityEngine.Mathf;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 总览和原画共用时间轴。按成员编号取样，换座或切换镜头时不重启动作。
+    // 전체 화면과 원화가 동일한 시간축을 공유한다. 멤버 번호로 샘플링하며 좌석 또는 카메라를 전환해도 동작을 다시 시작하지 않는다.
     internal readonly struct WorkshopPose
     {
         internal readonly float Breath,Focus,Scan,Blink,Rest;
@@ -18,7 +18,7 @@ namespace MusicTycoon.ArtistOn
             Blink=Ramp(.0f,.084f,cycle)*Ramp(.236f,.124f,cycle);
             Breath=Sin(time*(1.78f+.054f*id)+1.71f*id);
             Rest=Ramp(3.96f,4.31f,phase)*Ramp(5.17f,4.82f,phase);
-            // 先抬眼看屏幕，再抬下巴。返回键盘时目光先落回行首。
+            // 먼저 눈을 들어 모니터를 보고 다음으로 턱을 올린다. 건반을 다시 볼 때 시선은 먼저 줄의 시작점으로 돌아온다.
             Focus=Ramp(3.91f,4.39f,phase)*Ramp(5.19f,4.83f,phase);
             float reading=Ramp(3.72f,4.04f,phase)*Ramp(5.08f,4.93f,phase);
             float line=-.76f+.65f*Ramp(4.08f,4.22f,phase)+.84f*Ramp(4.48f,4.68f,phase);
@@ -35,11 +35,11 @@ namespace MusicTycoon.ArtistOn
     internal sealed partial class RoomStation
     {
         const float TapRise=.006f;
-        // 掌根靠在键盘外沿，只有指尖在相邻的两枚键帽之间移动。
+        // 손바닥 뿌리는 키보드 바깥쪽에 고정하고 손끝만 두 인접 키캡 사이를 움직인다.
         internal Vector3 LaptopPalm(int side)=>laptop.TransformPoint(
             new Vector3(side*5*PitchX,BaseHeight+KeyHeight+.060f,KeyRow));
 
-        // 左右手交替轻敲，按下时固定到键帽中心。抬手后才移向下一键。
+        // 양손을 교대로 가볍게 누른다. 누를 때 키캡 중앙에 고정하고 손을 든 뒤에 다음 키로 이동한다.
         internal Vector3 LaptopTip(int side,WorkshopPose pose,out bool contact)
         {
             float step=pose.Step(side);

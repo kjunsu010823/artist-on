@@ -4,7 +4,7 @@ using static UnityEngine.Mathf;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 附件和主体在同一个网格内烘焙，升级不增加渲染器，也不移动手指或鼓槌的接触面。
+    // 부속품과 본체는 동일 메시로 베이크한다. 업그레이드해도 렌더러를 추가하거나 손가락 및 드럼 스틱 접촉면을 옮기지 않는다.
     internal sealed partial class SessionGear
     {
 #if UNITY_EDITOR

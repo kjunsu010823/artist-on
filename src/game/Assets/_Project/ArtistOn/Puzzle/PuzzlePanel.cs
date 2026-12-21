@@ -101,7 +101,7 @@ namespace MusicTycoon.ArtistOn
             public void Update()
             {
                 bool resized=root.rect.size!=bounds;
-                // 阅读结果时保留正在滑动的列表。关闭时再刷新背后的实时库存。
+                // 결과를 읽는 동안 스크롤 중인 목록을 유지한다. 닫을 때 뒤의 실시간 재고를 갱신한다.
                 if(!resized && dialog==Dialog.MixResult && modal){AnimateMixResult();return;}
                 if (resized || (!dragging && BoardChanged))
                 {

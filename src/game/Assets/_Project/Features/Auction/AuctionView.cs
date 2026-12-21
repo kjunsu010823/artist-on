@@ -196,7 +196,7 @@ namespace MusicTycoon.Features.Auction
             }
             else
             {
-                // 横屏的倒计时和规则共用一行，竖屏保留时钟和可操作项。
+                // 가로 화면은 남은 시간과 규칙을 한 줄에 표시하고 세로 화면은 시계와 조작 항목을 유지한다.
                 if (right >= 550)
                 {
                     float span = right - 208;
@@ -306,7 +306,7 @@ namespace MusicTycoon.Features.Auction
             float buttonY = h - buttonHeight - (tall ? 22 : 14);
             if (!lot.CanBid)
             {
-                // 整轮限制已在上方给出原因和跳转按钮，不在三张卡里重复。
+                // 전체 경매 회차 제한의 이유와 이동 버튼은 상단에 표시하므로 세 카드에 반복해서 표시하지 않는다.
                 if (board.ownedCount == 0 || board.ownedCount >= board.capacity) return;
                 long shortage = lot.minimumBid - lot.Held - board.currency;
                 caption = board.held > 0 && !lot.mine ? "다른 입찰 진행 중" : shortage > 0 ? $"{shortage:N0} 모자라요" : lot.blockedReason;
@@ -382,7 +382,7 @@ namespace MusicTycoon.Features.Auction
             top += compact ? 124 : 134;
             float line = compact ? 40 : 48;
             var costs = Ui.Place(Ui.Node(sheet, "Bid details"), pad, top, w, line * 3 + 12);
-            // 同一拍品追加出价时，只从可用余额中扣除差额。
+            // 같은 경매 대상에 추가 입찰할 때는 사용 가능 잔액에서 차액만 차감한다.
             Ui.Line(costs, "사용 가능", 22, Theme.Muted, 0, 0, 150, line);
             Ui.Shrink(Ui.Line(costs, currency.ToString("N0"), 24, Theme.Ink, 158, 0, w - 158, line, true, TextAnchor.MiddleRight), 20);
             var difference = Ui.Shrink(Ui.Line(costs, "", 22, Theme.Muted, 0, line, w / 2, line, false, TextAnchor.MiddleLeft), 20);

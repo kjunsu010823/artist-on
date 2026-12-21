@@ -4,7 +4,7 @@ using static UnityEngine.Mathf;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 角色与画稿一一对应。换画面时直接复原当前成员，只有派工变化才播放进出动画。
+    // 캐릭터와 원화는 일대일로 대응한다. 화면 전환 시 현재 멤버를 바로 복원하며 업무 배정이 바뀔 때만 입퇴장 애니메이션을 재생한다.
     internal sealed partial class RainFacility : IDisposable
     {
         const string Root = AgencyWorld.Art + "RainPractice/";
@@ -68,7 +68,7 @@ namespace MusicTycoon.ArtistOn
                 room=id;
                 return true;
             }
-            // 工作室只使用同一排座位的两张原画，避免载入原先两排乐器的动作和装饰层。
+            // 작업실은 한 줄 좌석의 원화 두 장만 사용해 이전 두 줄 악기의 동작 및 장식 레이어가 로드되지 않게 한다.
             bool row=id==1;
             vacant=Resources.Load<Texture2D>(path+(row?"RowEmpty":"Vacant"));
             var band=Resources.Load<Texture2D>(path+(row?"Row":"Band"));
@@ -121,7 +121,7 @@ namespace MusicTycoon.ArtistOn
             last=now;
             Walking=false;
             cast=Vector4.zero;
-            // 集中模式长时间运行，逐帧读取名单时避免创建查找闭包。
+            // 집중 모드는 오래 실행될 수 있으므로 매 프레임 멤버 목록을 읽을 때 검색 클로저를 생성하지 않는다.
             int present=0;
             foreach(var artist in agency.artists)
             {
@@ -134,7 +134,7 @@ namespace MusicTycoon.ArtistOn
             for(int k=0;k<4;k++)
             {
                 bool here=(present&(1<<k))!=0;
-                // 变更方向时保留同一落脚点。长时间离屏不补播以前的派工。
+                // 방향을 바꿀 때 같은 발 위치를 유지한다. 오랫동안 화면 밖에 있었다가 돌아와도 과거 배정 애니메이션을 다시 재생하지 않는다.
                 if(reset) arrival[k]=here?1:0;
                 else if(wanted[k]==here)
                 {

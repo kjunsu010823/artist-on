@@ -1,13 +1,13 @@
-// 角色独立图集。以两脚中点为局部原点，向右、向下为正，房间道具由调用方遮挡。
+// 캐릭터별 독립 아틀라스다. 두 발 중점을 로컬 원점으로 하고 오른쪽과 아래를 양의 방향으로 한다. 방 소품의 가림 처리는 호출자가 담당한다.
 sampler2D _Haram;
-float4 _HaramPose; // 手臂、眼睛、口型、步态
+float4 _HaramPose; // 팔, 눈, 입 모양, 보행
 half4 haramTex(float2 p)
 {
     return tex2Dlod(_Haram,float4(p.x/1536.,1.-p.y/512.,0.,0.));
 }
 
-// 在原画的像素坐标中沿眼睑和唇角收边。两眼分别取样，保留鼻尖、刘海和下颌的底色。
-// 近眼瞳孔的下缘紧挨嘴角，用同一条斜线分隔，两个通道不会在同一像素上竞争。
+// 원화 픽셀 좌표에서 눈꺼풀과 입꼬리를 따라 경계를 정리한다. 두 눈은 각각 샘플링하고 코끝, 앞머리, 턱의 기본색은 유지한다.
+// 가까운 눈의 동공 아래쪽은 입꼬리와 인접해 있다. 같은 사선으로 두 영역을 구분하여 한 픽셀에서 두 채널이 충돌하지 않게 한다.
 float2 haramFaceCoverage(float2 q)
 {
     float split=q.y-131.5+.6*(q.x-155.);
@@ -21,11 +21,11 @@ float2 haramFaceCoverage(float2 q)
     return smoothstep(0.,2.5,float2(max(nearEye,farEye),lips));
 }
 
-// 正面与侧面原画并非同一透视。合奏和独唱共用侧面图的耳根、眼线、下颌基准。
-// 先换算到原画坐标，再一起采样头部、眼睑和口型；衣领处收回到原始坐标。
+// 정면과 측면 원화는 투시가 다르다. 합주와 솔로는 측면 원화의 귀 뿌리, 눈선, 턱선 기준을 공유한다.
+// 원화 좌표로 변환한 후 머리, 눈꺼풀, 입 모양을 함께 샘플링하고 옷깃에서 기존 좌표로 복원한다.
 float2 haramPortrait(float2 q)
 {
-    // 以嘴角为固定点收窄近侧脸颊，保留嘴、远眼和话筒之间的间距。
+    // 입꼬리를 고정점으로 가까운 쪽 볼 너비를 줄이며 입, 먼 쪽 눈, 마이크 사이 간격을 유지한다.
     float collar=1.-smoothstep(142.,172.,q.y);
     float chin=1.-smoothstep(6.,26.,abs(q.x-142.));
     q.x+=min(0.,q.x-154.)*.145*collar;
@@ -38,7 +38,7 @@ half4 haramCel(float2 local,float arm)
     float stepIndex=_HaramPose.w;
     if (stepIndex>0.)
     {
-        // 四张行走原画按脚底对齐，窄帧和宽帧交替排布。
+        // 걷기 원화 4장은 발바닥 기준으로 정렬하며 좁은 프레임과 넓은 프레임을 교대로 배치한다.
         bool passing=stepIndex==2. || stepIndex==4.;
         float pivot=stepIndex==1.?667.:stepIndex==2.?934.:stepIndex==3.?1177.:1443.;
         float start=stepIndex==1.?520.:stepIndex==2.?808.:stepIndex==3.?1032.:1320.;
@@ -67,7 +67,7 @@ half4 haramCel(float2 local,float arm)
         float pose=mask.y>0.?_HaramPose.z:(_HaramPose.y>0.?1.:0.);
         if (weight>0. && pose>0.)
         {
-            // 闭眼原画里的鼻尖偏高。对齐远眼的下睑，让鼻尖始终来自底图。
+            // 눈을 감은 원화의 코끝은 조금 높다. 먼 쪽 눈의 아래 눈꺼풀을 맞추고 코끝은 항상 배경 원화에서 가져온다.
             float offset=pose==2.?268.:344.;
             if (mask.x>0. && q.x>165.) offset-=3.;
             half4 patch=haramTex(q+float2(260.,offset));
@@ -82,7 +82,7 @@ half4 haramCel(float2 local)
     return haramCel(local,_HaramPose.x);
 }
 
-// 上身的整张原画按帧平移，手和外套不分层。重心变化在膝盖处收住，鞋底和地面不滑动。
+// 상반신 원화 전체를 프레임에 맞춰 이동하며 손과 외투는 분리하지 않는다. 무게중심 변화는 무릎에서 흡수해 신발과 지면이 미끄러지지 않게 한다.
 float4 _Voice;
 half4 vocalCel(float2 local)
 {

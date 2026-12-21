@@ -238,7 +238,7 @@ namespace MusicTycoon.ArtistOn
                     if(label=="MixTail")
                     {
                         list.verticalNormalizedPosition=0;
-                        // 离线截图没有 LateUpdate，手动同步滚动条的位置。
+                        // 오프라인 캡처에서는 LateUpdate가 실행되지 않으므로 스크롤바 위치를 직접 동기화한다.
                         list.onValueChanged.Invoke(list.normalizedPosition);
                     }
                     Canvas.ForceUpdateCanvases();

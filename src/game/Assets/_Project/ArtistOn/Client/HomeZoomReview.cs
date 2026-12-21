@@ -9,7 +9,7 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp
     {
-        // 使用实际投影位置点选，不通过详情页直接伪造缩放后的状态。
+        // 실제 투영 위치를 클릭해 검증하며 상세 화면에서 확대 상태를 인위적으로 만들지 않는다.
         public static int CaptureHomeZoom(string path,int width,int height,string pages)
         {
             if(!Application.isBatchMode || Application.isPlaying)throw new InvalidOperationException("Use a dedicated review editor");
@@ -240,7 +240,7 @@ namespace MusicTycoon.ArtistOn
             bool detail=label.StartsWith("HQDetail",StringComparison.Ordinal) || lounge;
             int id=lounge?4:label.StartsWith("HQRoom",StringComparison.Ordinal) || detail ? label[label.Length-1]-'0':0;
             Require(world.TryRoomRect(id,out var before),"missing room");
-            // 办公室选左侧书架，其它房间选后墙，避开可点击的职员名牌。
+            // 기획실은 왼쪽 책장을, 나머지 방은 뒷벽을 선택하여 클릭 가능한 직원 명패를 피한다.
             var blank=id==0?new Vector2(.045f,.52f):new Vector2(.50f,.90f);
             world.Pick(Rect.NormalizedToPoint(before,blank));
             Require(page==Page.Home && !StaffInfoOpen && selectedRoom==id && world.IsZoomed,"room tap");
@@ -273,7 +273,7 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        // 记录投影和按钮范围，检查可交互区没有落在安全区外。
+        // 투영 좌표와 버튼 범위를 기록하여 상호작용 영역이 안전 영역 밖에 있는지 확인한다.
         void CheckHomeLayout(string file)
         {
             using var output=new StreamWriter(Path.ChangeExtension(file,"tsv"));

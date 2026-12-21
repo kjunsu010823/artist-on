@@ -94,7 +94,7 @@ namespace MusicTycoon.ArtistOn
 
             void Readout(RectTransform rail,float w,float h)
             {
-                // 左栏只统计已确认的当前拼图。总报酬另算，保留放置前的预览。
+                // 왼쪽 영역에는 확정된 현재 퍼즐만 집계한다. 총 보수는 별도로 계산하며 배치 전 미리보기를 유지한다.
                 float line=Mathf.Clamp((h-388)/6,36,51);
                 float buttons=134+6*line;
                 var p=Ui.Place(Ui.Node(rail,"Stats"),0,0,w,buttons);

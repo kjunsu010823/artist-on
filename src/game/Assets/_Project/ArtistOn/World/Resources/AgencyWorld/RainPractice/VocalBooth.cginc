@@ -20,7 +20,7 @@ float softRect(float2 p,float4 bounds,float feather)
     return smoothstep(0.,feather,min(d.x,d.y));
 }
 
-// 三级原画共用灯位和窗框。用两侧未遮挡的墙面还原中央色调和织纹，保留原画中的布景。
+// 세 레벨 원화는 조명 위치와 창틀을 공유한다. 좌우의 가리지 않은 벽을 사용해 중앙 색조와 직물 질감을 복원하며 원화 배경을 유지한다.
 half3 clearWall(float2 p)
 {
     half3 left=tex2Dlod(_MainTex,float4(boothUV(float2(648.,p.y)),0.,1.65)).rgb;
@@ -42,7 +42,7 @@ half3 clearWall(float2 p)
     return saturate(base+light*core+fabric);
 }
 
-// 踢脚线和地板的高度随等级变化。只横向延展同一行的原木纹，避开原画的鞋和支架。
+// 걸레받이와 바닥 높이는 레벨에 따라 다르다. 같은 행의 원목 무늬만 가로로 연장하고 원화의 신발과 스탠드는 피한다.
 half3 clearFloor(float2 p,float2 dx,float2 dy)
 {
     float u=abs(frac((p.x-740.)/132.)-.5)*132.;
@@ -62,7 +62,7 @@ half3 boothSurface(float2 p,half3 col,float2 dx,float2 dy)
         float mask=softRect(p,float4(640.,109.,1002.,584.),12.)*smoothstep(109.,139.,p.y);
         col=lerp(col,clearWall(p),mask);
     }
-    // 接缝以下的亮边属于玻璃框。
+    // 이음매 아래쪽의 밝은 테두리는 유리 프레임에 속한다.
     if(p.y>floorStart-20.)
     {
         float edge=smoothstep(700.,744.,p.x)*(1.-smoothstep(994.,1002.,p.x));
@@ -75,7 +75,7 @@ half3 boothSurface(float2 p,half3 col,float2 dx,float2 dy)
 float2 mixingDesk(float2 p)
 {
     bool largeDesk=_View.z>2.5;
-    // 两台调音台的导轨略有不同，指尖和滑块共用同一进度。
+    // 두 콘솔의 가이드 레일은 조금 다르며 손끝과 슬라이더는 동일한 진행값을 공유한다.
     float rail=largeDesk?911.:865.;
     float slope=largeDesk?.15:.09;
     float x=p.x-rail-(p.y-874.)*slope;
@@ -128,7 +128,7 @@ half3 deskLights(float2 p,half3 c)
     return c;
 }
 
-// 软阴影落在鞋底和支架，与人物层共享淡入。按原画坐标设置，不随透明贴图的分辨率改变。
+// 부드러운 그림자는 신발 밑과 스탠드에 놓이며 인물 레이어와 함께 페이드인한다. 원화 좌표를 사용하고 투명 텍스처 해상도에는 영향을 받지 않는다.
 float footprint(float2 d,float2 radius)
 {
     float2 uv=d/radius;
@@ -176,7 +176,7 @@ float2 singerUV(float2 p)
     return p-weight*movement;
 }
 
-// 用原图的暖色调在局部重绘眼睑、唇线，不采样脸外的背景。
+// 원화의 따뜻한 색조로 눈꺼풀과 입술선을 국소적으로 다시 그린다. 얼굴 바깥 배경은 샘플링하지 않는다.
 half3 boothInk(half3 rgb)
 {
 #ifdef UNITY_COLORSPACE_GAMMA
@@ -196,7 +196,7 @@ half3 lid(half3 col,float2 p,float blink,bool farEye)
     float roof=farEye?-16.2+6.5*x*x:-16.6+8.5*x*x;
     float floorY=farEye?16.6-5.*x*x:17.2-4.2*x*x;
     float mask=softRect(float2(q.x,q.y),float4(-radius-2.,roof-2.3,radius+2.,floorY+2.),3.8);
-    // 两侧发丝压住眼睛，眼睑不能越过发梢和鼻尖。
+    // 양쪽 머리카락이 눈을 가리므로 눈꺼풀이 머리카락 끝과 코끝을 넘어가면 안 된다.
     mask*=farEye?1.-smoothstep(268.5,271.5,p.y):smoothstep(795.,802.,p.x);
     mask*=1.-smoothstep(14.9,16.48,abs(q.y));
     mask*=1.-smoothstep(radius+1.,farEye?12.15:19.45,abs(q.x));

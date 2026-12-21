@@ -29,7 +29,7 @@ namespace MusicTycoon.ArtistOn
                 elapsed+=timer.ElapsedTicks;
                 if(JsonUtility.ToJson(a)!=original)throw new InvalidOperationException("Forecast modified "+test);
 
-                // 与正常推进对照，包含掉落、自动合成和不足三十秒的恢复时间。
+                // 일반 시간 진행과 비교하며 블록 드롭, 자동 조합, 30초 미만 회복 시간까지 포함한다.
                 var live=JsonUtility.FromJson<Agency>(original);
                 int empty=live.money==0?0:-1;
                 while(empty<0 && live.clock+30<=now+ForecastHours*3600)

@@ -51,7 +51,7 @@ namespace MusicTycoon.ArtistOn
                 world.VerifyFacility(room,a.rooms[room],test==4?0:1<<test,false);
                 world.CaptureRole(test);
             }
-            // 四人同时入场，中途改派，再次返回。不能在座位上残留第二个人。
+            // 네 명이 동시에 입장하고 도중에 업무를 바꿨다가 돌아온다. 한 좌석에 두 사람이 남아서는 안 된다.
             for(int i=0;i<=35;i++)
             {
                 if(i is 0 or 6 or 10)

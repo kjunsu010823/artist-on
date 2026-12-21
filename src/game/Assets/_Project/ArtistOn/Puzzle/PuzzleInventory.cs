@@ -19,7 +19,7 @@ namespace MusicTycoon.ArtistOn
             readonly List<PuzzleBlock> picked=new List<PuzzleBlock>(3);
             PuzzleBlock inspected;
 
-            // 保管箱只按归属筛选。形状能否放下按当前棋盘缓存，替换另行判断。
+            // 보관함은 소유 여부로만 필터링한다. 배치 가능 여부는 현재 퍼즐판 캐시로 판단하며 교체는 따로 처리한다.
             readonly bool?[] roomByShape=new bool?[ShapesOf.Length];
             bool FitsBoard(PuzzleBlock b)=> (roomByShape[b.shape]??=grid.HasSpace(b)) || CanReplace(b);
             string Restriction(PuzzleBlock b)
@@ -167,7 +167,7 @@ namespace MusicTycoon.ArtistOn
                 if (active) Edge(tile,Mint,10);
                 float foot=reason==null?24:46;
                 float side=Mathf.Min(108,w-4,h-foot-6);
-                // 只淡化拼块，不影响星级、原因和点击区域。
+                // 퍼즐 조각만 흐리게 표시한다. 성급, 비활성화 이유, 클릭 영역은 유지한다.
                 var tint=Ink[b.trait];
                 if(dim)tint=Theme.Alpha(Color.Lerp(tint,Theme.Muted,.28f),.62f);
                 Mini(tile,b,b==selected?turn:b.turn,w*.5f,(h-foot)*.5f,side,side,tint);

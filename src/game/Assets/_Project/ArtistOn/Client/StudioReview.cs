@@ -59,7 +59,7 @@ namespace MusicTycoon.ArtistOn
             if(label=="Founders" && i%4==0 && a.Founding)ProgressFounding(false);
         }
 
-        // 保留原来的单人进出比较，另存四人按顺序到达并合奏的无界面镜头。
+        // 기존 1인 입퇴장 비교를 유지하고 네 사람이 순서대로 도착해 합주하는 UI 없는 장면을 별도로 저장한다.
         void CaptureEntrances(string folder,Camera cam,RenderTexture target,Texture2D tex)
         {
             QuietFocus(true);
@@ -90,7 +90,7 @@ namespace MusicTycoon.ArtistOn
                 var rgb=tex.GetRawTextureData();
                 raw.Write(rgb,0,rgb.Length);
             }
-            // 中途取消离场后要能重新就座，不能留下一份在路上的人物。
+            // 퇴장 도중 취소하면 다시 착석할 수 있어야 하며 이동 중인 인물의 복제본이 남아서는 안 된다.
             a.Find(1).job=0;world.Refresh();world.RenderFrame(27);
             world.RenderFrame(27.8f);world.CheckArrival(1,1);
             a.Find(1).job=2;world.Refresh();world.RenderFrame(27.8f);

@@ -39,7 +39,7 @@ namespace MusicTycoon.ArtistOn
             drumLogo.enabled = !occupied && logoVisible;
         }
 
-        // 场景道具与墙体合批。按房间局部坐标筛选，不依赖导入后的三角形顺序。
+        // 씬 소품과 벽체는 배칭되어 있다. 방의 로컬 좌표로 필터링하며 임포트된 삼각형 순서에 의존하지 않는다.
         static bool Keyboard(Vector3 p) => p.x > -5.8f && p.x < -2.35f &&
             p.y > .018f && p.y < 1.7f && p.z > -1.9f && p.z < -.05f;
         static bool Drums(Vector3 p) => p.x > .05f && p.x < 4f &&
@@ -71,7 +71,7 @@ namespace MusicTycoon.ArtistOn
                 indices[write++] = indices[i+2];
             }
 
-            // 模型更新后若区域不再匹配，保留完整原景，包括独立的底鼓标志。
+            // 모델 갱신 후 영역이 일치하지 않으면 독립적인 킥 드럼 로고를 포함한 기존 씬 전체를 보존한다.
             if (keys != 2236 || drums != 8088 || mic != 712) return null;
             var mesh = Object.Instantiate(source);
             mesh.name = "Practice room with live instruments";

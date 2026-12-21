@@ -39,7 +39,7 @@ namespace MusicTycoon.ArtistOn
 
     internal sealed partial class WorldPerformer
     {
-        // 与三维场景共用唱机的预约和节拍，不另开计时器。
+        // 3D 씬과 턴테이블 예약 및 박자를 공유하며 별도 타이머를 만들지 않는다.
         internal float VinylTrip(float now,out bool returning)
         {
             returning=false;
@@ -72,7 +72,7 @@ namespace MusicTycoon.ArtistOn
             return true;
         }
 
-        // 独处或两人休息时，唱机留给从沙发走来的成员。
+        // 혼자 또는 두 명이 휴식할 때 턴테이블은 소파에서 걸어오는 멤버에게 할당한다.
         void SetLoungeSeats(WorldPerformer[] people,float now)
         {
             seats=Vector4.zero;

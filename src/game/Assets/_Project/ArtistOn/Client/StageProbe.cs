@@ -26,7 +26,7 @@ namespace MusicTycoon.ArtistOn
             if (page != Page.Idle || a.artists.Count != 4 || !a.artists.TrueForAll(p => p.Room == 2))
                 throw new InvalidOperationException("Expected four performers in FocusBand");
 
-            // 遮住预热阶段，录屏时第一张非黑帧直接对应指定的歌曲位置。
+            // 준비 단계를 가려서 녹화 시 첫 번째 검정색이 아닌 프레임이 지정된 곡 위치와 일치하게 한다.
             var cover = Ui.Shape(transform, "Stage preroll", null, Color.black, Image.Type.Simple);
             Ui.Fill(cover.rectTransform);
             cover.raycastTarget = true;
@@ -61,7 +61,7 @@ namespace MusicTycoon.ArtistOn
         internal AudioSource StageSource => source;
     }
 
-    // 仅在独立测试包读取启动参数，不修改设备音量或正式包存档。
+    // 독립 테스트 패키지에서만 실행 인자를 읽는다. 기기 음량이나 정식 패키지의 저장 데이터를 바꾸지 않는다.
     internal static class StageProbe
     {
         internal static string Variant { get; private set; }
@@ -127,7 +127,7 @@ namespace MusicTycoon.ArtistOn
             if (source == null || source.clip != track || track == null || !idle || room != 2) return;
             double now = Time.realtimeSinceStartupAsDouble;
             int sample = source.timeSamples;
-            // 记录姿态所用节拍到提交渲染之间的音源采样差，不能代表物理扬声器延迟。
+            // 자세에 사용한 박자부터 렌더링 제출까지의 오디오 샘플 차이를 기록한다. 실제 스피커 지연을 뜻하지는 않는다.
             delta = Mathf.Max(delta, Mathf.Abs(sample / (float)track.frequency - beat * (60f / 95f)) * 1000);
             AudioListener.GetOutputData(mix, 0);
             float energy = 0;

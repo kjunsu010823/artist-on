@@ -12,7 +12,7 @@ namespace MusicTycoon.ArtistOn
         internal float DeskHeight=>OtherStudios.WorkshopTop-Seat.y;
         Transform mug,laptop;
 
-        // 椅子、灯和电脑固定在座位上，杯子跟随成员的出勤单独显示。
+        // 의자, 조명, 컴퓨터는 좌석에 고정하고 컵은 배정된 멤버에 따라 별도로 표시한다.
         void BuildLaptop()
         {
             float h=DeskHeight;
@@ -26,7 +26,7 @@ namespace MusicTycoon.ArtistOn
                 for(int i=-6;i<=6;i++)
                     f.Box(i*PitchX,BaseHeight+KeyHeight*.5f,KeyRow+j*PitchZ,.049f,KeyHeight,.054f,0x2D2023);
             f.Box(0,.032f,-.593f,.275f,.009f,.11f,0x69483D);
-            // 屏幕背朝镜头。键盘与两手的按键落点共用电脑的局部坐标。
+            // 모니터는 카메라 반대쪽을 향한다. 키보드와 양손의 건반 접촉점은 컴퓨터의 로컬 좌표를 공유한다.
             const float top=ScreenHeight+.024f, edge=ScreenWidth*.5f-.016f;
             f.Box(0,top-ScreenHeight*.5f,ScreenZ,ScreenWidth,ScreenHeight,.041f,0x3D2727);
             f.Box(0,.048f+(ScreenHeight-.021f)*.5f,ScreenZ-.018f,ScreenWidth-.017f,ScreenHeight-.021f,.014f,0xB47445);
@@ -60,7 +60,7 @@ namespace MusicTycoon.ArtistOn
 
         static void WorkChair(Furnishing f)
         {
-            // 椅座前沿和椅腿均在角色膝盖之后，正面投影时不切断裤腿。
+            // 좌석 앞 가장자리와 의자 다리는 모두 캐릭터 무릎 뒤에 있어 정면 투영에서 바짓가랑이를 자르지 않는다.
             for(int side=-1;side<=1;side+=2)
             {
                 for(int i=0;i<2;i++)

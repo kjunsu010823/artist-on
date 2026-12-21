@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 只负责演出。录音名单和收益仍由模拟层管理，切换镜头或刷新 UI 不重排当前乐句。
+    // 연출만 담당한다. 녹음 명단과 수익은 시뮬레이션 계층에서 관리하며 카메라 전환이나 UI 갱신으로 현재 악구 순서를 바꾸지 않는다.
     internal sealed class RecordingTakes
     {
         internal const float Length=8f;
@@ -35,7 +35,7 @@ namespace MusicTycoon.ArtistOn
 
         internal SessionGear Equip(Transform stage,Artist artist,Vector3 seat,int level)
         {
-            // 录音展示本人的主乐器，不改训练或结算使用的 session。
+            // 녹음 연출에는 멤버의 주 악기를 표시하고 훈련 또는 정산에서 사용하는 session은 바꾸지 않는다.
             var gear=instruments[artist.id]??=new SessionGear(stage){Recording=true};
             gear.Place(artist.Main,seat,level);
             return gear;
@@ -62,7 +62,7 @@ namespace MusicTycoon.ArtistOn
             lastTime=-1;
         }
 
-        // 仅在换人和更新座位后显隐。闲置的乐器和角色不采样，也不反复生成网格。
+        // 멤버가 교대하거나 좌석을 갱신한 뒤에만 표시 상태를 바꾼다. 사용하지 않는 악기와 캐릭터는 샘플링하거나 메시를 반복 생성하지 않는다.
         internal void Show(WorldPerformer[] people)
         {
             foreach(var p in people)p.SelectTake(Active);
@@ -79,7 +79,7 @@ namespace MusicTycoon.ArtistOn
                 if(haveAudio && audio.HasValue)
                 {
                     float advance=audio.Value-previousBeat;
-                    // 歌曲循环、切歌和拖动进度条都不应跳过队列中的人。
+                    // 곡 반복, 곡 전환, 진행바 드래그 시에도 대기열의 멤버를 건너뛰면 안 된다.
                     if(advance>=0 && advance<=dt*2.5f+.16f)delta=advance;
                 }
                 Beat+=delta;

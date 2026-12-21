@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace MusicTycoon.Core.UI.Kit
 {
-    // 只对新界面显式启用，旧版 Press 仍然独立工作。
+    // 새 화면에서만 명시적으로 활성화하며 기존 Press는 독립적으로 동작한다.
     public sealed class UiMotion : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
     {
         MotionHandle press, entrance;

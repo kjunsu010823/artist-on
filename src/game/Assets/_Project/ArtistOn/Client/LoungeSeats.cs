@@ -24,7 +24,7 @@ namespace MusicTycoon.ArtistOn
         static void LoungeGleam(Picture portrait)
         {
             var fx=portrait.gameObject.AddComponent<UIEffect>();
-            // Shiny 按纹理透明度移动光带，纯白纹理会让整张卡片同时闪烁。
+            // Shiny는 텍스처 투명도에 따라 빛 띠를 이동시킨다. 순백색 텍스처에서는 카드 전체가 동시에 반짝인다.
             if(!loungeRamp)
             {
                 loungeRamp=new Texture2D(128,1,TextureFormat.RGBA32,false){
@@ -47,7 +47,7 @@ namespace MusicTycoon.ArtistOn
                 fx.transitionRate=.36f;
                 return;
             }
-            // 只在选择时扫光一次。完成后释放特效材质，恢复头像的普通绘制。
+            // 선택 시 광택 효과를 한 번 적용하고 끝나면 효과 머티리얼을 해제해 일반 초상 렌더링으로 복원한다.
             LMotion.Create(0f,1f,.62f).WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
                 .Bind(fx,(v,e)=>{
                     e.transitionRate=v;
@@ -75,7 +75,7 @@ namespace MusicTycoon.ArtistOn
             Ui.Icon(portrait,"star",22,Theme.AmberTop,9,9);
         }
 
-        // 绑定到原有的每秒刷新。体力变化时保留卡片和按钮的触摸区域。
+        // 기존 매초 갱신 루프에 연결한다. 체력이 변해도 카드와 버튼의 터치 영역을 유지한다.
         void LoungeEnergy(RectTransform parent,Artist member,float x,float y,float width,bool large=false)
         {
             var group=Ui.Place(Ui.Node(parent,"Lounge energy"),x,y,width,large?54:38);
@@ -147,7 +147,7 @@ namespace MusicTycoon.ArtistOn
             float listHeight=height-12;
             if(side)
             {
-                // 横屏把列表放在左侧原画上，遮挡原来整块的关闭按钮。窄屏在下方并列显示。
+                // 가로 화면에서는 왼쪽 원화 위에 목록을 배치하고 기존 전체 닫기 버튼을 가린다. 좁은 화면에서는 아래에 나란히 표시한다.
                 var shade=Plate(s.body,"Lounge picker backdrop",-left-s.host.anchoredPosition.x,
                     s.host.anchoredPosition.y,left,h,Theme.Backdrop,0);
                 shade.GetComponent<Image>().raycastTarget=true;

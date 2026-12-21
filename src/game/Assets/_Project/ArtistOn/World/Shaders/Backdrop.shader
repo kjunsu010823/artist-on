@@ -26,7 +26,7 @@ Shader "ARTIST ON/Backdrop"
                 return frac((q.x+q.y)*q.z);
             }
 
-            // 在世界坐标下滚动雨丝和雪花。房间写入的深度屏蔽了室内区域。
+            // 월드 좌표에서 빗줄기와 눈송이를 스크롤한다. 방이 기록한 깊이값이 실내 영역을 가린다.
             float flakes(float2 p,float t,float scale)
             {
                 p = p*scale + float2(.13*t,t*1.02);

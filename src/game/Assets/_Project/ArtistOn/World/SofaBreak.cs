@@ -37,7 +37,7 @@ namespace MusicTycoon.ArtistOn
                 f.Disc(x,.180f,.33f,.81f,.166f,.12f,0x90955C);
             }
             pad=Bake(f,"Lounge.SeatPad");
-            // 圆凳前缘原本凸出立绘平面 0.31 米，离座时会截断双腿。
+            // 둥근 스툴의 앞 가장자리가 기존 캐릭터 평면보다 0.31m 돌출되어 있어 일어날 때 양다리를 가린다.
             pad.localPosition=new(0,.457f,ottoman ? .39f : 0);
             f=new Furnishing();
             int cloth=armSide<0?0x58778A:0xAF664E;
@@ -83,7 +83,7 @@ namespace MusicTycoon.ArtistOn
             cup.localPosition=RestingCup;
             cup.localRotation=Quaternion.identity;
         }
-        // 离座前的最后几帧仍处在茶歇；归座后等坐稳再从膝上拿起道具。
+        // 일어서기 전 마지막 몇 프레임은 휴식 상태를 유지한다. 돌아와서 앉은 자세가 안정된 뒤 무릎에서 소품을 집는다.
         internal bool ShowProp(float elapsed) => TeaPhase(elapsed)>=6 && (Deck==null || elapsed>=6.48f);
         internal float TeaPhase(float elapsed)=>Repeat(elapsed+(armSide<0?1.35f:0),12);
         static float Blend(float from,float to,float x)=>SmoothStep(0,1,InverseLerp(from,to,x));
@@ -97,7 +97,7 @@ namespace MusicTycoon.ArtistOn
             CushionTravel=Max(CushionTravel,1-pad.localScale.y);
             HighestSip=Max(HighestSip,Sip);
 #endif
-            // 毯子向膝侧收拢而不是穿过小腿平面，离座以后藏在坐垫后。
+            // 담요는 종아리 평면을 통과하지 않고 무릎 쪽으로 접힌다. 일어난 후에는 좌석 쿠션 뒤에 숨긴다.
             float cover=SmoothStep(0,1,InverseLerp(.08f,.96f,weight));
             if(throwRug.gameObject.activeSelf!=(cover>0))throwRug.gameObject.SetActive(cover>0);
             throwRug.localScale=new(.12f+.88f*cover,.04f+.96f*cover,.10f+.9f*cover);

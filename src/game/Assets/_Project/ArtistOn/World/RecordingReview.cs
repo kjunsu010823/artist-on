@@ -6,10 +6,10 @@ using UnityEngine;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 同一张临时存档，同一段歌曲。直接读取游戏焦点视图，避开 MP4 色度压缩。
+    // 동일한 임시 저장 데이터와 곡 구간을 사용한다. 게임 집중 화면에서 직접 읽어 MP4 색차 압축의 영향을 피한다.
     internal sealed partial class RainFacility
     {
-        // 固定脖颈、头发、推子与节拍。只改变一处表情，并检查原图和两种缩放下的像素边界。
+        // 목, 머리카락, 페이더, 박자를 고정한다. 표정 한 곳만 변경하고 원본 및 두 배율의 픽셀 경계를 확인한다.
         internal void CaptureBoothPoses(string path)
         {
             if(booth==null || cast.x!=1)throw new InvalidOperationException("No vocal close-up");
@@ -94,7 +94,7 @@ namespace MusicTycoon.ArtistOn
                     for(int i=0;i<5*TakeRate;i++)
                     {
                         player.ReviewPlayback(60+i/(double)TakeRate,0);
-                        // 切换等级时重置拍摄时钟，三次播放的时刻完全相同。
+                        // 레벨 전환 시 촬영 시계를 초기화해 세 번의 재생 시각을 완전히 동일하게 유지한다.
                         world.RenderFrame(10f+i/(float)TakeRate);
                         if(i==0 || i==5*TakeRate-1)world.VerifyFacility(3,level,1,false);
                         if(world.surface.width!=TakeWidth || world.surface.height!=TakeHeight || !world.RainVisible)
@@ -112,7 +112,7 @@ namespace MusicTycoon.ArtistOn
                         if(i==0)world.facility.CaptureBoothPoses(Path.Combine(path,"poses",$"LV{level}"));
                     }
                 }
-                // 全员与空房、三种器乐独奏、房间面板及竖屏。
+                // 전체 멤버와 빈방, 세 종류의 악기 솔로, 방 패널 및 세로 화면을 검증한다.
                 foreach(int mask in new[]{15,0,2,4,8,1})
                 {
                     foreach(var member in a.artists)member.job=(mask&(1<<member.id))!=0?3:0;
@@ -122,7 +122,7 @@ namespace MusicTycoon.ArtistOn
                     world.VerifyFacility(3,3,mask,false);
                     world.SaveTake(path,"roster"+mask);
                 }
-                // 交接第一帧就不能让旧场景再显示刚才的主唱。
+                // 교대 첫 프레임부터 기존 씬이 직전 보컬을 다시 표시하면 안 된다.
                 foreach(var exit in new[]{(1,0),(1,2),(15,14)})
                 {
                     foreach(var member in a.artists)member.job=(exit.Item1&(1<<member.id))!=0?3:0;
@@ -155,7 +155,7 @@ namespace MusicTycoon.ArtistOn
             {
                 RenderTexture.active=previous;
                 DestroyImmediate(frame);
-                // 与 CaptureReview 一致，隔离运行时对象，退出批处理编辑器时统一释放。
+                // CaptureReview와 동일하게 런타임 객체를 격리하며 배치 에디터 종료 시 일괄 해제한다.
                 host.SetActive(false);
                 var stageRoot=GameObject.Find("ARTIST ON • Diorama");
                 if(stageRoot!=null)stageRoot.SetActive(false);
@@ -165,7 +165,7 @@ namespace MusicTycoon.ArtistOn
         void SaveTake(string dir,string name,int width=0,int height=0)
         {
             var prev=RenderTexture.active;
-            // 焦点视图按宽高比分配内部画布，再显示到最终视口。
+            // 집중 화면은 가로세로 비율에 따라 내부 캔버스를 구성한 뒤 최종 뷰포트에 표시한다.
             var display=width>0?RenderTexture.GetTemporary(width,height,0,RenderTextureFormat.ARGB32):null;
             var source=display!=null?display:surface;
             var tex=new Texture2D(source.width,source.height,TextureFormat.RGB24,false);

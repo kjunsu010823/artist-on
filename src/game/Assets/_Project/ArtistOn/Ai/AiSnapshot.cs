@@ -15,7 +15,6 @@ namespace MusicTycoon.ArtistOn.Ai
         static readonly string[] Jobs = { "대기", "작업실", "연습실", "녹음실", "휴게실" };
         static readonly string[] Songs = { "첫눈에", "안녕 그대 안녕", "그대 눈에 눈이 와요", "얼어 죽어도 아이스", "Just Right", "불 꺼진 방" };
         static readonly string[] Genres = { "발라드", "R&B" };
-        static readonly int[] SkillXp = { 120, 13162, 51562 };
 
         static string G(int i) => Agency.Grades[Math.Max(0, Math.Min(3, i))].ToString();
 
@@ -86,8 +85,8 @@ namespace MusicTycoon.ArtistOn.Ai
                 {
                     int rank = x.Skill(s), cap = x.Cap(s);
                     long xp = (long)x.xp[s];
-                    long toNext = rank < 3 && cap >= SkillXp[rank] ? Math.Max(0, (long)Math.Ceiling(SkillXp[rank] - x.xp[s])) : 0;
-                    j.Open().Put("session", Agency.Sessions[s]).Put("rank", Agency.Skills[rank]).Put("xp", xp)
+                    long toNext = rank < 3 && cap >= Artist.SessionSteps[rank+1] ? Math.Max(0, (long)Math.Ceiling(Artist.SessionSteps[rank+1] - x.xp[s])) : 0;
+                    j.Open().Put("session", Agency.Sessions[s]).Put("rank", Agency.Skills[rank]).Put("level", x.SessionLevel(s)).Put("xp", xp)
                         .Put("cap", cap).Put("toNext", toNext).Close();
                 }
                 j.End().Close();

@@ -7,7 +7,7 @@ using UnityEditor;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 使用游戏里的节拍网格和强度包络，不启动播放器，也不改动用户的音量或存档。
+    // 게임에서 사용하는 박자 그리드와 강도 엔벌로프를 사용한다. 플레이어를 시작하거나 사용자 음량 또는 저장 데이터를 바꾸지 않는다.
     public sealed partial class AlbumPlayer
     {
         internal void SampleOverviewTrack(float seconds)
@@ -26,7 +26,7 @@ namespace MusicTycoon.ArtistOn
         }
     }
 
-    // 采样实际绘制的袖山边缘和袖口中点。使用投影后的画面像素，包括衣料的深度变化。
+    // 실제로 그려진 소매 윗부분의 가장자리와 소맷단 중점을 샘플링한다. 천의 깊이 변화를 포함한 투영 화면 픽셀을 사용한다.
     internal sealed partial class PerformanceRig
     {
         readonly int[] shoulderVertex=new int[2],cuffVertex=new int[2];
@@ -35,7 +35,7 @@ namespace MusicTycoon.ArtistOn
 
         internal void CheckArmReach(int part)
         {
-            // 原画坐标，不受视口缩放影响。用袖型净空调整后的最终肘点。
+            // 원화 좌표를 사용하므로 뷰포트 확대·축소의 영향을 받지 않는다. 소매 여유 공간을 반영해 조정된 최종 팔꿈치점을 사용한다.
             if(part==2)
             {
                 float reach=Vector2.Distance(left,sampleElbow[0])+Vector2.Distance(sampleElbow[0],samplePalm[0]);
@@ -70,7 +70,7 @@ namespace MusicTycoon.ArtistOn
     {
         internal Vector2 SleevePixel(Camera camera,int hand,bool wrist)=>rig.SleevePixel(camera,hand,wrist);
 
-        // 逐帧核对游戏实际提交的躯干、五官、衣袖和乐器，不包括机位和状态标签。
+        // 게임에서 실제 제출한 몸통, 얼굴, 소매, 악기를 프레임별로 검증한다. 카메라 위치와 상태 배지는 제외한다.
         internal int RehearsalSample()
         {
             if(!OnStage || Moving || gear==null || part!=gear.Part || !AtMainPart ||
@@ -109,7 +109,7 @@ namespace MusicTycoon.ArtistOn
                 throw new InvalidOperationException("Unexpected overview artwork for " + Cast[identity]);
         }
 
-        // 用实际网格校验眉线以下的形变。即使低头、转头或打拍子，脸部也只能整体平移和旋转。
+        // 실제 메시로 눈썹선 아래 변형을 검증한다. 숙이기, 고개 돌리기, 박자 타기에서도 얼굴 전체는 이동과 회전만 허용한다.
         internal void CheckPortrait()
         {
             if(!OnStage || Singing) return;
@@ -137,7 +137,7 @@ namespace MusicTycoon.ArtistOn
     {
         internal void CheckDeskMotion(WorldPerformer[] artists)
         {
-            // 以原画着色器收到的参数逐帧核对总览，不能依赖成员列表的排列顺序。
+            // 원화 셰이더에 전달된 매개변수로 전체 화면을 프레임별 검증한다. 멤버 목록의 정렬 순서에 의존하지 않는다.
             foreach(var actor in artists)
             {
                 int i=actor.ArtistId;
@@ -170,7 +170,7 @@ namespace MusicTycoon.ArtistOn
 
         internal static void CheckDeck(Transform board,Transform[] keys,Vector3 playingEnd)
         {
-            // 检查实际的键面方向、两手分区和落点，而不是只读取预设旋转角度。
+            // 설정된 회전 각도만 읽지 않고 실제 건반 방향, 양손의 영역, 접촉 위치를 확인한다.
             if (board.forward.z>=0 || board.up.y<=0 || playingEnd.z<=board.position.z ||
                 keys[KeyboardLayout.NoteBank(0)].position.x>=keys[KeyboardLayout.NoteBank(1)].position.x)
                 throw new InvalidOperationException("Reversed keyboard "+board.name);
@@ -184,7 +184,7 @@ namespace MusicTycoon.ArtistOn
             if(Owner<0)return;
             if(Owner==2)
             {
-                // 笔尖沿纸张中线两侧移动，抬笔时仍在纸面范围内。
+                // 펜 끝은 종이 중앙선 양쪽을 오가며 들어 올릴 때도 종이 범위 안에 있다.
                 var tip=root.parent.InverseTransformPoint(readingProp.position);
                 if(Mathf.Abs(tip.x-Seat.x)>PlanningDesk.PageWidth*.5f ||
                     Mathf.Abs(tip.z-PlanningDesk.PageZ)>PlanningDesk.PageDepth*.5f ||
@@ -207,7 +207,7 @@ namespace MusicTycoon.ArtistOn
         internal bool HasPlanningProp=>readingProp!=null && readingProp.gameObject.activeInHierarchy;
     }
 
-    // 只在编辑器里建立临时人员和场景。通过实际渲染分支对比工作室的详情与总览。
+    // 에디터에서만 임시 인원과 씬을 구성한다. 실제 렌더링 경로로 작업실 상세와 전체 화면을 비교한다.
     public sealed partial class AgencyWorld
     {
         public static void C2Stills() => CaptureC2(false);
@@ -231,7 +231,7 @@ namespace MusicTycoon.ArtistOn
                     a.artists.Add(new Artist { id = id, name = Agency.Names[id] });
                 a.Together(15, 12);
                 world.Init(area, a);
-                // 防止已有的总览场景和临时镜头互相覆盖。
+                // 기존 전체 화면 씬과 임시 카메라가 서로 덮어쓰지 않도록 한다.
                 world.stage.gameObject.hideFlags = HideFlags.HideAndDontSave;
                 world.stage.position = new Vector3(1024, 0, 0);
                 world.Playback = host.AddComponent<AlbumPlayer>();
@@ -258,7 +258,7 @@ namespace MusicTycoon.ArtistOn
             FreeTarget(ref spare);
             FreeTarget(ref surface);
             if (stage == null) return;
-            // 动态网格不是场景资产。只回收这次建立的、未持久化的网格。
+            // 동적 메시는 씬 에셋이 아니다. 이번에 생성한 비영속 메시만 해제한다.
             foreach (var f in stage.GetComponentsInChildren<MeshFilter>(true))
                 if (f.sharedMesh != null && !EditorUtility.IsPersistent(f.sharedMesh))
                     DestroyImmediate(f.sharedMesh);
@@ -291,7 +291,7 @@ namespace MusicTycoon.ArtistOn
                     notes.WriteLine($"{i} {AssetDatabase.GetAssetPath(src)} {src.width}x{src.height} {src.imageContentsHash}");
                 }
 
-                // 时间线与导出视频共用同一条主题曲，单独重拍某一段时也保留原始拍点。
+                // 타임라인과 내보낸 영상은 같은 테마곡을 공유한다. 특정 구간을 재촬영해도 기존 박자를 유지한다.
                 Shot("home", -1, 3, 1.2f);
                 Shot("office", 0, 4, 1.35f);
                 Shot("tired", 0, 4, 1.2f);
@@ -349,7 +349,7 @@ namespace MusicTycoon.ArtistOn
                         Shot("rowDetailPair",1,1,.74f,mask:9,sheet:true);
                         Shot("rowDetailLeft",1,1,.74f,mask:3,sheet:true);
                     }
-                    // 单独回放会议桌和键盘时，接在总览三秒之后，保持音乐时间连续。
+                    // 회의 테이블과 건반을 개별 재생할 때 전체 화면 3초 이후부터 이어 재생해 음악 시간을 연속적으로 유지한다.
                     musicStart=7;
                     Shot("meeting", 0, 5, 1.35f);
                     Shot("planningLeft", 0, 4, .98f, zoom:-1);
@@ -367,7 +367,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 if(!motion && string.IsNullOrEmpty(only))
                 {
-                    // 每个升级阶段遍历所有出勤组合。单独检查空座不残留手持道具。
+                    // 각 업그레이드 단계에서 모든 배정 조합을 순회한다. 빈자리에는 손에 든 소품이 남지 않는지 별도로 검사한다.
                     VerifyFurnishings();
                     notes.WriteLine("INTERIOR PASS 4 rooms x 3 levels");
                     Focus(0,false);
@@ -402,7 +402,7 @@ namespace MusicTycoon.ArtistOn
                         }
                         if(mask==0)VerifyRoomActions(1);
                     }
-                    // 同一组派工在总览和详情都必须只占有自己的座位。
+                    // 동일한 업무 배정에서 전체 화면과 상세 화면의 멤버는 각자 자신의 좌석만 차지해야 한다.
                     Focus(1,false,true);
                     for(int level=1;level<=3;level++)
                     for(int mask=0;mask<16;mask++)
@@ -413,7 +413,7 @@ namespace MusicTycoon.ArtistOn
                         RenderFrame(500+level*80+mask*4);
                         VerifyFacility(1,level,mask,false);
                     }
-                    // 连续改派和中途折返时，走动中的成员不能同时出现在桌后。
+                    // 연속 재배정 또는 이동 중 돌아설 때 이동 중인 멤버가 책상 뒤에 동시에 나타나면 안 된다.
                     for(int step=0;step<=35;step++)
                     {
                         if(step is 0 or 7 or 11)
@@ -450,9 +450,9 @@ namespace MusicTycoon.ArtistOn
                 agency.rooms[0]=label=="planningEarly" ? 1 : label=="planningLate" ? 3 : 2;
                 agency.staff[0]=agency.staff[1]=label is "meeting" or "planningLate" ? 0 : -1;
                 bool arrival = label == "arrival", exit = label == "exit";
-                // 详情和总览使用相同的动作时钟，逐帧比较视线、眨眼和呼吸。
+                // 상세 화면과 전체 화면은 동일한 동작 시계를 사용해 시선, 눈 깜박임, 호흡을 프레임별 비교한다.
                 float start = sheet && label!="typingDetail" && label!="bandDetail" ? 36+count*8 : 36;
-                // 选取实际的个人道具时间窗。第 4 人在沙发上完成往返后才操作游戏机。
+                // 실제 개인 소품 조작 시간대를 선택한다. 네 번째 멤버는 소파 왕복을 끝낸 뒤에 게임기를 조작한다.
                 if (label is "props" or "game" or "camera" or "maracas")
                 {
                     int id = label == "game" ? 3 : variation;
@@ -479,7 +479,7 @@ namespace MusicTycoon.ArtistOn
                     agency.artists.Add(artist);
                 }
                 Focus(room, false);
-                // 手部近景仍走总览分支，隐藏画面边缘的半个状态徽章。
+                // 손 클로즈업도 전체 화면 렌더링 경로를 사용하며 화면 가장자리의 잘린 상태 배지는 가린다.
                 idle=label is "keysPiano" or "laptop" or "rowLeft" or "rowRight" or "typingSage" or "typingNavy";
                 manual = false;
                 height = 0;
@@ -487,7 +487,7 @@ namespace MusicTycoon.ArtistOn
                 Playback.SampleOverviewTrack(music);
                 RenderFrame(start - .25f);
 
-                // 除进出镜头之外，成员在镜头开始时已在场，不能触发从门口到乐器的移动。
+                // 입퇴장 장면 외에는 시작 시 멤버가 이미 자리에 있어야 하며 문에서 악기까지 이동을 실행하지 않는다.
                 if (!arrival && !exit) foreach (var person in people) person.Hide();
                 foreach (var a in actors)
                 {
@@ -497,7 +497,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 Refresh();
                 if(sheet)Focus(room,false,true);
-                // 特写中的其余成员留在办公室，防止邻座人物被边缘裁切。
+                // 클로즈업의 나머지 멤버는 기획실에 남겨 옆자리 인물이 화면 가장자리에서 잘리는 것을 방지한다.
                 manual = true;
                 float extent = zoom != 0 ? (room == 3 ? 3.86f : 3.52f) : arrival || exit ? 5.32f : 4.97f;
                 Vector2 framing = room == 3 ? (zoom != 0 ? new Vector2(-.84f, 1.73f) : new Vector2(.22f, 1.81f)) :
@@ -546,7 +546,7 @@ namespace MusicTycoon.ArtistOn
                         MoveGroup(1, start + .92f);
                     }
                     float now = start + offset + t;
-                    // 保持每个采样点的节拍和帧序列一致，不依赖编辑器当前帧率。
+                    // 각 샘플의 박자와 프레임 순서를 일치시키며 현재 에디터 프레임률에 의존하지 않는다.
                     Playback.SampleOverviewTrack(music + t);
                     nextFrame = 0;
                     centre = planned = aim;

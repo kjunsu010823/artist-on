@@ -71,7 +71,7 @@ namespace MusicTycoon.ArtistOn
                 f.Box(4.3f+side*.72f,2.57f,2.55f,.038f,2.72f,.08f,Ebony);
             f.Box(4.3f,3.11f,2.55f,2.87f,.043f,.08f,Ebony);
 
-            // 四个座位共用一整块桌板。所有支脚避开膝盖，后沿留给椅子和角色。
+            // 네 좌석은 하나의 테이블 상판을 공유한다. 모든 다리는 무릎을 피하며 뒤쪽 가장자리에는 의자와 캐릭터를 배치한다.
             const float h=WorkshopTop;
             f.Box(0,h-.067f,-.50f,10.95f,.134f,.90f,0xA2532C);
             f.Box(0,h-.147f,-.50f,10.78f,.029f,.82f,0x5E3024);
@@ -106,7 +106,7 @@ namespace MusicTycoon.ArtistOn
             f.Rod(new(x,h+.042f,z),new(x,h+.269f,z),.135f,0xCA884B);
             f.Rod(new(x,h+.243f,z),new(x,h+.293f,z),.158f,Brass);
 
-            // 同一个网格中的双色叶片，用中脊区分向光面与背光面。
+            // 동일 메시의 두 가지 색상 잎은 중앙 잎맥으로 빛을 향하는 면과 뒤쪽 면을 구분한다.
             void Leaf(Vector3 p,float dx,float dy,float width,bool bright)
             {
                 var axis=new Vector3(side*dx,dy,0);
@@ -141,7 +141,7 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        // C 案的玻璃框、后墙与控制台采用同一组物理尺寸，切换乐器不移动录音间。
+        // C안의 유리 프레임, 뒷벽, 콘솔은 동일한 물리 크기를 사용한다. 악기를 바꿔도 녹음실 위치는 바뀌지 않는다.
         static void Recording(Transform room,int level)
         {
             var booth=new Furnishing();
@@ -181,7 +181,7 @@ namespace MusicTycoon.ArtistOn
                         Panel(booth,u-.026f,1.926f,2.306f,.022f,3.37f,0xA55429,0xF6B658);
                     }
             }
-            // 反光只在玻璃边缘，留出鼓棒、琴弓和麦克风的完整轮廓。
+            // 반사는 유리 가장자리에만 두어 스틱, 활, 마이크의 전체 실루엣이 보이게 한다.
             GlassGleam(booth,cx-2.31f,front-.06f,.066f);
             GlassGleam(booth,cx-2.17f,front-.06f,.023f);
             GlassGleam(booth,cx+1.77f,front-.06f,.043f);

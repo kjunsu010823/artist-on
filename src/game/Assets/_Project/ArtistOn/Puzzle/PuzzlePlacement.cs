@@ -19,7 +19,7 @@ namespace MusicTycoon.ArtistOn
             void RememberBoardView()
             {
                 if(!zoomed || !boardPan || !playfield)return;
-                // 以格为单位记录视口中心，让旋转、放置和刷新后仍能看到同一区域。
+                // 뷰포트 중심을 칸 단위로 기록하여 회전, 배치, 갱신 후에도 같은 영역을 볼 수 있게 한다.
                 var offset=boardPan.content.anchoredPosition+playfield.anchoredPosition;
                 boardCenter=(boardPan.viewport.rect.size*.5f+new Vector2(-offset.x,offset.y))/unit;
             }
@@ -70,7 +70,7 @@ namespace MusicTycoon.ArtistOn
                 boardPan=null;
                 if(zoomed)
                 {
-                    // 缩放后滑动可平移地图，长按仍走原来的拼图拖拽流程。
+                    // 확대 후 밀어서 지도를 이동할 수 있으며 길게 누르면 기존 퍼즐 드래그 흐름이 실행된다.
                     unit=Mathf.Max(unit*1.6f,57/page.localScale.x);
                     var mask=Box(p,"Board viewport",0,0,w,height,Deep,13);
                     mask.GetComponent<Image>().raycastTarget=true;

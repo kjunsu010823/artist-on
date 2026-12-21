@@ -4,7 +4,7 @@ using static UnityEngine.Mathf;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 所有乐手共用同一帧读取的音频节拍，仅身体反应有少量延迟。
+    // 모든 연주자는 동일한 프레임에서 읽은 오디오 박자를 공유하며 몸 반응에는 약간의 지연만 있다.
     internal readonly struct PerformancePhrase
     {
         internal readonly float Beat, Nod, Reach, Gain;
@@ -19,7 +19,7 @@ namespace MusicTycoon.ArtistOn
                     SmoothStep(0, 1, InverseLerp(7.7f, 5.5f, bar));
         }
 
-        // 击打前快速落下，击中后较慢地弹回，保证循环首尾连续。
+        // 타격 전에는 빠르게 내려가고 타격 뒤에는 천천히 튕겨 올라 루프의 처음과 끝이 연속적이게 한다.
         internal static float Hit(float beat, float cycle)
         {
             float t = Repeat(beat, cycle);
@@ -27,7 +27,7 @@ namespace MusicTycoon.ArtistOn
         }
     }
 
-    // 乐句按音频拍数取样。运弓每两拍换向，按弦、换气和身体重心有各自的节奏。
+    // 악구는 오디오 박자 수로 샘플링한다. 활 방향은 두 박마다 전환하며 현 누르기, 호흡, 무게중심은 각각의 리듬을 사용한다.
     internal readonly struct RehearsalPose
     {
         internal readonly float Draw, Note, Sway, Bob, Vowel, Breath, Belt, Dip;
@@ -41,7 +41,7 @@ namespace MusicTycoon.ArtistOn
             Bob=.67f*Cos(PI*t-.33f)+.33f*Sin(arc);
             float bar=Repeat(t,8);
             Breath=SmoothStep(0,1,InverseLerp(6.55f,7.32f,bar))*SmoothStep(1,0,InverseLerp(7.46f,8,bar));
-            // 换气、膝盖预压和长音分开，重音不在每一拍重复。
+            // 호흡, 무릎 준비 동작, 긴 음을 분리한다. 강세는 매 박 반복하지 않는다.
             Dip=SmoothStep(0,1,InverseLerp(3.05f,3.65f,bar))*SmoothStep(1,0,InverseLerp(3.65f,4.4f,bar));
             Belt=SmoothStep(0,1,InverseLerp(3.55f,4.64f,bar))*SmoothStep(1,0,InverseLerp(5.44f,6.52f,bar));
             float open=.58f+.29f*Cos(2*PI*t-.35f)+.13f*Sin(3*PI*t);
@@ -51,7 +51,7 @@ namespace MusicTycoon.ArtistOn
 
     internal sealed partial class PerformanceRig
     {
-        // 坐姿已计入 body。这些接触点在四张原画上分别量取。
+        // 앉은 자세는 이미 body에 반영되어 있다. 이 접촉점들은 네 원화에서 각각 측정한다.
         static readonly V[] Lips = { new(550,471), new(512,430), new(526,417), new(521,404) };
         static readonly V[] Cheek = { new(362,497), new(393,418), new(348,454), new(389,397) };
         float gesture, clock;
@@ -180,7 +180,7 @@ namespace MusicTycoon.ArtistOn
                 bool down = Abs(finger-(x+25)) < 38 && (x<512 ? chord : answer) > .48f;
                 Box(x,870,49,down ? 86 : 80,down ? accent : White);
             }
-            // 无独立乐器模型时也从琴凳方向排列琴键，黑键位于画面下沿。
+            // 별도 악기 모델이 없어도 피아노 의자 방향에서 건반을 배치하고 검은 건반은 화면 아래쪽에 둔다.
             for(int i=0;i<count-1;i++)
             {
                 int gap=(count-2-i)%7;

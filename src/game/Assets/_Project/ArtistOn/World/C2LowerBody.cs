@@ -5,15 +5,15 @@ namespace MusicTycoon.ArtistOn
 {
     internal sealed partial class WorldPerformer
     {
-        // 从腰口开始保留衣摆、裤缝和两只鞋的原画。裤裆以上的中线共用位置，
-        // 只有到达每张原画的透明分叉后，左右裤腿才独立弯曲。
+        // 허리부터 옷자락, 바지 솔기, 두 신발의 원화를 유지한다. 가랑이 위쪽 중심선은 위치를 공유하며
+        // 각 원화의 투명 분기점에 도달한 뒤에야 왼쪽과 오른쪽 바짓가랑이를 독립적으로 구부린다.
         const int WaistRow = 10, UpperCount = 2 * (WaistRow + 1);
         static readonly int[] TrouserY =
         {
             950, 970, 991, 1005, 1025, 1045, 1068, 1081, 1093, 1120,
             1150, 1180, 1200, 1220, 1240, 1260, 1290, 1320, 1360, 1400, 1420, 1450, 1536
         };
-        // 分叉点和被原画手指遮住的两侧轮廓。顺序与 Cast 一致。
+        // 분기점과 원화에서 손가락에 가려진 양쪽 윤곽이다. 순서는 Cast와 같다.
         static readonly Vector2[] Fork = { new(517,1081), new(508,1093), new(513,1025), new(512,1068) };
         static readonly int[,] TrouserLeft = {
             { 350, 347, 347, 348, 348, 348, 346, 342, 340, 338 },
@@ -72,7 +72,7 @@ namespace MusicTycoon.ArtistOn
             body.uv=c2UV;
         }
 
-        // 路线长度决定每个拐角的时刻，弯道保留圆角。反向离开时沿用同一只支撑脚。
+        // 경로 길이로 각 모퉁이의 통과 시각을 정하며 굽은 구간은 둥글게 유지한다. 반대 방향으로 떠날 때도 같은 지지발을 사용한다.
         readonly struct Aisle
         {
             readonly Vector3 start, ab, bc, cd, de;
@@ -110,8 +110,8 @@ namespace MusicTycoon.ArtistOn
         FootPose c2Left, c2Right;
         float c2Rise,c2Lead;
 
-        // 支撑脚锁在步幅中点。长距离横移超出正面腿长时放松脚尖，
-        // 避免脚穿过另一条腿。摆动脚离地后才开始换位。
+        // 지지발은 보폭 중점에 고정한다. 긴 가로 이동이 정면 다리 길이를 초과하면 발끝을 자연스럽게 움직여
+        // 발이 다른 다리를 관통하지 않게 한다. 움직이는 발이 지면에서 떨어진 뒤 위치를 바꾼다.
         static FootPose FootAt(Vector3 target,Vector3 floor,int side,float travel,float phase)
         {
             float dx=.32f*(target.x-floor.x)/Unit;
@@ -159,7 +159,7 @@ namespace MusicTycoon.ArtistOn
             System.Array.Copy(points,c2Body,UpperCount);
             bool walking=Moving || Crossing;
             float seated=Clamp01(sit/155);
-            // 让裤腰跟着衣摆移动，坐姿只缩短大腿的投影。小腿和鞋底保留原长。
+            // 바지 허리선은 옷자락과 같이 움직이고 앉은 자세에서는 허벅지의 투영만 짧아진다. 종아리와 신발 밑창의 길이는 유지한다.
             float weight=Min(181,sit-.64f*lift);
             float hip=sway*.83f;
             int row=WaistRow;
@@ -170,7 +170,7 @@ namespace MusicTycoon.ArtistOn
                 float y=TrouserY[i];
                 if(concert)
                 {
-                    // 演唱专用立绘保留完整腰转和原有裤型，不能套用正面裤缝。
+                    // 보컬 전용 스프라이트는 완전한 허리 회전과 기존 바지 모양을 유지한다. 정면 바지 솔기를 적용하지 않는다.
                     while(row<Rows-1 && y>Band[row+1]) row++;
                     float f=InverseLerp(Band[row],Band[row+1],y);
                     Vector3 l=Vector3.Lerp(points[row*2],points[row*2+2],f);
@@ -195,7 +195,7 @@ namespace MusicTycoon.ArtistOn
                     float baseX=hip*pelvis+pose.slide*(.56f*knee+shin);
                     float flex=pose.lift/63;
                     float spread=seated*23+flex*12;
-                    // 手持麦克风时两脚留在地面，屈膝和换重心只改变裤线。
+                    // 핸드 마이크를 들었을 때 두 발은 지면에 고정하고 무릎 굽힘과 체중 이동은 바지 윤곽만 바꾼다.
                     float aperture=side*(knee*spread+shin*seated*10+stance*(16*knee+55*shin));
                     float raise=pose.lift*(.65f*knee+shin);
                     float tilt=pose.heel*heel;
@@ -216,7 +216,7 @@ namespace MusicTycoon.ArtistOn
                     }
                 }
             }
-            // 共用同一个接缝，衣摆和裤腰之间不留透明裂缝。
+            // 동일한 이음매를 공유해 옷자락과 바지 허리선 사이에 투명한 틈을 만들지 않는다.
             int seam=UpperCount;
             points[seam-2]=c2Body[seam-2]=c2Body[seam];
             points[seam-1]=c2Body[seam-1]=c2Body[seam+3];

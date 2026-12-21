@@ -52,6 +52,7 @@ namespace MusicTycoon.ArtistOn.Editor
                 AuctionAndPersistence(a, store);
                 Premium(a, store);
                 LoanAndLimits();
+                GrowthCurveSaves(path);
             }
             finally
             {
@@ -60,8 +61,50 @@ namespace MusicTycoon.ArtistOn.Editor
                     File.Delete(Path.Combine(path, file));
                 if (!Directory.EnumerateFileSystemEntries(path).Any()) Directory.Delete(path);
             }
+            Agency.VerifyPracticeForecast();
+            checks++;
             Debug.Log("LOCAL_TEST PASS checks=" + checks +
                 " | puzzle, music, onboarding, rooms, staff, scouting, training, rest, recording, offline, save, auction, loans");
+        }
+
+        static void GrowthCurveSaves(string parent)
+        {
+            string directory=Path.Combine(parent,"growth-curve");
+            Directory.CreateDirectory(directory);
+            try
+            {
+                var store=new AgencyStore(directory);
+                var old=new Agency{revision=1,guided=false,clock=Epoch};
+                var scores=new[]{1200,1269,1199,1270};
+                for(int id=0;id<scores.Length;id++)
+                {
+                    var member=new Artist{id=id,potential=1};
+                    member.xp[member.Main]=scores[id]-120;
+                    old.artists.Add(member);
+                }
+                File.WriteAllText(Path.Combine(directory,"studio-1.json"),JsonUtility.ToJson(old));
+                var migrated=store.Load();
+                Require(migrated.artists.Select(a=>a.Score).SequenceEqual(scores) &&
+                    migrated.artists.Select(a=>a.Rank).SequenceEqual(new[]{2,2,2,2}),"old experience and A grade retained");
+                store.Write(migrated);
+                var restored=store.Load();
+                Require(restored.growthCurveVersion==Agency.CurrentGrowthCurveVersion &&
+                    restored.artists.Select(a=>a.Score).SequenceEqual(migrated.artists.Select(a=>a.Score)),"growth migration idempotent");
+
+                var fresh=new Agency{revision=restored.revision,guided=false,clock=Epoch};
+                var pupil=new Artist{id=0,potential=1};
+                pupil.xp[pupil.Main]=1039;
+                fresh.artists.Add(pupil);
+                store.Write(fresh);
+                restored=store.Load();
+                Require(restored.Find(0).Score==1159 && restored.Find(0).Rank==1,"new B grade is not migrated");
+            }
+            finally
+            {
+                foreach(string file in new[]{"studio-0.json","studio-1.json","studio-0.json.tmp","studio-1.json.tmp"})
+                    File.Delete(Path.Combine(directory,file));
+                if(!Directory.EnumerateFileSystemEntries(directory).Any())Directory.Delete(directory);
+            }
         }
 
         static void Onboarding(Agency a)

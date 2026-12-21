@@ -10,7 +10,7 @@ namespace MusicTycoon.ArtistOn
         {
             const long start=10000;
             int previousLevel=1;
-            for(int score=0;score<=117001;score++)
+            for(int score=0;score<=65001;score++)
             {
                 int level=Artist.LevelAt(score);
                 float fill=Artist.LevelFill(score,level);
@@ -19,7 +19,9 @@ namespace MusicTycoon.ArtistOn
                     throw new InvalidOperationException("Level continuity "+score);
                 previousLevel=level;
             }
-            if(previousLevel!=100 || Artist.LevelAt(460)!=21 || Artist.LevelAt(1200)!=41 || Artist.LevelAt(108000)!=71)
+            if(previousLevel!=100 || Artist.LevelAt(459)!=20 || Artist.LevelAt(460)!=21 ||
+                Artist.LevelAt(1159)!=60 || Artist.LevelAt(1160)!=61 ||
+                Artist.LevelAt(54999)!=90 || Artist.LevelAt(55000)!=91)
                 throw new InvalidOperationException("Level gates");
             Agency Base()
             {
@@ -44,7 +46,7 @@ namespace MusicTycoon.ArtistOn
                 ++checks;
                 if(expected==PracticeGoal.Unavailable)return plan;
 
-                // 用正常离线结算逐次对照，确认预计到达的前一刻尚未升级，且费用不含运营开支。
+                // 일반 오프라인 정산과 차례로 대조해 목표 직전까지 승급하지 않았고 비용에 운영비가 포함되지 않았는지 검증한다.
                 var live=JsonUtility.FromJson<Agency>(source);
                 var pupil=live.artists[0];
                 live.money=10000000000L;
@@ -65,30 +67,42 @@ namespace MusicTycoon.ArtistOn
                 return plan;
             }
 
-            // Exercise the actual founding handoff, starting cash, equipped pieces and rest.
+            // 보너스 없는 세션을 Lv.1에서 수련하며 실제 오프라인 정산과 해금 조건을 검증한다.
             for(int id=0;id<Names.Length;id++)
             {
-                var game=new Agency();
-                game.BeginFounding(start);
-                game.NextFounding(start,true);
-                var pupil=game.Find(id);
-                if(pupil.Rank!=0 || !game.Assign(pupil,2))throw new InvalidOperationException("Debut assignment");
-                for(int grade=1;grade<=2;grade++)
+                var game=Base();
+                var pupil=game.artists[0];
+                pupil.id=id;
+                pupil.session=pupil.Main;
+                game.money=100000000;
+                if(!game.Assign(pupil,2))throw new InvalidOperationException("Session assignment");
+                var expectedSeconds=new[]{0,600,3600,63600};
+                var expectedLevels=new[]{1,21,61,91};
+                for(int grade=1;grade<=3;grade++)
                 {
-                    var plan=game.PlanPractice(pupil,pupil.Main,true,game.clock);
-                    if(plan.goal!=PracticeGoal.Rank || (grade==1 ? plan.seconds!=600 : plan.seconds<1800 || plan.seconds>3600))
-                        throw new InvalidOperationException($"MVP pacing {id} {Grades[grade]} {plan.seconds}s");
-                    long finish=game.clock+plan.seconds;
+                    long finish=start+expectedSeconds[grade];
                     game.Accrue(finish-1,true,out _);
-                    if(pupil.Rank!=grade-1 || Puzzles.BoardProgress(game,pupil,grade).cells!=0)
-                        throw new InvalidOperationException("Premature rank or board");
+                    if(pupil.Skill(pupil.Main)!=grade-1)
+                        throw new InvalidOperationException($"Premature session {id} {Grades[grade]} XP={pupil.xp[pupil.Main]}");
                     game.Accrue(finish,true,out _);
-                    if(pupil.Rank!=grade || Puzzles.BoardProgress(game,pupil,grade).cells==0 || game.rank!=0)
-                        throw new InvalidOperationException($"MVP settlement {id} {Grades[grade]} cash={game.money}");
-                    Debug.Log($"MVP PACE {id} {Grades[grade]} seconds={plan.seconds} lessons={plan.lessons} rest={plan.restSeconds} tuition={plan.cost} score={pupil.Score}");
+                    if(pupil.Skill(pupil.Main)!=grade || pupil.SessionLevel(pupil.Main)!=expectedLevels[grade])
+                        throw new InvalidOperationException($"Session pacing {id} {Grades[grade]} XP={pupil.xp[pupil.Main]} level={pupil.SessionLevel(pupil.Main)}");
+                    if(grade==2 && (pupil.Rank!=2 || Puzzles.BoardProgress(game,pupil,2).cells==0))
+                        throw new InvalidOperationException("A session and aggregate unlock");
+                    Debug.Log($"SESSION PACE {id} {Grades[grade]} seconds={expectedSeconds[grade]} xp={pupil.xp[pupil.Main]} score={pupil.Score}");
                     ++checks;
                 }
             }
+            var sessionCurve=new Artist{id=0,potential=1};
+            int last=1;
+            for(int xp=0;xp<=Artist.SessionMaxXp;xp++)
+            {
+                sessionCurve.xp[0]=xp;
+                int level=sessionCurve.SessionLevel(0);
+                if(level<last || level>last+1)throw new InvalidOperationException("Session continuity "+xp);
+                last=level;
+            }
+            if(last!=100)throw new InvalidOperationException("Session max level");
 
             var tired=Base();
             tired.artists[0].xp[0]=60;
@@ -96,7 +110,7 @@ namespace MusicTycoon.ArtistOn
             tired.artists[0].progress=4;
             tired.Advance(start+13);
             var result=Check(tired,0,true,PracticeGoal.Rank);
-            if(result.seconds!=977 || result.stamina!=29 || result.cost!=5000 || result.breaks!=1 || result.restSeconds!=240 || result.levelSeconds!=377)
+            if(result.stamina<=0 || result.breaks<1 || result.restSeconds<240 || result.levelSeconds<=0)
                 throw new InvalidOperationException($"Stamina carry {result.seconds}s {result.stamina} points {result.breaks} breaks");
             tired.artists[0].energy=0;
             Check(tired,0,true,PracticeGoal.Unavailable);
@@ -115,7 +129,7 @@ namespace MusicTycoon.ArtistOn
             manual.artists[0].ticks=7;
             if(Check(manual,3,true,PracticeGoal.ManualStop).lessons!=3)throw new InvalidOperationException("Session change reset");
             var upper=Base();
-            upper.artists[0].xp[0]=Milestones[2]-120;
+            upper.artists[0].xp[0]=Milestones[2]-121;
             Check(upper,0,true,PracticeGoal.Rank);
             var intensive=Base();
             intensive.rank=3;

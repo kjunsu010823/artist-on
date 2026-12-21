@@ -10,7 +10,7 @@ namespace MusicTycoon.ArtistOn
     {
         sealed partial class Panel
         {
-            // 仅保留本次实际发放的结果，自动补给、重绘和旋转屏幕都不会再次抽取。
+            // 이번에 실제로 지급된 결과만 보존한다. 자동 공급, 다시 그리기, 화면 회전으로 재추첨되지 않는다.
             List<PuzzleBlock> awards;
             int[] ingredients;
             ScrollRect resultScroll;
@@ -54,7 +54,7 @@ namespace MusicTycoon.ArtistOn
 
             void MixResultView(RectTransform shade,float w,float h)
             {
-                // 可用点击区域保持在屏幕坐标系内，不随底层拼图板缩小。
+                // 클릭 영역은 화면 좌표계에 유지하며 뒤의 퍼즐판과 함께 축소하지 않는다.
                 float scale=page.localScale.x;
                 var frame=Ui.Place(Ui.Node(shade,"Mix result"),0,0,w*scale,h*scale);
                 frame.localScale=Vector3.one/scale;
@@ -164,7 +164,7 @@ namespace MusicTycoon.ArtistOn
             static Sprite glint;
             static void Glints(RectTransform p,float w,float h,float contentWidth)
             {
-                // 固定装饰不占用游戏的随机数流，也不需要粒子系统常驻更新。
+                // 고정 장식은 게임 난수열을 소비하지 않으며 파티클 시스템을 계속 갱신할 필요가 없다.
                 if(glint==null)
                 {
                     const int size=64;

@@ -23,7 +23,7 @@ Shader "ARTIST ON/Rain facilities"
             #pragma fragment frag
             #pragma target 3.0
             #include "UnityCG.cginc"
-            // 原画轮廓在移动端也需要全精度 UV。
+            // 모바일에서도 원화 윤곽에는 전체 정밀도의 UV가 필요하다.
             struct FacilityVertex { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; };
             FacilityVertex facilityVertex(appdata_img v)
             {
@@ -40,7 +40,7 @@ Shader "ARTIST ON/Rain facilities"
             float4 _Walk0, _Walk1, _Walk2, _Walk3;
             #include "RainCommon.cginc"
 
-            // 眨眼与手势分别取帧，避免全员同步。
+            // 눈 깜박임과 동작은 따로 프레임을 선택해 네 멤버가 동시에 움직이지 않게 한다.
             float change(float2 p,int id,float4 face,float4 hand)
             {
                 return max(_Blink[id]*box(p,face),_Gesture[id]*box(p,hand));
@@ -86,7 +86,7 @@ Shader "ARTIST ON/Rain facilities"
             }
             ENDCG
         }
-        // 保留控制室全景。镜头内的乐手、乐器和墙面统一按原画坐标投影。
+        // 콘솔실의 전체 구도를 보존한다. 카메라 안 연주자, 악기, 벽은 동일한 원화 좌표로 투영한다.
         Pass
         {
             Name "VocalBooth"

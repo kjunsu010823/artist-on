@@ -20,14 +20,14 @@ namespace MusicTycoon.ArtistOn
             return false;
         }
 
-        // 每种形状在旋转后仍有唯一 ID，镜像另有 ID。锚点始终是首行的第一个占用格。
+        // 각 모양은 회전 후에도 고유 ID를 가지며 반전 모양은 별도 ID를 쓴다. 기준점은 항상 첫 행의 첫 점유 칸이다.
         static bool UpgradeFits(Grid g,Artist x,PuzzleBlock candidate,PuzzleBlock resident,out int turn)
         {
             turn=resident?.turn??0;
             return resident!=null && UpgradeAt(g,x,candidate,turn,resident.anchor)==resident;
         }
 
-        // 拖动期间只查当前棋盘，不建立预览副本。对称图形转半圈也可能完全吻合。
+        // 드래그 중에는 현재 퍼즐판만 검사하며 미리보기 복제본을 만들지 않는다. 대칭 도형은 반 바퀴 돌려도 일치할 수 있다.
         static PuzzleBlock UpgradeAt(Grid g,Artist x,PuzzleBlock candidate,int turn,int anchor)
         {
             if(g==null || x==null || candidate==null || (uint)turn>=4 || (uint)anchor>=Size)return null;
@@ -64,7 +64,7 @@ namespace MusicTycoon.ArtistOn
         {
             if(expected==null || PreviewUpgrade(s,x,rank,next,turn,anchor,out var current)==null ||
                 current!=expected)return false;
-            // 换出的旧块按回收规则保护。由 Put 统一更新版本，满仓时也不丢块。
+            // 교체된 기존 블록은 회수 규칙에 따라 보호한다. Put에서 버전을 일괄 갱신하며 보관함이 가득 차도 블록을 잃지 않는다.
             current.owner=-1;
             current.heldForLayout=true;
             Put(s,x,rank,next,turn,anchor);

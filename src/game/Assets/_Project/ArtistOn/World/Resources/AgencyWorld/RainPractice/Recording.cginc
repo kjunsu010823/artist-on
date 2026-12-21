@@ -1,4 +1,4 @@
-// 单人器乐录音复用同一张干净底板。上排为完整基准姿势，只有眼睑和演奏区域取下排。
+// 1인 악기 녹음 장면은 같은 빈 배경판을 재사용한다. 윗줄은 완전한 기본 자세이고 눈꺼풀과 연주 영역만 아랫줄에서 가져온다.
 half3 soloInstrument(float2 p,half3 col,int id)
 {
     float2 q=(p-float2(1268.,790.))/.94+float2(256.,498.);
@@ -80,7 +80,7 @@ half3 recording(float2 p,half3 vacant,half3 band,half3 beat,half3 decor)
         float behind=box(p,float4(562,245,751,424));
         if(_Cast.y>0. && !solo)
         {
-            // 调音师的头发在前景，避免指挥图层遮掉眨眼动作。
+            // 엔지니어의 머리카락은 전경에 두어 지휘 레이어가 눈 깜박임을 가리지 않게 한다.
             behind*=1.-box(p,float4(549,386,631,442));
             col=lerp(col,tex2Dlod(_Producer,uv).rgb,behind);
         }

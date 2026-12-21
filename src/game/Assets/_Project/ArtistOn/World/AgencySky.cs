@@ -4,7 +4,7 @@ using static UnityEngine.Mathf;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 按设备本地时间确定日照。天气是游戏内的分时模拟，不请求网络或定位权限。
+    // 기기의 현지 시간으로 일조 상태를 결정한다. 날씨는 게임 내부 시간대에 따른 시뮬레이션이며 네트워크나 위치 권한을 요청하지 않는다.
     internal readonly struct AgencySky
     {
         internal readonly float Hour, Sun, Dusk, Rain, Snow;

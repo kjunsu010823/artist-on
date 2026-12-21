@@ -3,7 +3,7 @@ using static UnityEngine.Mathf;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 双人动作来自同一个时间点，不储存队友引用。换房、休息或重排后当帧重新配对。
+    // 두 사람의 동작은 같은 시각에서 얻으며 동료 참조를 저장하지 않는다. 방 이동, 휴식, 재배정 시 해당 프레임에서 다시 짝을 맞춘다.
     internal readonly struct MemberCue
     {
         internal readonly WorldPerformer Lead, Partner;
@@ -42,7 +42,7 @@ namespace MusicTycoon.ArtistOn
             int lead = vocal>=0 ? vocal : first;
             int order = FloorToInt(Max(0,clock)/16);
             int skip = order%(members-1);
-            // 从相邻座位开始，每四小节换一个回应者。
+            // 인접 좌석부터 시작해 네 마디마다 응답하는 멤버를 바꾼다.
             int direction = lead==group.Length-1 ? -1 : 1;
             for (int i=1;i<group.Length;i++)
             {
@@ -67,7 +67,7 @@ namespace MusicTycoon.ArtistOn
             lift += (start ? 31 : -42)*amount - 9*listen;
             smile = Max(smile, .92f*lean);
             if (Bond==0) return;
-            // 熟悉时接拍回应，亲密时两人同时靠近、抬肩再落下。
+            // 서로 익숙해지면 박자에 맞춰 응답하고 친밀할 때는 둘이 동시에 가까워져 어깨를 올렸다 내린다.
             float echo = start ? Reply : Prompt;
             float together = Bond==2 ? Chorus : echo*.58f;
             sway += side*64*together;

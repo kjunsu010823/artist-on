@@ -7,7 +7,7 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp
     {
-        // 只使用 StageProbe 的临时数据。全部截图来自真实绘制结束后的帧缓冲区。
+        // StageProbe의 임시 데이터만 사용한다. 모든 캡처는 실제 렌더링이 끝난 프레임 버퍼에서 수집한다.
         internal IEnumerator StudioRooms(StudioSmoke guard)
         {
             if(!StageProbe.Active || a.artists.Count!=4 || a.Founding || a.Touring)
@@ -24,7 +24,7 @@ namespace MusicTycoon.ArtistOn
             while(song.clip.loadState==AudioDataLoadState.Loading)yield return null;
             if(song.clip.loadState!=AudioDataLoadState.Loaded)throw new InvalidOperationException("rooms loading");
             song.mute=true;
-            // 给真实的唱机往返及逐帧 PNG 写入留出完整的音乐时长。
+            // 실제 턴테이블 왕복과 프레임별 PNG 기록을 위한 충분한 음악 재생 시간을 확보한다.
             song.timeSamples=Mathf.Min(song.clip.samples-1,10*song.clip.frequency);
             a.music.paused=false;
             song.Play();
@@ -97,7 +97,7 @@ namespace MusicTycoon.ArtistOn
                 }
             }
 
-            // 四位座号按左沙发、右沙发、矮凳和唱机排列。空位用 0，成员用 id+1。
+            // 좌석 번호는 왼쪽 소파, 오른쪽 소파, 낮은 의자, 턴테이블 순이다. 빈자리는 0, 멤버는 id+1로 표시한다.
             a.rooms[4]=1;
             foreach(int mask in new[]{8,9})
             {
@@ -125,7 +125,7 @@ namespace MusicTycoon.ArtistOn
                 Capture(label+"Wide",4,mask,seats);
                 if(mask!=8)continue;
 
-                // 实时等待唱机操作结束与回座，不能挪动计时器来凑出目标图。
+                // 턴테이블 조작과 복귀가 실제로 끝날 때까지 기다린다. 목표 이미지를 만들기 위해 타이머를 조작하지 않는다.
                 float stop=Time.unscaledTime+20;
                 while(!world.PhoneAtDeck(3,true) && Time.unscaledTime<stop)
                     yield return null;
@@ -181,7 +181,7 @@ namespace MusicTycoon.ArtistOn
             if(!home && id==3)facility.CheckTake(recording,level,mask);
             else if(!home)facility.CheckPhoneRoom(id,level,mask,expectedSeats);
             if(id!=4)return;
-            // 检查真实三维角色预约与唱机借用状态，和绘制材质中的座位分别核对。
+            // 실제 3D 캐릭터의 자리 예약과 턴테이블 사용 상태를 확인하고 머티리얼 렌더링의 좌석 정보와 각각 대조한다.
             int actual=0;
             foreach(var actor in people)
             {

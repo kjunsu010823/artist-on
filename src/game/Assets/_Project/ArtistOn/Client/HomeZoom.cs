@@ -15,7 +15,7 @@ namespace MusicTycoon.ArtistOn
         RectTransform staffStrip;
         readonly Text[] stripRanks=new Text[4];
 
-        // 点击房间只改变镜头。管理面板和原画通过单独的详情入口打开。
+        // 방을 클릭하면 카메라만 바뀐다. 관리 패널과 원화는 별도의 상세 버튼으로 연다.
         void OnWorldRoomTapped(int id)
         {
             if(!CanExplore || id<0 || id>=Rooms.Length)return;
@@ -102,7 +102,7 @@ namespace MusicTycoon.ArtistOn
             bool selected=selectedRoom>=0;
             bool office=selectedRoom==0;
             bool singleRow=SideShortcuts;
-            // 窄屏的四个职务独占一行。未选中房间时，不为隐藏的按钮占用高度。
+            // 좁은 화면의 네 직책은 한 줄 전체를 사용한다. 방을 선택하지 않았을 때 숨은 버튼의 높이는 확보하지 않는다.
             world.HomeInsets(singleRow?93:166,singleRow?110:16,office && !singleRow?174:98);
             if(!overview)return;
             overview.gameObject.SetActive(world.IsZoomed);

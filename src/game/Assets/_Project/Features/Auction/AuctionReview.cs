@@ -57,8 +57,9 @@ namespace MusicTycoon.Features.Auction
             if (state == "large")
             {
                 data.lots[0].currentPrice = 1_200_000;
-                data.lots[0].minimumBid = 1_200_050;
-                data.currency = 1_200_100;
+                data.lots[0].minimumBid = 1_250_000;
+                data.lots[0].bidStep = 50_000;
+                data.currency = 1_300_000;
             }
             if (!data.Valid) throw new InvalidOperationException("Invalid auction review board");
             var background = Ui.Fill(Ui.Node(parent, "Auction board"));
@@ -135,7 +136,7 @@ namespace MusicTycoon.Features.Auction
             if (state != "poor")
             {
                 raise.onClick.Invoke();
-                Check(minimum + 50);
+                Check(minimum + (state == "large" ? 50_000 : 50));
                 lower.onClick.Invoke();
                 Check(minimum);
             }
@@ -146,7 +147,7 @@ namespace MusicTycoon.Features.Auction
                 long rest = available - expected;
                 string remaining = rest < 0 ? $"{-rest:N0} 모자라요" : rest.ToString("N0");
                 if (view.Amount != expected || amount.text != expected.ToString("N0") || balance.text != remaining ||
-                    lower.interactable != (expected > minimum) || raise.interactable != (rest >= 50) ||
+                    lower.interactable != (expected > minimum) || raise.interactable != (rest >= (state == "large" ? 50_000 : 50)) ||
                     confirm.interactable != (rest >= 0))
                     throw new InvalidOperationException($"Unexpected {state} quote: {amount.text}, {balance.text}");
             }

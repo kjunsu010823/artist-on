@@ -38,6 +38,8 @@ class AuctionTest extends IntegrationTest {
         assertThat(waiting.get("remainingSeconds").asInt()).isEqualTo(301);
         assertThat(waiting.get("nextOpen").asString()).endsWith("%02d:00".formatted(hour));
         assertThat(events(p, "AUCTION_NOTICE")).isZero();
+        assertThat(waiting.get("preview").valueStream().map(l -> l.get("startPrice").asLong()))
+                .hasSize(2).containsOnly(1_000_000L);
 
         clock.advance(Duration.ofSeconds(1));
         rounds.sync();
@@ -76,7 +78,7 @@ class AuctionTest extends IntegrationTest {
     void twoFeaturedArtistsUseSGradePriceRankAndHiddenGrowthLimits() {
         String grade = "S";
         openRound();
-        Player p = started(3000);
+        Player p = started(3_000_000);
         JsonNode board = board(p);
         assertThat(board.toString()).doesNotContain("limit_rank", "limitRank", "agencyId", "guestKey");
         assertThat(board.get("lots").valueStream().map(l -> l.get("session").asString()))
@@ -91,7 +93,7 @@ class AuctionTest extends IntegrationTest {
         record Skill(String name, int experience, int limit) {}
         for (JsonNode lot : board.get("lots")) {
             assertThat(lot.get("potentialGrade").asString()).isEqualTo(grade);
-            int price = Map.of("S", 1500, "A", 900, "B", 500).get(grade);
+            int price = Map.of("S", 1_000_000, "A", 900, "B", 500).get(grade);
             assertThat(lot.get("startPrice").asInt()).isEqualTo(price);
             assertThat(lot.get("currentPrice").asInt()).isEqualTo(price);
             assertThat(lot.get("hasBid").asBoolean()).isFalse();
@@ -120,13 +122,13 @@ class AuctionTest extends IntegrationTest {
         assertThat(leader.get("mine").asBoolean()).isTrue();
         assertThat(leader.get("amount").asLong()).isEqualTo(start);
         assertThat(leader.get("name").asString()).isNotBlank();
-        assertThat(lot(leading, 0).get("minimumBid").asLong()).isEqualTo(start + (grade.equals("S") ? 75 : 50));
+        assertThat(lot(leading, 0).get("minimumBid").asLong()).isEqualTo(start + 50_000);
     }
 
     @Test
     void countsFiveDistinctActiveAgenciesAndExpiresDisconnectedViewers() {
         openRound();
-        var players = java.util.stream.IntStream.range(0, 5).mapToObj(i -> started(5000)).toList();
+        var players = java.util.stream.IntStream.range(0, 5).mapToObj(i -> started(5_000_000)).toList();
         for (int i = 0; i < players.size(); i++) {
             JsonNode state = ok(post(ROOT + "/presence", players.get(i).token(), "{}"));
             assertThat(state.get("participantCount").asInt()).isEqualTo(i + 1);
@@ -145,11 +147,12 @@ class AuctionTest extends IntegrationTest {
         assertThat(get(ROOT, token).code()).isEqualTo("NO_AGENCY");
         Player p = started(499);
         JsonNode open = board(p);
+        assertThat(lot(open, 0).get("blockedReason").asString()).isEqualTo("999,501원 부족");
         assertThat(post(ROOT + "/bids", p.token(), "{}").status()).isEqualTo(400);
         assertThat(bid(p, open, 0, -1).status()).isEqualTo(400);
-        assertThat(place(p, Long.MAX_VALUE, lot(open, 0).get("id").asLong(), 0, 1600).status()).isEqualTo(409);
-        assertThat(place(p, id(open), Long.MAX_VALUE, 0, 1600).status()).isEqualTo(409);
-        assertThat(bid(p, open, 0, 1600).code()).isEqualTo("INSUFFICIENT_CURRENCY");
+        assertThat(place(p, Long.MAX_VALUE, lot(open, 0).get("id").asLong(), 0, 1_600_000).status()).isEqualTo(409);
+        assertThat(place(p, id(open), Long.MAX_VALUE, 0, 1_600_000).status()).isEqualTo(409);
+        assertThat(bid(p, open, 0, 1_600_000).code()).isEqualTo("INSUFFICIENT_CURRENCY");
         assertThat(board(p)).isEqualTo(open);
         assertThat(balance(p.agencyId())).isEqualTo(499);
         assertThat(ledger(p)).isEmpty();
@@ -158,52 +161,52 @@ class AuctionTest extends IntegrationTest {
     @Test
     void raisingOwnBidHoldsOnlyTheDifferenceAndLocksOtherLots() {
         openRound();
-        Player p = started(2102);
+        Player p = started(1_050_000);
         JsonNode open = board(p);
-        JsonNode first = ok(bid(p, open, 0, 2001));
-        assertFunds(first, 101, 2001);
+        JsonNode first = ok(bid(p, open, 0, 1_000_000));
+        assertFunds(first, 50_000, 1_000_000);
         assertThat(lot(first, 0).get("mine").asBoolean()).isTrue();
         assertThat(lot(first, 0).get("blockedReason").asString()).isEmpty();
         assertThat(lot(first, 1).get("blockedReason").asString()).isNotBlank();
-        assertThat(lot(first, 0).get("minimumBid").asLong()).isEqualTo(2102);
-        assertThat(bid(p, first, 0, 2101).code()).isEqualTo("BID_TOO_LOW");
-        assertThat(bid(p, open, 0, 2102).code()).isEqualTo("BID_CHANGED");
-        assertThat(bid(p, first, 0, 2103).code()).isEqualTo("INSUFFICIENT_CURRENCY");
-        JsonNode raised = ok(bid(p, first, 0, 2102));
-        assertFunds(raised, 0, 2102);
+        assertThat(lot(first, 0).get("minimumBid").asLong()).isEqualTo(1_050_000);
+        assertThat(bid(p, first, 0, 1_049_999).code()).isEqualTo("BID_TOO_LOW");
+        assertThat(bid(p, open, 0, 1_050_000).code()).isEqualTo("BID_CHANGED");
+        assertThat(bid(p, first, 0, 1_050_001).code()).isEqualTo("INSUFFICIENT_CURRENCY");
+        JsonNode raised = ok(bid(p, first, 0, 1_050_000));
+        assertFunds(raised, 0, 1_050_000);
         assertThat(raised.get("refunds").size()).isZero();
-        assertThat(ledger(p)).containsExactly(-2001L, -101L);
+        assertThat(ledger(p)).containsExactly(-1_000_000L, -50_000L);
         assertThat(jdbc.sql("""
                         SELECT amount FROM bid WHERE agency_id = ? AND status = 'TOP' AND raised_at IS NOT NULL
-                        """).param(p.agencyId()).query(Long.class).list()).containsExactly(2102L);
+                        """).param(p.agencyId()).query(Long.class).list()).containsExactly(1_050_000L);
         assertThat(events(p, "AUCTION_OUTBID")).isZero();
     }
 
     @Test
     void outbidRefundIsPrivateAndSingleUseAndEnablesARealCounterbid() throws Exception {
         openRound();
-        Player a = started(3000);
-        Player b = started(3000);
-        JsonNode first = ok(bid(a, board(a), 0, 1600));
-        JsonNode raised = ok(bid(a, first, 0, 1680));
-        assertThat(bid(a, raised, 1, 1600).code()).isEqualTo("BID_BLOCKED");
-        assertThat(bid(b, first, 0, 1764).code()).isEqualTo("BID_CHANGED");
-        assertThat(balance(b.agencyId())).isEqualTo(3000);
+        Player a = started(3_000_000);
+        Player b = started(3_000_000);
+        JsonNode first = ok(bid(a, board(a), 0, 1_600_000));
+        JsonNode raised = ok(bid(a, first, 0, 1_680_000));
+        assertThat(bid(a, raised, 1, 1_600_000).code()).isEqualTo("BID_BLOCKED");
+        assertThat(bid(b, first, 0, 1_764_000).code()).isEqualTo("BID_CHANGED");
+        assertThat(balance(b.agencyId())).isEqualTo(3_000_000);
         String summary = "/api/v1/summary?since=" + clock.instant();
         clock.advance(Duration.ofSeconds(1));
-        JsonNode leading = ok(bid(b, board(b), 0, 1764));
-        assertFunds(leading, 1236, 1764);
+        JsonNode leading = ok(bid(b, board(b), 0, 1_764_000));
+        assertFunds(leading, 1_236_000, 1_764_000);
         assertThat(leading.get("refunds").size()).isZero();
         // The operator console shows every price, also the one that the raise overwrote in the bid row.
         assertThat(ok(get("/admin/api/ops/auctions/" + id(leading) + "/prices", createOperator("VIEWER"))).valueStream()
-                .map(step -> step.get("amount").asLong())).containsExactly(1600L, 1680L, 1764L);
+                .map(step -> step.get("amount").asLong())).containsExactly(1_600_000L, 1_680_000L, 1_764_000L);
 
         Player back = relogin(a);
         JsonNode outbid = board(back);
-        assertFunds(outbid, 1320, 0);
+        assertFunds(outbid, 1_320_000, 0);
         assertThat(lot(outbid, 0).get("outbid").asBoolean()).isTrue();
         assertThat(events(a, "AUCTION_OUTBID")).isOne();
-        long mail = refund(outbid, 1680);
+        long mail = refund(outbid, 1_680_000);
         assertThat(jdbc.sql("""
                         SELECT m.id FROM mail m JOIN bid b ON m.source_id = b.id AND m.agency_id = b.agency_id
                         WHERE m.agency_id = ? AND m.type = 'AUCTION_REFUND' AND m.source_type = 'BID'
@@ -214,7 +217,7 @@ class AuctionTest extends IntegrationTest {
         assertThat(ok(get(summary, back.token())).get("items").valueStream().map(i -> i.get("linkTarget").asString()))
                 .containsExactly("Auction", "Mail");
         assertThat(claim(b, mail).status()).isEqualTo(404);
-        assertThat(bid(back, outbid, 0, 1853).code()).isEqualTo("INSUFFICIENT_CURRENCY");
+        assertThat(bid(back, outbid, 0, 1_853_000).code()).isEqualTo("INSUFFICIENT_CURRENCY");
         assertThat(events(b, "AUCTION_OUTBID")).isZero();
         assertThat(unclaimed(b)).isZero();
 
@@ -223,26 +226,26 @@ class AuctionTest extends IntegrationTest {
         assertThat(claim(back, mail).code()).isEqualTo("REFUND_CLAIMED");
         assertThat(unclaimed(back)).isZero();
         JsonNode paid = board(back);
-        assertFunds(paid, 3000, 0);
+        assertFunds(paid, 3_000_000, 0);
         assertThat(paid.get("refunds").size()).isZero();
-        JsonNode again = ok(bid(back, paid, 0, 1853));
-        assertFunds(again, 1147, 1853);
-        assertThat(ledger(a)).containsExactly(-1600L, -80L, 1680L, -1853L);
-        assertThat(ledger(b)).containsExactly(-1764L);
-        assertThat(refund(board(b), 1764)).isNotEqualTo(mail);
+        JsonNode again = ok(bid(back, paid, 0, 1_853_000));
+        assertFunds(again, 1_147_000, 1_853_000);
+        assertThat(ledger(a)).containsExactly(-1_600_000L, -80_000L, 1_680_000L, -1_853_000L);
+        assertThat(ledger(b)).containsExactly(-1_764_000L);
+        assertThat(refund(board(b), 1_764_000)).isNotEqualTo(mail);
         assertThat(events(b, "AUCTION_OUTBID")).isOne();
     }
 
     @Test
     void newGuestCanBrowseButMustSignTheStarterBeforeBidding() {
         openRound();
-        Player p = newPlayer(5000);
+        Player p = newPlayer(5_000_000);
         JsonNode market = board(p);
         assertThat(market.get("lots").size()).isEqualTo(2);
         assertThat(lot(market, 0).get("blockedReason").asString()).isNotBlank();
-        assertThat(bid(p, market, 0, 1600).status()).isEqualTo(409);
+        assertThat(bid(p, market, 0, 1_600_000).status()).isEqualTo(409);
         assertThat(ledger(p)).isEmpty();
-        assertThat(balance(p.agencyId())).isEqualTo(5000);
+        assertThat(balance(p.agencyId())).isEqualTo(5_000_000);
     }
 
     @Test
@@ -261,19 +264,19 @@ class AuctionTest extends IntegrationTest {
     @Test
     void competingMailboxAndAuctionClaimsReturnTheSameBidOnlyOnce() throws Exception {
         openRound();
-        Player a = started(3000);
-        Player b = started(3000);
-        ok(bid(a, board(a), 0, 1600));
-        ok(bid(b, board(b), 0, 1680));
-        long mail = refund(board(a), 1600);
+        Player a = started(3_000_000);
+        Player b = started(3_000_000);
+        ok(bid(a, board(a), 0, 1_600_000));
+        ok(bid(b, board(b), 0, 1_680_000));
+        long mail = refund(board(a), 1_600_000);
 
         List<Reply> replies = race(() -> claim(a, mail),
                 () -> post("/api/v1/mail/" + mail + "/claim", a.token(), "{}"));
         assertThat(replies).extracting(Reply::status).containsExactlyInAnyOrder(200, 409);
         assertThat(claim(a, mail).code()).isEqualTo("REFUND_CLAIMED");
         assertThat(post("/api/v1/mail/" + mail + "/claim", a.token(), "{}").code()).isEqualTo("MAIL_CLAIMED");
-        assertThat(ledger(a)).containsExactly(-1600L, 1600L);
-        assertThat(balance(a.agencyId())).isEqualTo(3000);
+        assertThat(ledger(a)).containsExactly(-1_600_000L, 1_600_000L);
+        assertThat(balance(a.agencyId())).isEqualTo(3_000_000);
         assertThat(board(a).get("refunds").size()).isZero();
         assertThat(unclaimed(a)).isZero();
     }
@@ -281,11 +284,11 @@ class AuctionTest extends IntegrationTest {
     @Test
     void claimAllIncludesOldRefundsAndNewRewardsButSkipsExpiredGrants() {
         openRound();
-        Player a = started(3000);
-        Player b = started(3000);
-        ok(bid(a, board(a), 0, 1600));
-        ok(bid(b, board(b), 0, 1680));
-        long mail = refund(board(a), 1600);
+        Player a = started(3_000_000);
+        Player b = started(3_000_000);
+        ok(bid(a, board(a), 0, 1_600_000));
+        ok(bid(b, board(b), 0, 1_680_000));
+        long mail = refund(board(a), 1_600_000);
         mailbox.send(a.agencyId(), MailService.MailType.ADMIN_GRANT, 100, "old_grant", a.agencyId());
         clock.advance(Duration.ofDays(31));
         Player back = relogin(a);
@@ -298,8 +301,8 @@ class AuctionTest extends IntegrationTest {
         JsonNode result = ok(post("/api/v1/mail/claim-all", back.token(), "{}"));
         assertThat(result.get("claimedCount").asInt()).isEqualTo(2);
         assertThat(result.get("unclaimedCount").asInt()).isZero();
-        assertThat(result.get("currency").asLong()).isEqualTo(3035);
-        assertThat(ledger(a)).containsExactlyInAnyOrder(-1600L, 1600L, 35L);
+        assertThat(result.get("currency").asLong()).isEqualTo(3_000_035);
+        assertThat(ledger(a)).containsExactlyInAnyOrder(-1_600_000L, 1_600_000L, 35L);
         assertThat(board(back).get("refunds").size()).isZero();
         assertThat(claim(back, mail).code()).isEqualTo("REFUND_CLAIMED");
     }
@@ -307,11 +310,11 @@ class AuctionTest extends IntegrationTest {
     @Test
     void summaryAtDeadlineSettlesBeforeTheNextTickAndTrainingCannotRewriteTheListing() {
         openRound();
-        Player p = started(3000);
+        Player p = started(3_000_000);
         String summary = "/api/v1/summary?since=" + clock.instant();
         JsonNode open = board(p);
         JsonNode offer = lot(open, 0);
-        ok(bid(p, open, 0, 1600));
+        ok(bid(p, open, 0, 1_600_000));
         clock.advance(Duration.ofMinutes(10));
         assertThat(ok(get(summary, p.token())).get("items").valueStream()
                 .map(i -> i.get("detail").asString())).anyMatch(s -> s.contains("낙찰"));
@@ -324,85 +327,85 @@ class AuctionTest extends IntegrationTest {
     }
 
     @Test
-    void firstBidCanMatchTheStartPriceAndTheNextPriceRequiresAtLeastFifty() {
+    void firstBidCanMatchTheStartPriceAndTheNextPriceRequiresAtLeastFiftyThousand() {
         openRound();
-        Player a = started(3000);
-        Player b = started(3000);
+        Player a = started(3_000_000);
+        Player b = started(3_000_000);
         JsonNode open = board(a);
         long price = lot(open, 0).get("startPrice").asLong();
         assertThat(lot(open, 0).get("minimumBid").asLong()).isEqualTo(price);
         assertThat(bid(a, open, 0, price - 1).status()).isEqualTo(409);
         JsonNode first = ok(bid(a, open, 0, price));
-        assertFunds(first, 3000 - price, price);
-        long minimum = price + Math.max(50, (price + 19) / 20);
+        assertFunds(first, 3_000_000 - price, price);
+        long minimum = price + 50_000;
         assertThat(lot(first, 0).get("minimumBid").asLong()).isEqualTo(minimum);
         assertThat(bid(b, open, 0, minimum).status()).isEqualTo(409);
         JsonNode live = board(b);
         assertThat(bid(b, live, 0, minimum - 1).status()).isEqualTo(409);
         assertThat(ledger(b)).isEmpty();
-        assertFunds(ok(bid(b, live, 0, minimum)), 3000 - minimum, minimum);
+        assertFunds(ok(bid(b, live, 0, minimum)), 3_000_000 - minimum, minimum);
         refund(board(a), price);
     }
 
     @Test
     void oneSeatIsReservedOnlyUntilOutbidAndThePaidRecruitPriceStillUsesActualHeadcount() {
         openRound();
-        Player a = started(5000);
-        Player b = started(5000);
-        JsonNode top = ok(bid(a, board(a), 0, 1600));
-        assertThat(bid(a, top, 1, 1600).status()).isEqualTo(409);
+        Player a = started(5_000_000);
+        Player b = started(5_000_000);
+        JsonNode top = ok(bid(a, board(a), 0, 1_600_000));
+        assertThat(bid(a, top, 1, 1_600_000).status()).isEqualTo(409);
         JsonNode signed = ok(sign(a, paidOffer(a, 0)));
         assertThat(signed.get("ownedCount").asInt()).isEqualTo(2);
         assertThat(signed.get("reserved").asInt()).isEqualTo(1);
-        assertThat(balance(a.agencyId())).isEqualTo(3150);
+        assertThat(balance(a.agencyId())).isEqualTo(3_399_750);
         JsonNode last = signed.get("items").get(1);
         assertThat(sign(a, last).code()).isEqualTo("RECRUIT_CAPACITY_FULL");
-        assertThat(balance(a.agencyId())).isEqualTo(3150);
-        JsonNode raised = ok(bid(a, board(a), 0, 1680));
-        assertFunds(raised, 3070, 1680);
-        ok(bid(b, board(b), 0, 1764));
+        assertThat(balance(a.agencyId())).isEqualTo(3_399_750);
+        JsonNode raised = ok(bid(a, board(a), 0, 1_680_000));
+        assertFunds(raised, 3_319_750, 1_680_000);
+        ok(bid(b, board(b), 0, 1_764_000));
 
         JsonNode full = ok(sign(a, last));
         assertThat(full.get("ownedCount").asInt()).isEqualTo(3);
         assertThat(full.get("reserved").asInt()).isZero();
-        assertThat(balance(a.agencyId())).isEqualTo(2770);
+        assertThat(balance(a.agencyId())).isEqualTo(3_319_450);
         JsonNode released = board(a);
         assertThat(released.get("held").asLong()).isZero();
         assertThat(lot(released, 0).get("blockedReason").asString()).isNotBlank();
-        assertThat(bid(a, released, 0, 1853).status()).isEqualTo(409);
-        assertThat(balance(a.agencyId())).isEqualTo(2770);
-        refund(released, 1680);
+        assertThat(bid(a, released, 0, 1_853_000).status()).isEqualTo(409);
+        assertThat(balance(a.agencyId())).isEqualTo(3_319_450);
+        refund(released, 1_680_000);
     }
 
     @Test
     void finalSeatCannotBeUsedByConcurrentRecruitmentAndBidding() throws Exception {
         openRound();
-        Player p = started(5000);
+        Player p = started(5_000_000);
         ok(sign(p, paidOffer(p, 0)));
         JsonNode last = paidOffer(p, 1);
         JsonNode open = board(p);
-        List<Reply> race = race(() -> sign(p, last), () -> bid(p, open, 0, 1600));
+        List<Reply> race = race(() -> sign(p, last), () -> bid(p, open, 0, 1_600_000));
         assertThat(race).extracting(Reply::status).containsExactlyInAnyOrder(200, 409);
         clock.advance(Duration.ofMinutes(10));
         JsonNode closed = board(p);
         assertThat(closed.get("ownedCount").asInt()).isEqualTo(3);
         assertThat(closed.get("held").asLong()).isZero();
-        assertThat(balance(p.agencyId())).isEqualTo(race.getFirst().status() == 200 ? 4450L : 3150L);
+        assertThat(balance(p.agencyId())).isEqualTo(race.getFirst().status() == 200 ? 4_999_450L : 3_399_750L);
     }
 
     @Test
     void simultaneousEqualBidsHaveOneLeaderAndOnlyOneHold() throws Exception {
         openRound();
-        Player a = started(5000);
-        Player b = started(5000);
+        Player a = started(5_000_000);
+        Player b = started(5_000_000);
         JsonNode open = board(a);
-        List<Reply> answers = race(() -> bid(a, open, 0, 1600), () -> bid(b, open, 0, 1600));
+        List<Reply> answers = race(() -> bid(a, open, 0, 1_600_000), () -> bid(b, open, 0, 1_600_000));
         assertThat(answers).extracting(Reply::status).containsExactlyInAnyOrder(200, 409);
         Player top = answers.getFirst().status() == 200 ? a : b;
         Player other = top == a ? b : a;
-        assertFunds(board(top), 3400, 1600);
-        assertFunds(board(other), 5000, 0);
-        assertThat(ledger(top)).containsExactly(-1600L);
+        assertFunds(board(top), 3_400_000, 1_600_000);
+        assertFunds(board(other), 5_000_000, 0);
+        assertThat(ledger(top)).containsExactly(-1_600_000L);
         assertThat(ledger(other)).isEmpty();
         assertThat(unclaimed(a) + unclaimed(b)).isZero();
     }
@@ -410,33 +413,37 @@ class AuctionTest extends IntegrationTest {
     @Test
     void simultaneousBidsOnSeparateLotsCannotMakeOneAgencyLeadTwice() throws Exception {
         openRound();
-        Player p = started(5000);
+        Player p = started(5_000_000);
         JsonNode open = board(p);
-        List<Reply> answers = race(() -> bid(p, open, 0, 1600), () -> bid(p, open, 1, 1600));
+        List<Reply> answers = race(() -> bid(p, open, 0, 1_600_000), () -> bid(p, open, 1, 1_600_000));
         assertThat(answers).extracting(Reply::status).containsExactlyInAnyOrder(200, 409);
         JsonNode result = board(p);
-        assertFunds(result, 3400, 1600);
+        assertFunds(result, 3_400_000, 1_600_000);
         assertThat(result.get("lots").valueStream().filter(l -> l.get("mine").asBoolean())).hasSize(1);
-        assertThat(ledger(p)).containsExactly(-1600L);
+        assertThat(ledger(p)).containsExactly(-1_600_000L);
     }
 
     @Test
     void fiveAgenciesCompeteInOrderAndBothAwardsSurviveReconnect() throws Exception {
         openRound();
-        List<Player> players = java.util.stream.IntStream.range(0, 5).mapToObj(i -> started(10000)).toList();
+        List<Player> players = java.util.stream.IntStream.range(0, 5).mapToObj(i -> started(10_000_000)).toList();
         for (Player player : players) ok(post(ROOT + "/presence", player.token(), "{}"));
         Player first = players.get(0);
         Player second = players.get(1);
         JsonNode initial = board(first);
+        assertThat(lot(initial, 0).get("bidStep").asLong()).isEqualTo(50_000);
+        assertThat(lot(initial, 0).get("minimumBid").asLong()).isEqualTo(1_000_000);
         assertThat(initial.get("participantCount").asInt()).isEqualTo(5);
         assertThat(lot(initial, 1).get("minimumBid").asLong()).isZero();
-        ok(bid(players.get(2), initial, 0, 1500));
-        ok(bid(players.get(4), board(players.get(4)), 0, 1575));
+        ok(bid(players.get(2), initial, 0, 1_000_000));
+        ok(bid(players.get(4), board(players.get(4)), 0, 1_050_000));
         clock.advance(Duration.ofSeconds(294));
-        JsonNode extended = ok(bid(first, board(first), 0, 1654));
+        assertThat(lot(board(first), 0).get("minimumBid").asLong()).isEqualTo(1_100_000);
+        assertThat(bid(first, board(first), 0, 1_099_999).code()).isEqualTo("BID_TOO_LOW");
+        JsonNode extended = ok(bid(first, board(first), 0, 1_100_000));
         assertThat(extended.get("remainingSeconds").asInt()).isEqualTo(36);
         clock.advance(Duration.ofSeconds(35));
-        assertThat(bid(second, initial, 1, 1500).code()).isEqualTo("BID_BLOCKED");
+        assertThat(bid(second, initial, 1, 1_000_000).code()).isEqualTo("BID_BLOCKED");
         clock.advance(Duration.ofSeconds(1));
         List<Reply> opens = race(() -> get(ROOT, first.token()), () -> get(ROOT, second.token()));
         for (Reply reply : opens) {
@@ -444,42 +451,45 @@ class AuctionTest extends IntegrationTest {
             assertThat(lot(ok(reply), 1).get("status").asString()).isEqualTo("OPEN");
         }
         assertThat(events(first, "AUCTION_WON")).isOne();
-        ok(bid(players.get(3), board(players.get(3)), 1, 1500));
+        ok(bid(players.get(3), board(players.get(3)), 1, 1_000_000));
         clock.advance(Duration.ofSeconds(279));
-        JsonNode finale = ok(bid(second, board(second), 1, 1575));
+        JsonNode finale = ok(bid(second, board(second), 1, 1_050_000));
         assertThat(finale.get("remainingSeconds").asInt()).isEqualTo(51);
         clock.advance(Duration.ofSeconds(51));
         assertThat(board(relogin(second)).get("status").asString()).isEqualTo("CLOSED");
+        assertThat(lot(board(first), 0).get("winnerName").asString())
+                .isEqualTo(lot(extended, 0).get("bidders").get(2).get("name").asString());
+        assertThat(lot(board(first), 1).get("winnerName").asString()).isNotBlank();
         assertWon(first, lot(initial, 0));
         assertWon(second, lot(initial, 1));
-        assertFunds(board(first), 8346, 0);
-        assertFunds(board(second), 8425, 0);
+        assertFunds(board(first), 8_900_000, 0);
+        assertFunds(board(second), 8_950_000, 0);
     }
 
     @Test
     void arrivingAfterTheFirstDeadlineSkipsTheUnsoldArtist() {
         openRound();
-        Player player = started(3000);
+        Player player = started(3_000_000);
         clock.advance(Duration.ofSeconds(302));
         JsonNode live = board(player);
         assertThat(lot(live, 0).get("status").asString()).isEqualTo("UNSOLD");
         assertThat(lot(live, 1).get("status").asString()).isEqualTo("OPEN");
         assertThat(live.get("remainingSeconds").asInt()).isEqualTo(298);
-        ok(bid(player, live, 1, 1500));
+        ok(bid(player, live, 1, 1_000_000));
     }
 
     @Test
     void extensionsPreserveTheSecondSlotAndRespectTheSharedLimit() {
         openRound();
-        Player p = started(10000);
-        Player other = started(5000);
+        Player p = started(10_000_000);
+        Player other = started(5_000_000);
         JsonNode open = board(p);
         clock.advance(Duration.ofSeconds(269));
-        JsonNode state = ok(bid(p, open, 0, 1600));
+        JsonNode state = ok(bid(p, open, 0, 1_600_000));
         assertThat(state.get("remainingSeconds").asInt()).isEqualTo(31);
         assertThat(state.get("extendCount").asInt()).isZero();
         clock.advance(Duration.ofSeconds(1));
-        assertThat(bid(p, state, 0, 1601).status()).isEqualTo(409);
+        assertThat(bid(p, state, 0, 1_600_001).status()).isEqualTo(409);
         assertThat(board(p).get("extendCount").asInt()).isZero();
         for (int i = 1; i <= 6; i++) {
             state = ok(bid(p, state, 0, lot(state, 0).get("minimumBid").asLong()));
@@ -493,7 +503,7 @@ class AuctionTest extends IntegrationTest {
         assertThat(lot(second, 0).get("status").asString()).isEqualTo("SOLD");
         assertThat(lot(second, 1).get("status").asString()).isEqualTo("OPEN");
         clock.advance(Duration.ofMinutes(5));
-        assertThat(bid(other, open, 1, 1600).code()).isEqualTo("AUCTION_CLOSED");
+        assertThat(bid(other, open, 1, 1_600_000).code()).isEqualTo("AUCTION_CLOSED");
         assertThat(ledger(other)).isEmpty();
         assertThat(board(p).get("status").asString()).isEqualTo("CLOSED");
         assertThat(jdbc.sql("SELECT TIMESTAMPDIFF(SECOND, opens_at, closes_at) FROM auction_round WHERE id = ?")
@@ -503,16 +513,16 @@ class AuctionTest extends IntegrationTest {
     @Test
     void concurrentSchedulerAndReconnectAwardEachArtistOnceWithNoSecondCharge() throws Exception {
         openRound();
-        Player a = started(3000);
-        Player b = started(3000);
+        Player a = started(3_000_000);
+        Player b = started(3_000_000);
         JsonNode open = board(a);
-        ok(bid(a, open, 0, 1600));
+        ok(bid(a, open, 0, 1_600_000));
         assertThat(lot(open, 1).get("status").asString()).isEqualTo("WAITING");
-        assertThat(bid(b, board(b), 1, 1700).code()).isEqualTo("BID_BLOCKED");
+        assertThat(bid(b, board(b), 1, 1_700_000).code()).isEqualTo("BID_BLOCKED");
         clock.advance(Duration.ofMinutes(5));
-        assertThat(bid(b, open, 0, 1800).status()).isEqualTo(409);
+        assertThat(bid(b, open, 0, 1_800_000).status()).isEqualTo(409);
         assertThat(board(a).get("ownedCount").asInt()).isEqualTo(2);
-        ok(bid(b, board(b), 1, 1700));
+        ok(bid(b, board(b), 1, 1_700_000));
         clock.advance(Duration.ofMinutes(5));
         Player back = relogin(a);
         List<Reply> readers = race(() -> {
@@ -524,12 +534,12 @@ class AuctionTest extends IntegrationTest {
         rounds.sync();
         assertThat(won.get("status").asString()).isEqualTo("CLOSED");
         assertThat(won.get("firstWinGuest").asBoolean()).isTrue();
-        assertFunds(won, 1400, 0);
-        assertFunds(board(b), 1300, 0);
+        assertFunds(won, 1_400_000, 0);
+        assertFunds(board(b), 1_300_000, 0);
         assertWon(a, lot(open, 0));
         assertWon(b, lot(open, 1));
-        assertThat(ledger(a)).containsExactly(-1600L);
-        assertThat(ledger(b)).containsExactly(-1700L);
+        assertThat(ledger(a)).containsExactly(-1_600_000L);
+        assertThat(ledger(b)).containsExactly(-1_700_000L);
         assertThat(jdbc.sql("SELECT status FROM bid WHERE round_id = ?").param(id(open))
                 .query(String.class).list()).containsExactly("WON", "WON");
         assertThat(board(a).get("lots").valueStream().map(l -> l.get("status").asString()))
@@ -539,12 +549,12 @@ class AuctionTest extends IntegrationTest {
     @Test
     void interruptedSettlementCanResumeAndTheRefundStillWorksAfterThirtyDays() {
         openRound();
-        Player a = started(3000);
-        Player b = started(3000);
+        Player a = started(3_000_000);
+        Player b = started(3_000_000);
         JsonNode open = board(a);
-        ok(bid(a, open, 0, 1600));
-        ok(bid(b, board(b), 0, 1680));
-        long mail = refund(board(a), 1600);
+        ok(bid(a, open, 0, 1_600_000));
+        ok(bid(b, board(b), 0, 1_680_000));
+        long mail = refund(board(a), 1_600_000);
         clock.advance(Duration.ofMinutes(10));
         jdbc.sql("UPDATE auction_round SET status = 'SETTLING' WHERE id = ?").param(id(open)).update();
         clock.advance(Duration.ofDays(31));
@@ -552,11 +562,11 @@ class AuctionTest extends IntegrationTest {
         rounds.sync();
         assertWon(b, lot(open, 0));
         Player back = relogin(a);
-        assertThat(refund(board(back), 1600)).isEqualTo(mail);
+        assertThat(refund(board(back), 1_600_000)).isEqualTo(mail);
         assertThat(unclaimed(back)).isOne();
-        assertFunds(ok(claim(back, mail)), 3000, 0);
-        assertThat(ledger(a)).containsExactly(-1600L, 1600L);
-        assertThat(ledger(b)).containsExactly(-1680L);
+        assertFunds(ok(claim(back, mail)), 3_000_000, 0);
+        assertThat(ledger(a)).containsExactly(-1_600_000L, 1_600_000L);
+        assertThat(ledger(b)).containsExactly(-1_680_000L);
         assertThat(unclaimed(back)).isZero();
     }
 

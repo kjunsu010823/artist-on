@@ -10,47 +10,87 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp
     {
-        void DrawGavel(float y)
+        RectTransform awardStamp;
+        CanvasGroup impactGroup;
+        Image[] flecks;
+        const float Contact=.32f;
+
+        void DrawGavel(float centerY,float centerX=-1,float scale=1)
         {
-            float x=w/2;
+            float x=16,y=0;
             var amber=Theme.AmberTop;
-            Plate(view,"Sound block",x-87,y+40,146,15,amber,7);
-            hammer=Ui.Place(Ui.Node(view,"Gavel"),x+99,y,1,1);
+            var impact=Ui.Place(Ui.Node(view,"Gavel strike"),centerX<0?w/2:centerX,centerY,0,0);
+            impact.localScale=Vector3.one*scale;
+            impactGroup=impact.gameObject.AddComponent<CanvasGroup>();
+            impactGroup.blocksRaycasts=false;
+            Plate(impact,"Sound block",x-87,y+40,146,15,Theme.Hex(0x804625),7);
+            Plate(impact,"Lip",x-87,y+40,146,5,amber,2);
+            hammer=Ui.Place(Ui.Node(impact,"Gavel"),x+99,y,1,1);
             Plate(hammer,"Handle",-120,-9,142,18,Theme.Hex(0xCB8B47),8);
-            Plate(hammer,"Head",-154,-37,72,74,Theme.Hex(0xAC683C),7);
+            Plate(hammer,"Inlay",-120,-7,138,4,amber,2);
+            Plate(hammer,"Head",-154,-37,72,74,Theme.Hex(0x823F25),7);
+            Plate(hammer,"Light",-147,-34,12,65,Theme.Hex(0xB96A3D),5);
             foreach(int offset in new[]{-40,28})
                 LoungeGold(Plate(hammer,"Brass",-163,offset,90,12,amber,5).GetComponent<Image>(),true);
             Plate(hammer,"Band",-154,-10,72,20,amber,3);
-            flash=Plate(view,"Impact",x-22,y+38,16,4,amber,2);
+            Plate(hammer,"Shadow",-154,19,72,9,Theme.Hex(0x572918),2);
+            Plate(hammer,"Handle cap",12,-11,13,22,amber,5);
+            Plate(hammer,"Band shine",-151,-9,66,3,Theme.Hex(0xFFF1C2),1);
+            flash=Plate(impact,"Impact",x-16,y+38,16,4,amber,2);
+            flash.pivot=new Vector2(.5f,.5f);
+            flecks=new Image[20];
+            for(int i=0;i<flecks.Length;i++)
+            {
+                float size=3+i%4;
+                var fleck=Plate(impact,"Spark",0,0,size*(i%3==0?3:1),size,amber,1);
+                fleck.pivot=new Vector2(.5f,.5f);
+                flecks[i]=fleck.GetComponent<Image>();
+            }
             Strike(0);
         }
 
         void Strike(float age)
         {
-            float t=Mathf.Clamp01(age/.32f);
-            float after=Mathf.Max(0,age-.32f);
-            float rebound=14*Mathf.Sin(Mathf.PI*Mathf.Clamp01(after/.21f));
+            float t=Mathf.Clamp01(age/Contact);
+            float after=Mathf.Max(0,age-Contact);
+            float rebound=16*Mathf.Sin(Mathf.PI*Mathf.Clamp01(after/.22f));
             hammer.localRotation=Quaternion.Euler(0,0,-62*(1-t*t)-rebound);
-            flash.localScale=new Vector3(1+16*Mathf.Clamp01(after/.32f),1,1);
-            flash.GetComponent<Image>().color=Theme.Alpha(Theme.AmberTop,age<.32f?0:1-Mathf.Clamp01(after/.32f));
-            if(age<.32f || struck)return;
-            struck=true;
-            if(!Application.isPlaying)return;
-            if(!knock)
+            impactGroup.alpha=1-Mathf.Clamp01((after-.14f)/.34f);
+            flash.localScale=new Vector3(1+28*Mathf.Clamp01(after/.21f),1,1);
+            flash.GetComponent<Image>().color=Theme.Alpha(Theme.AmberTop,age<Contact?0:1-Mathf.Clamp01(after/.23f));
+            for(int i=0;i<flecks.Length;i++)
             {
-                const int rate=24000;
-                var samples=new float[6000];
-                for(int i=0;i<samples.Length;i++)
-                {
-                    float s=i/(float)rate;
-                    samples[i]=Mathf.Exp(-32*s)*(.52f*Mathf.Sin(1440*s)+.28f*Mathf.Sin(3120*s))
-                        +.18f*Mathf.Exp(-130*s)*Mathf.Sin(11520*s);
-                }
-                knock=AudioClip.Create("Gavel",samples.Length,1,rate,false);
-                knock.SetData(samples,0);
+                float angle=(i*137.5f+12)*Mathf.Deg2Rad;
+                float distance=(95+13*(i%8))*(1-Mathf.Exp(-6*after));
+                var spark=flecks[i];
+                spark.rectTransform.anchoredPosition=flash.anchoredPosition+
+                    new Vector2(Mathf.Cos(angle)*distance,Mathf.Abs(Mathf.Sin(angle))*distance*.79f-145*after*after);
+                spark.rectTransform.localRotation=Quaternion.Euler(0,0,angle*Mathf.Rad2Deg+after*110);
+                spark.color=Theme.Alpha(i%2==0?AuctionGold:Color.white,age<Contact?0:1);
             }
-            var audio=view.gameObject.AddComponent<AudioSource>();
-            audio.PlayOneShot(knock,.5f);
+            if(awardStamp!=null)
+            {
+                float pop=Mathf.Clamp01(after/.14f);
+                awardStamp.localScale=Vector3.one*(pop+.19f*Mathf.Sin(Mathf.PI*pop));
+                awardStamp.localRotation=Quaternion.Euler(0,0,6*(1-pop));
+            }
+            if(age<Contact || struck)return;
+            struck=true;
+            PlayHallCue(hall==Hall.Result && market.lots[selectedLot].mine?HallCue.Won:HallCue.Gavel);
+        }
+
+        void DrawAward(Lot item,float center,float y,float width)
+        {
+            float span=Mathf.Min(width,396);
+            awardStamp=Ui.Place(Ui.Node(view,"Award"),center,y,0,0);
+            var stamp=Plate(awardStamp,"Seal",-span/2,-34,span,68,Theme.Hex(0x201B19,.97f),14);
+            AuctionGlow(stamp,14,Theme.Alpha(AuctionGold,.5f));
+            AuctionRing(stamp,0,14,2,AuctionGold);
+            AuctionRing(stamp,5,9,1,Theme.Alpha(AuctionGold,.5f));
+            var label=Plate(stamp,"Sold",9,9,78,50,AuctionGold,8);
+            Txt(label,"낙찰",25,Theme.Hex(0x342111),0,0,78,50,true,true);
+            string winner=item.mine?"내 기획사":string.IsNullOrEmpty(item.winnerName)?"경매 완료":item.winnerName;
+            Txt(stamp,winner,26,AuctionWhite,91,5,span-105,58,true,true);
         }
 
         // Artwork and controls share the same 16:9 reference grid. On a phone in
@@ -181,12 +221,14 @@ namespace MusicTycoon.ArtistOn
             }
             else
             {
-                float textY=wide?top+available/2-54:seatY+30;
+                float awardY=wide?top+available*.50f:seatY+88;
+                float textY=item.hasBid?awardY+38:awardY-32;
+                float sideY=wide?top+available/2-54:seatY+61;
                 Txt(view,item.hasBid?"최종 낙찰가":"입찰 없음",23,AuctionSub,margin,textY,seatW,44,true,true);
                 Txt(view,item.hasBid?$"{item.currentPrice:N0}원":"—",36,AuctionGold,margin,textY+44,seatW,60,true,true);
                 if(market.Open)
-                    Txt(view,"다음 순서\n"+market.lots[market.ActiveIndex].name,29,AuctionWhite,w-margin-seatW,textY,seatW,106,true,true);
-                else Btn(view,"로비로",w-margin-seatW,textY+17,seatW,74,ExchangeBack,1);
+                    Txt(view,"다음 순서\n"+market.lots[market.ActiveIndex].name,29,AuctionWhite,w-margin-seatW,sideY,seatW,106,true,true);
+                else Btn(view,"로비로",w-margin-seatW,sideY+17,seatW,74,ExchangeBack,1);
                 if(market.Open)
                     Txt(view,"잠시 후 다음 경매가 시작돼요",25,AuctionGold,0,bottom,w,footer,true,true);
                 else
@@ -196,10 +238,19 @@ namespace MusicTycoon.ArtistOn
                     {
                         int index=i;
                         Btn(view,market.lots[i].name,margin+i*(tab+12),bottom+(footer-74)/2,tab,74,
-                            ()=>{selectedLot=index;showingSkills=false;Go(Page.Exchange);},i==selectedLot?2:0);
+                            ()=>{liveAward=false;selectedLot=index;showingSkills=false;Go(Page.Exchange);},i==selectedLot?2:0);
                     }
                 }
-                if(Time.realtimeSinceStartup-strikeAt<.85f)DrawGavel(artY+artH*.52f);
+                if(item.status=="SOLD")
+                {
+                    float center=margin+seatW/2;
+                    DrawAward(item,center,awardY,seatW);
+                    if(liveAward && !struck)
+                    {
+                        float scale=wide?Mathf.Min(.95f,seatW/264,available/460):.68f;
+                        DrawGavel(awardY-34-40*scale,center,scale);
+                    }
+                }
             }
         }
         void DrawPriceClock(float header,float top)
@@ -207,8 +258,11 @@ namespace MusicTycoon.ArtistOn
             float y=(header+top)/2;
             trackWidth=Mathf.Min(w*.18f,245);
             float start=(w-trackWidth-188)/2;
-            Txt(view,"마감까지",18,AuctionSub,start,y-21,72,42,false,true);
+            clockHalo=Plate(view,"Urgent clock",start-21,y-25,206,50,Color.clear,15).GetComponent<Image>();
+            clockCaption=Txt(view,"마감까지",18,AuctionSub,start-14,y-21,80,42,true,true);
             countdown=Txt(view,"",36,AuctionGold,start+74,y-27,104,54,true,true);
+            countdown.rectTransform.pivot=new Vector2(.5f,.5f);
+            countdown.rectTransform.anchoredPosition=new Vector2(start+126,-y);
             Plate(view,"Time track",start+188,y-5,trackWidth,10,Theme.Hex(0x39313A),5);
             timeFill=AuctionImage(view,"Remaining",brass,start+188,y-5,trackWidth,10);
             string round=$"{selectedLot+1} / {market.lots.Length}";
@@ -309,7 +363,9 @@ namespace MusicTycoon.ArtistOn
                 passed?"이번 입찰 포기":item.hasBid && !string.IsNullOrEmpty(leader)?leader+" 최고 입찰 중":"첫 입찰을 기다려요";
             offerStatus=Txt(bar,status,20,AuctionGold,left,10,right-left,line*.44f,true,true);
             string note=passed?(selectedLot+1<market.lots.Length?"다음 후보가 자동으로 이어져요":"복귀하면 다시 입찰할 수 있어요"):showingSkills?"카드를 눌러 돌아가기":
-                !item.CanBid?item.blockedReason:item.mine?$"연장 {market.extendCount}/5  ·  마감 대기":$"다음 입찰가 {item.minimumBid:N0}원";
+                item.mine?$"연장 {market.extendCount}/5  ·  마감 대기":
+                !item.CanBid?item.blockedReason:
+                item.hasBid?$"추천 인상액  +{item.minimumBid-item.currentPrice:N0}원":"시작가로 첫 입찰";
             Txt(bar,note,17,AuctionSub,left,line*.52f,right-left,line*.32f,false,true);
             bool ready=item.CanBid && !item.mine && !writingMarket && marketError==null && SecondsLeft>0 && !passed && !showingSkills;
             float start=wide?right+10:14;

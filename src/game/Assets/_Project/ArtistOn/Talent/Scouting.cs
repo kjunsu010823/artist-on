@@ -113,7 +113,7 @@ namespace MusicTycoon.ArtistOn
         }
 
         // Local agent, not another player. Reserve the bid up front, settle once on the next visit.
-        public const long StartingBid=12000000000, Increment=500000000;
+        public const long StartingBid=1_000_000, Increment=50_000;
         public static int Lot(long now,int index) => (int)((now/21600+index)%4);
         public string Bid(int id,long value,long now)
         {
@@ -127,7 +127,9 @@ namespace MusicTycoon.ArtistOn
         public bool Settle(long now)
         {
             if(auctionId<0||now<due)return false;
-            long rival=StartingBid+Roll(13)*Increment;
+            // Finish outstanding pre-update mock bids on their original scale.
+            int roll=Roll(13);
+            long rival=bid>=12_000_000_000L?12_000_000_000L+roll*500_000_000L:StartingBid+roll*Increment;
             if(Eligible(auctionId,3)&&bid>=rival)
             {
                 Contract(auctionId,3); nextBid=due+72*3600;

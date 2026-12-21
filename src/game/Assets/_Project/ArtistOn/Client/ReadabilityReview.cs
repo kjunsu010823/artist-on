@@ -16,7 +16,7 @@ namespace MusicTycoon.ArtistOn
             "Locked", "Held", "OnlineOpen", "OnlineLeading", "OnlineBid", "OnlineRaise",
             "OnlinePoor", "OnlineLarge", "OnlineRevised", "OnlineClosed", "OnlinePreview",
             "OnlineStart", "OnlineFirst", "OnlineFull", "CoolDown", "StaffFull", "OfficeFull", "LowCash",
-            "HallIntro","HallWait","HallOpen","HallBid","HallExtend","HallWon","HallNext","HallSkills"
+            "HallIntro","HallWait","HallOpen","HallBid","HallFinal","HallImpact","HallPoor","HallUnsold","HallExtend","HallWon","HallNext","HallSkills"
         };
 
         static readonly string[] SlotShots={
@@ -280,9 +280,9 @@ namespace MusicTycoon.ArtistOn
             {
                 int bid=bidUnits;
                 Tap("Select 1");
-                Tap("+ 5억");
+                Tap("+ 5만");
                 if(lot!=1 || bidUnits!=bid+1)throw new InvalidOperationException("Auction selection");
-                Tap("− 5억");
+                Tap("− 5만");
                 if(bidUnits!=bid)throw new InvalidOperationException("Auction step");
                 Tap(Agency.Names[Agency.Lot(Now,1)]+" 입찰하기");
                 if(review==null || a.auctionId>=0)throw new InvalidOperationException("Auction confirmation");

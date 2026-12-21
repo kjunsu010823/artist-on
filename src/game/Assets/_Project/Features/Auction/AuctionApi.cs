@@ -44,7 +44,7 @@ namespace MusicTycoon.Features.Auction
                         lots[i].status != other.lots[i].status ||
                         lots[i].mine != other.lots[i].mine || lots[i].outbid != other.lots[i].outbid ||
                         lots[i].currentPrice != other.lots[i].currentPrice || lots[i].hasBid != other.lots[i].hasBid ||
-                        lots[i].minimumBid != other.lots[i].minimumBid ||
+                        lots[i].minimumBid != other.lots[i].minimumBid || lots[i].bidStep != other.lots[i].bidStep ||
                         lots[i].blockedReason != other.lots[i].blockedReason) return false;
                 return true;
             }
@@ -60,9 +60,9 @@ namespace MusicTycoon.Features.Auction
 
         [Serializable] public sealed class Lot
         {
-            public long id, artistId, startPrice, currentPrice, minimumBid;
+            public long id, artistId, startPrice, currentPrice, minimumBid, bidStep;
             public int version, rank;
-            public string name, potentialGrade, session, status, blockedReason;
+            public string name, potentialGrade, session, status, blockedReason, winnerName;
             public bool mine, outbid, hasBid;
             public Skill[] skills;
             public Bidder[] bidders;

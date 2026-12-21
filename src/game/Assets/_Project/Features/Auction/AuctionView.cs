@@ -366,7 +366,7 @@ namespace MusicTycoon.Features.Auction
             dialogClock.name = "Bid clock";
 
             long amount = Math.Max(previousAmount, lot.minimumBid);
-            long step = Math.Max(50, lot.minimumBid - lot.currentPrice);
+            long step = lot.bidStep > 0 ? lot.bidStep : Math.Max(50, lot.minimumBid - lot.currentPrice);
             float top = compact ? 118 : 140;
             Ui.Line(sheet, "입찰 금액", 25, Theme.Ink, pad, top, 126, 40, true);
             string basePrice = lot.hasBid ? $"현재가  {lot.currentPrice:N0}" : $"시작가  {lot.startPrice:N0}";

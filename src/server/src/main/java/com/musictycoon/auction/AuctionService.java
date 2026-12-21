@@ -26,8 +26,8 @@ class AuctionService {
                  long currency, long held, int ownedCount, int capacity, boolean firstWinGuest,
                  List<Lot> lots, List<Lot> preview, List<Refund> refunds, int participantCount) {}
     record Lot(long id, int version, long artistId, String name, String potentialGrade, String session, int rank,
-               long startPrice, long currentPrice, long minimumBid, String status, boolean mine, boolean outbid,
-               boolean hasBid, String blockedReason, List<Skill> skills, List<Bidder> bidders) {}
+               long startPrice, long currentPrice, long minimumBid, long bidStep, String status, boolean mine, boolean outbid,
+               boolean hasBid, String blockedReason, String winnerName, List<Skill> skills, List<Bidder> bidders) {}
     record Skill(String name, int rank) {}
     record Bidder(String name, long amount, boolean mine) {}
     record Refund(long mailId, String name, long amount) {}
@@ -35,11 +35,13 @@ class AuctionService {
         Instant deadline() { return firstClose == null ? closesAt : firstClose; }
     }
     private record Price(long floor, long percent) {
-        long minimum(long current, boolean hasBid) {
-            if (!hasBid) return current;
+        long step(long current) {
             // ceil without multiplying the entire balance by the percentage.
-            long step = Math.max(floor, (current / 100) * percent + (current % 100 * percent + 99) / 100);
-            return Math.addExact(current, step);
+            return Math.max(floor, (current / 100) * percent + (current % 100 * percent + 99) / 100);
+        }
+
+        long minimum(long current, boolean hasBid) {
+            return hasBid ? Math.addExact(current, step(current)) : current;
         }
     }
     private record Player(long id, long balance, int owned, int capacity, long topLot, long held, boolean guest) {
@@ -164,9 +166,10 @@ class AuctionService {
                         SELECT l.id, l.version, a.id, a.name, a.potential_grade, s.name, l.start_price,
                                l.current_price, l.status, l.top_bid_id, b.agency_id,
                                EXISTS(SELECT 1 FROM bid past WHERE past.lot_id = l.id
-                                      AND past.agency_id = ? AND past.status = 'OUTBID')
+                                      AND past.agency_id = ? AND past.status = 'OUTBID'), winner.name
                         FROM auction_lot l JOIN artist a ON a.id = l.artist_id
                         JOIN session s ON s.id = l.main_session_id
+                        LEFT JOIN agency winner ON winner.id = l.winner_agency_id
                         LEFT JOIN bid b ON b.id = l.top_bid_id WHERE l.round_id = ? ORDER BY l.id
                         """).params(p.id(), roundId).query((r, n) -> {
                     long id = r.getLong(1);
@@ -177,10 +180,14 @@ class AuctionService {
                     boolean active = open && status.equals("OPEN");
                     long min = active ? price.minimum(r.getLong(8), hasBid) : 0;
                     String reason = active ? p.restriction(id) : waiting ? "다음 순서예요." : "경매가 종료됐어요.";
-                    if (reason.isEmpty() && min - (mine ? p.held() : 0) > p.balance()) reason = "재화가 부족해요.";
+                    long shortage = min - (mine ? p.held() : 0) - p.balance();
+                    if (reason.isEmpty() && shortage > 0) {
+                        reason = String.format(java.util.Locale.ROOT, "%,d원 부족", shortage);
+                    }
                     return new Lot(id, r.getInt(2), r.getLong(3), r.getString(4), r.getString(5), r.getString(6),
-                            "S".equals(r.getString(5)) ? 2 : 1, r.getLong(7), r.getLong(8), min, status,
-                            mine, !mine && r.getBoolean(12), hasBid, reason, skills.getOrDefault(id, List.of()),
+                            "S".equals(r.getString(5)) ? 2 : 1, r.getLong(7), r.getLong(8), min,
+                            active ? price.step(r.getLong(8)) : 0, status,
+                            mine, !mine && r.getBoolean(12), hasBid, reason, r.getString(13), skills.getOrDefault(id, List.of()),
                             bidders.getOrDefault(id, List.of()));
                 }).list();
     }

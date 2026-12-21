@@ -171,10 +171,11 @@ python -B "$h/compare_recording.py" $previous $run "$run/compare" --part enginee
 
 ## Studio 주간 트렌드와 팬 랭킹
 
-`./tools/artist-on-harness/Review.ps1 -Weekly`는 저장 파일과 서버를 사용하지 않고 실제 Studio UI에 메모리 데이터를 주입한다. `screens/states.csv`에 15개 장면과 화면 크기 5종의 조합 75장이 남는다. `type.tsv`에서 주간 상세 화면의 최소 글자 크기 18과 줄 높이를 확인한다.
+`./tools/artist-on-harness/Review.ps1 -Weekly`는 저장 파일과 서버를 사용하지 않고 실제 Studio UI에 메모리 데이터를 주입한다. `screens/states.csv`에 19개 장면과 화면 크기 5종의 조합 95장이 남는다. `type.tsv`에서 주간 상세 화면의 최소 글자 크기 18과 줄 높이를 확인한다.
 
 - 앨범의 주간 트렌드 진입, 무료 기간 종료, 영구 소장 유지, 결제 취소, 미공개 상태를 확인한다.
 - 관리 및 프로필에서 팬 랭킹을 열고 공동 2위, 내 순위 87위, 50위까지의 스크롤, 정산 대기, 미참여 상태를 확인한다.
 - 우편함의 주간 보상에서 칭호 만료와 미수령 바이닐을 구분한다. 구간 안내, 수령 전후, 소장 화면 이동 및 복귀를 확인한다.
+- 주간 보상, 보상 기준, 주간 트렌드, 영구 소장 확인창에서 LP와 보유량 위치에 uGUI 포인터 입력을 보낸다. 안내창의 배경 입력 차단, 닫기, 바깥 터치, 뒤로 가기, 잔액과 선택 유지, 0개일 때 교환 비활성화를 확인한다. `WeeklyRewardsHelp`, `WeeklyTrendHelp`, `WeeklyOrderHelp`, `WeeklyShortage`가 추가 캡처이며 `WEEKLY VINYL PASS`가 25건이어야 한다.
 
 실제 네트워크는 `-apiServer`를 지정한 Studio에서 온라인 기획사로 로그인해 별도 검증한다. 운영 계정의 우편이나 재화를 테스트로 사용하지 않는다. 보상 기준표는 서버의 fan_reward_tier 초기 설정을 안내하며, 실제 칭호와 지급 수량은 API에서 가져온다. 기준표를 변경할 때는 클라이언트 안내도 함께 갱신한다.

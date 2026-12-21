@@ -68,9 +68,7 @@ namespace MusicTycoon.ArtistOn
             Txt(head,active?title.name:"적용 중인 칭호 없음",29,Theme.Ink,22,54,part-50,54,true);
             Txt(head,active?$"{title.rank:N0}위  ·  {Korea(title.expiresAt)}까지 (한국 시간)":"지난주 팬 순증으로 결정돼요.",20,Theme.Ink,22,114,part-50,40);
             var balance=Plate(body,"Vinyl",part+6,0,width-part-6,172,Theme.Hex(0x213449),20);
-            Ui.Place(Ui.Record(balance,64,Theme.Amber),16,18,64,64);
-            Txt(balance,"보유 바이닐",19,Theme.Ink,92,12,width-part-116,34,true);
-            Txt(balance,$"{benefits.vinylBalance:N0}개",27,Theme.Amber,92,44,width-part-116,42,true);
+            VinylBalance(balance,4,4,width-part-14,true);
             Btn(balance,"음원 소장하러 가기",14,96,width-part-34,62,()=>OpenWeekly(WeeklyTab.Trend,weeklyOrigin),2);
             Txt(body,showTiers?"순위별 보상":"바이닐 우편",25,Theme.Ink,4,190,width-212,62,true);
             Btn(body,showTiers?"우편 보기":"보상 기준",width-184,190,184,62,()=>{showTiers=!showTiers;Go(Page.Weekly);});

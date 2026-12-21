@@ -3,6 +3,8 @@ using System;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
+using System.Collections.Generic;
 using MusicTycoon.Features.Mail;
 
 namespace MusicTycoon.ArtistOn
@@ -11,7 +13,8 @@ namespace MusicTycoon.ArtistOn
     {
         bool weeklyFixture;
         static readonly string[] WeeklyShots={"WeeklyAlbum","WeeklyMenu","WeeklyProfile","WeeklyMail",
-            "WeeklyConnect","WeeklyTrend","WeeklyOrder","WeeklyEmpty","WeeklyFans","WeeklyPending","WeeklyUnranked","WeeklyRewards","WeeklyTiers","WeeklyClaimed","WeeklyNoTitle"};
+            "WeeklyConnect","WeeklyTrend","WeeklyOrder","WeeklyEmpty","WeeklyFans","WeeklyPending","WeeklyUnranked","WeeklyRewards","WeeklyTiers","WeeklyClaimed","WeeklyNoTitle",
+            "WeeklyRewardsHelp","WeeklyTrendHelp","WeeklyOrderHelp","WeeklyShortage"};
         static string NextMonday()
         {
             var now=DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(9));
@@ -19,6 +22,8 @@ namespace MusicTycoon.ArtistOn
         }
         void WeeklyPreview(string label)
         {
+            bool help=label.EndsWith("Help",StringComparison.Ordinal);
+            if(help)label=label.Substring(0,label.Length-4);
             weeklyOrigin=Page.Music;
             weeklyFixture=label!="WeeklyConnect";
             benefits=new Benefits{vinylBalance=125};
@@ -59,10 +64,62 @@ namespace MusicTycoon.ArtistOn
                     new MailApi.Letter{mailId=2,rankingTitle=new MailApi.RankingTitle{name="라이징 스타",rank=214},
                         itemQty=25,claimed=true}};
             }
-            if(label=="WeeklyOrder")buying=tracks[0];
+            if(label=="WeeklyOrder" || label=="WeeklyShortage")buying=tracks[0];
+            if(label=="WeeklyShortage")benefits.vinylBalance=0;
             if(label=="WeeklyEmpty"){feature.pick=null;tracks=Array.Empty<Track>();}
             Go(Page.Weekly);
+            if(help || label=="WeeklyShortage" || label=="WeeklyTiers")VerifyVinyl(label,help);
         }
+
+        void VerifyVinyl(string label,bool leaveOpen)
+        {
+            void Check(bool ok,string note)
+            {
+                if(!ok)throw new InvalidOperationException($"VINYL {label} {w} {note}");
+            }
+            var button=view.GetComponentsInChildren<Button>().Last(b=>b.name=="바이닐 안내");
+            var icon=button.transform.Find("Record") as RectTransform;
+            var amount=button.GetComponentsInChildren<Text>().Last().rectTransform;
+            var purchase=buying;
+            int balance=benefits.vinylBalance,request=requestId;
+            bool tiers=showTiers;
+            void Press(RectTransform target,Vector2 offset=default)
+            {
+                Canvas.ForceUpdateCanvases();
+                // Batch review runs before the first frame. Render so GraphicRaycaster sees canvas depths.
+                canvas.worldCamera.Render();
+                var point=RectTransformUtility.WorldToScreenPoint(canvas.worldCamera,target.TransformPoint(target.rect.center+offset));
+                var pointer=new PointerEventData(null){position=point,button=PointerEventData.InputButton.Left};
+                var hits=new List<RaycastResult>();
+                canvas.GetComponent<GraphicRaycaster>().Raycast(pointer,hits);
+                Check(hits.Count>0,$"no hit on {target.name} point={point} depth={button.GetComponent<Image>().depth} count={GraphicRegistry.GetGraphicsForCanvas(canvas).Count}");
+                // Resolve first. Closing an edit-mode dialog immediately destroys the clicked object.
+                var handler=ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject);
+                if(handler!=null)ExecuteEvents.Execute(handler,pointer,ExecuteEvents.pointerClickHandler);
+            }
+            Check(icon!=null && button.GetComponent<RectTransform>().rect.height>=60,"small target");
+            Press(icon);
+            Check(vinylHelpOpen && !button.IsInteractable(),"icon or modal isolation");
+            Check(vinylHelp.GetComponentsInChildren<Text>().Any(t=>t.text=="획득 방법") &&
+                vinylHelp.GetComponentsInChildren<Text>().Any(t=>t.text=="사용 방법"),"content");
+            Press(vinylHelp.Find("Vinyl guide") as RectTransform);
+            Check(vinylHelpOpen,"inside tap dismissed");
+            WeeklyBack();
+            Check(!vinylHelpOpen && button.IsInteractable(),"back");
+            Press(amount);
+            Check(vinylHelpOpen,"balance tap");
+            Press(vinylHelp,new Vector2(16-w/2,16-h/2));
+            Check(!vinylHelpOpen,"outside tap");
+            Press(icon);
+            Press(vinylHelp.Find("Vinyl guide/닫기") as RectTransform);
+            Check(!vinylHelpOpen && request==requestId && benefits.vinylBalance==balance &&
+                purchase==buying && tiers==showTiers && button.IsInteractable(),"close changed state");
+            if(label=="WeeklyShortage")
+                Check(!view.GetComponentsInChildren<Button>().Single(t=>t.name=="바이닐 100개로 교환").interactable,"exchange guard");
+            if(leaveOpen)Press(icon);
+            Debug.Log($"WEEKLY VINYL PASS {label} {w}x{h}");
+        }
+
         void WeeklyTap(string name)=>view.GetComponentsInChildren<Button>().First(b=>b.name==name && b.interactable).onClick.Invoke();
         void CheckWeekly(string label)
         {

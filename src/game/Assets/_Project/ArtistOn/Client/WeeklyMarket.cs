@@ -80,6 +80,7 @@ namespace MusicTycoon.ArtistOn
             board=null;
             weeklyLetters=null;
             showTiers=false;
+            vinylHelpOpen=false;
             benefits=null;
             weeklyBusy=false;
             weeklyNotice=null;
@@ -146,6 +147,7 @@ namespace MusicTycoon.ArtistOn
         }
         void WeeklyBack()
         {
+            if(vinylHelpOpen){CloseVinylHelp();return;}
             if(showTiers){showTiers=false;Go(Page.Weekly);}
             else if(buying!=null){buying=null;Go(Page.Weekly);}
             else if(fromRewards)OpenWeekly(WeeklyTab.Rewards,weeklyOrigin);
@@ -184,6 +186,9 @@ namespace MusicTycoon.ArtistOn
             if(weeklyTab==WeeklyTab.Rewards)RewardsPage(body,width,h-120);
             else if(weeklyTab==WeeklyTab.Fans)FansPage(body,width,h-120);
             else TrendPage(body,width,h-120);
+            // A resize or playback change can rebuild the view while the guide is open.
+            vinylHelp=null;
+            if(vinylHelpOpen)ShowVinylHelp();
         }
 
         void StopSong()

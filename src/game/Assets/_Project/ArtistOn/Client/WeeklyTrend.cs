@@ -35,7 +35,7 @@ namespace MusicTycoon.ArtistOn
                 TrackButtons(head,current,254,170,span);
             }
             Txt(body,"지난 공개곡",24,Theme.Ink,4,270,width-310,52,true);
-            Txt(body,$"보유 바이닐  {benefits.vinylBalance:N0}",22,Theme.Amber,width-310,270,304,52,true).alignment=TextAnchor.MiddleRight;
+            VinylBalance(body,width-272,260,272);
             var past=tracks.Where(x=>x!=current).ToArray();
             var list=MemberScroll(null,body,332,width,height-332,past.Length*89);
             if(past.Length==0)Txt(list,"아직 지난 공개곡이 없어요.",22,Theme.Muted,0,22,width,64,false,true);
@@ -72,10 +72,11 @@ namespace MusicTycoon.ArtistOn
             var track=buying;
             Txt(card,"영구 소장",29,Theme.Ink,28,16,width-168,62,true);
             Btn(card,"취소",width-132,16,108,62,WeeklyBack);
-            Txt(card,track.title,27,Mint,28,90,width-56,54,true);
-            Txt(card,"선택한 재화가 온라인 기획사에서 차감돼요.",21,Theme.Ink,28,148,width-56,42);
+            Txt(card,track.title,27,Mint,28,78,width-56,44,true);
+            Txt(card,"선택한 재화가 온라인 기획사에서 차감돼요.",21,Theme.Ink,28,122,width-56,36);
             bool enough=benefits.vinylBalance>=track.vinylPrice;
-            Txt(card,$"보유 바이닐 {benefits.vinylBalance:N0}개"+(enough?"":"  ·  수량 부족"),20,Theme.Amber,28,190,width-56,40,true);
+            VinylBalance(card,24,164,272);
+            if(!enough)Txt(card,$"{track.vinylPrice-benefits.vinylBalance:N0}개 부족",21,Theme.Amber,314,164,width-342,62,true);
             Btn(card,$"바이닐 {track.vinylPrice:N0}개로 교환",24,238,width-48,66,enough?()=>RunWeekly(Own(track,true)):null,1);
             Btn(card,$"서버 자금 {track.price:N0}원으로 구매",24,314,width-48,64,()=>RunWeekly(Own(track,false)),2);
         }

@@ -18,6 +18,8 @@
   powershell -ExecutionPolicy Bypass -File tools\qa\android\run.ps1 -Avd mt-qa-2 -Port 5556
   # a real Android phone on USB instead (USB debugging on; `adb devices` shows its serial):
   powershell -ExecutionPolicy Bypass -File tools\qa\android\run.ps1 -Serial R5CT1234567
+  # manual cases with the script hook (hooks.ps1 changes the server when a flow asks, see the README):
+  powershell -ExecutionPolicy Bypass -Command "& tools\qa\android\run.ps1 -Flows kill-mail,after-kill -Hook tools\qa\android\hooks.ps1"
 #>
 param(
     [string]$Avd = "mt-qa-1",
@@ -31,6 +33,12 @@ param(
     [int]$BackgroundSeconds = 15,
     [switch]$Window,
     [switch]$KeepRunning,
+    # Script called on "[QA] WAIT <signal> <args>" lines (and during the background of pause-resume). It returns
+    # "ended" when it stopped the app on purpose, "go-sent" when it created the go file itself; otherwise this script
+    # creates qa/go-<signal> after it returns.
+    [string]$Hook = "",
+    # adb root first (LC-04 sets the clock). Restarts adbd, so it runs before the port mapping.
+    [switch]$Root,
     [string]$Unity = "C:\Users\User\Unity\6000.6.11f1\6000.6.11f1\Editor"
 )
 $ErrorActionPreference = "Stop"
@@ -88,6 +96,13 @@ Invoke-Adb shell svc power stayon true | Out-Null
 # Android's first-time "Viewing full screen" sheet would cover the game and pause it.
 Invoke-Adb shell settings put secure immersive_mode_confirmations confirmed | Out-Null
 Invoke-Adb shell cmd connectivity airplane-mode disable | Out-Null
+if ($Root) {
+    Invoke-Adb root | Out-Null
+    & $sdk.Adb -s $serial wait-for-device
+    Start-Sleep -Seconds 2
+}
+# Long flows (RES-05) log for minutes: a larger buffer keeps the first lines.
+Invoke-Adb logcat -G 16M | Out-Null
 $device = Invoke-Adb shell getprop ro.build.version.release
 $model = Invoke-Adb shell getprop ro.product.model
 $abi = Invoke-Adb shell getprop ro.product.cpu.abilist
@@ -99,7 +114,7 @@ $badging = & $sdk.Aapt dump badging $Apk | Out-String
 if ($badging -notmatch "package: name='([^']+)'") { throw "Cannot read the package name of $Apk" }
 $package = $Matches[1]
 Write-Step "installing $package"
-$install = Invoke-Adb install -r -g $Apk
+$install = Invoke-Adb install -r -d -g $Apk   # -d: an older build may replace a newer one (DEP-03)
 if ($install -notmatch "Success") { throw "install failed: $install" }
 $activity = ((Invoke-Adb shell cmd package resolve-activity --brief $package) -split "`n" | Select-Object -Last 1).Trim()
 # The emulator's Vulkan driver crashes on the debug names a development build sets (vkSetDebugUtilsObjectNameEXT),
@@ -108,6 +123,17 @@ $unityArgs = @()
 if (-not $realPhone) { $unityArgs = @("--es", "unity", "-force-gles") }
 if ($activity -notmatch "/") { throw "No launcher activity for $package" }
 Invoke-Adb reverse tcp:8080 tcp:28089 | Out-Null   # the development default http://127.0.0.1:8080/ -> Toxiproxy -> Caddy
+$goDir = "/sdcard/Android/data/$package/files/qa"
+$context = @{ Serial = $serial; Package = $package; Activity = $activity; Adb = $sdk.Adb; Out = $out; Repo = $repo
+    Go = { param([string]$name) & $sdk.Adb -s $serial shell touch "$goDir/go-$name" 2>&1 | Out-Null } }
+if ($Hook) { $Hook = (Resolve-Path $Hook).Path }
+function Invoke-Hook([string]$signal, [string]$arguments) {
+    if (-not $Hook) { return "" }
+    Write-Step "  hook $signal $arguments"
+    $output = @(& $Hook -Signal $signal -Arguments $arguments -Context $context)
+    if ($output.Count -eq 0) { return "" }
+    return "$($output[-1])"
+}
 
 # 4. Flows ---------------------------------------------------------------------------------------------------------
 function Invoke-Flow([string]$flow) {
@@ -116,7 +142,7 @@ function Invoke-Flow([string]$flow) {
     Set-EdgeProfile -Name $Net
     Invoke-Adb logcat -c | Out-Null
     $begin = Get-Date
-    Invoke-Adb shell am start -S -W -n $activity @unityArgs --es qaFlow $flow --es qaWait 40 | Out-Null
+    Invoke-Adb shell am start -S -W -n $activity @unityArgs --es qaFlow $flow --es qaWait 40 --es qaLimit ($FlowTimeout - 20) | Out-Null
     $seen = 0
     $until = $begin.AddSeconds($FlowTimeout)
     $lastAlive = Get-Date
@@ -129,7 +155,10 @@ function Invoke-Flow([string]$flow) {
             Write-Step "  $text"
             if ($text -eq "WAIT background") {
                 Invoke-Adb shell input keyevent KEYCODE_HOME | Out-Null
-                Start-Sleep -Seconds $BackgroundSeconds
+                $back = (Get-Date).AddSeconds($BackgroundSeconds)
+                Invoke-Hook "background" "" | Out-Null
+                $rest = ($back - (Get-Date)).TotalSeconds
+                if ($rest -gt 0) { Start-Sleep -Seconds ([int][math]::Ceiling($rest)) }
                 Invoke-Adb shell am start -n $activity | Out-Null
             }
             elseif ($text -eq "WAIT offline") {
@@ -139,6 +168,15 @@ function Invoke-Flow([string]$flow) {
             elseif ($text -eq "WAIT online") {
                 Set-EdgeProfile -Name $Net
                 Invoke-Adb shell cmd connectivity airplane-mode disable | Out-Null
+            }
+            elseif ($text -match "^WAIT (\S+)\s*(.*)$") {
+                $signal = $Matches[1]
+                $reply = Invoke-Hook $signal $Matches[2]
+                if ($reply -eq "ended") {
+                    $result.result = "PASSED"
+                    $result.detail = "ended by the script at $signal"
+                }
+                elseif ($reply -ne "go-sent") { & $context.Go $signal }
             }
             elseif ($text -match "^RESULT (PASSED|FAILED)") {
                 $result.result = $Matches[1]

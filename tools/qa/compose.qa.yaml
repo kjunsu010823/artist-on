@@ -19,6 +19,8 @@
 x-qa-db: &qa-db
   MUSIC_TYCOON_DB_URL: "jdbc:mysql://toxiproxy:23306/${MUSIC_TYCOON_DB_NAME}?${MUSIC_TYCOON_DB_OPTIONS}"
   MUSIC_TYCOON_ALERT_WEBHOOK_URL: "http://webhook:8080/hook"
+  # Player token lifetime. LC-06 deploys with QA_TOKEN_MINUTES=6 so the client must renew during the run.
+  MUSICTYCOON_AUTH_ACCESSTOKENMINUTES: "${QA_TOKEN_MINUTES:-60}"
 
 services:
   caddy:

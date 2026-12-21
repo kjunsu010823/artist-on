@@ -42,6 +42,28 @@ powershell -ExecutionPolicy Bypass -File tools\qa\android\run.ps1 -Serial <adb �
 | `pause-resume` | AND-04 | 홈 버튼 → 15초 → 복귀, 같은 세션 |
 | `offline-recovery` | AND-05 | 비행기 모드 + Toxiproxy 단절 → 해제, `NETWORK` 오류 뒤 회복 |
 
+## 수동 케이스를 대신하는 흐름 (훅)
+
+사람이 하던 케이스(계획서 9.3 MC, 9.4 LC, RES-05)는 게임 안 흐름과 `hooks.ps1`이 나눠서 한다. 흐름이 `[QA] WAIT <신호>`를 남기면 `run.ps1 -Hook`이 훅을 부른다. 훅은 서버를 바꾸거나, 다른 플레이어 또는 같은 계정의 두 번째 세션 역할을 하거나, 앱을 죽인다. 그다음 기기에 `qa/go-<신호>` 파일을 만들면 흐름이 이어진다.
+
+| `qaFlow` | 케이스 | 게임이 하는 일 | 훅이 하는 일 |
+| --- | --- | --- | --- |
+| `ops-watch` | MC-04 | 허브의 우편 수, 우편함 잠금 문구, 점검 표시(허브 · 경매 화면), 해제 뒤 정상화까지의 시간을 잰다 | 캠페인 우편, 우편 채널 잠금 · 해제, 점검 켜기 · 끄기 |
+| `auction-cross` | MC-02 | 경매 화면에서 입찰하고, 다른 플레이어의 더 높은 입찰이 화면에 뜨는 시간과 반환 수령을 확인한다 | 지급, 다른 플레이어가 같은 물건에 입찰 |
+| `same-account` | MC-03 | 같은 우편을 이 화면과 다른 세션이 동시에 받는다. 한 번만 지급되는지, 두 세션이 모두 살아 있는지, 허브가 맞춰지는지 본다 | 같은 게스트 키로 두 번째 세션, 동시에 받기 |
+| `outage-watch` | RES-05 | DB 장애 동안 5초마다 호출 결과와 화면(배너 · 문구)을 기록하고, 복구 뒤 스스로 정상이 되는지 본다 | RES-02(`run.sh res`) 실행 |
+| `kill-release` · `kill-mail` → `after-kill` | LC-02 | 발매 요청 · 우편 받기 탭 직후 응답 전에 죽고, 다시 켰을 때 한 번만 반영됐는지와 화면 = 서버를 본다 | 응답 6초 지연, 강제 종료 |
+| `clock-before` → `clock-after` | LC-04 | 긴 녹음 중 기기 시계를 하루 앞당긴 뒤, 서버 시간 기준인지와 토큰 갱신 횟수를 본다 | 녹음 30분 설정, 시계 변경 · 복구 (`-Root` 필요) |
+| `token-renew` | LC-06 | 짧은 토큰이 저절로 갱신되고 로그인 화면이 뜨지 않는지 본다 | (배포 때 `QA_TOKEN_MINUTES=6`) |
+| `pause-resume` | LC-01 | 복귀 뒤 같은 세션, 허브 새로 고침, 화면 잔액 = 서버 | `QA_HOOK_BACKGROUND=restart-api`면 백그라운드 중 API 재시작 |
+
+```powershell
+powershell -ExecutionPolicy Bypass -Command "& tools\qa\android\run.ps1 -Flows first-release,ops-watch,same-account -Hook tools\qa\android\hooks.ps1"
+powershell -ExecutionPolicy Bypass -Command "& tools\qa\android\run.ps1 -Root -Flows clock-before,clock-after -Hook tools\qa\android\hooks.ps1"
+```
+
+모든 흐름은 결과 줄에 클라이언트가 본 호출 통계(`calls`, `p50`, `p95`, `max`, 오류 수)를 붙인다. `[QA] MEASURE` 줄은 보고서에 쓰는 시간이며, 그것만으로 실패하지는 않는다. 패킷 손실(N7)은 `../netem.sh loss 10`으로 건다.
+
 ## 알아 둘 점
 
 - **망 흉내는 Toxiproxy로 한다.** 앱 통신은 `adb reverse`로 PC에 가므로 에뮬레이터의 가상 네트워크를 거치지 않는다. 에뮬레이터 콘솔의 `network delay`나 비행기 모드만으로는 게임 통신이 끊기지 않는다.

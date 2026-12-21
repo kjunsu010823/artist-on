@@ -26,6 +26,7 @@ namespace MusicTycoon.ArtistOn
             Agency.VerifyDuet();
             Agency.VerifyMoments();
             Agency.VerifyShows();
+            Agency.VerifyStudioPlays();
             AlbumPlayer.CheckParts();
             PerformanceRig.VerifyLife();
             FocusBudget.Verify();

@@ -67,6 +67,7 @@ namespace MusicTycoon.ArtistOn
             lastEncore=number;
             encoreCount++;
             fans+=show.newFans;
+            RememberPerformance(show);
             Give(show.income);
             return true;
         }

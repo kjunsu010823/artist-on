@@ -116,11 +116,15 @@ namespace MusicTycoon.ArtistOn
                 links=new[]{Page.Mail,Page.Alerts};
                 icons=new[]{"mail","bell"};
             }
-            float width=Math.Min(w-36,690), height=news?194:460;
+            float width=Math.Min(w-36,690), height=news?194:542;
             var card=Plate(mask,"Menu", (w-width)/2,h-height-24,width,height,Theme.Hex(0x161F30),24);
             card.GetComponent<Image>().raycastTarget=true;
             Txt(card,news?"소식함":"기획사 관리",27,Theme.Ink,24,12,width-174,62,true);
             Btn(card,"닫기",width-110,14,90,54,CloseMenu);
+            if(!news)Btn(card,"주간 팬 랭킹",20,442,width-40,76,()=>{
+                CloseMenu();
+                OpenWeekly(WeeklyTab.Fans,Page.Home);
+            },2);
             float cell=(width-52)/2;
             for(int i=0;i<names.Length;i++)
             {

@@ -10,7 +10,7 @@ namespace MusicTycoon.ArtistOn
     {
         bool weeklyFixture;
         static readonly string[] WeeklyShots={"WeeklyAlbum","WeeklyMenu","WeeklyProfile","WeeklyMail",
-            "WeeklyConnect","WeeklyTrend","WeeklyOrder","WeeklyEmpty"};
+            "WeeklyConnect","WeeklyTrend","WeeklyOrder","WeeklyEmpty","WeeklyFans","WeeklyPending","WeeklyUnranked"};
         static string NextMonday()
         {
             var now=DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(9));
@@ -29,6 +29,18 @@ namespace MusicTycoon.ArtistOn
                 new Track{id=8,title="밤의 정류장",lastFeatured="2026-12-14",owned=true},
                 new Track{id=5,title="햇살이 머문 자리",lastFeatured="2026-12-07",onSale=true,price=200000,vinylPrice=110},
                 new Track{id=4,title="파도 소리",lastFeatured="2026-11-30"}};
+            if(label is "WeeklyFans" or "WeeklyPending" or "WeeklyUnranked")
+            {
+                weeklyTab=WeeklyTab.Fans;
+                fanStats=new FanStats{totalFans=18412,weekDelta=472,weekStart="2026-12-21",firstRankedWeek="2026-12-07"};
+                string[] names={"오후의음악","블루문","모노레코드","느린파도","새벽스튜디오","수요일","물결","하루뮤직"};
+                board=new FanBoard{participantCount=1642,weekStart="2026-12-14",
+                    mine=new Standing{agencyId=90,rank=87,agencyName="온뮤직",netFans=823},
+                    items=Enumerable.Range(0,50).Select(i=>new Standing{agencyName=i<names.Length?names[i]:"기획사 "+(i+1),agencyId=1+i,rank=i==2?2:i+1,
+                    netFans=3810-(i==2?1:i)*55,titleName=i==0?"시대의 아이콘":i<3?"차트의 지배자":i<10?"스타 메이커":"트렌드세터"}).ToArray()};
+                if(label=="WeeklyPending")board=null;
+                if(label=="WeeklyUnranked"){board.mine=null;fanStats.weekDelta=0;}
+            }
             if(label=="WeeklyOrder")buying=tracks[0];
             if(label=="WeeklyEmpty"){feature.pick=null;tracks=Array.Empty<Track>();}
             Go(Page.Weekly);
@@ -38,6 +50,25 @@ namespace MusicTycoon.ArtistOn
         {
             void Check(bool ok){if(!ok)throw new InvalidOperationException("WEEKLY failed: "+label);}
             if(label=="WeeklyAlbum"){WeeklyTap("주간 트렌드");Check(page==Page.Weekly && !WeeklyOnline);WeeklyBack();Check(page==Page.Music);}
+            if(label is "WeeklyMenu" or "WeeklyProfile")
+            {
+                WeeklyTap("주간 팬 랭킹");Check(page==Page.Weekly && weeklyTab==WeeklyTab.Fans);
+                WeeklyBack();Check(page==(label=="WeeklyMenu"?Page.Home:Page.Profile));
+            }
+            bool Has(string s)=>view.GetComponentsInChildren<Text>().Any(t=>t.text==s);
+            if(label=="WeeklyFans")
+            {
+                Check(Has("87위") && Has("+472명") && Has("온뮤직  ·  +823명"));
+                Check(view.GetComponentsInChildren<Text>().Count(t=>t.text=="2위")==2 && !Has("3위"));
+                var scroll=view.GetComponentInChildren<ScrollRect>();
+                Check(scroll!=null && Has("50위"));
+                scroll.verticalNormalizedPosition=0;
+                Canvas.ForceUpdateCanvases();
+                Check(scroll.content.anchoredPosition.y>0);
+                Debug.Log("WEEKLY FANS PASS ties mine-outside-top50 "+w+"x"+h);
+            }
+            if(label=="WeeklyPending")Check(Has("정산 대기"));
+            if(label=="WeeklyUnranked")Check(Has("순위 없음") && Has("0명"));
             if(label=="WeeklyTrend")
             {
                 Check(CanListen(tracks[0]) && CanListen(tracks[1]) && !CanListen(tracks[2]));

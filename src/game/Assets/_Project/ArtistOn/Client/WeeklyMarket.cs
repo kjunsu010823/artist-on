@@ -13,7 +13,7 @@ namespace MusicTycoon.ArtistOn
     public sealed partial class ArtistOnApp
     {
         const string Market="api/v1/market/", Spotlight=Market+"spotlight", Tracks=Spotlight+"/tracks";
-        enum WeeklyTab { Trend }
+        enum WeeklyTab { Trend, Fans }
         [Serializable] sealed class Pick { public long trackId,genreId; public string title,genreName; }
         [Serializable] sealed class Weight { public long genre; public int shareBps,weightBps; }
         [Serializable] sealed class Feature { public string expiresAt; public Pick pick; public Weight[] weights; }
@@ -69,6 +69,8 @@ namespace MusicTycoon.ArtistOn
             buying=null;
             feature=null;
             tracks=null;
+            fanStats=null;
+            board=null;
             benefits=null;
             weeklyBusy=false;
             weeklyNotice=null;
@@ -98,6 +100,7 @@ namespace MusicTycoon.ArtistOn
         IEnumerator FetchWeekly()
         {
             int id=requestId;
+            if(weeklyTab==WeeklyTab.Fans){yield return FetchFans(id);yield break;}
             Feature week=null;
             Library library=null;
             Benefits walletData=null;
@@ -134,7 +137,7 @@ namespace MusicTycoon.ArtistOn
         {
             float width=Math.Min(w-44,1080),left=(w-width)/2;
             Btn(view,"‹  이전",left,16,110,62,WeeklyBack);
-            Txt(view,"주간 트렌드",30,Theme.Ink,left+132,12,width-320,70,true);
+            Txt(view,weeklyTab==WeeklyTab.Fans?"주간 팬 랭킹":"주간 트렌드",30,Theme.Ink,left+132,12,width-320,70,true);
             if(WeeklyOnline)Btn(view,"새로고침",left+width-144,16,144,62,weeklyBusy?null:ReloadWeekly);
             var body=Ui.Place(Ui.Node(view,"Weekly content"),left,100,width,h-120);
             if(!WeeklyOnline)
@@ -156,7 +159,8 @@ namespace MusicTycoon.ArtistOn
                 if(!weeklyBusy)Btn(body,"다시 시도",width/2-120,h/2,240,64,ReloadWeekly,2);
                 return;
             }
-            TrendPage(body,width,h-120);
+            if(weeklyTab==WeeklyTab.Fans)FansPage(body,width,h-120);
+            else TrendPage(body,width,h-120);
         }
 
         void StopSong()

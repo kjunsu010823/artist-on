@@ -140,6 +140,18 @@ class ErrorJournal {
         }
     }
 
+    /** ERROR lines logged in one minute (epoch minute), while it is still among the last 60. */
+    int errorsAt(long minute) {
+        synchronized (groups) {
+            int sum = 0;
+            for (Group g : groups.values()) {
+                if (!g.level.equals("ERROR")) continue;
+                for (int i = 0; i < 60; i++) if (g.stamps[i] == minute) sum += g.counts[i];
+            }
+            return sum;
+        }
+    }
+
     /** ERROR lines in the last minutes. */
     int errors(int minutes) {
         long now = Instant.now().getEpochSecond() / 60;

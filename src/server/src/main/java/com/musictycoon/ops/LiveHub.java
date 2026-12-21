@@ -60,8 +60,8 @@ class LiveHub implements OpsTasks.Source {
     @Override
     public List<OpsTasks.Task> tasks() {
         // Apart, so that a slow database delays the events but not the pulse of the server.
-        return List.of(new OpsTasks.Task("실시간 송출", Duration.ofSeconds(2), this::sendSnapshot),
-                new OpsTasks.Task("게임 이벤트 읽기", Duration.ofSeconds(2), this::sendEvents));
+        return List.of(OpsTasks.Task.everyProcess("실시간 송출", Duration.ofSeconds(2), this::sendSnapshot),
+                OpsTasks.Task.everyProcess("게임 이벤트 읽기", Duration.ofSeconds(2), this::sendEvents));
     }
 
     void sendSnapshot() {

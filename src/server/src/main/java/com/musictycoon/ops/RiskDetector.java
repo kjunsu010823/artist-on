@@ -67,7 +67,7 @@ class RiskDetector implements OpsTasks.Source {
 
     @Override
     public List<OpsTasks.Task> tasks() {
-        return List.of(new OpsTasks.Task("이상 행위 (요청)", Duration.ofSeconds(20), this::scanRequests),
+        return List.of(OpsTasks.Task.everyProcess("이상 행위 (요청)", Duration.ofSeconds(20), this::scanRequests),
                 new OpsTasks.Task("이상 행위 (게임 기록)", Duration.ofSeconds(60), this::scanGame));
     }
 

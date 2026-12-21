@@ -56,7 +56,8 @@ namespace MusicTycoon.ArtistOn
                 Label(p,batch==null?"블록 조합":"일괄 조합 확인",24,9,185,49,25,Theme.Ink,true);
                 string bag="공용 "+stock+" / "+cap+(stock>=cap?"   ·   수급 일시정지":"");
                 Label(p,(manager<0?"매니저 미채용":Grades[manager]+" 매니저")+"   /   "+bag,
-                    216,10,w-356,47,19,stock>=cap?Gold:Sky,true,TextAnchor.MiddleRight);
+                    188,10,w-444,47,18,stock>=cap?Gold:Sky,true,TextAnchor.MiddleRight);
+                if(batch==null)Btn(p,"창고 확장",w-244,10,118,48,OpenExpansion,true);
                 Btn(p,"닫기",w-117,10,96,48,()=>{batch=null;CloseInventory();});
                 if(batch!=null){BatchReview(p,w,h);return;}
 
@@ -75,6 +76,7 @@ namespace MusicTycoon.ArtistOn
                 Label(p,automatic?"자동 조합 범위":"재료 성급",22,138,152,40,22,Theme.Ink,true);
                 string limit=manager<0?"매니저가 필요해요":automatic?"선택한 별까지   ·   4★ 보호":
                     manager==3?"4★ 선택 시 같은 성급으로 재추첨":Grades[manager]+" 매니저   ·   "+(manager+1)+"★까지 선택";
+                if(manager==3)limit=$"3★ → 4★  {MixChance(agency,2)}%   ·   연속 실패 {State.sMixFailures}/3";
                 Label(p,limit,176,138,left-156,40,18,Sky,false,TextAnchor.MiddleRight);
                 StarChecklist(p,20,183,left,56,grades,enabled,mask=>{
                     if(automatic)
@@ -123,7 +125,7 @@ namespace MusicTycoon.ArtistOn
                         continue;
                     }
                     Label(table,active?plan.count[i]+"개":"—",2*col,y,col,step,20,active?Mint:tint,true,TextAnchor.MiddleCenter);
-                    Label(table,i==3?"재추첨":Odds[i]+"%",3*col,y,col,step,18,tint,false,TextAnchor.MiddleCenter);
+                    Label(table,i==3?"재추첨":MixChance(agency,i)+"%",3*col,y,col,step,18,tint,false,TextAnchor.MiddleCenter);
                 }
             }
 

@@ -82,6 +82,7 @@ namespace MusicTycoon.ArtistOn
             {
                 if (dragging) {CancelDrag();return true;}
                 if (dialog!=Dialog.None) {
+                    if (dialog==Dialog.Expand) { dialog=returnDialog; Message(); return true; }
                     if (dialog==Dialog.MixResult) { CloseMixResult(); return true; }
                     if (dialog==Dialog.Manager && CancelMixSelection()) return true;
                     if(directMix && (dialog is Dialog.Manager or Dialog.Bag)){CloseInventory();return true;}
@@ -103,19 +104,20 @@ namespace MusicTycoon.ArtistOn
                 bool resized=root.rect.size!=bounds;
                 // 결과를 읽는 동안 스크롤 중인 목록을 유지한다. 닫을 때 뒤의 실시간 재고를 갱신한다.
                 if(!resized && dialog==Dialog.MixResult && modal){AnimateMixResult();return;}
-                if (resized || (!dragging && BoardChanged))
+                if (resized || (!dragging && BoardChanged) || (dialog==Dialog.Expand && quotedBalance!=agency.money))
                 {
                     dragging=false;
                     Draw();
                 }
-                if (timer && lastTimer!=State.timer) { lastTimer=State.timer; timer.text=Timer(); }
+                if (timer && lastTimer!=State.supplyProgress) { lastTimer=State.supplyProgress; timer.text=Timer(); }
                 AnimateStats();
             }
 
             string Timer()
             {
                 int stock=Stock(State), cap=Capacity(agency);
-                int left=Math.Max(0,Interval(agency)-State.timer);
+                int rate=Math.Max(1,SupplyRate(agency));
+                int left=(3600-State.supplyProgress+rate-1)/rate;
                 if (stock>=cap) return $"공용 {stock} / {cap}   ·   외주 수급 일시정지";
                 return "공용 "+stock+" / "+cap+"   ·   "+(Manager(agency)<0?"매니저 필요":
                     "다음 "+left/60+":"+(left%60).ToString("00"));

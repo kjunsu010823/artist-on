@@ -33,18 +33,14 @@ namespace MusicTycoon.ArtistOn
             return true;
         }
 
-        static string SupplyTime(int grade,bool senior)
-        {
-            int seconds=Puzzles.SupplyInterval(grade,senior);
-            return seconds%60==0?$"{seconds/60}분":$"{seconds/60}분 {seconds%60}초";
-        }
+        string SupplyRateText(int grade) => $"시간당 {Puzzles.HourlySupply(grade,a.rooms[1])}개";
 
         string StaffBenefit(int id,int grade)
         {
             return id switch
             {
-                0 when grade==0=>$"기본 외주 보수   ·   {SupplyTime(grade,false)}마다 1성 블록",
-                0=>$"외주 보수 +{ManagerBonus(grade)*100:0}%   ·   {SupplyTime(grade,grade==3 && a.Max)}마다 최대 {grade+1}성 블록",
+                0 when grade==0=>$"기본 외주 보수   ·   {SupplyRateText(grade)} · 1성",
+                0=>$"외주 보수 +{ManagerBonus(grade)*100:0}%   ·   {SupplyRateText(grade)} · 1~2성",
                 1=>$"잠재 등급 상승 기본 확률  {ScoutBasePercent(grade):0.#}%",
                 2=>grade==0?"기본 연습 경험치":$"연습 경험치 +{TrainerBonus(grade)*100:0}%",
                 _ when grade==0=>"기본 파트 매출과 발매 지수",
@@ -57,8 +53,8 @@ namespace MusicTycoon.ArtistOn
             if(grade<0)return "채용하면 C 랭크 효과가 적용돼요.";
             return id switch
             {
-                0 when grade==0=>$"업무 자동 복귀   ·   {SupplyTime(grade,false)}마다 1성 블록",
-                0=>$"업무 자동 복귀   ·   {SupplyTime(grade,grade==3 && a.Max)}마다 최대 {grade+1}성 블록",
+                0 when grade==0=>$"업무 자동 복귀   ·   {SupplyRateText(grade)} · 1성",
+                0=>$"업무 자동 복귀   ·   {SupplyRateText(grade)} · 1~2성",
                 1=>$"실제 상승 확률 {a.ScoutPromotionChance*100:0.#####}%   ·   기획실 Lv.{a.rooms[0]}   ·   운 {a.Luck}",
                 2=>StaffBenefit(id,grade)+"   ·   "+(a.Intensive?$"집중 훈련 {a.artists.FindAll(x=>x.intensive).Count}명":"일반 훈련"),
                 _=>StaffBenefit(id,grade)
@@ -69,8 +65,8 @@ namespace MusicTycoon.ArtistOn
         {
             return id switch
             {
-                0=>a.staff[0]==3 && a.Max?"S 특전 적용 중   ·   4성 블록 수급 시 멤버의 전문 세션을 우선해요.":
-                    "매니저 S, 기획사 S, 모든 방 Lv.3이면 수급 주기가 "+SupplyTime(3,true)+"로 단축돼요.",
+                0=>a.staff[0]==3?"3성 → 4성 조합 50% · 3회 연속 실패 후 확정 · 최고 시설에서 전문 세션 우선":
+                    "B부터 1성 80% · 2성 20% 공급. 3~4성은 조합으로 획득해요.",
                 1=>a.Advanced?"S 특전 적용 중   ·   다음 고급 탐색의 S 후보 확률 "+(a.SChance*100).ToString("0.####")+"%":
                     "스카우터 S, 기획사 S, 기획실 Lv.3이면 고급 탐색이 열려요.",
                 2=>a.Intensive?"S 특전 적용 중   ·   집중 훈련을 켜면 연습 경험치와 연습비가 모두 2배예요.":

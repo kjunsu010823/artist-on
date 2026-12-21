@@ -184,7 +184,7 @@ namespace MusicTycoon.ArtistOn
             s.encore[0]=1; s.revision++;
             Check(Math.Abs(Bonus(a,x,0)-.08)<1e-8 && Math.Abs(Bonus(a,x,1)-.058)<1e-8,"encore switch");
             a.rank=a.staff[0]=3; a.rooms=new[] {3,3,3,3,3};
-            Check(Interval(a)==270,"senior supply");
+            Check(SupplyRate(a)==147,"senior supply");
             for (int i=1;i<=4;i++) {
                 var offer=Draw(a,3);
                 if (i>1) Check(offer.session==1,"guided session");

@@ -11,7 +11,7 @@ namespace MusicTycoon.ArtistOn
     {
         sealed partial class Panel
         {
-            enum Dialog { None, Bag, Mix, MixResult, Sell, Effects, Encore, Manager, CompletionInfo, RecallAll }
+            enum Dialog { None, Bag, Mix, MixResult, Sell, Effects, Encore, Manager, CompletionInfo, RecallAll, Expand }
             Dialog dialog;
             ScrollRect inventoryScroll, bagScroll;
             RectTransform modal, blockCard;
@@ -198,10 +198,46 @@ namespace MusicTycoon.ArtistOn
                 Pick(null); dialog=Dialog.Bag; Draw();
             }
 
+            Dialog returnDialog;
+            long quotedBalance;
+            void OpenExpansion()
+            {
+                returnDialog=dialog;
+                dialog=Dialog.Expand;
+                Message();
+            }
+
+            void ExpansionView(RectTransform shade,float w,float h)
+            {
+                float width=Mathf.Min(600,w-36);
+                var p=Box(shade,"Expand storage",(w-width)/2,(h-388)/2,width,388,Deep,20);
+                Edge(p,Line,20);
+                quotedBalance=agency.money;
+                int step=State.storageUpgrades, price=StorageCost(agency), cap=Capacity(agency);
+                int required=RequiredStorageRank(agency);
+                bool max=price==0, unlocked=required<=agency.rank;
+                Label(p,"공용 창고 확장",24,16,width-48,50,27,Theme.Ink,true);
+                Label(p,max?$"최대 {cap}칸":$"{cap}칸  →  {cap+SlotPack}칸   ·   영구 확장",24,76,width-48,52,25,Mint,true);
+                Label(p,max?"모든 확장을 구매했어요.":$"확장 비용   {price:N0}원     ·     보유   {agency.money:N0}원",24,140,width-48,44,21,Theme.Ink);
+                string status=max?"최대 단계":!unlocked?$"기획사 {Grades[required]} 등급부터 구매 가능":
+                    agency.money<price?$"잔액이 {price-agency.money:N0}원 부족해요.":$"구매 후 잔액   {agency.money-price:N0}원";
+                Label(p,status,24,196,width-48,42,21,Gold,true);
+                Label(p,$"구매한 슬롯  +{step*SlotPack}칸   ·   {step} / {StorageCosts.Length}단계",24,248,width-48,36,18,Theme.Muted);
+                float half=(width-60)/2;
+                Btn(p,"취소",24,302,half,62,()=>{dialog=returnDialog;Message();});
+                Btn(p,"확장하기",36+half,302,half,62,()=>{
+                    if(dialog!=Dialog.Expand)return;
+                    bool bought=ExpandStorage(agency,step);
+                    dialog=returnDialog;
+                    Message(bought?$"창고를 {Capacity(agency)}칸으로 확장했어요.":"잔액과 구매 조건을 확인해 주세요.",bought);
+                },false,!max && unlocked && agency.money>=price,true);
+            }
+
             void Overlay(float w,float h)
             {
                 var shade=modal=Box(page,"Modal",0,0,w,h,Theme.Alpha(Theme.Track,.82f));
                 shade.GetComponent<Image>().raycastTarget=true;
+                if(dialog==Dialog.Expand){ExpansionView(shade,w,h);return;}
                 if(dialog==Dialog.MixResult){MixResultView(shade,w,h);return;}
                 if(dialog==Dialog.CompletionInfo){CompletionInfo(shade,w,h);return;}
                 if(dialog==Dialog.RecallAll){RecallPrompt(shade,w,h);return;}
@@ -261,7 +297,8 @@ namespace MusicTycoon.ArtistOn
                 float h=Mathf.Min(height-32,wide?810:1100);
                 var p=Box(shade,"Dialog",(width-w)/2,(height-h)/2,w,h,Deep,20);
                 Edge(p,Line,20);
-                Label(p,"공용 보관함  ·  직접 조합",24,12,w-346,52,26,Theme.Ink,true);
+                Label(p,"공용 보관함",24,12,w-484,52,24,Theme.Ink,true);
+                Btn(p,"창고 확장",w-453,12,130,52,OpenExpansion,true);
                 Btn(p,"일괄 · 자동 조합",w-313,12,187,52,OpenMix,true);
                 Btn(p,"닫기",w-116,12,96,52,CloseInventory);
 
@@ -340,8 +377,15 @@ namespace MusicTycoon.ArtistOn
                 float mixX=wide?18:38+2*half;
                 Btn(p,"조합",mixX,wide?h-80:buttonY,w-18-mixX,wide?62:52,()=>{dialog=Dialog.Mix;Draw();},false,can && picked.Count==3,true);
             }
-            static string OddsText(int grade) => grade==3?"4성 재추첨":(grade+2)+"성 "+Odds[grade]+"%   ·   "+
-                (grade+1)+"성 "+(100-Odds[grade])+"%";
+            string OddsText(int grade)
+            {
+                if(grade==3)return "4성 재추첨";
+                int chance=MixChance(agency,grade);
+                if(grade==2 && Manager(agency)==3)
+                    return chance==100?"다음 4성 확정":$"4성 50% · 연속 실패 {State.sMixFailures}/3";
+                return $"{grade+2}성 {chance}%   ·   {grade+1}성 {100-chance}%";
+            }
+
             void Review(RectTransform p)
             {
                 bool sell=dialog==Dialog.Sell;

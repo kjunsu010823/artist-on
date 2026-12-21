@@ -12,9 +12,11 @@ import org.springframework.stereotype.Component;
 class MarketScheduler {
     private static final Logger log = LoggerFactory.getLogger(MarketScheduler.class);
     private final MarketAggregation aggregation;
+    private final MarketBatch batch;
 
-    MarketScheduler(MarketAggregation aggregation) {
+    MarketScheduler(MarketAggregation aggregation, MarketBatch batch) {
         this.aggregation = aggregation;
+        this.batch = batch;
     }
 
     @Scheduled(fixedDelayString = "${musictycoon.jobs.market-daily-ms:300000}")
@@ -32,9 +34,8 @@ class MarketScheduler {
         LocalDate next = aggregation.lastCompleted(kind).map(d -> d.plusDays(stepDays)).orElse(end);
         // First deployment starts with the last closed period. Subsequent outages catch up in bounded passes.
         for (int i = 0; i < 7 && !next.isAfter(end); i++, next = next.plusDays(stepDays)) {
-            if (aggregation.aggregate(kind, next)) {
-                log.info("Market {} snapshot completed for {}", kind, next);
-            }
+            batch.aggregate(kind, next);
+            log.info("Market {} snapshot completed for {}", kind, next);
         }
     }
 }

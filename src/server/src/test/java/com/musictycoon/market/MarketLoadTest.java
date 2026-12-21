@@ -17,6 +17,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 @EnabledIfEnvironmentVariable(named = "MARKET_BENCHMARK", matches = "1")
 class MarketLoadTest extends IntegrationTest {
     @Autowired MarketAggregation aggregation;
+    @Autowired MarketBatch batch;
+    @Autowired @org.springframework.beans.factory.annotation.Qualifier("marketSnapshotJob")
+    org.springframework.batch.core.job.Job job;
     static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     static final String NUMBERS = """
             WITH digits AS (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3
@@ -69,7 +72,7 @@ class MarketLoadTest extends IntegrationTest {
     }
 
     void run(Kind kind, LocalDate period, int trial) {
-        assertThat(aggregation.aggregate(kind,period)).isTrue();
+        batch.execute(job, MarketBatch.snapshotParameters(kind, period).addLong("trial", (long) trial).toJobParameters());
     }
 
     private void seed(int size, LocalDate week, int offset) {

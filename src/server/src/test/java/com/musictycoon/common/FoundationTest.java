@@ -31,7 +31,8 @@ class FoundationTest extends IntegrationTest {
         // 48 game and operations-console tables, ai_usage · ai_feedback (FR-021),
         // ai_install · ai_install_usage · ai_install_issue · ai_install_feedback (ARTIST ON AI, ai-manager.md 15)
         // Daily genre trends and the transactional period-completion ledger.
-        assertThat(tables).isEqualTo(56);
+        // Nine Spring Batch metadata tables, including the three MySQL sequences.
+        assertThat(tables).isEqualTo(65);
         assertThat(jdbc.sql("SELECT COUNT(*) FROM genre_session").query(Long.class).single()).isEqualTo(8);
     }
 

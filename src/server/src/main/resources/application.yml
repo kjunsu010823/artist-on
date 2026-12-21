@@ -11,6 +11,11 @@ spring:
     out-of-order: true
   jackson:
     default-property-inclusion: non_null
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: never
 
 server:
   port: ${PORT:8080}

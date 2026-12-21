@@ -10,7 +10,8 @@ import org.junit.jupiter.api.Test;
 
 class MarketSchedulerTest {
     private final MarketAggregation aggregation = mock(MarketAggregation.class);
-    private final MarketScheduler scheduler = new MarketScheduler(aggregation);
+    private final MarketBatch batch = mock(MarketBatch.class);
+    private final MarketScheduler scheduler = new MarketScheduler(aggregation, batch);
 
     @Test
     void startsWithLatestPeriodAndSkipsAlreadyCompletedPeriod() {
@@ -19,7 +20,7 @@ class MarketSchedulerTest {
         when(aggregation.lastCompleted(Kind.DAILY)).thenReturn(Optional.empty()).thenReturn(Optional.of(day));
         scheduler.daily();
         scheduler.daily();
-        verify(aggregation, times(1)).aggregate(Kind.DAILY, day);
+        verify(batch, times(1)).aggregate(Kind.DAILY, day);
     }
 
     @Test
@@ -28,8 +29,8 @@ class MarketSchedulerTest {
         when(aggregation.latestClosed(Kind.WEEKLY)).thenReturn(monday.plusWeeks(9));
         when(aggregation.lastCompleted(Kind.WEEKLY)).thenReturn(Optional.of(monday));
         scheduler.weekly();
-        for (int i = 1; i <= 7; i++) verify(aggregation).aggregate(Kind.WEEKLY, monday.plusWeeks(i));
-        verify(aggregation, never()).aggregate(Kind.WEEKLY, monday.plusWeeks(8));
+        for (int i = 1; i <= 7; i++) verify(batch).aggregate(Kind.WEEKLY, monday.plusWeeks(i));
+        verify(batch, never()).aggregate(Kind.WEEKLY, monday.plusWeeks(8));
     }
 
     @Test
@@ -37,12 +38,12 @@ class MarketSchedulerTest {
         LocalDate day = LocalDate.of(2026, 12, 20);
         when(aggregation.latestClosed(Kind.DAILY)).thenReturn(day);
         when(aggregation.lastCompleted(Kind.DAILY)).thenReturn(Optional.of(day.minusDays(2)));
-        when(aggregation.aggregate(Kind.DAILY, day.minusDays(1)))
-                .thenThrow(new IllegalStateException("database unavailable")).thenReturn(true);
+        doThrow(new IllegalStateException("database unavailable")).doNothing()
+                .when(batch).aggregate(Kind.DAILY, day.minusDays(1));
         org.assertj.core.api.Assertions.assertThatThrownBy(scheduler::daily).isInstanceOf(IllegalStateException.class);
-        verify(aggregation, never()).aggregate(Kind.DAILY, day);
+        verify(batch, never()).aggregate(Kind.DAILY, day);
         scheduler.daily();
-        verify(aggregation, times(2)).aggregate(Kind.DAILY, day.minusDays(1));
-        verify(aggregation).aggregate(Kind.DAILY, day);
+        verify(batch, times(2)).aggregate(Kind.DAILY, day.minusDays(1));
+        verify(batch).aggregate(Kind.DAILY, day);
     }
 }

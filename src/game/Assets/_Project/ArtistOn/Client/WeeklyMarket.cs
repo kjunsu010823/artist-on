@@ -4,7 +4,6 @@ using System.Linq;
 using MusicTycoon.Core.Net;
 using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Account;
-using MusicTycoon.Features.Mail;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -14,7 +13,6 @@ namespace MusicTycoon.ArtistOn
     public sealed partial class ArtistOnApp
     {
         const string Market="api/v1/market/", Spotlight=Market+"spotlight", Tracks=Spotlight+"/tracks";
-        enum WeeklyTab { Trend, Fans, Rewards }
         [Serializable] sealed class Pick { public long trackId,genreId; public string title,genreName; }
         [Serializable] sealed class Weight { public long genre; public int shareBps,weightBps; }
         [Serializable] sealed class Feature { public string expiresAt; public Pick pick; public Weight[] weights; }
@@ -22,7 +20,7 @@ namespace MusicTycoon.ArtistOn
         {
             public long id,price;
             public int vinylPrice;
-            public string title,lastFeatured;
+            public string title,lastFeatured,genreCode;
             public bool freeThisWeek,owned,onSale;
         }
         [Serializable] sealed class Library : ApiClient.IArrayResponse { public Track[] items; }
@@ -31,9 +29,7 @@ namespace MusicTycoon.ArtistOn
         [Serializable] sealed class Benefits
         {
             public int vinylBalance;
-            public MailApi.RankingTitle activeTitle;
         }
-        WeeklyTab weeklyTab;
         Page weeklyOrigin;
         Feature feature;
         Track[] tracks;
@@ -41,7 +37,7 @@ namespace MusicTycoon.ArtistOn
         Track buying,playing;
         AudioSource stream;
         string weeklyError,weeklyNotice;
-        bool weeklyBusy,loginOpen,fromRewards;
+        bool weeklyBusy,loginOpen;
         long nextDeadlineCheck;
         int weeklyVersion,requestId;
         bool WeeklyOnline =>
@@ -54,11 +50,9 @@ namespace MusicTycoon.ArtistOn
         bool Free(Track t)=>t.freeThisWeek && feature?.pick?.trackId==t.id && TimeOf(feature.expiresAt)>DateTimeOffset.UtcNow;
         bool CanListen(Track t)=>t.owned || Free(t);
 
-        void OpenWeekly(WeeklyTab tab,Page from)
+        void OpenWeekly(Page from)
         {
-            fromRewards=page==Page.Weekly && weeklyTab==WeeklyTab.Rewards && tab==WeeklyTab.Trend;
             weeklyOrigin=from;
-            weeklyTab=tab;
             ReloadWeekly();
         }
         void ReloadWeekly()
@@ -76,10 +70,6 @@ namespace MusicTycoon.ArtistOn
             buying=null;
             feature=null;
             tracks=null;
-            fanStats=null;
-            board=null;
-            weeklyLetters=null;
-            showTiers=false;
             vinylHelpOpen=false;
             benefits=null;
             weeklyBusy=false;
@@ -111,11 +101,9 @@ namespace MusicTycoon.ArtistOn
         IEnumerator FetchWeekly()
         {
             int id=requestId;
-            if(weeklyTab==WeeklyTab.Rewards){yield return FetchRewards();yield break;}
             if(syncing){while(syncing && Current(id))yield return null;}
-            else if(CanSync && a.PendingPlays)yield return SendPlays(false);
+            else if(CanSync && PendingActivity)yield return SendPlays();
             if(!Current(id))yield break;
-            if(weeklyTab==WeeklyTab.Fans){yield return FetchFans(id);yield break;}
             Feature week=null;
             Library library=null;
             Benefits walletData=null;
@@ -124,7 +112,7 @@ namespace MusicTycoon.ArtistOn
             if(!Current(id))yield break;
             if(error==null)yield return ApiClient.Get<Library>(Tracks,x=>library=x,e=>error=e);
             if(!Current(id))yield break;
-            if(error==null)yield return ApiClient.Get<Benefits>(Market+"fans/rewards",x=>walletData=x,e=>error=e);
+            if(error==null)yield return ApiClient.Get<Benefits>(Spotlight+"/wallet",x=>walletData=x,e=>error=e);
             if(!Current(id))yield break;
             if(error!=null){FailedWeekly(error);yield break;}
             if(library?.items==null || week==null || walletData==null)
@@ -141,7 +129,6 @@ namespace MusicTycoon.ArtistOn
             {StopSong();Go(Page.Weekly);}
             if(nextDeadlineCheck==Now)return false;
             nextDeadlineCheck=Now;
-            if(weeklyTab==WeeklyTab.Rewards && !weeklyBusy && weeklyError==null && WeeklyOnline)CheckDeadlines();
             if(playing!=null && !CanListen(playing))
             {StopSong();Go(Page.Weekly);}
             if(!weeklyBusy && feature!=null && TimeOf(feature.expiresAt)<=DateTimeOffset.UtcNow)
@@ -151,20 +138,20 @@ namespace MusicTycoon.ArtistOn
         void WeeklyBack()
         {
             if(vinylHelpOpen){CloseVinylHelp();return;}
-            if(showTiers){showTiers=false;Go(Page.Weekly);}
-            else if(buying!=null){buying=null;Go(Page.Weekly);}
-            else if(fromRewards)OpenWeekly(WeeklyTab.Rewards,weeklyOrigin);
-            else if(weeklyTab==WeeklyTab.Rewards && weeklyOrigin!=Page.Mail)OpenWeekly(WeeklyTab.Fans,weeklyOrigin);
+            if(buying!=null){buying=null;Go(Page.Weekly);}
             else Go(weeklyOrigin);
         }
         void WeeklyPage()
         {
             float width=Math.Min(w-44,1080),left=(w-width)/2;
             Btn(view,"‹  이전",left,16,110,62,WeeklyBack);
-            string title=weeklyTab switch { WeeklyTab.Fans=>"주간 팬 랭킹",WeeklyTab.Rewards=>"주간 보상",_=>"주간 트렌드" };
-            Txt(view,title,30,Theme.Ink,left+132,12,width-460,70,true);
-            if(weeklyTab==WeeklyTab.Fans)
-                Btn(view,"주간 보상",left+width-294,16,138,62,weeklyBusy?null:()=>OpenWeekly(WeeklyTab.Rewards,weeklyOrigin),2);
+            Txt(view,"주간 트렌드",30,Theme.Ink,left+132,12,width-440,70,true);
+            if(WeeklyOnline && !OfferLink)
+            {
+                string label=SyncLabel();
+                if(label=="기록 연결")Btn(view,label,left+width-286,16,130,62,weeklyBusy?null:()=>{declinedVersion=-1;ReloadWeekly();},2);
+                else Txt(view,label,18,Theme.Muted,left+width-310,16,154,62).alignment=TextAnchor.MiddleRight;
+            }
             if(WeeklyOnline)Btn(view,"새로고침",left+width-144,16,144,62,weeklyBusy?null:ReloadWeekly);
             var body=Ui.Place(Ui.Node(view,"Weekly content"),left,100,width,h-120);
             if(!WeeklyOnline)
@@ -172,7 +159,7 @@ namespace MusicTycoon.ArtistOn
                 bool configured=!GameSession.Server.Host.EndsWith(".invalid",StringComparison.OrdinalIgnoreCase);
                 var card=Plate(body,"Connect",0,(h-390)/2,width,238,Theme.Surface);
                 Txt(card,"온라인 기획사",29,Mint,20,18,width-40,56,true,true);
-                Txt(card,configured?"로그인하면 이 기기의 발매와 공연 기록을 연결할 수 있어요.":"서버 주소가 설정된 Studio에서 이용할 수 있어요.",21,Theme.Ink,20,76,width-40,46,false,true);
+                Txt(card,configured?"로그인하면 이 기기의 감상·발매·공연 기록을 연결할 수 있어요.":"서버 주소가 설정된 Studio에서 이용할 수 있어요.",21,Theme.Ink,20,76,width-40,46,false,true);
                 Btn(card,configured?"로그인":"돌아가기",width/2-134,144,268,68,()=>{
                     if(!configured){WeeklyBack();return;}
                     loginOpen=true;
@@ -187,9 +174,7 @@ namespace MusicTycoon.ArtistOn
                 if(!weeklyBusy)Btn(body,"다시 시도",width/2-120,h/2,240,64,ReloadWeekly,2);
                 return;
             }
-            if(weeklyTab==WeeklyTab.Rewards)RewardsPage(body,width,h-120);
-            else if(weeklyTab==WeeklyTab.Fans)FansPage(body,width,h-120);
-            else TrendPage(body,width,h-120);
+            TrendPage(body,width,h-120);
             // A resize or playback change can rebuild the view while the guide is open.
             vinylHelp=null;
             if(vinylHelpOpen)ShowVinylHelp();

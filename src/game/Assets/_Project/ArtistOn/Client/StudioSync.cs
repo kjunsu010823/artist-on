@@ -28,8 +28,23 @@ namespace MusicTycoon.ArtistOn
         int declinedVersion=-1;
         string syncIssue;
         bool Bound => !string.IsNullOrEmpty(a.studioOwner);
-        bool CanSync => Bound && GameSession.IsLoggedIn && GameSession.HasAgency &&
-                        a.studioOwner==Owner(GameSession.Server,GameSession.UserId);
+        int ownerVersion=-1;
+        string ownerTag;
+        Uri ownerServer;
+        bool CanSync
+        {
+            get
+            {
+                if(!Bound || !GameSession.IsLoggedIn || !GameSession.HasAgency)return false;
+                if(ownerVersion!=GameSession.Version || ownerServer!=GameSession.Server)
+                {
+                    ownerVersion=GameSession.Version;
+                    ownerServer=GameSession.Server;
+                    ownerTag=Owner(ownerServer,GameSession.UserId);
+                }
+                return a.studioOwner==ownerTag;
+            }
+        }
         static string Owner(Uri server,long user)
         {
             using var hash=SHA256.Create();
@@ -63,7 +78,7 @@ namespace MusicTycoon.ArtistOn
         {
             var card=Plate(body,"Studio link",0,(h-472)/2,width,322,Theme.Surface);
             Txt(card,"이 기기의 플레이 기록 연결",28,Mint,16,18,width-32,52,true,true);
-            Txt(card,"새 음반의 장르는 다음 주 트렌드에 반영돼요.\n공연으로 얻은 팬은 서버에 전송된 주에 집계돼요.",21,Theme.Ink,16,76,width-32,80,false,true);
+            Txt(card,"감상 시간 50%  ·  정식 발매 30%  ·  공연 20%\n이번 주에 보낸 기록이 다음 주 추천곡에 반영돼요.",21,Theme.Ink,16,76,width-32,80,false,true);
             Txt(card,"이 저장 기록은 지금 로그인한 계정에만 연결돼요.",19,Theme.Muted,16,158,width-32,46,false,true);
             Btn(card,"조회만 하기",width/2-258,224,244,68,()=>{
                 declinedVersion=GameSession.Version;
@@ -81,7 +96,7 @@ namespace MusicTycoon.ArtistOn
 #endif
             if(!Bound)return "기록 연결";
             if(!CanSync)return "다른 계정에 연결됨";
-            if(!a.PendingPlays)return "기록 연결됨";
+            if(!PendingActivity || (syncIssue==null && !a.PendingPlays))return "기록 연결됨";
             return syncIssue??"전송 대기";
         }
 
@@ -92,8 +107,8 @@ namespace MusicTycoon.ArtistOn
 #endif
             if(t<nextSync || syncing || loginOpen || weeklyBusy || !Bound)return;
             nextSync=t+1;
-            if(!a.PendingPlays)return;
-            if(CanSync)StartCoroutine(SendPlays(true));
+            if(!a.PendingPlays && (a.UnsentSeconds<=0 || t<sendListeningAt))return;
+            if(CanSync)StartCoroutine(SendPlays());
             else if(restoreGuest && !GameSession.IsLoggedIn && !GameSession.RemembersGoogle &&
                     !string.IsNullOrEmpty(GameSession.StoredGuestKey) && page!=Page.Weekly &&
                     a.studioGuestServer==Owner(GameSession.Server,0))
@@ -119,9 +134,19 @@ namespace MusicTycoon.ArtistOn
             finally{syncing=false;}
         }
 
-        IEnumerator SendPlays(bool background)
+        void SyncFailure(ApiError error)
         {
-            if(!loaded || syncing || !CanSync || !a.PendingPlays)yield break;
+            if(error.status==401 || error.code=="ACCOUNT_RESTRICTED")
+            {
+                restoreGuest=error.status==401 && GameSession.ViaGuestKey;
+                GameSession.SignOut();
+            }
+            else syncIssue="전송 대기";
+        }
+
+        IEnumerator SendPlays()
+        {
+            if(!loaded || syncing || !CanSync || !PendingActivity)yield break;
             syncing=true;
             int version=GameSession.Version;
             var source=a;
@@ -129,8 +154,8 @@ namespace MusicTycoon.ArtistOn
             try
             {
                 // Persist the generated keys before POST. A lost reply may safely replay the same stage.
-                if(!TrySave()){syncIssue="저장 대기";yield break;}
-                for(int i=0;i<source.studioPlays.Count;i++)
+                if(source.PendingPlays && !TrySave()){syncIssue="저장 대기";yield break;}
+                for(int i=0;i<(source.studioPlays?.Count??0);i++)
                 {
                     var p=source.studioPlays[i];
                     if(!p.Pending)continue;
@@ -144,18 +169,12 @@ namespace MusicTycoon.ArtistOn
                     if(version!=GameSession.Version || a!=source || !CanSync)yield break;
                     if(error!=null)
                     {
-                        if(error.status==401 || error.code=="ACCOUNT_RESTRICTED")
-                        {
-                            restoreGuest=error.status==401 && GameSession.ViaGuestKey;
-                            GameSession.SignOut();
-                            yield break;
-                        }
                         if(error.code=="STUDIO_PLAY_CONFLICT" || error.code=="INVALID_STUDIO_PLAY")
                         {
                             syncIssue=error.status==409?"발매 기록 충돌":"발매 조건 불일치";
                             continue; // A rejected track must not block unrelated songs.
                         }
-                        syncIssue="전송 대기";
+                        SyncFailure(error);
                         yield break;
                     }
                     if(result==null || result.eventKey!=data.eventKey || (data.performed && !result.performed))
@@ -164,14 +183,13 @@ namespace MusicTycoon.ArtistOn
                     p.acknowledged=stage;
                     if(!TrySave()){p.acknowledged=previousStage;syncIssue="저장 대기";yield break;}
                 }
+                if(source.UnsentSeconds>0)yield return SendListening(version);
             }
             finally
             {
                 syncing=false;
                 nextSync=Time.unscaledTime+(syncIssue==null?0:60);
             }
-            if(background && page==Page.Weekly && weeklyTab==WeeklyTab.Fans && !weeklyBusy && !loginOpen)
-                ReloadWeekly();
         }
     }
 }

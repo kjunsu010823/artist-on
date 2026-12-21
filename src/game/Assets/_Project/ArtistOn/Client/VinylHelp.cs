@@ -48,8 +48,8 @@ namespace MusicTycoon.ArtistOn
             Txt(card,$"보유  {benefits.vinylBalance:N0}개",24,Theme.Amber,282,20,width-312,72,true).alignment=TextAnchor.MiddleRight;
             Plate(card,"Divider",28,110,width-56,2,Theme.Line,0);
             Txt(card,"획득 방법",23,Mint,30,128,width-60,38,true);
-            Txt(card,"주간 팬 랭킹에 따라 보상 우편이 도착해요.",22,Theme.Ink,30,172,width-60,36);
-            Txt(card,"우편함에서 ‘주간 보상’을 열고 기한 안에 받으세요.",22,Theme.Ink,30,208,width-60,36);
+            Txt(card,"지금은 새로 받을 수 있는 바이닐이 없어요.",22,Theme.Ink,30,172,width-60,36);
+            Txt(card,"이미 보유한 바이닐은 계속 사용할 수 있어요.",22,Theme.Ink,30,208,width-60,36);
             Txt(card,"사용 방법",23,Mint,30,262,width-60,38,true);
             Txt(card,"앨범의 ‘주간 트렌드’에서 ‘영구 소장’을 누르세요.",22,Theme.Ink,30,306,width-60,36);
             Txt(card,"바이닐로 교환한 곡은 무료 기간이 끝나도 들을 수 있어요.",22,Theme.Ink,30,342,width-60,36);

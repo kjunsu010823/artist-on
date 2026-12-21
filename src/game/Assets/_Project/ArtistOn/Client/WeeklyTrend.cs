@@ -28,7 +28,7 @@ namespace MusicTycoon.ArtistOn
             {
                 var pick=feature.pick;
                 var weight=feature.weights?.FirstOrDefault(x=>x.genre==pick.genreId);
-                string share=weight==null?"":$"  ·  지난주 발매 비중 {weight.shareBps/100f:0.#}%";
+                string share=weight==null?"":$"  ·  지난주 활동 비중 {weight.shareBps/100f:0.#}%";
                 Txt(head,pick.genreName+share,21,Mint,254,14,span,38,true);
                 Txt(head,current.title,34,Theme.Ink,254,54,span,58,true);
                 Txt(head,current.owned?"영구 소장 중":"무료 감상  ·  "+Korea(feature.expiresAt)+"까지 (한국 시간)",20,Theme.Ink,254,112,span,42);

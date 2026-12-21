@@ -121,9 +121,9 @@ namespace MusicTycoon.ArtistOn
             card.GetComponent<Image>().raycastTarget=true;
             Txt(card,news?"소식함":"기획사 관리",27,Theme.Ink,24,12,width-174,62,true);
             Btn(card,"닫기",width-110,14,90,54,CloseMenu);
-            if(!news)Btn(card,"주간 팬 랭킹",20,442,width-40,76,()=>{
+            if(!news)Btn(card,"주간 트렌드",20,442,width-40,76,()=>{
                 CloseMenu();
-                OpenWeekly(WeeklyTab.Fans,Page.Home);
+                OpenWeekly(Page.Home);
             },2);
             float cell=(width-52)/2;
             for(int i=0;i<names.Length;i++)

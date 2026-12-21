@@ -150,6 +150,8 @@ namespace MusicTycoon.ArtistOn
         void OnApplicationPause(bool pause)
         {
             if(!loaded)return;
+            listeningPaused=pause;
+            cursor=default;
             if(pause){world.CancelTouches();Save();}
             else{Progress(true);DrawRewards();touched=Time.unscaledTime;}
         }
@@ -159,6 +161,7 @@ namespace MusicTycoon.ArtistOn
             if(!loaded)return;
             float t=Time.unscaledTime;
             if(page==Page.Weekly && WeeklyTick())return;
+            CountListening();
             CheckPlays(t);
             hud?.Tick();
             world.Interactive=CanExplore;
@@ -323,7 +326,7 @@ namespace MusicTycoon.ArtistOn
                 case Page.Profile: Profile();break;
                 case Page.Weekly: WeeklyPage();break;
                 case Page.Studio: case Page.Music:
-                    player.OpenTrend=()=>OpenWeekly(WeeklyTab.Trend,Page.Music);
+                    player.OpenTrend=()=>OpenWeekly(Page.Music);
                     player.Show(view,p==Page.Studio,()=>Go(Page.Home));break;
                 case Page.Idle: Idle();break;
             }

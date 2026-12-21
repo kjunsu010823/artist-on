@@ -34,11 +34,12 @@ class FoundationTest extends IntegrationTest {
         // Nine Spring Batch metadata tables, including the three MySQL sequences.
         // Weekly reward settlement ledger and completion periods.
         // Four spotlight tables, five fan competition tables, and two reward/achievement tables.
-        assertThat(tables).isEqualTo(78);
+        // Studio release and show delivery ledger.
+        assertThat(tables).isEqualTo(79);
         assertThat(jdbc.sql("""
                 SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE()
                 """).query(String.class).list()).contains("spotlight_track", "weekly_spotlight", "spotlight_weight",
-                "spotlight_ownership", "fan_policy", "encore_ticket", "fan_event", "fan_week", "fan_ranking", "fan_reward_tier", "fan_achievement");
+                "spotlight_ownership", "fan_policy", "encore_ticket", "fan_event", "fan_week", "fan_ranking", "fan_reward_tier", "fan_achievement", "studio_release");
         assertThat(jdbc.sql("SELECT COUNT(*) FROM genre_session").query(Long.class).single()).isEqualTo(8);
     }
 

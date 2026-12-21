@@ -17,7 +17,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 /** Dedicated fixture in Testcontainers MySQL. Every agency contributes 6 ballads and 4 R&B releases. */
 @EnabledIfEnvironmentVariable(named="WEEKLY_LOAD", matches="1")
 // Separate Spring context and MySQL container: bulk fixture IDs must never enter other suites' event feeds.
-@org.springframework.test.context.TestPropertySource(properties="musictycoon.test.weekly-load=true")
+@org.springframework.test.context.TestPropertySource(properties={"musictycoon.test.weekly-load=true","musictycoon.weekly-competition=true"})
 class WeeklyLoadTest extends IntegrationTest {
     @Autowired FanRanking fans;
     @Autowired MarketBatch batch;
@@ -54,6 +54,15 @@ class WeeklyLoadTest extends IntegrationTest {
                 INSERT INTO spotlight_track(genre_id,title,asset_key,price,active)
                 SELECT id,'Load',CONCAT('load-',code),100,true FROM genre WHERE code IN ('BALLAD','RNB')
                 """).update();
+        // Each agency listened 20:80 and performed one older ballad this week.
+        jdbc.sql("INSERT INTO studio_listening(week_start,agency_id,ballad,rnb) "+numbers+
+                "SELECT ?,30000000+n,120,480 FROM numbers WHERE n<10000").param(week).update();
+        jdbc.sql("""
+                INSERT INTO studio_release(agency_id,event_key,track_no,genre_id,snapshot,fan_award,released_at,performed_at)
+                """+numbers+"""
+                SELECT 30000000+n,LPAD(HEX(n),32,'0'),1,g.id,'001111',68,?,?
+                FROM numbers JOIN genre g ON g.code='BALLAD' WHERE n<10000
+                """).params(fans.start(week.minusWeeks(1)),at).update();
         double seed=ms(start);
         var shift=Duration.between(clock.instant(),fans.start(week.plusWeeks(1)).toInstant());
         clock.advance(shift);
@@ -63,7 +72,9 @@ class WeeklyLoadTest extends IntegrationTest {
             batch.execute(spotlight,publish);
             double trend=ms(start);
             assertThat(jdbc.sql("SELECT share_bps FROM spotlight_weight WHERE week_start=? ORDER BY share_bps DESC")
-                    .param(week.plusWeeks(1)).query(Integer.class).list()).containsExactly(6000,4000);
+                    .param(week.plusWeeks(1)).query(Integer.class).list()).containsExactly(5200,4800);
+            assertThat(jdbc.sql("SELECT share_bps FROM spotlight_weight WHERE week_start=? AND genre_id=?")
+                    .params(week.plusWeeks(1),genreId("BALLAD")).query(Integer.class).single()).isEqualTo(4800);
             start=System.nanoTime();
             batch.aggregate(MarketAggregation.Kind.WEEKLY,week);
             double ranking=ms(start);

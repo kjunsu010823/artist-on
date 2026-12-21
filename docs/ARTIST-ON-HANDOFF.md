@@ -8,6 +8,16 @@
 - [관리직 스킬트리 기획](https://app.notion.com/p/43d5a8be18fd81519dcae4f8a520e7e9) 중 직무별 스킬과 포인트는 미구현이다. 별도 요청 전까지 보류한다.
 - 퍼즐 변경을 적용한 `ed5e7f8` 기반 빌드에서 Unity 검사 451개, Galaxy S23+ 덮어쓰기, 실행 전 저장 파일 2개 해시 일치, 실행 후 A급 기획사 및 멤버 4명 로딩을 확인했다. 실제 계정에서 골드 구매는 하지 않았다. 이후 합류한 QA 수정 `ec77793`은 이 기기 빌드에 포함되지 않았다.
 
+## Studio 주간 트렌드 · 병합 대기
+
+2026-12-22 기준 `feat/seyoung-studio-sync-online` 이후 `feat/seyoung-trend-policy` → `feat/seyoung-trend-signals` → `feat/seyoung-trend-studio` 순으로 쌓았다. 마지막 브랜치에 세 단계가 모두 있다. [주간 시장 문서](../src/server/docs/weekly-market.md)를 확인하고 API와 작업자를 함께 전환한다. Studio 빌드에 같은 서버 주소를 설정한다.
+
+- 주간 랭킹, 순위별 칭호와 우편은 기본 비활성화 상태다. 개인 팬 성장과 이미 받은 바이닐, 영구 소장은 유지한다.
+- 관리 메뉴, 프로필, 앨범에서 주간 트렌드로 들어간다. 최초 로그인 후 기록 연결을 선택한다. 조회만 하기를 선택해도 트렌드 화면에서 다시 연결할 수 있다. Google 세션이 만료되면 다시 로그인한다.
+- 연결 후 로컬 정식 앨범과 주간 음원 재생 시간을 기록한다. 감상 50%, 정식 발매 30%, 완료 공연 20%를 사용한다. 활동이 없는 항목을 빼고 각 기획사별로 한 표로 환산한다. 모든 기본 음원을 해금해도 감상으로 참여할 수 있다. 감상 기록은 연결 이전으로 소급하지 않는다.
+- 오프라인 기록은 다음 전송이 성공한 한국 시간 주차에 귀속한다. 강제 종료나 주 경계에서 마지막 미전송 구간이 다음 주에 반영될 수 있다. 등록한 서버와 계정이 모두 일치해야 전송한다.
+- 검증 절차는 [Unity 하네스](../tools/artist-on-harness/README.md)와 서버의 `TrendOnlyTest`, `WeeklySignalsTest`, `WeeklyLoadTest`를 참고한다.
+
 ## 새 PC 설정
 
 - Git, Git LFS, Unity **6000.6.11f1** 및 Android Build Support, SDK/NDK/OpenJDK

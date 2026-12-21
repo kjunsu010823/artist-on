@@ -64,6 +64,7 @@ namespace MusicTycoon.ArtistOn
             fresh=music.Commit(music.genre,q.parts,q.score,q.index,q.at);
             if(fresh)
             {
+                RememberAlbum(invitations[invitations.Count-1]);
                 Give(q.firstBonus);
                 profit+=q.firstBonus;
             }

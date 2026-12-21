@@ -23,13 +23,22 @@ class SpotlightController {
     private final CurrentAgency agency;
     private final GameClock clock;
     private final WeeklySpotlight spotlight;
+    private final VinylWallet vinyl;
     private final JdbcClient jdbc;
 
-    SpotlightController(CurrentAgency agency,GameClock clock,WeeklySpotlight spotlight,JdbcClient jdbc) {
+    SpotlightController(CurrentAgency agency,GameClock clock,WeeklySpotlight spotlight,JdbcClient jdbc,VinylWallet vinyl) {
+        this.vinyl=vinyl;
         this.agency=agency;
         this.clock=clock;
         this.spotlight=spotlight;
         this.jdbc=jdbc;
+    }
+
+    record Wallet(int vinylBalance) {}
+
+    @GetMapping("/wallet")
+    ResponseEntity<Wallet> wallet() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Wallet(vinyl.balance(agency.id())));
     }
 
     @GetMapping

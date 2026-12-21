@@ -26,6 +26,8 @@ namespace MusicTycoon.ArtistOn
             Agency.VerifyDuet();
             Agency.VerifyMoments();
             Agency.VerifyShows();
+            Agency.VerifyStudioPlays();
+            VerifyListening();
             AlbumPlayer.CheckParts();
             PerformanceRig.VerifyLife();
             FocusBudget.Verify();
@@ -56,6 +58,8 @@ namespace MusicTycoon.ArtistOn
             else if(income){Agency.VerifyIncome();Agency.VerifyRunway();readability=true;pages=IncomeShots;}
             else if(slots){readability=true;pages=SlotShots;}
             else if(readability)pages=ReadabilityShots;
+            bool weekly=Environment.GetCommandLineArgs().Contains("-artistWeekly");
+            if(weekly){readability=true;pages=WeeklyShots;}
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             if(readability)sizes=sizes.Concat(new[] {
                 new Vector2Int(1000,720),new Vector2Int(820,720),new Vector2Int(1412,652),new Vector2Int(652,1412)
@@ -83,7 +87,8 @@ namespace MusicTycoon.ArtistOn
                 int labels = root.GetComponentsInChildren<Text>().Count(t => t.isActiveAndEnabled && !string.IsNullOrWhiteSpace(t.text));
                 index.WriteLine($"{name},{size.x},{size.y},{app.page},{buttons},{labels},{app.a.rewards.focus},{app.RewardsOpen}");
                 app.VerifyReviewAction(label);
-                if(income)app.CheckIncomeView(label);
+                if(weekly)app.CheckWeekly(label);
+                else if(income)app.CheckIncomeView(label);
                 else if(readability && !puzzleUx)app.CheckMenuInteraction(label);
                 // Each app owns a stage outside its canvas. Isolate the next frame, then exit the editor.
                 root.SetActive(false);
@@ -454,6 +459,14 @@ namespace MusicTycoon.ArtistOn
                     }
                 }
                 ReviewMenu(label);
+                switch(label)
+                {
+                    default: if(WeeklyShots.Contains(label))WeeklyPreview(label);break;
+                    case "WeeklyAlbum": Go(Page.Music);break;
+                    case "WeeklyMenu": HomeMenu(false);break;
+                    case "WeeklyMail": Go(Page.Mail);break;
+                    case "WeeklyProfile": Go(Page.Profile);break;
+                }
                 if(PuzzleShots.Contains(label) || label.StartsWith("BoardGrade",StringComparison.Ordinal))PuzzleReview(label);
                 if(IncomeShots.Contains(label)){a.clock=a.recoveryClock=Now;IncomeMenu(label);}
                 if (Story(label)) StoryOpen(label);
@@ -478,7 +491,8 @@ namespace MusicTycoon.ArtistOn
                 tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 tex.Apply();
                 File.WriteAllBytes(file, tex.EncodeToPNG());
-                if(PuzzleShots.Contains(label) && label.StartsWith("Mix",StringComparison.Ordinal))
+                if(WeeklyShots.Contains(label) && page==Page.Weekly)ReviewType(file,label,view);
+                else if(PuzzleShots.Contains(label) && label.StartsWith("Mix",StringComparison.Ordinal))
                     ReviewType(file,label,view.GetComponentsInChildren<RectTransform>().Single(r=>r.name=="Mix result"));
                 else if(label.StartsWith("HQGrowth",StringComparison.Ordinal) || label.StartsWith("HQLounge",StringComparison.Ordinal) ||
                         Environment.GetCommandLineArgs().Any(k=>k=="-artistReadability" || k=="-artistSlots" || k=="-artistIncome")) ReviewType(file,label);

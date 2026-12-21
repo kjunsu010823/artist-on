@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 
+@org.springframework.test.context.TestPropertySource(properties="musictycoon.weekly-competition=true")
 class WeeklyRewardsTest extends IntegrationTest {
     @Autowired MarketBatch batch;
     @Autowired MarketAggregation aggregation;

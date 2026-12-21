@@ -15,16 +15,20 @@ import org.springframework.transaction.annotation.Transactional;
 public class MarketAggregation {
     public enum Kind { DAILY, WEEKLY }
 
+    private final WeeklyCompetition competition;
     private final JdbcClient jdbc;
     private final GameClock clock;
 
     private final FanRanking fans;
 
-    MarketAggregation(JdbcClient jdbc, GameClock clock, FanRanking fans) {
+    MarketAggregation(JdbcClient jdbc, GameClock clock, FanRanking fans, WeeklyCompetition competition) {
+        this.competition=competition;
         this.fans = fans;
         this.jdbc = jdbc;
         this.clock = clock;
     }
+
+    boolean weeklyEnabled() { return competition.enabled(); }
 
     public LocalDate latestClosed(Kind kind) {
         LocalDate today = clock.today();
@@ -44,6 +48,7 @@ public class MarketAggregation {
                 (kind == Kind.WEEKLY && period.getDayOfWeek() != DayOfWeek.MONDAY)) {
             throw new IllegalArgumentException("Only closed calendar periods can be aggregated");
         }
+        if (kind==Kind.WEEKLY && !weeklyEnabled()) return false;
         // The unique key serializes competing workers. A rollback also removes this reservation.
         int inserted = jdbc.sql("""
                 INSERT IGNORE INTO market_snapshot (kind, period_start, completed_at) VALUES (?, ?, ?)

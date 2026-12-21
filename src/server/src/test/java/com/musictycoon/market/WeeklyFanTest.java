@@ -17,6 +17,7 @@ import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 
+@org.springframework.test.context.TestPropertySource(properties="musictycoon.weekly-competition=true")
 class WeeklyFanTest extends IntegrationTest {
     static final String API="/api/v1/market/fans";
     @Autowired FanRanking fans;

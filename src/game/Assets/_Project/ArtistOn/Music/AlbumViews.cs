@@ -192,6 +192,7 @@ namespace MusicTycoon.ArtistOn
             Set(dockProgress,dockClock); Set(libraryProgress,libraryClock);
         }
 
+        internal Action OpenTrend;
         public void Show(RectTransform parent,bool record,Action back)
         {
             StopPreview();
@@ -246,7 +247,9 @@ namespace MusicTycoon.ArtistOn
             var arrow=Ui.Place(Ui.Node(body,"돌아가기"),10,9,68,64);
             Hit(arrow,Exit);
             Ui.Icon(arrow,"back",28,Theme.Ink,20,18);
-            Word(body,recording?"앨범 제작":"음악 보관함",31,Theme.Ink,82,8,recording?150:w-390,64,true);
+            Word(body,recording?"앨범 제작":"음악 보관함",31,Theme.Ink,82,8,recording?150:w-548,64,true);
+            if(!recording && OpenTrend!=null)
+                KeyButton(body,"주간 트렌드","주간 트렌드",w-464,12,154,56,OpenTrend);
             KeyButton(body,"앨범 목록","보관함  "+m.Count+"/6",w-297,12,136,56,()=>Mode(false),!recording);
             KeyButton(body,"정식 제작","편성",w-150,12,130,56,()=>Mode(true),recording);
             if (recording) Studio(w,h);

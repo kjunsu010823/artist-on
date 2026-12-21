@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="musictycoon.weekly-competition",havingValue="true")
 class WeeklyRewards {
     private static final int LEGACY_PAGE_SIZE = 10;
     private static final int FAN_PAGE_SIZE = 100;

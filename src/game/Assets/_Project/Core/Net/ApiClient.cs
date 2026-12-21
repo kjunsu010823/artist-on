@@ -24,6 +24,7 @@ namespace MusicTycoon.Core.Net
     /// </summary>
     public static class ApiClient
     {
+        internal interface IArrayResponse { }
         private const int TimeoutSeconds = 8;
 
         /// <summary>Raised when the server answers 401 to a logged-in call: the token is gone or expired.</summary>
@@ -93,6 +94,9 @@ namespace MusicTycoon.Core.Net
                 yield break;
             }
             Answered?.Invoke(method, path, request.responseCode, waited, "");
+            // JsonUtility only accepts object roots. Some catalog endpoints return a bare list.
+            if (typeof(IArrayResponse).IsAssignableFrom(typeof(T)) && text != null && text.TrimStart().StartsWith("[", StringComparison.Ordinal))
+                text = "{\"items\":" + text + "}";
             T data = string.IsNullOrWhiteSpace(text) ? new T() : Parse<T>(text);
             if (data == null) fail?.Invoke(new ApiError { code = "BAD_RESPONSE", message = "서버 응답을 확인할 수 없습니다." });
             else ok?.Invoke(data);

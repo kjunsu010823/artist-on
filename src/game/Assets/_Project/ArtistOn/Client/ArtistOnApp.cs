@@ -3,6 +3,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using MusicTycoon.Core.Net;
 using MusicTycoon.Core.UI;
 using MusicTycoon.Core.UI.Kit;
 using static MusicTycoon.ArtistOn.Agency;
@@ -11,7 +12,7 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp : MonoBehaviour
     {
-        enum Page { Title, Home, Build, People, Office, Scout, Auction, PuzzleRoster, Puzzle, Mail, Alerts, Profile, Studio, Music, Money, Options, Idle, Room, Moment, Live, Receipt }
+        enum Page { Title, Home, Build, People, Office, Scout, Auction, PuzzleRoster, Puzzle, Mail, Alerts, Profile, Studio, Music, Money, Options, Idle, Room, Moment, Live, Receipt, Weekly }
         Agency a;
         AgencyStore store;
         AgencyWorld world;
@@ -95,6 +96,7 @@ namespace MusicTycoon.ArtistOn
                 player.Init(a,Save);
             }
             loaded=true;
+            restoreGuest=!GameSession.IsLoggedIn;
             Progress(true);
             Go(a.artists.Count==0 && !a.Founding?Page.Title:Page.Home);
 #if ARTIST_ON_STAGE
@@ -148,6 +150,8 @@ namespace MusicTycoon.ArtistOn
         void OnApplicationPause(bool pause)
         {
             if(!loaded)return;
+            listeningPaused=pause;
+            cursor=default;
             if(pause){world.CancelTouches();Save();}
             else{Progress(true);DrawRewards();touched=Time.unscaledTime;}
         }
@@ -156,6 +160,9 @@ namespace MusicTycoon.ArtistOn
         {
             if(!loaded)return;
             float t=Time.unscaledTime;
+            if(page==Page.Weekly && WeeklyTick())return;
+            CountListening();
+            CheckPlays(t);
             hud?.Tick();
             world.Interactive=CanExplore;
             if (page==Page.Home && CanExplore) WarmArtistDetails();
@@ -179,6 +186,7 @@ namespace MusicTycoon.ArtistOn
                 if(page==Page.Idle && (player.CloseFocusQueue() || CloseFocusRooms()))return;
                 if(page==Page.Idle && focusQuiet){QuietFocus(false);return;}
                 if((page==Page.Studio||page==Page.Music) && player.CloseStudioDialog())return;
+                if(page==Page.Weekly){WeeklyBack();return;}
                 if(Guiding){if(review)Destroy(review.gameObject);else SkipTour();return;}
                 if(page==Page.Puzzle){if(!Puzzles.TryBack(view))Go(puzzleOrigin);return;}
                 if(review)
@@ -241,6 +249,7 @@ namespace MusicTycoon.ArtistOn
         void Go(Page p)
         {
             if(Guiding && p!=Page.Home)return;
+            if(page==Page.Weekly && p!=Page.Weekly)LeaveWeekly();
             world.CancelTouches();
             if(page==Page.Live && p!=Page.Live){world.Concert(null);player.EndSong();}
             if(p==Page.Idle && RewardsOpen)return;
@@ -315,7 +324,10 @@ namespace MusicTycoon.ArtistOn
                 case Page.Live: StageScreen();break;
                 case Page.Receipt: ShowReceipt();break;
                 case Page.Profile: Profile();break;
-                case Page.Studio: case Page.Music: player.Show(view,p==Page.Studio,()=>Go(Page.Home));break;
+                case Page.Weekly: WeeklyPage();break;
+                case Page.Studio: case Page.Music:
+                    player.OpenTrend=()=>OpenWeekly(Page.Music);
+                    player.Show(view,p==Page.Studio,()=>Go(Page.Home));break;
                 case Page.Idle: Idle();break;
             }
             DrawRewards();

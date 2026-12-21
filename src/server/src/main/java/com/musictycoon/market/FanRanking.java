@@ -37,6 +37,15 @@ class FanRanking {
     // The shared lock admits concurrent performances but prevents closing a week mid-commit.
     @Transactional(propagation=Propagation.MANDATORY)
     public void recordEncore(long agency,long release,int award,Instant now) {
+        appendEvent(agency,"ENCORE",release,award,now);
+    }
+
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void recordStudio(long agency,long release,int award,Instant now) {
+        appendEvent(agency,"STUDIO",release,award,now);
+    }
+
+    private void appendEvent(long agency,String source,long release,int award,Instant now) {
         LocalDate week=now.atZone(clock.zone()).toLocalDate().with(DayOfWeek.MONDAY);
         jdbc.sql("INSERT IGNORE INTO fan_week(week_start) VALUES(?)").param(week).update();
         boolean closed=jdbc.sql("SELECT closed FROM fan_week WHERE week_start=? FOR SHARE")
@@ -44,8 +53,8 @@ class FanRanking {
         if (closed) throw new ApiException(HttpStatus.CONFLICT,"FAN_WEEK_CLOSED","집계가 마감됐어요. 다시 시도해 주세요.");
         jdbc.sql("""
                 INSERT INTO fan_event(agency_id,source_type,source_id,delta,occurred_at)
-                VALUES(?,'ENCORE',?,?,?)
-                """).params(agency,release,award,Timestamp.from(now)).update();
+                VALUES(?,?,?,?,?)
+                """).params(agency,source,release,award,Timestamp.from(now)).update();
     }
 
     @Transactional(propagation=Propagation.MANDATORY)

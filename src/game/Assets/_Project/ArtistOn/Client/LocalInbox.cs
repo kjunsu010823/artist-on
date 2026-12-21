@@ -134,8 +134,10 @@ namespace MusicTycoon.ArtistOn
                 }:null,1);
                 y+=86;
             }
-            Btn(view,"재무 장부  ›",left,y,width/2-7,70,()=>Go(Page.Money));
-            Btn(view,"건설 모드  ›",w/2+7,y,width/2-7,70,()=>Construction());
+            float third=(width-24)/3;
+            Btn(view,"재무 장부  ›",left,y,third,70,()=>Go(Page.Money));
+            Btn(view,"건설 모드  ›",left+third+12,y,third,70,()=>Construction());
+            Btn(view,"주간 트렌드",left+2*(third+12),y,third,70,()=>OpenWeekly(Page.Profile),2);
         }
     }
 }

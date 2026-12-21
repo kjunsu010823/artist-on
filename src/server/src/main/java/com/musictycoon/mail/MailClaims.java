@@ -25,11 +25,13 @@ public class MailClaims {
     private static final RowMapper<Attachment> ATTACHMENT = (r, n) -> new Attachment(
             r.getLong(1), r.getLong(2), r.getLong(3), r.getInt(4), r.getTimestamp(5), r.getBoolean(6));
 
+    private final String sourceFilter;
     private final JdbcClient jdbc;
     private final GameClock clock;
     private final WalletService wallet;
 
-    MailClaims(JdbcClient jdbc, GameClock clock, WalletService wallet) {
+    MailClaims(JdbcClient jdbc, GameClock clock, WalletService wallet, com.musictycoon.market.WeeklyCompetition competition) {
+        sourceFilter=competition.enabled()?"":JdbcMailbox.EXCLUDE_WEEKLY;
         this.jdbc = jdbc;
         this.clock = clock;
         this.wallet = wallet;
@@ -48,7 +50,7 @@ public class MailClaims {
     private void claimOne(long agency, long mailId, boolean refundOnly) {
         long balance = lockAgency(agency);
         String filter = refundOnly ? " AND m.type = 'AUCTION_REFUND'" : "";
-        Attachment mail = jdbc.sql(SELECT + JdbcMailbox.VALID + " AND m.id = ?" + filter + " FOR UPDATE")
+        Attachment mail = jdbc.sql(SELECT + JdbcMailbox.VALID + sourceFilter + " AND m.id = ?" + filter + " FOR UPDATE")
                 .params(agency, mailId).query(ATTACHMENT).optional()
                 .orElseThrow(() -> refundOnly
                         ? new ApiException(HttpStatus.NOT_FOUND, "REFUND_NOT_FOUND", "반환 우편을 찾을 수 없어요.")
@@ -67,7 +69,7 @@ public class MailClaims {
         long balance = lockAgency(agency);
         // Use one server timestamp after the agency lock. No other claim can split this batch.
         Timestamp now = now();
-        List<Attachment> pending = jdbc.sql(SELECT + JdbcMailbox.VISIBLE
+        List<Attachment> pending = jdbc.sql(SELECT + JdbcMailbox.VISIBLE + sourceFilter
                         + " AND m.claimed_at IS NULL ORDER BY m.id FOR UPDATE")
                 .params(agency, now).query(ATTACHMENT).list();
         for (Attachment mail : pending) balance = pay(agency, balance, mail, now);

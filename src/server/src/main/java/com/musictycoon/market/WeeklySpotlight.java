@@ -50,16 +50,37 @@ class WeeklySpotlight {
         if (week.getDayOfWeek()!=DayOfWeek.MONDAY || week.isAfter(current()))
             throw new IllegalArgumentException("Invalid spotlight week");
         if (ready(week)) return;
-        // Each agency contributes exactly one vote split across its paid productions.
+        // Divide each activity by that agency's total for that activity, then normalize
+        // the available signals to one vote per agency. No activity means no vote.
+        var from=start(week.minusWeeks(1));
+        var until=start(week);
         var pool = jdbc.sql("""
-                WITH counts AS (
-                    SELECT r.agency_id,r.genre_id,COUNT(*) AS n
-                    FROM `release` r JOIN production p ON p.id=r.production_id
-                    JOIN genre g ON g.id=r.genre_id AND g.released
-                    WHERE r.released_at>=? AND r.released_at<? AND p.cost>0 AND p.status='RELEASED'
-                    GROUP BY r.agency_id,r.genre_id
+                WITH activity AS (
+                    SELECT agency_id,genre_id,30 AS weight,COUNT(*) AS units FROM (
+                        SELECT r.agency_id,r.genre_id
+                        FROM `release` r JOIN production p ON p.id=r.production_id
+                        WHERE r.released_at>=? AND r.released_at<? AND p.cost>0 AND p.status='RELEASED'
+                        UNION ALL
+                        SELECT agency_id,genre_id FROM studio_release WHERE released_at>=? AND released_at<?
+                    ) paid_releases GROUP BY agency_id,genre_id
+                    UNION ALL
+                    SELECT agency_id,genre_id,20,COUNT(*) FROM (
+                        SELECT e.agency_id,r.genre_id FROM encore_ticket e
+                        JOIN `release` r ON r.id=e.release_id AND r.agency_id=e.agency_id
+                        WHERE e.completed_at>=? AND e.completed_at<?
+                        UNION ALL
+                        SELECT agency_id,genre_id FROM studio_release WHERE performed_at>=? AND performed_at<?
+                    ) shows GROUP BY agency_id,genre_id
+                    UNION ALL
+                    SELECT l.agency_id,g.id,50,IF(g.code='BALLAD',l.ballad,l.rnb)
+                    FROM studio_listening l JOIN genre g ON g.code IN ('BALLAD','RNB')
+                    WHERE l.week_start=? AND IF(g.code='BALLAD',l.ballad,l.rnb)>0
+                ), signals AS (
+                    SELECT agency_id,genre_id,
+                           weight*CAST(units AS DECIMAL(24,12))/SUM(units) OVER (PARTITION BY agency_id,weight) AS points
+                    FROM activity JOIN genre g ON g.id=genre_id AND g.released
                 ), votes AS (
-                    SELECT genre_id,CAST(n AS DECIMAL(24,12))/SUM(n) OVER (PARTITION BY agency_id) AS vote FROM counts
+                    SELECT genre_id,points/SUM(points) OVER (PARTITION BY agency_id) AS vote FROM signals
                 ), shares AS (
                     SELECT genre_id,SUM(vote)/SUM(SUM(vote)) OVER () AS share FROM votes GROUP BY genre_id
                 ), rotation AS (
@@ -71,7 +92,7 @@ class WeeklySpotlight {
                 )
                 SELECT r.genre_id,r.id,COALESCE(s.share,0) FROM rotation r
                 LEFT JOIN shares s ON r.genre_id=s.genre_id WHERE r.pos=1 ORDER BY r.genre_id
-                """).params(start(week.minusWeeks(1)),start(week),week)
+                """).params(from,until,from,until,from,until,from,until,week.minusWeeks(1),week)
                 .query((rs,n)->new Candidate(rs.getLong(1),rs.getLong(2),rs.getDouble(3))).list();
         if (pool.isEmpty()) throw new IllegalStateException("No active spotlight tracks");
         long last = previous(week.minusWeeks(1));

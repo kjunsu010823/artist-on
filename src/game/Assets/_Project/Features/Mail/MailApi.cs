@@ -29,6 +29,13 @@ namespace MusicTycoon.Features.Mail
             public int itemQty;
             public string type, title, itemName, createdAt, expiresAt;
             public bool claimed;
+            public RankingTitle rankingTitle;
+        }
+
+        [Serializable] public sealed class RankingTitle
+        {
+            public string code,name,startsAt,expiresAt,rankingWeek;
+            public int rank;
         }
 
         [Serializable] public sealed class Holding

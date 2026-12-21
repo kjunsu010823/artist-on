@@ -15,6 +15,20 @@ import org.springframework.transaction.PlatformTransactionManager;
 @Configuration
 class MarketBatchConfiguration {
     @Bean
+    Job spotlightJob(JobRepository repository, PlatformTransactionManager transactionManager,
+                     WeeklySpotlight spotlight, MarketWorkerLock lock) {
+        Step publish = new StepBuilder("publishSpotlight", repository)
+                .tasklet((contribution, chunk) -> {
+                    lock.verifyOwner();
+                    spotlight.publish(LocalDate.parse(contribution.getStepExecution().getJobExecution()
+                            .getJobParameters().getString("period")));
+                    lock.verifyOwner();
+                    return RepeatStatus.FINISHED;
+                }, transactionManager).build();
+        return new JobBuilder("spotlightJob", repository).start(publish).build();
+    }
+
+    @Bean
     Job marketSnapshotJob(JobRepository repository, PlatformTransactionManager transactionManager,
                           MarketAggregation aggregation, MarketWorkerLock lock) {
         Step aggregate = new StepBuilder("aggregateMarket", repository)

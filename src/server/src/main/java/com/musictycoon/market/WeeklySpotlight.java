@@ -52,12 +52,17 @@ class WeeklySpotlight {
         if (ready(week)) return;
         // Each agency contributes exactly one vote split across its paid productions.
         var pool = jdbc.sql("""
-                WITH counts AS (
-                    SELECT r.agency_id,r.genre_id,COUNT(*) AS n
+                WITH productions AS (
+                    SELECT r.agency_id,r.genre_id
                     FROM `release` r JOIN production p ON p.id=r.production_id
                     JOIN genre g ON g.id=r.genre_id AND g.released
                     WHERE r.released_at>=? AND r.released_at<? AND p.cost>0 AND p.status='RELEASED'
-                    GROUP BY r.agency_id,r.genre_id
+                    UNION ALL
+                    SELECT s.agency_id,s.genre_id FROM studio_release s
+                    JOIN genre g ON g.id=s.genre_id AND g.released
+                    WHERE s.released_at>=? AND s.released_at<?
+                ), counts AS (
+                    SELECT agency_id,genre_id,COUNT(*) AS n FROM productions GROUP BY agency_id,genre_id
                 ), votes AS (
                     SELECT genre_id,CAST(n AS DECIMAL(24,12))/SUM(n) OVER (PARTITION BY agency_id) AS vote FROM counts
                 ), shares AS (
@@ -71,7 +76,7 @@ class WeeklySpotlight {
                 )
                 SELECT r.genre_id,r.id,COALESCE(s.share,0) FROM rotation r
                 LEFT JOIN shares s ON r.genre_id=s.genre_id WHERE r.pos=1 ORDER BY r.genre_id
-                """).params(start(week.minusWeeks(1)),start(week),week)
+                """).params(start(week.minusWeeks(1)),start(week),start(week.minusWeeks(1)),start(week),week)
                 .query((rs,n)->new Candidate(rs.getLong(1),rs.getLong(2),rs.getDouble(3))).list();
         if (pool.isEmpty()) throw new IllegalStateException("No active spotlight tracks");
         long last = previous(week.minusWeeks(1));

@@ -17,7 +17,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 /** Dedicated fixture in Testcontainers MySQL. Every agency contributes 6 ballads and 4 R&B releases. */
 @EnabledIfEnvironmentVariable(named="WEEKLY_LOAD", matches="1")
 // Separate Spring context and MySQL container: bulk fixture IDs must never enter other suites' event feeds.
-@org.springframework.test.context.TestPropertySource(properties="musictycoon.test.weekly-load=true")
+@org.springframework.test.context.TestPropertySource(properties={"musictycoon.test.weekly-load=true","musictycoon.weekly-competition=true"})
 class WeeklyLoadTest extends IntegrationTest {
     @Autowired FanRanking fans;
     @Autowired MarketBatch batch;

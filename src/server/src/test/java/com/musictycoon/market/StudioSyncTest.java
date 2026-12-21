@@ -9,6 +9,7 @@ import com.musictycoon.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+@org.springframework.test.context.TestPropertySource(properties="musictycoon.weekly-competition=true")
 class StudioSyncTest extends IntegrationTest {
     private static final String API="/api/v1/market/studio/plays", FANS="/api/v1/market/fans";
     @Autowired FanRanking fans;

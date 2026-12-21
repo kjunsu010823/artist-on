@@ -26,12 +26,14 @@ class FanController {
     record Result(long releaseId,int newFans,boolean alreadyCompleted) {}
     record Standing(long agencyId,String agencyName,long netFans,int rank,String titleCode,String titleName) {}
     record Leaderboard(LocalDate weekStart,int participantCount,Standing mine,List<Standing> items) {}
+    private final WeeklyCompetition competition;
     private final JdbcClient jdbc;
     private final CurrentAgency current;
     private final GameClock clock;
     private final FanRanking ranking;
 
-    FanController(JdbcClient jdbc,CurrentAgency current,GameClock clock,FanRanking ranking) {
+    FanController(JdbcClient jdbc,CurrentAgency current,GameClock clock,FanRanking ranking, WeeklyCompetition competition) {
+        this.competition=competition;
         this.jdbc=jdbc;
         this.current=current;
         this.clock=clock;
@@ -75,6 +77,7 @@ class FanController {
     @GetMapping("/weekly")
     @Transactional(readOnly=true)
     Leaderboard weekly(@RequestParam(required=false) LocalDate weekStart) {
+        competition.requireEnabled();
         long agency=current.id();
         var monday=clock.today().with(DayOfWeek.MONDAY);
         var week=weekStart==null ? monday.minusWeeks(1) : weekStart;

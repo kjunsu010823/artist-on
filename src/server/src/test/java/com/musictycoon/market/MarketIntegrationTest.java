@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 
+@org.springframework.test.context.TestPropertySource(properties="musictycoon.weekly-competition=true")
 class MarketIntegrationTest extends IntegrationTest {
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     @Autowired MarketAggregation aggregation;

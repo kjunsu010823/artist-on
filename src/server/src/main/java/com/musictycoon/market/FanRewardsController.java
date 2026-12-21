@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/market/fans/rewards")
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="musictycoon.weekly-competition",havingValue="true")
 class FanRewardsController {
     record Title(String code, String name, LocalDate rankingWeek, int rank,
                  Instant startsAt, Instant expiresAt) {}

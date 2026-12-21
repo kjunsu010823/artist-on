@@ -26,7 +26,7 @@ class MarketScheduler {
 
     @Scheduled(fixedDelayString = "${musictycoon.jobs.market-weekly-ms:300000}")
     void weekly() {
-        catchUp(Kind.WEEKLY, 7);
+        if (aggregation.weeklyEnabled()) catchUp(Kind.WEEKLY, 7);
     }
 
     private void catchUp(Kind kind, int stepDays) {

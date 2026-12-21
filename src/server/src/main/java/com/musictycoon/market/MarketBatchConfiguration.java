@@ -44,6 +44,7 @@ class MarketBatchConfiguration {
     }
 
     @Bean
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="musictycoon.weekly-competition",havingValue="true")
     Job weeklyRewardJob(JobRepository repository, PlatformTransactionManager transactionManager,
                         WeeklyRewards rewards, MarketWorkerLock lock) {
         Step plan = new StepBuilder("planWeeklyRewards", repository)

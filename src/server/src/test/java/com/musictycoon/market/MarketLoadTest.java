@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /** Opt-in load test using only the disposable Testcontainers database. */
 @EnabledIfEnvironmentVariable(named = "MARKET_BENCHMARK", matches = "1")
+@org.springframework.test.context.TestPropertySource(properties="musictycoon.weekly-competition=true")
 class MarketLoadTest extends IntegrationTest {
     @Autowired MarketAggregation aggregation;
     @Autowired MarketBatch batch;

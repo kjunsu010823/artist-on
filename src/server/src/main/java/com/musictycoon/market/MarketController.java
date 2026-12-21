@@ -27,11 +27,13 @@ class MarketController {
                  String genreName, String songTitle, String coverKey, int score, long revenue, int popularity) {}
     record Weekly(LocalDate weekStart, long genreId, List<Entry> items) {}
 
+    private final WeeklyCompetition competition;
     private final JdbcClient jdbc;
     private final GameClock clock;
     private final MarketAggregation aggregation;
 
-    MarketController(JdbcClient jdbc, GameClock clock, MarketAggregation aggregation) {
+    MarketController(JdbcClient jdbc, GameClock clock, MarketAggregation aggregation, WeeklyCompetition competition) {
+        this.competition=competition;
         this.jdbc = jdbc;
         this.clock = clock;
         this.aggregation = aggregation;
@@ -55,6 +57,7 @@ class MarketController {
     @Transactional(readOnly = true)
     Weekly charts(@RequestParam(required = false) LocalDate weekStart,
                   @RequestParam(defaultValue = "0") long genreId) {
+        competition.requireEnabled();
         LocalDate week = weekStart == null ? aggregation.latestClosed(Kind.WEEKLY) : weekStart;
         if (week.getDayOfWeek() != DayOfWeek.MONDAY || genreId < 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_CHART_QUERY", "월요일 시작일과 장르 ID를 확인해 주세요.");

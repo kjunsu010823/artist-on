@@ -25,6 +25,7 @@ class MarketSchedulerTest {
 
     @Test
     void catchesUpSevenMissedWeeksPerTick() {
+        when(aggregation.weeklyEnabled()).thenReturn(true);
         LocalDate monday = LocalDate.of(2026, 10, 5);
         when(aggregation.latestClosed(Kind.WEEKLY)).thenReturn(monday.plusWeeks(9));
         when(aggregation.lastCompleted(Kind.WEEKLY)).thenReturn(Optional.of(monday));

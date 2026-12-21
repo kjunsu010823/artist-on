@@ -28,6 +28,7 @@ class JdbcMailbox implements MailService, MailQuery {
     static final String DEADLINE = """
             CASE WHEN m.type <> 'AUCTION_REFUND' THEN COALESCE(m.expires_at, m.created_at + INTERVAL 30 DAY) END
             """;
+    static final String EXCLUDE_WEEKLY = " AND m.source_type NOT IN ('WEEKLY_FANS','WEEKLY_CHART')";
     static final String VALID = """
             (m.currency_amount > 0 OR m.item_id IS NOT NULL)
             AND (m.type <> 'AUCTION_REFUND' OR (m.source_type = 'BID' AND m.item_id IS NULL))
@@ -45,13 +46,15 @@ class JdbcMailbox implements MailService, MailQuery {
             WHERE m.agency_id = ? AND %s
             """.formatted(DEADLINE, VISIBLE);
 
+    private final String sourceFilter;
     private final JdbcClient jdbc;
     private final GameClock clock;
     private final GameConfig config;
     private final WalletService wallet;
     private final DateTimeFormatter dates;
 
-    JdbcMailbox(JdbcClient jdbc, GameClock clock, GameConfig config, WalletService wallet) {
+    JdbcMailbox(JdbcClient jdbc, GameClock clock, GameConfig config, WalletService wallet, com.musictycoon.market.WeeklyCompetition competition) {
+        sourceFilter=competition.enabled()?"":JdbcMailbox.EXCLUDE_WEEKLY;
         this.jdbc = jdbc;
         this.clock = clock;
         this.config = config;
@@ -107,7 +110,7 @@ class JdbcMailbox implements MailService, MailQuery {
 
     @Override
     public long countUnclaimed(long agencyId) {
-        return jdbc.sql("SELECT COUNT(*) FROM mail m WHERE m.agency_id = ? AND m.claimed_at IS NULL AND " + VISIBLE)
+        return jdbc.sql("SELECT COUNT(*) FROM mail m WHERE m.agency_id = ? AND m.claimed_at IS NULL AND " + VISIBLE + sourceFilter)
                 .params(agencyId, Timestamp.from(clock.now().truncatedTo(ChronoUnit.SECONDS)))
                 .query(Long.class).single();
     }
@@ -129,7 +132,7 @@ class JdbcMailbox implements MailService, MailQuery {
     private List<Message> messages(long agencyId, Instant now, boolean claimed) {
         String order = claimed ? " AND m.claimed_at IS NOT NULL ORDER BY m.claimed_at DESC, m.id DESC LIMIT 30"
                 : " AND m.claimed_at IS NULL ORDER BY m.created_at DESC, m.id DESC";
-        return jdbc.sql(MESSAGES + order).params(agencyId, Timestamp.from(now)).query((r, n) -> {
+        return jdbc.sql(MESSAGES + sourceFilter + order).params(agencyId, Timestamp.from(now)).query((r, n) -> {
             Timestamp deadline = r.getTimestamp("deadline");
             String artist = r.getString("artist_name");
             String title = r.getString("title") + (artist == null ? "" : " · " + artist);

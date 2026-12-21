@@ -24,7 +24,7 @@ Shader "ARTIST ON/Rain rehearsal"
             #pragma fragment frag
             #pragma target 3.0
             #include "UnityCG.cginc"
-            // vert_img 的 half2 在移动 GPU 上会使同一像素落在眼睑和雨滴遮罩的另一侧。
+            // 모바일 GPU에서 vert_img의 half2를 사용하면 같은 픽셀이 눈꺼풀 및 빗방울 마스크의 반대쪽에 놓일 수 있다.
             struct RoomVertex
             {
                 float4 pos : SV_POSITION;
@@ -49,7 +49,7 @@ Shader "ARTIST ON/Rain rehearsal"
             #include "RainCommon.cginc"
             #include "Haram.cginc"
             #include "BandMotion.cginc"
-            // 按轮廓之间的空隙分区，键盘前沿和麦克风各自保留完整。
+            // 윤곽 사이의 빈틈으로 영역을 나누어 건반 앞쪽과 마이크 전체를 각각 유지한다.
             float player(float2 p,float4 seats)
             {
                 float left = 501. + 30.*smoothstep(310.,392.,p.y) + 21.*smoothstep(462.,535.,p.y);
@@ -61,7 +61,7 @@ Shader "ARTIST ON/Rain rehearsal"
                        * smoothstep(165.,225.,p.x)*(1.-smoothstep(1428.,1460.,p.x));
             }
 
-            // 麦克风、琴身和谱架始终属于房间，遮挡顺序在行走和演唱时一致。
+            // 마이크, 악기 본체, 악보대는 항상 방에 속하며 걷기와 노래 중의 가림 순서가 일치한다.
             float foreground(float2 p)
             {
                 float top=p.x<410.?524.-.16*(p.x-362.):max(494.,516.-1.39*(p.x-410.));
@@ -70,7 +70,7 @@ Shader "ARTIST ON/Rain rehearsal"
                 float edge=min(p.x-362.,633.-.055*max(0.,p.y-564.)-p.x);
                 float keyboard=smoothstep(-1.,1.,min(edge,min(p.y-top,bottom-p.y)));
                 float rack=max(abs(p.x+.35*(p.y-490.)-540.)-47.,469.+.51*(p.x-500.)-p.y);
-                // 谱架止于琴身，不能继续遮掉琴下的鞋尖。
+                // 악보대의 가림 처리는 악기 본체까지만 적용하고 악기 아래 신발 끝까지 가리지 않는다.
                 keyboard=max(keyboard,1.-smoothstep(-1.,1.,max(rack,p.y-570.)));
                 float leg=abs(p.x-602.-.14*(p.y-670.));
                 float leftLeg=abs(p.x-392.+.14*(p.y-577.));
@@ -92,7 +92,7 @@ Shader "ARTIST ON/Rain rehearsal"
                 return max(max(mic,stand),max(hair,keyboard));
             }
 
-            // 军鼓和两个通鼓之间可以看到裤腿。按鼓皮及鼓腔的轮廓遮挡，不能用一条斜线切断双腿。
+            // 스네어와 두 탐 사이로 바짓가랑이가 보인다. 드럼 헤드와 몸통 윤곽으로 가려야 하며 하나의 사선으로 두 다리를 자르지 않는다.
             float drumShell(float2 p,float2 center,float2 radius,float depth)
             {
                 float2 d=p-center;
@@ -146,7 +146,7 @@ Shader "ARTIST ON/Rain rehearsal"
                     color=walkLayer(color,p,_Drums,2.,max(max(kit,plate),inFront),true,rain);
                 }
                 float trunk=step(p.x,372.)*step(731.+abs(p.x-151.)*.31,p.y);
-                // 翻开的谱本和杯把高于箱体，始终挡在鞋子前面。
+                // 펼친 악보와 컵 손잡이는 캐비닛보다 높아서 항상 신발 앞을 가린다.
                 float page=749.+.06*(p.x-200.)+.48*clamp(p.x-236.,0.,20.)+.19*max(p.x-266.,0.);
                 trunk=max(trunk,bandEdge(min(min(p.x-197.,314.-p.x),p.y-page+1.)));
                 trunk=max(trunk,step(abs(p.x-142.),26.)*step(705.,p.y));
@@ -155,7 +155,7 @@ Shader "ARTIST ON/Rain rehearsal"
                 return walkLayer(color,p,_Strings,3.,0.,true,rain);
             }
 
-            // 麦克风底座固定在地板上，人物和道具分别合成。
+            // 마이크 받침은 바닥에 고정하고 인물과 소품을 따로 합성한다.
             half3 microphone(float2 p,half3 color)
             {
                 float2 at=(p-float2(698.,329.))/.84+float2(96.,0.);
@@ -167,7 +167,7 @@ Shader "ARTIST ON/Rain rehearsal"
                 return lerp(color,mic.rgb,mic.a);
             }
 
-            // 仅合成升级区域，窗框、墙面与地板的其它部分始终使用同一底图。
+            // 업그레이드 영역만 합성한다. 창틀, 벽면과 바닥의 다른 부분에는 항상 동일한 배경 원화를 사용한다.
             half3 upgrades(float2 p,half3 col)
             {
                 if (_View.z<2.) return col;
@@ -220,7 +220,7 @@ Shader "ARTIST ON/Rain rehearsal"
             }
 
 
-            // 合奏图中歌手的脸与独唱图集使用同一局部坐标。避开右下方固定的麦克风。
+            // 합주 원화 속 보컬 얼굴과 솔로 아틀라스는 같은 로컬 좌표를 사용한다. 오른쪽 아래의 고정 마이크 영역은 피한다.
             float2 singerPoint(float2 p)
             {
                 const float2 origin=float2(485.,204.);
@@ -233,7 +233,7 @@ Shader "ARTIST ON/Rain rehearsal"
             half4 frag(RoomVertex i) : SV_Target
             {
                 float aspect = _View.x;
-                // 合奏在 16:9 显示整幅原画。超宽屏稍向下取景，保留头发和琴脚。
+                // 16:9 합주 화면에서는 전체 원화를 표시한다. 초광폭 화면에서는 프레임을 약간 아래로 내려 머리카락과 악기 다리를 보존한다.
                 float height = max(_View.w==0. ? 696. : 804.,canvas.x/aspect);
                 float2 size = float2(height*aspect,height);
                 float2 p = (float2(i.uv.x,1.-i.uv.y)-.5)*size + canvas*.5;
@@ -249,7 +249,7 @@ Shader "ARTIST ON/Rain rehearsal"
                 half3 col=base;
                 if (_View.w==0.)
                 {
-                    // 相邻座位的羽化区必须读到同一底图坐标，人员进出只改变覆盖率。
+                    // 인접 좌석의 가장자리 블렌딩 영역은 동일한 배경 좌표를 읽어야 한다. 멤버 입퇴장은 덮이는 비율만 변경한다.
                     float2 art=singerPoint(p);
                     float2 bandUV=paperUV(art);
                     if (all(_Seats)) col=tex2D(_Band,bandUV).rgb;

@@ -3,7 +3,7 @@ using static UnityEngine.Mathf;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 只读取现有的体力、房间和伙伴回应。每个角色用同一条动作曲线驱动头部和双肩。
+    // 기존 체력, 방, 파트너 반응만 참조한다. 각 캐릭터는 같은 동작 곡선으로 머리와 양쪽 어깨를 움직인다.
     internal static class CharacterActing
     {
         static float Arc(float phase, float start, float crest, float end) =>

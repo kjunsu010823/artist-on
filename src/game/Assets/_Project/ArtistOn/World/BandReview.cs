@@ -21,7 +21,7 @@ namespace MusicTycoon.ArtistOn
 
     internal sealed partial class RainPractice
     {
-        // 依次只改变一个部位，保留其他部位和天气的时钟。测量图来自游戏实际使用的材质。
+        // 한 번에 한 부위만 변경하고 다른 부위와 날씨 시계는 유지한다. 측정 이미지는 게임에서 실제 사용하는 머티리얼로 생성한다.
         void Isolate(string folder,WorldPerformer[] people,int width,int height)
         {
             Directory.CreateDirectory(folder);
@@ -60,7 +60,7 @@ namespace MusicTycoon.ArtistOn
                     Save(ch<0?"base":channels[ch]+pose);
                 }
                 if (width!=1460) return;
-                // 逐个空座检查轮廓边界。其余乐手不能从空位一侧露出局部。
+                // 빈 좌석별로 실루엣 경계를 확인한다. 다른 연주자들의 일부가 빈자리 쪽에 나타나면 안 된다.
                 paint.SetVector(HandsId,Vector4.zero);
                 paint.SetVector(EyesId,Vector4.zero);
                 paint.SetVector(GrooveId,Vector4.zero);
@@ -87,7 +87,7 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        // 冻结脚步，只改变天气时钟。第二次绘制同一帧的空房，作为玻璃区域的对照。
+        // 발걸음을 고정하고 날씨 시계만 바꾼다. 동일 프레임의 빈방을 다시 그려 유리 영역의 대조 자료로 사용한다.
         void CaptureTravel(string folder,int frame,Texture2D image,RenderTexture target)
         {
             string path=Path.Combine(folder,"travel");

@@ -10,7 +10,7 @@ namespace MusicTycoon.ArtistOn
         RectTransform staffInfo;
         bool StaffInfoOpen=>staffInfo!=null;
 
-        // 与 StudioStaff 共用四列图集，截取上身，不生成临时精灵。
+        // StudioStaff와 동일한 4열 아틀라스를 사용해 상반신을 잘라 내며 임시 스프라이트를 생성하지 않는다.
         static Rect StaffCrop(int index)=>new((index+.1f)/Staff.Length,.4f,.8f/Staff.Length,.6f);
         internal static RawImage StaffPortrait(Transform parent,Texture2D atlas,int index,float x,float y,float size)
         {

@@ -99,7 +99,7 @@ namespace MusicTycoon.ArtistOn
                     buttons[i].image.color=i==part?Theme.Hex(0x1F4846):Theme.Raised;
                     faces[i].color=i==part?Mint:Theme.Ink;
                     ticks[i].gameObject.SetActive(i==part);
-                    levels[i].text=Skills[x.Skill(i)];
+                    levels[i].text=$"Lv.{x.SessionLevel(i)}";
                     numbers[i].text=SessionProgress(x,i,out float fraction);
                     bars[i].anchorMax=new Vector2(fraction,1);
                 }
@@ -107,7 +107,7 @@ namespace MusicTycoon.ArtistOn
                 energy.text=$"체력  {stamina} / 120";
                 energy.color=stamina<30?Theme.Coral:Theme.Ink;
                 long fee=a.LessonCost(x);
-                cost.text=$"30초마다  +{a.LessonXp(x):0.##} EXP    ·    연습비 {fee:N0}원";
+                cost.text=$"30초마다  +{a.LessonXp(x,part):0.##} EXP    ·    연습비 {fee:N0}원";
                 if(quote!=null)
                 {
                     var before=a.Income();

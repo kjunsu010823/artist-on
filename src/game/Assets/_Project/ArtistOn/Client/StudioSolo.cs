@@ -10,7 +10,7 @@ using UnityEngine.UI;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 只在 Studio 的显式 QA 启动路径运行。进入此路径后不创建存档、播放组件或其它房间。
+    // Studio의 명시적 QA 실행 경로에서만 동작한다. 이 경로에서는 저장 데이터, 재생 컴포넌트, 다른 방을 생성하지 않는다.
     [DefaultExecutionOrder(-250)]
     internal sealed class StudioSolo : MonoBehaviour
     {
@@ -154,7 +154,7 @@ namespace MusicTycoon.ArtistOn
                     phase = Phase.Measure;
                     break;
                 case Phase.Measure:
-                    // 用两次 Update 之间的实际时间计帧。结束测量前不读回图像或写文件。
+                    // 두 Update 사이의 실제 시간으로 프레임을 측정한다. 측정 종료 전에는 이미지 읽기나 파일 기록을 하지 않는다.
                     if (intervals.Count==0) { start=last=now; began=Time.frameCount; }
                     else intervals[intervals.Count-1]=(now-last)*1000;
                     if (now-start >= Seconds)
@@ -174,7 +174,7 @@ namespace MusicTycoon.ArtistOn
                     intervals.Add(0);
                     break;
                 case Phase.Empty:
-                    // 空房采用与握持截图相同的天气时钟，并与入场状态隔离。
+                    // 빈방에는 악기 파지 캡처와 동일한 날씨 시계를 적용하고 입장 상태와 분리한다.
                     using (var empty = new RainPractice()) Render(empty,Nobody,level,70f/Rate);
                     WritePng($"LV{level}/empty.png");
                     poses.Clear().Append("frame,arm,eyes,lip,step,singing,lean,lift\n");

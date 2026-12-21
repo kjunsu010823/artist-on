@@ -10,7 +10,7 @@ namespace MusicTycoon.ArtistOn
         internal static int RoomOf(int id)=>Workplaces[id];
         static readonly Vector3[] Positions={new(-.88f,1.17f,.65f),new(.76f,1.30f,.64f),
             new(-5.5f,1.33f,-1.25f),new(4.41f,1.32f,.52f)};
-        // 图集四列的发顶及脚底留白不同，触摸区域以实际人物为中心。
+        // 아틀라스 네 열의 정수리와 발바닥 여백이 서로 다르므로 실제 인물을 기준으로 터치 영역을 배치한다.
         static readonly Vector3[] Crowns={new(.058f,.474f,0),new(-.023f,.474f,0),
             new(-.046f,.467f,0),new(-.078f,.479f,0)};
         RecordingConsole booth;
@@ -21,7 +21,7 @@ namespace MusicTycoon.ArtistOn
             head=feet=default;
             if(id==3 && producer!=null && producer.gameObject.activeInHierarchy)
             {
-                // 二级以上沿用原画中已就座的监制，头部随监听动作移动。
+                // 레벨 2 이상에서는 원화에서 착석한 프로듀서를 재사용하며 머리는 모니터링 동작을 따라 움직인다.
                 head=producer.TransformPoint(Vector3.up*.956f);
                 feet=producer.TransformPoint(Vector3.down*1.61f);
                 return true;

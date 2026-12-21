@@ -3,7 +3,7 @@ using static UnityEngine.Mathf;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 总览镜头只有四度俯角。桌面、纸张、键盘和笔尖共用一个缓坡，近看也不穿插。
+    // 전체 화면 카메라의 내려다보는 각도는 4도뿐이다. 책상, 종이, 키보드, 펜 끝은 같은 완만한 경사에 놓여 가까이서도 겹치지 않는다.
     internal static class PlanningDesk
     {
         internal const float LampX=.01f;
@@ -46,7 +46,7 @@ namespace MusicTycoon.ArtistOn
             }
             f.Box(0,Top(Front)-.134f,Front+.23f,6.55f,.108f,.08f,Dark);
             f.Box(0,Top(Front)-.109f,Front+.18f,6.46f,.044f,.043f,Wood);
-            // 圆角边沿逐段收窄，桌面中间使用暖色反光。
+            // 둥근 가장자리는 단계적으로 좁아지고 테이블 중앙에는 따뜻한 반사광을 적용한다.
             const int strips=32;
             for(int i=0;i<strips;i++)
             {
@@ -128,7 +128,7 @@ namespace MusicTycoon.ArtistOn
                 f.Box(x,4.11f,2.10f,.29f,.162f,.23f,Dark);
                 f.Box(x,4.025f,2.08f,.32f,.043f,.24f,0xFFDE98);
             }
-            // 左侧的弧臂落地灯与窗户留在人物后面。
+            // 왼쪽 아치형 스탠드 조명과 창문은 캐릭터 뒤에 둔다.
             f.Rod(new(-4.786f,.025f,1.56f),new(-4.786f,2.92f,1.56f),.029f,Wood);
             f.Rod(new(-4.786f,2.92f,1.56f),new(-4.42f,3.263f,1.56f),.031f,Gold);
             f.Rod(new(-4.42f,3.263f,1.56f),new(-4.16f,3.145f,1.56f),.031f,Gold);
@@ -170,7 +170,7 @@ namespace MusicTycoon.ArtistOn
         static void Workspace(Transform room)
         {
             var f=new Furnishing();
-            // 纸张、装订孔和便签位于同一桌面，不向镜头展示清单。
+            // 종이, 제본 구멍, 메모지는 같은 테이블 평면에 놓으며 목록을 카메라에 보여 주지 않는다.
             float x=X(2);
             Layer(f,x,PageZ-.035f,PageWidth+.088f,PageDepth+.047f,0xAA5832,.009f);
             Layer(f,x,PageZ-.021f,PageWidth+.042f,PageDepth+.025f,0xFFDBA1,.022f);
@@ -197,7 +197,7 @@ namespace MusicTycoon.ArtistOn
             }
             f.Bake(room,"Office.Schedule");
             f=new Furnishing();
-            // 以座位中线为基准，底座、键盘和屏幕转轴保持平行。
+            // 좌석 중앙선을 기준으로 바닥 받침, 키보드, 화면 힌지가 평행하도록 유지한다.
             float laptop=X(1);
             float hinge=LaptopZ-LaptopDepth*.5f;
             Layer(f,laptop,LaptopZ,LaptopWidth,LaptopDepth,0x323040,.015f);
@@ -281,7 +281,7 @@ namespace MusicTycoon.ArtistOn
                 return;
             }
             bool book=Owner==0;
-            // 书和屏幕都面向座位，只保留俯仰。左右握点以物件中线镜像。
+            // 책과 화면은 좌석 방향을 바라보고 상하 각도만 유지한다. 왼쪽과 오른쪽 파지점은 물체 중앙선을 기준으로 대칭이다.
             readingProp.position=Mark(0,-.325f,(book?.249f:.297f)+.013f*Sin(t*1.86f+Owner));
             readingProp.localRotation=Quaternion.Euler(-15,0,0);
             Vector3 hold=book ? new Vector3(.345f,-.041f,-.093f) : new Vector3(.325f,-.041f,-.046f);

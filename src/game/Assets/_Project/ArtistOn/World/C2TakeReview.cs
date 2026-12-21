@@ -6,7 +6,7 @@ using UnityEditor;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 三次录制使用同一段主题曲。核对总览角色、详细原画的乐句、出场者和交接点。
+    // 세 번의 녹음은 동일한 테마곡 구간을 사용한다. 전체 화면 캐릭터, 상세 원화의 악구, 등장자와 교대 지점을 대조한다.
     public sealed partial class AgencyWorld
     {
         public static void ReviewRecordingTakes(bool film=false,string output=null)
@@ -88,7 +88,7 @@ namespace MusicTycoon.ArtistOn
             {
                 if(!film)
                 {
-                    // 真实勾选、撤回与单人留场，不假设名单按角色编号排序。
+                    // 실제 선택, 해제, 1인 잔류를 재현하며 멤버 목록이 캐릭터 번호순이라고 가정하지 않는다.
                     agency.artists.Reverse();
                     for(int level=1;level<=3;level++)
                     {
@@ -116,7 +116,7 @@ namespace MusicTycoon.ArtistOn
                         }
                         report.WriteLine($"LV{level} all 16 rosters passed including empty, solo, sparse and full");
                     }
-                    // 非当前成员离开、当前成员离开、空房、再次进入、切换歌曲及跨屏，均不能遗留乐器。
+                    // 비현재 멤버 또는 현재 멤버의 퇴장, 빈방, 재입장, 곡 전환, 화면 이동에서 악기가 남아서는 안 된다.
                     foreach(int mask in new[]{0,15,13,12,4,0,8})
                     {
                         Seats(mask,2);

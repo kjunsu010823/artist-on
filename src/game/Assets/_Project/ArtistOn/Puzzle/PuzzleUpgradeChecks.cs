@@ -21,7 +21,7 @@ namespace MusicTycoon.ArtistOn
             Init(a);
             var s=a.puzzle;
             x.xp[1]=120;
-            // 用第一个成员的 5×5 棋盘穷举每个形状，比较不同朝向的实际占用格。
+            // 첫 멤버의 5×5 퍼즐판에서 모든 모양을 탐색해 방향별 점유 칸이 실제 결과와 일치하는지 비교한다.
             for(int shape=0;shape<ShapesOf.Length;shape++)
             for(int turn=0;turn<4;turn++)
             {
@@ -67,7 +67,7 @@ namespace MusicTycoon.ArtistOn
             s.blocks.Remove(candidate);
             Check(!Apply() && s.revision==version && resident.owner==x.id,"stale inventory");
 
-            // 满仓、满盘时仍可一换一。替换最低星块会影响整盘完成奖励。
+            // 보관함과 퍼즐판이 가득 차도 일대일 교체할 수 있다. 가장 낮은 성급 블록을 바꾸면 완성 보상에 영향을 준다.
             s.blocks.Clear();
             s.encore[0]=1;
             for(int y=0;y<5;y++)

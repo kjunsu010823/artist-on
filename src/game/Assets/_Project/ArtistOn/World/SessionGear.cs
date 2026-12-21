@@ -4,14 +4,14 @@ using static UnityEngine.Mathf;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 琴键在演奏者坐标系里从低到高排列。转向座位时，键尾、黑键和按键轴一起翻转。
+    // 건반은 연주자 좌표계에서 낮은 음부터 높은 음으로 배치한다. 좌석 방향으로 전환하면 건반 뒤쪽, 검은 건반, 누르는 축을 함께 반전한다.
     internal static class KeyboardLayout
     {
         internal static readonly Quaternion FacingPlayer=Quaternion.Euler(21,180,0);
         internal static int NoteBank(int screenSide)=>(1-screenSide)*3;
     }
 
-    // 乐器属于房间座位，不挂在角色身上。只有更换乐器或升级时重建网格。
+    // 악기는 캐릭터가 아닌 방의 좌석에 속한다. 악기를 교체하거나 업그레이드할 때만 메시를 다시 만든다.
     internal sealed partial class SessionGear
     {
         const int Ink=0x241F30, Slate=0x413B52, Black=0x191725, Steel=0x9FAFBE,
@@ -115,9 +115,9 @@ namespace MusicTycoon.ArtistOn
             ContactError=Max(ContactError,Vector3.Distance(actual,expected));
         }
 
-        // 手指落在白键靠座位一端，避开黑键。按下时整个键体沿局部向下移动。
+        // 손가락은 흰 건반의 좌석에 가까운 끝에 닿아 검은 건반을 피한다. 누를 때 건반 전체가 로컬 아래 방향으로 이동한다.
         const float Pitch=.104f, KeyDepth=.27f, Top=.075f;
-        // 面向观众时，高音区在画面左边。右手在相邻白键间走旋律，左手每两拍换一次低音。
+        // 관객을 바라볼 때 고음 영역은 화면 왼쪽에 있다. 오른손은 인접 흰 건반에서 멜로디를 연주하며 왼손은 두 박마다 저음을 바꾼다.
         static readonly int[] PianoNotes={4,5,6,10,11,12};
         const float KeyboardBeats=8f, KeyAttack=.11f;
         static readonly (float beat,int key)[] Melody=
@@ -157,7 +157,7 @@ namespace MusicTycoon.ArtistOn
             if(Level>=2)KeyboardCase(f,synth);
             Bake(f,root,synth?"X stand and seat":"Piano frame and seat");
 
-            // 键面降到坐姿的前臂高度，给上臂留出自然下垂的空间。
+            // 건반 표면을 앉은 자세의 아래팔 높이까지 낮추고 위팔이 자연스럽게 내려갈 공간을 둔다.
             deck=Node(root,"Keyboard",new Vector3(0,.943f,-.36f));
             deck.localRotation=KeyboardLayout.FacingPlayer;
             f=new Furnishing();
@@ -229,7 +229,7 @@ namespace MusicTycoon.ArtistOn
             ContactError=0;
         }
 
-        // 掌根以这一组键的静止中点为参照，不随单键行程一起下沉。
+        // 손바닥 뿌리는 이 건반 묶음의 정지 중점을 기준으로 하며 개별 건반의 움직임을 따라 내려가지 않는다.
         internal Vector3 KeyHome(int side)
         {
             int centre=KeyboardLayout.NoteBank(side<0?0:1)+1;
@@ -245,7 +245,7 @@ namespace MusicTycoon.ArtistOn
             int following=(step+1)%line.Length;
             float phase=t-line[step].beat;
             float duration=(following==0?KeyboardBeats:line[following].beat)-line[step].beat;
-            // 先松键，再沿浅弧移指；下一音在拍点正好按到底，衔接时高度和速度都连续。
+            // 건반을 먼저 놓고 얕은 호를 따라 손가락을 옮긴다. 다음 음의 박자에서 정확히 끝까지 누르며 연결 구간의 높이와 속도는 연속적이다.
             float travel=Min(.49f,.43f*duration);
             float released=duration-travel;
             float pressure=grip*SmoothStep(0,1,phase/KeyAttack)*SmoothStep(0,1,(released-phase)/.14f);

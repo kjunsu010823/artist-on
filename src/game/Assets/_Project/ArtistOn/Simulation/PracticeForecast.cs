@@ -14,8 +14,8 @@ namespace MusicTycoon.ArtistOn
             internal long cost;
         }
 
-        // 只报价这位学员的学费，假定后续课时有足够资金。其它岗位的收支另列。
-        // 与账本共用 Tick，保留结算偏移、剩余体力进度、熟练度解锁和自动转项顺序。
+        // 후속 연습비를 충분히 낼 수 있다고 가정하고 해당 멤버의 연습비만 계산한다. 다른 업무의 수입과 지출은 따로 집계한다.
+        // 원장과 동일한 Tick을 사용하며 정산 시각 차이, 남은 체력 진행률, 숙련도 해금, 자동 파트 전환 순서를 유지한다.
         internal PracticePlan PlanPractice(Artist source,int part,bool follow,long now)
         {
             var plan=new PracticePlan{goal=PracticeGoal.Unavailable};
@@ -31,7 +31,7 @@ namespace MusicTycoon.ArtistOn
             const int step=30;
             int elapsed=clock>0?(int)Math.Clamp(now-clock,0L,step-1):0;
             var ledger=new RewardLedger();
-            // 单次离线结算最多 30 天。实际 A 到 S 约需四天，不能套用账本的一天窗口。
+            // 한 번의 오프라인 정산은 최대 30일이며 등급 도달 예측에는 장시간 연습과 휴식을 모두 반영한다.
             for(int t=step-elapsed;t<=30*86400;t+=step)
             {
                 int before=student.energy, session=student.session;

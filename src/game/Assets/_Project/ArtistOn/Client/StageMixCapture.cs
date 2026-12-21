@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 只读取当前游戏 AudioListener 的最终混音。音频线程不分配内存、不写文件。
+    // 현재 게임 AudioListener의 최종 믹스만 읽는다. 오디오 스레드에서는 메모리를 할당하거나 파일을 쓰지 않는다.
     public sealed class StageMixCapture : MonoBehaviour
     {
         const int Duration = 8;

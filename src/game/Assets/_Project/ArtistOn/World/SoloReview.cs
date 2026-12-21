@@ -40,7 +40,7 @@ namespace MusicTycoon.ArtistOn
         readonly Vector4[] soloPoses = new Vector4[120], soloVoice = new Vector4[120];
         partial void RunSoloChecks(string folder);
 
-        // 只统计实际绑定的贴图。含 mip 的块大小不含驱动对齐、编辑器开销或 APK 压缩。
+        // 실제로 바인딩된 텍스처만 집계한다. 밉맵을 포함한 블록 크기에는 드라이버 정렬, 에디터 오버헤드, APK 압축이 포함되지 않는다.
         void MeasureSolo(string folder)
         {
             var textures = new HashSet<Texture2D> { vacant };

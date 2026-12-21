@@ -47,7 +47,7 @@ namespace MusicTycoon.ArtistOn
             rate.name="Net per minute";
             wallet.alignment=TextAnchor.MiddleRight;
 
-            // 进度、计时和全队收益只在列表上方显示一次。
+            // 진행률, 타이머, 팀 전체 수익은 목록 위에 한 번만 표시한다.
             var header=Ui.Place(Ui.Node(sheet,"Room activity"),pad,80,inner,88);
             var summary=Txt(header,"",24,Mint,0,0,inner-222,36,true);
             var detail=Txt(header,"",20,Theme.Ink,0,36,inner,38);

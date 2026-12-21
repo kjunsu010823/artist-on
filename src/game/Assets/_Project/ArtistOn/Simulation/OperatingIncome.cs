@@ -34,7 +34,7 @@ namespace MusicTycoon.ArtistOn
             return (long)(RecordingFee(cuts,team.Count)*StudioScale);
         }
 
-        // 按当前阵容持续运作估算。每分钟费率与下一笔实际入账分开，制作费已计入 Margin。
+        // 현재 편성이 계속 운영된다고 가정해 예측한다. 분당 수익과 다음 실제 입금액은 구분하며 제작비는 Margin에 반영되어 있다.
         internal Rate Income(Artist moving=null,int destination=0,Artist outgoing=null)
         {
             Rate r=default;
@@ -70,7 +70,7 @@ namespace MusicTycoon.ArtistOn
             return r;
         }
 
-        // 只有在预约确认页才重放到本轮结束，计入其它预约、体力与制作费。
+        // 예약 확인 화면에서만 현재 녹음 주기 종료까지 재현하며 다른 예약, 체력, 제작비도 포함한다.
         internal Rate? AfterBooking(Artist candidate)
         {
             var future=UnityEngine.JsonUtility.FromJson<Agency>(UnityEngine.JsonUtility.ToJson(this));

@@ -10,7 +10,7 @@ namespace MusicTycoon.ArtistOn
         static readonly int EyesId=Shader.PropertyToID("_Eyes");
         static readonly int GrooveId=Shader.PropertyToID("_Groove");
 
-        // 三张原画按拍点切换。每个局部的 0/1/2 是原姿、过渡、重拍，不能在不同姿势间混合。
+        // 원화 3장을 박자에 따라 전환한다. 각 부위의 0/1/2는 기본 자세, 전환, 강박이며 서로 다른 자세끼리 섞지 않는다.
         static float Lid(float time, float period, float duration)
         {
             float phase=Repeat(time,period);
@@ -47,7 +47,7 @@ namespace MusicTycoon.ArtistOn
                 if(!atStand && Repeat(beat,8)>5.9f)eyes.x=2;
                 if(Repeat(beat+3,12)>10.35f)eyes.y=2;
                 if(Repeat(beat+1,8)>6.7f)eyes.w=2;
-                // 在同伴回应的一拍睁眼，熟悉的两人一起听下一句。
+                // 동료가 응답하는 박자에 눈을 뜨고 친숙한 두 명은 함께 다음 악구를 듣는다.
                 if(cue.Lead!=null && cue.Partner!=null && cue.Prompt+cue.Reply>.2f)
                 {
                     float shared=cue.Bond>0 && cue.Chorus>.67f ? 2 : 0;
@@ -59,7 +59,7 @@ namespace MusicTycoon.ArtistOn
             if (atStand)
                 pose=HaramAnimation.Sing(beat,strength,approach,singing,eyes.x,out voice);
             else
-                // 合奏站定后使用完整原画，不再叠加独唱的手臂。
+                // 합주에 자리 잡은 뒤에는 전체 원화를 사용하며 솔로 팔 레이어를 겹치지 않는다.
                 pose=walkers[0].w>0 ? new Vector4(0,0,2,walkers[0].w) :
                      seats.x>0 ? new Vector4(3,eyes.x,hands.x,0) : new Vector4(0,0,2,0);
             paint.SetVector(VoiceId,voice);

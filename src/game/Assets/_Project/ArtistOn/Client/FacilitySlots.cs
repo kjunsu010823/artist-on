@@ -16,7 +16,7 @@ namespace MusicTycoon.ArtistOn
         static readonly string[] JobIcons={"clock","briefcase","music","mic","pause"};
         static readonly Color[] JobColors={Theme.Muted,Theme.Hex(0x91CDFF),Theme.Hex(0x7BE2C3),Theme.AmberTop,Theme.Hex(0xC8B6FF)};
 
-        // 只记住菜单顺序。房间归属由模拟状态决定，不改存档或场景站位。
+        // 메뉴 순서만 기억한다. 방 배정은 시뮬레이션 상태에 따라 정해지며 저장 데이터나 씬 내 위치를 바꾸지 않는다.
         readonly Artist[,] roomSeats=new Artist[5,Capacity];
         sealed class SeatPanel
         {
@@ -79,7 +79,7 @@ namespace MusicTycoon.ArtistOn
                 s.booked!=(roomId==3 && s.previous!=null && s.previous.joinNextRecording)))
                 s.pos=-1;
             if(s.pos>=0 && s.selected!=null && s.selected!=s.previous && InRoom(s.selected))s.selected=null;
-            // 计时器每秒更新；只有卡片数据变化才重建按钮，保留手指下的点击目标。
+            // 타이머는 매초 갱신한다. 카드 데이터가 달라질 때만 버튼을 다시 만들며 손가락 아래의 클릭 대상은 유지한다.
             string key=a.Producing+"/"+s.pos+"/"+s.selected?.id+"/"+(s.pos<0?null:RecommendSeat(s.pos)?.id);
             for(int i=0;i<Capacity;i++)key+=":"+roomSeats[roomId,i]?.id;
             foreach(var x in a.artists)
@@ -111,7 +111,7 @@ namespace MusicTycoon.ArtistOn
             for(int i=0;i<Sessions.Length;i++)if(x.xp[i]<x.Cap(i))return true;
             return false;
         }
-        // 正式发行为固定四声部。定期录音允许独唱，空位只提示当前曲风尚缺的声部。
+        // 정식 발매는 네 파트 고정이다. 정기 녹음에서는 솔로가 가능하며 빈자리는 현재 장르에 부족한 파트만 알려 준다.
         int RecordingPart(int pos)
         {
             if(a.Producing)return Parts[a.music.genre][pos];
@@ -131,7 +131,7 @@ namespace MusicTycoon.ArtistOn
         }
         Artist RecommendSeat(int pos)
         {
-            // 只推荐不会中断其它任务的人。外包没有现成的拼图时可先打开拼图编辑。
+            // 다른 업무를 중단하지 않아도 되는 멤버만 추천한다. 외주용 퍼즐이 없으면 먼저 퍼즐 편집 화면을 열 수 있다.
             Artist best=null;
             double bestFit=double.NegativeInfinity;
             foreach(var x in a.artists)
@@ -421,7 +421,7 @@ namespace MusicTycoon.ArtistOn
                 if(!remove && (InRoom(x) || roomId<4 && x.energy<=0 || roomId==1 && a.Work(x)<=0))
                 {Notify("현재 배정할 수 없어요.");return false;}
                 if(!a.Assign(x,remove?0:roomId)){Notify("현재 배정할 수 없어요.");return false;}
-                // 新成员成功入场后才解除旧成员；取消选择或条件不满足时保留原任务。
+                // 새 멤버의 입장이 성공했을 때만 기존 멤버를 해제한다. 선택 취소 또는 조건 미충족 시 기존 업무를 유지한다.
                 if(!remove && old!=null && old.Room==roomId)a.Assign(old,0);
             }
             roomSeats[roomId,c.pos]=remove?null:x;

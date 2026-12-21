@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 监制是二级以上录音间的固定布景，不占艺人的席位，也不改变员工雇用状态。
+    // 프로듀서는 레벨 2 이상 녹음실의 고정 배경 인물로, 아티스트 좌석을 차지하거나 직원의 고용 상태를 바꾸지 않는다.
     internal sealed class RecordingConsole
     {
         const int Wood=0x924A30, Oak=0xC67A39, Dark=0x281B25, Ink=0x191827, Trim=0xE89F4F;
@@ -38,7 +38,7 @@ namespace MusicTycoon.ArtistOn
             vuRight.localScale=new Vector3(1,Mathf.Clamp01(gain+(occupied?.13f*pose.z:0)),1);
             if(Operator==null || !Operator.gameObject.activeSelf)return;
             if(!occupied)pose*=.15f;
-            // 同一个位移向量驱动指尖和推子。头部的转轴放在后领之下。
+            // 같은 변위 벡터로 손끝과 페이더를 움직인다. 머리 회전축은 뒤쪽 옷깃 아래에 둔다.
             var slide=Vector3.down*(pose.x*Pixel);
             // Keep the fingertips with the fader. Move the shoulders around the seated waist.
             float lift=.009f*Mathf.Sin(now*2.45f)-.007f*pose.y;
@@ -55,7 +55,7 @@ namespace MusicTycoon.ArtistOn
             var surface=Resources.Load<Material>(AgencyWorld.Art+"Emblem");
             var block=new MaterialPropertyBlock();
             block.SetTexture("_MainTex",paint);
-            // 使用该级别已有原画的纹理坐标。屏幕、门牌和人物共用贴图，不再载入第二套图片。
+            // 해당 레벨에 이미 존재하는 원화의 텍스처 좌표를 사용한다. 화면, 문패, 인물이 한 텍스처를 공유하며 두 번째 이미지를 로드하지 않는다.
             Transform Print(Transform parent,string label,Vector3 origin,params (int row,int left,int right)[] rows)
             {
                 int n=rows.Length;
@@ -134,7 +134,7 @@ namespace MusicTycoon.ArtistOn
                 if(level==2)Decal("Recording.Wave",Screen,y,.675f,width-.15f,.897f,690,688,927,781);
                 else
                 {
-                    // 三级屏幕抹去原图的静态播放头，只显示当前拍的进度。
+                    // 레벨 3에서는 원화 화면의 정적 재생 헤드를 지우고 현재 박자의 진행 상태만 표시한다.
                     float left=(width-.15f)*(233f/354f),right=width-.15f-left;
                     Decal("Recording.Wave",Screen-right*.5f,y,.675f,left,.897f,615,698,848,781);
                     Decal("Recording.WaveRight",Screen+left*.5f,y,.675f,right,.897f,852,698,973,781);
@@ -168,7 +168,7 @@ namespace MusicTycoon.ArtistOn
                 chair.Box(Spine+s*.261f,.444f,-.729f,.202f,.516f,.194f,Dark);
                 chair.Disc(Spine+s*.281f,.164f,-.708f,.154f,.089f,.171f,0x523439);
             }
-            // 靠背与座垫以窄带连接，沿两侧内收，避免圆形坐垫切穿方形靠背。
+            // 등받이와 좌석 쿠션을 좁은 띠로 연결하면서 양쪽을 안으로 모아 둥근 좌석이 사각 등받이를 관통하지 않게 한다.
             void Pad(float b,float t,float w0,float w1,int c0,int c1)
             {
                 Color bottom=Furnishing.ColorOf(c0),top=Furnishing.ColorOf(c1);
@@ -182,10 +182,10 @@ namespace MusicTycoon.ArtistOn
             var cushion=Print(parent,"Leather",new Vector3(0,0,-1.235f),
                 (837,1267,1351),(840,1231,1406),(847,1174,1450),(855,1150,1466),
                 (869,1134,1479),(885,1127,1484),(906,1120,1487),(938,1114,1487));
-            // 原画中帽衫下沿已带靠背边光，补偿镜头的 4 度俯角，使两片纹理重合。
+            // 원화 후드 상의 아래쪽에 이미 등받이의 테두리 빛이 들어 있다. 카메라의 4도 하향 각도를 보정해 두 텍스처가 겹치게 한다.
             cushion.localPosition+=Vector3.up*.026f;
             chair.Bake(parent,"Operator chair").transform.localPosition=Vector3.right*.261f;
-            // 原画按后脑、领口及左臂的外轮廓布网，接缝压在帽衫内。
+            // 원화의 뒤통수, 옷깃, 왼팔 바깥 윤곽에 맞춰 메시를 구성하고 이음매는 후드 상의 안쪽으로 숨긴다.
             Print(parent,"Hood",new Vector3(0,0,-.866f),
                 (722,1279,1322),(729,1218,1334),(744,1149,1345),(759,1135,1360),
                 (778,1119,1371),(793,1102,1387),(836,1077,1403),(885,1040,1393),(940,1013,1380));
@@ -204,7 +204,7 @@ namespace MusicTycoon.ArtistOn
             cans.Box(-.383f,.224f,-.084f,.029f,.064f,.009f,0xFFC97A);
             cans.Bake(monitor,"Studio headphones");
             float tip=level==2?864:901;
-            // 最高级控制台的手更靠右。末端推子始终与当前原画同一指尖对齐。
+            // 최고 레벨 콘솔에서는 손이 더 오른쪽에 놓인다. 마지막 페이더는 항상 해당 원화의 손끝과 일치시킨다.
             int d=level==2?0:37;
             Print(parent,"Hand",new Vector3(0,0,SleeveZ),
                 (840,901+d,926+d),(844,886+d,931+d),(851,880+d,939+d),(861,871+d,952+d),

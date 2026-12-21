@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 每个乐位使用同一台相机绘制的空座和演奏图层。人物由游戏派工决定。
+    // 각 연주석은 동일한 카메라로 그린 빈 좌석과 연주 레이어를 사용한다. 인물은 게임의 업무 배정으로 정해진다.
     internal sealed partial class RainPractice : IDisposable
     {
         const string Root = AgencyWorld.Art + "RainPractice/";
@@ -39,7 +39,7 @@ namespace MusicTycoon.ArtistOn
             paint.SetTexture("_Microphones",mic);
         }
 
-        // 合奏底图、空座、入座及分拍原画共享 1672×941 坐标。
+        // 합주 배경, 빈자리, 착석, 박자별 원화는 1672×941 좌표를 공유한다.
         bool LoadEnsemble()
         {
             if (ensembleLoaded) return true;
@@ -61,16 +61,16 @@ namespace MusicTycoon.ArtistOn
             return true;
         }
 
-        // 其它配器由可自由组合的三维舞台处理，不能用错误的乐手代替。
+        // 다른 악기 편성은 자유롭게 구성할 수 있는 3D 무대에서 처리한다. 맞지 않는 연주자로 대체하지 않는다.
         internal static bool Supports(WorldPerformer[] people)
         {
-            // 派工先变更，旧乐手仍需走完自己的退场路线。
+            // 업무 배정이 먼저 바뀌며 기존 연주자는 자신의 퇴장 경로를 끝까지 걸어야 한다.
             foreach (var actor in people)
                 if (actor.OnStage && actor.Room==2 && !actor.AtMainPart) return false;
             return true;
         }
 
-        // 脚底坐标以原画左上角为原点。后排绕行，前排先到琴凳前再坐下。
+        // 발바닥 좌표는 원화의 왼쪽 위가 원점이다. 뒷줄은 돌아가고 앞줄은 피아노 의자 앞에 도착한 후 앉는다.
         static readonly Vector2[] End = {new(619,689),new(343,800),new(955,595),new(1256,800)};
         static readonly Vector2[] Door = {new(-165,657),new(-162,783),new(1830,715),new(1830,849)};
         const float AtSeat=.79f, HandsOn=.958f;
@@ -97,7 +97,7 @@ namespace MusicTycoon.ArtistOn
                            float beat, float strength, bool playing, MemberCue cue, bool fullRoster=false)
         {
             if (!paint) return false;
-            // fullRoster 只选择合奏场景，空房和独人排练也按实际派工分别显隐。
+            // fullRoster는 합주 배경 선택에만 사용한다. 빈방과 솔로 연습도 실제 업무 배정에 따라 별도로 표시하거나 숨긴다.
             if (fullRoster && !LoadEnsemble()) return false;
             bool solo=!fullRoster, leaving=false;
             float approach=0;
@@ -122,7 +122,7 @@ namespace MusicTycoon.ArtistOn
                 else if(t<HandsOn)ready[id]=1;
                 else seats[id]=1;
             }
-            // 合奏全员离场后仍显示原来的乐器，下一次独唱入场再切换布景。
+            // 합주 멤버가 모두 떠난 뒤에도 기존 악기를 표시하며 다음 솔로 멤버가 입장할 때 배경을 전환한다.
             if (ensembleLoaded && solo && walkers[0].z==0 && seats.x+ready.x==0)
                 solo=vacant!=bandRoom;
             for(int i=0;i<4;i++)paint.SetVector(Routes[i],walkers[i]);
@@ -133,7 +133,7 @@ namespace MusicTycoon.ArtistOn
             return DrawRoom(target,level,now,solo?1:0);
         }
 
-        // 0 为合奏原画，1 为独唱原画预览。
+        // 0은 합주 원화, 1은 솔로 원화 미리보기다.
         bool DrawRoom(RenderTexture target,int level,float now,int mode)
         {
             vacant=mode!=0 ? studio:bandRoom;

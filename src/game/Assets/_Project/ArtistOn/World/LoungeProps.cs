@@ -6,7 +6,7 @@ namespace MusicTycoon.ArtistOn
 {
     internal sealed partial class PerformanceRig
     {
-        // 只在启动时取一次舞台随机种子，不影响经营的存档随机序列。批处理截图使用固定种子。
+        // 시작할 때 무대 난수 시드를 한 번만 얻어 경영 저장 데이터의 난수열에 영향을 주지 않는다. 일괄 캡처는 고정 시드를 사용한다.
         static readonly uint Session=Application.isBatchMode ? 0u : unchecked((uint)System.Guid.NewGuid().GetHashCode());
         const float Window=18f;
         static int Choice(int id,int slot,uint salt)
@@ -22,7 +22,7 @@ namespace MusicTycoon.ArtistOn
         static float Moment(int id,float time) => time+(Session==0?0:(Session%37)*.19f+id*3.17f);
         internal static int Prop(int id,float time) => Choice(id,FloorToInt(Moment(id,time)/Window),Session);
 
-        // 道具和握点共用局部坐标。换道具时先把手收回到毯子边缘。
+        // 소품과 파지점은 로컬 좌표를 공유한다. 소품을 바꾸기 전 손을 담요 가장자리로 가져온다.
         bool PersonalBreak(float reveal=1)
         {
             int prop=Prop(who,clock);

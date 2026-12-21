@@ -4,7 +4,7 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class Agency
     {
-        // 固定成员 ID 的六对组合。旧存档没有这个字段时从零开始。
+        // 고정 멤버 ID로 여섯 쌍을 구성한다. 기존 저장 데이터에 이 필드가 없으면 0에서 시작한다.
         public int[] bonds;
         const int Familiar=10, Close=30;
         static int Pair(int x,int y)
@@ -21,7 +21,7 @@ namespace MusicTycoon.ArtistOn
             return bonds[k]>=Close?2:bonds[k]>=Familiar?1:0;
         }
 
-        // 按实际参与结算的成员统计。练习失败、休息和仅预约的成员不计入。
+        // 실제 정산에 참여한 멤버를 기준으로 집계한다. 연습 실패, 휴식, 예약만 한 멤버는 제외한다.
         internal void Together(int members,int points)
         {
             if(points<=0 || (members&(members-1))==0)return;

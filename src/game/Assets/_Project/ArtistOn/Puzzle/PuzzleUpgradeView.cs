@@ -30,7 +30,7 @@ namespace MusicTycoon.ArtistOn
 
             string GuideHint => "★"+(selected.grade+1)+" 블록   ·   금색 자리를 누르거나 끌어 놓아 교체하세요";
 
-            // 只叠加无点击区域的标记，手指静止长按时保留原来的手势组件。
+            // 클릭 영역이 없는 표시만 겹쳐 그린다. 손가락을 움직이지 않고 오래 누를 때는 기존 제스처 컴포넌트를 유지한다.
             void ShowTargets()
             {
                 Dispose(guide);

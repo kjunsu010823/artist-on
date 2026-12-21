@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 限制长时间无人操作时的渲染工作量，音乐和经营计时仍使用原来的时钟。
+    // 오래 조작하지 않았을 때 렌더링 작업량을 제한한다. 음악과 경영 타이머는 기존 시계를 사용한다.
     internal static class FocusBudget
     {
         const float Gentle=60f, Deep=180f;

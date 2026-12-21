@@ -87,13 +87,13 @@ namespace MusicTycoon.ArtistOn
         public bool IsZoomed => manual || focus >= 0;
         internal int SelectedRoom => manual || roomView || follow >= 0 ? -1 : focus;
 
-        // 主界面铺满安全区；只给建筑构图预留浮动按钮的空间，天空和地面仍铺到屏幕边缘。
+        // 메인 화면은 안전 영역 전체를 채운다. 건물 구도에만 플로팅 버튼 공간을 남기고 하늘과 지면은 화면 끝까지 채운다.
         float homeTop, homeSide, homeBottom;
         RectTransform dimLayer;
         readonly RectTransform[] outside=new RectTransform[4];
         Rect lastBoundary;
 
-        // 竖屏会同时露出相邻楼层，只压暗选中房间以外的部分。覆盖层不拦截捏合或滑动。
+        // 세로 화면에는 인접 층도 보이므로 선택한 방 이외의 부분만 어둡게 처리한다. 오버레이는 핀치나 스와이프를 막지 않는다.
         void DrawHomeFocus(Rect area)
         {
             if(homeTop<=0 || SelectedRoom<0 || !TryRoomRect(SelectedRoom,out var rect))
@@ -161,7 +161,7 @@ namespace MusicTycoon.ArtistOn
             return true;
         }
 
-        // 点击、拖放与房间遮罩共用同一个实时投影。右边界与上边界归相邻房间。
+        // 클릭, 드래그 앤 드롭, 방 마스크는 동일한 실시간 투영을 사용한다. 오른쪽과 위쪽 경계는 인접 방에 속한다.
         internal int ProjectedRoom(Vector2 uv)
         {
             if(uv.x<0 || uv.x>=1 || uv.y<0 || uv.y>=1)return -1;
@@ -239,8 +239,8 @@ namespace MusicTycoon.ArtistOn
         // Multiple state changes in the same UI update share a single layout pass.
         public void Refresh() => dirty = true;
 
-        // 拖放成功后让指定艺人直接在新工位重新绑定，跳过练习室的入场和退场队列。
-        // 对其他人保留当前演奏、休息和移动进度。
+        // 드롭이 성공하면 지정한 아티스트를 새 위치에 즉시 다시 연결하여 연습실 입퇴장 대기열을 건너뛴다.
+        // 다른 멤버는 현재 연주, 휴식, 이동 진행 상태를 유지한다.
         internal void SnapAssignment(int artistId)
         {
             foreach(var actor in people)
@@ -311,7 +311,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 else if(vacant[k])vacant[k].gameObject.SetActive(false);
             }
-            // 每次扩建固定增加两间房，顶层右侧始终保留露台。
+            // 증축할 때마다 방 두 개를 추가하며 최상층 오른쪽에는 항상 테라스를 남긴다.
             if (terrace==null)
             {
                 parapet=WorldTrim.Terrace();
@@ -365,7 +365,7 @@ namespace MusicTycoon.ArtistOn
                     int room = show!=null ? focus : artist.Room;
                     if (!Built(room)) continue;
                     int index=assigned[room]++;
-                    // 企划室与工作室各用四位记录原画座次，不随出勤顺序填空。
+                    // 기획실과 작업실은 각각 네 명의 원화 좌석을 고정하며 출석 순서대로 빈자리를 채우지 않는다.
                     if((room==0 || room==1) && show==null)
                     {
                         index=artist.id;
@@ -419,7 +419,7 @@ namespace MusicTycoon.ArtistOn
             }
             else if (home && Built(focus) && follow<0)
             {
-                // 人员站位不会改变整间房的取景。两边员工和最外侧乐器始终留在画面内。
+                // 멤버 위치에 따라 방 전체의 구도가 달라지지 않는다. 양쪽 직원과 가장 바깥 악기는 항상 화면에 남긴다.
                 var origin=rooms[focus].localPosition;
                 planned=new Vector2(origin.x,SlabY(origin.y+FloorHeight*.5f));
                 plannedHeight=FrameHome(new Vector2(12.88f,FloorHeight+2*FloorMargin),homeBottom,ref planned);
@@ -506,7 +506,7 @@ namespace MusicTycoon.ArtistOn
             // Keep the same spot under the fingers while translating and zooming.
             float h = Mathf.Clamp(height / ratio, MinHeight, fit);
             var point = Reframe(centre, previous, current, Window(height), Window(h));
-            // 首层起捏时保持整层在上下工具栏之间，单指平移仍可浏览其他楼层。
+            // 1층에서 핀치를 시작하면 층 전체가 위아래 툴바 사이에 있도록 유지한다. 한 손가락 이동으로 다른 층을 둘러볼 수 있다.
             float pivotY=centre.y+(previous.y-.5f)*height;
             if(HomeCamera && ratio>1 && pivotY<=SlabY(FloorHeight)+FloorMargin)
             {
@@ -522,7 +522,7 @@ namespace MusicTycoon.ArtistOn
             nextFrame = 0;
         }
 
-        // 暗下来的相邻房间仍可切换，但不要从当前焦点直接进去查看别人的资料。
+        // 어두워진 인접 방으로도 전환할 수 있다. 현재 집중 화면에서 다른 멤버 정보를 바로 열지는 않는다.
         float ActorDistance(WorldPerformer actor,Vector2 uv,Vector2 size)
             => SelectedRoom>=0 && actor.Room!=SelectedRoom?float.PositiveInfinity:actor.TapDistance(lens,uv,size);
 
@@ -584,7 +584,7 @@ namespace MusicTycoon.ArtistOn
             {
                 ResetView();
                 Snap();
-                // 用实际镜头投影验证两侧房间紧贴，分界线两边各一像素可独立落点。
+                // 실제 카메라 투영으로 양쪽 방이 맞닿는지 검증한다. 경계 양쪽에서 각각 1픽셀 위치에 별도로 드롭할 수 있어야 한다.
                 for(int slot=0;slot<Order.Length;slot++)
                 {
                     int room=Order[slot];
@@ -660,7 +660,7 @@ namespace MusicTycoon.ArtistOn
         }
 #endif
 
-        // 镜头只影响专注模式的渲染，不改动管理界面或手动触摸的取景参数。
+        // 카메라는 집중 모드 렌더링에만 영향을 주며 관리 화면이나 수동 터치 구도 매개변수를 바꾸지 않는다.
 #if ARTIST_ON_STAGE
         internal static bool Enhanced => StageProbe.BudgetTest || !StageProbe.Legacy;
 #else
@@ -672,7 +672,7 @@ namespace MusicTycoon.ArtistOn
 
         void Compose(float beat, ref Vector2 aim, ref float extent)
         {
-            // 以回应者的四小节为周期。两端都是全景，换搭档时不会横跳。
+            // 응답하는 멤버의 네 마디를 한 주기로 한다. 양 끝은 전경이며 파트너가 바뀔 때 카메라가 좌우로 튀지 않는다.
             float cycle = Mathf.Repeat(beat+6,16);
             float weight = Mathf.SmoothStep(0,1,cycle/4.5f) *
                            Mathf.SmoothStep(0,1,(14-cycle)/5f);
@@ -697,7 +697,7 @@ namespace MusicTycoon.ArtistOn
             float span = Mathf.Abs(a.x-b.x);
             float close = Mathf.Max(style==StageGenre.Rnb ? 4.55f : 4.16f,(span*1.23f+2.3f)/lens.aspect);
             float target = Mathf.Min(plannedHeight,close);
-            // 宽屏保留整队，竖屏保留正在交流的两人。边缘留出乐器和头发。
+            // 가로 화면에서는 팀 전체를, 세로 화면에서는 대화 중인 두 명을 유지한다. 가장자리에 악기와 머리카락 여유를 둔다.
             float left = Mathf.Min(a.x,b.x), right = Mathf.Max(a.x,b.x);
             if (lens.aspect>1.58f)
                 foreach (var actor in people)
@@ -788,7 +788,7 @@ namespace MusicTycoon.ArtistOn
             float strength=.5f;
             float? audioBeat=Playback!=null ? Playback.ReadPerformance(out strength) : null;
             float songBeat=audioBeat ?? 0f;
-            // 还未载入音轨时使用练习节拍。暂停播放仍停在原采样位置。
+            // 오디오 트랙을 로드하기 전에는 연습 박자를 사용한다. 재생이 일시 정지되어도 기존 샘플 위치를 유지한다.
             float rehearsalBeat=audioBeat ?? now*(80f/60f);
             bool playing = Playback != null && Playback.Performing;
             recording.Direct(people,now,playing ? audioBeat : null);
@@ -798,7 +798,7 @@ namespace MusicTycoon.ArtistOn
             if (StageView)
             {
                 Compose(songBeat,ref aim,ref extent);
-                // 进出房间时沿用原有过渡，不把近景直接跳到目标房间。
+                // 방 입장과 퇴장 시 기존 전환을 유지하며 근접 화면에서 대상 방으로 즉시 이동하지 않는다.
                 float blend = Mathf.SmoothStep(0,1,1-Vector2.Distance(centre,planned)/1.8f);
                 aim=Vector2.Lerp(centre,aim,blend);
                 extent=Mathf.Lerp(height,extent,blend);
@@ -848,7 +848,7 @@ namespace MusicTycoon.ArtistOn
                 rain ??= new RainPractice();
                 using (RenderWorld.Auto())
                 {
-                    // 详情和全屏欣赏使用原画合奏。总览仍由场景内的 C2 乐手演出。
+                    // 상세 화면과 전체 화면 감상에는 원화 합주를 사용한다. 사옥 전체 화면에서는 씬의 C2 연주자들이 연주한다.
                     RainVisible=rain.Draw(surface,people,agency.rooms[2],now,
                         rehearsalBeat,strength,playing || !audioBeat.HasValue,cues[2],fullRoster:true);
                 }

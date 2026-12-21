@@ -27,8 +27,11 @@ namespace MusicTycoon.ArtistOn
             }
         }
         // Scores are authoritative, including legacy saves. Debut starts at 150 points.
-        static readonly int[] LevelStarts=BuildLevels();
-        static int[] BuildLevels()
+        internal static readonly int[] SessionSteps={0,120,1040,51562};
+        internal const int SessionMaxXp=56562;
+        static readonly int[] LevelStarts=BuildLevels(150,Agency.Milestones,65000);
+        static readonly int[] SessionLevels=BuildLevels(0,SessionSteps,SessionMaxXp);
+        static int[] BuildLevels(int initial,int[] grades,int maximum)
         {
             var points=new int[101];
             void Span(int start,int end,int low,int high,bool ramp=false)
@@ -39,16 +42,17 @@ namespace MusicTycoon.ArtistOn
                     points[level]=low+(int)Math.Floor((high-low)*(ramp?t*t:t));
                 }
             }
-            Span(1,21,150,Agency.Milestones[1]);
-            Span(21,41,Agency.Milestones[1],Agency.Milestones[2]);
-            Span(41,71,Agency.Milestones[2],Agency.Milestones[3],true);
-            // Even a C-potential member can reach 117,000 across all six parts.
-            Span(71,100,Agency.Milestones[3],117000);
+            points[1]=initial;
+            Span(1,21,initial,grades[1]);
+            Span(21,61,grades[1],grades[2]);
+            Span(61,91,grades[2],grades[3],true);
+            Span(91,100,grades[3],maximum);
             return points;
         }
-        internal static int LevelAt(int score)
+        internal static int LevelAt(int score) => LevelAt(LevelStarts,score);
+        static int LevelAt(int[] starts,int score)
         {
-            int index=Array.BinarySearch(LevelStarts,1,100,score);
+            int index=Array.BinarySearch(starts,1,100,score);
             return index>=0?index:Math.Max(1,~index-1);
         }
         internal static float LevelFill(int score,int level)
@@ -68,7 +72,8 @@ namespace MusicTycoon.ArtistOn
                 return 0;
             }
         }
-        public int Skill(int s) => xp[s] >= 51562 ? 3 : xp[s] >= 13162 ? 2 : xp[s] >= 120 ? 1 : 0;
+        public int SessionLevel(int s) => LevelAt(SessionLevels,(int)xp[s]);
+        public int Skill(int s) => xp[s]>=SessionSteps[3]?3:xp[s]>=SessionSteps[2]?2:xp[s]>=SessionSteps[1]?1:0;
         // A re-contract can only open additional caps. Sessions stay in the same order.
         static readonly int[][] Order = {
             new[]{0,4,1,2,3,5}, new[]{1,4,0,5,3,2}, new[]{3,0,5,2,1,4}, new[]{2,5,4,0,1,3}
@@ -76,10 +81,10 @@ namespace MusicTycoon.ArtistOn
         public int Cap(int s)
         {
             int n = Array.IndexOf(Order[id],s);
-            if (n < potential) return 51562;
+            if (n < potential) return SessionMaxXp;
             if (potential == 3) return 13162;
-            if (n == 0) return 51561;
-            return n <= potential + 1 ? 13162 : 13161;
+            if (n == 0) return SessionSteps[3]-1;
+            return n <= potential + 1 ? 13162 : SessionSteps[2]-1;
         }
         public bool SelectNext()
         {
@@ -93,8 +98,11 @@ namespace MusicTycoon.ArtistOn
     public sealed partial class Agency
     {
         public const string Grades = "CBAS";
-        // Debut at 120 main XP. 20 lessons to B, then 84 to A before bonuses.
-        internal static readonly int[] Milestones = {0,460,1200,108000};
+        // 종합 점수는 모든 세션의 경험치와 주력 보너스를 합산한다.
+        internal static readonly int[] Milestones = {0,460,1160,55000};
+        // 세션 Lv.21까지 10분, Lv.61까지 누적 60분, Lv.91까지 추가 1,000분 (휴식 포함).
+        static readonly double[] BaseLessonXp = {6,10,27.221,27.221};
+        internal const int CurrentGrowthCurveVersion = 2;
         public static readonly string[] Names = {"윤하람","세이지","플럼","네이비"};
         public static readonly string[] Sessions = {"보컬","피아노","스트링","드럼","신스패드","베이스"};
         public static readonly string[] Skills = {"입문","실무","숙련","전문"};
@@ -103,6 +111,7 @@ namespace MusicTycoon.ArtistOn
         public string title = "아티스트 온";
         public long money = 150000, clock, revision, earned, spent, debt, principal;
         public int format = 1, rank, seed = 20261219, idleDelay = 90, lesson, studioTicks;
+        public int growthCurveVersion;
         public bool guided = true, noSleep;
         public int[] staff = {-1,-1,-1,-1}, rooms = {1,0,0,0,0};
         public List<Artist> artists = new();
@@ -160,7 +169,7 @@ namespace MusicTycoon.ArtistOn
         public static long StaffCost(int from) => from switch {-1=>100000,0=>200000,1=>2000000,2=>20000000,_=>0};
         internal long StaffPrice(int id)=>id==0 && staff[id]<0 ? 0 : StaffCost(staff[id]);
         internal int StaffRankNeeded(int id)=>staff[id]<0 && id!=0 ? 1 : staff[id]+1;
-        // 结算与员工详情页共用增量，等级之间不叠加。
+        // 정산과 직원 상세 화면은 같은 추가 효과 수치를 사용하며 등급별 효과는 중첩하지 않는다.
         internal static double ManagerBonus(int grade)=>.04*Math.Max(0,grade);
         internal static double TrainerBonus(int grade)=>.05*Math.Max(0,grade);
         internal static int ProducerPercent(int grade)=>Math.Max(0,grade)*3;
@@ -240,7 +249,8 @@ namespace MusicTycoon.ArtistOn
         internal long WorkRate(double rate,double bonus) =>
             (long)(rate*(1L<<(rank*2))*(1+bonus+.1*(rooms[1]-1)+ManagerBonus(staff[0]))*(1+.1*rank)*(100+CatalogPercent)/100d);
         public long LessonCost(Artist a) => Touring ? 0 : (long)Math.Ceiling(Tuition[a.Rank]*.5*(1-Bonus(a,2))*(Intensive&&a.intensive?2:1));
-        public double LessonXp(Artist a) => (a.Rank==0?12.5:8.5)*(1+Bonus(a,1)+.1*Math.Max(0,rooms[2]-1)+TrainerBonus(staff[2]))*(Intensive&&a.intensive?2:1);
+        public double LessonXp(Artist a) => LessonXp(a,a.session);
+        public double LessonXp(Artist a,int session) => BaseLessonXp[a.Skill(session)]*(1+Bonus(a,1)+.1*Math.Max(0,rooms[2]-1)+TrainerBonus(staff[2]))*(Intensive&&a.intensive?2:1);
         public int Cycle => rooms[3]>=3 ? 10 : rooms[3]==2 ? 15 : 20;
         long Cut(Artist a) => 1000L*(1L<<(rank*2))*(1L<<a.Rank)/8;
         static double RecordingFee(double cuts,int count) =>

@@ -68,7 +68,7 @@ namespace MusicTycoon.ArtistOn
             foreach (var size in sizes)
             foreach (string label in pages)
             {
-                // 线上版本的 CanvasScaler 根据宽高共同缩放。离线版本的短边至少为 720。
+                // 온라인 버전의 CanvasScaler는 너비와 높이를 함께 고려해 크기를 조정한다. 오프라인 버전의 짧은 변은 최소 720이다.
                 if(readability)
                 {
                     bool online=label.StartsWith("Online",StringComparison.Ordinal);

@@ -6,7 +6,7 @@ using V = UnityEngine.Vector2;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 所有灯光、仪表和空气粒子共用一个透明网格。仅在房间特写时更新。
+    // 모든 조명, 계기판, 공기 입자는 하나의 투명 메시를 공유한다. 방 클로즈업에서만 갱신한다.
     internal sealed class RoomAtmosphere
     {
         readonly Mesh mesh;
@@ -34,7 +34,7 @@ namespace MusicTycoon.ArtistOn
             blend = new Material(Resources.Load<Material>(AgencyWorld.Art + "50-Shadow-Blend")) {
                 name = "Room light wash", mainTexture = Texture2D.whiteTexture, renderQueue = 3010
             };
-            // 输出到 RawImage 时还要合成一次。叠加灯光不能降低背景原有的不透明度。
+            // RawImage로 출력할 때 한 번 더 합성한다. 조명을 겹쳐도 배경의 기존 불투명도가 낮아지면 안 된다.
             blend.SetInt("_ColorMask", (int)(ColorWriteMask.All & ~ColorWriteMask.Alpha));
             layer = AgencyWorld.Shape(stage, "Room light", mesh, blend);
             layer.enabled = false;
@@ -79,7 +79,7 @@ namespace MusicTycoon.ArtistOn
             mesh.bounds = new Bounds(new Vector3(0, 2, 0), new Vector3(14, 7, 8));
         }
 
-        // 目标位置以正视图的房间尺寸表示。补偿相机俯角，使不同深度的灯芯和光晕重合。
+        // 대상 위치는 정면에서 본 방의 크기로 표현한다. 카메라의 하향 각도를 보정해 서로 다른 깊이의 조명 중심과 광륜을 겹치게 한다.
         void Point(V p, float z, int rgb, float alpha)
         {
             vertices.Add(new Vector3(p.x, (p.y - z * .069756f) / .997564f, z));
@@ -125,7 +125,7 @@ namespace MusicTycoon.ArtistOn
 
         void Beam(V start, V end, float top, float bottom, int rgb, float strength, float z)
         {
-            // 分层渐变，不需要多张光效贴图或粒子系统。
+            // 여러 겹의 그라데이션을 사용하며 여러 광효과 텍스처 또는 파티클 시스템은 필요하지 않다.
             for (int j=0; j<5; j++)
             {
                 float factor = 1-j*.135f;
@@ -190,7 +190,7 @@ namespace MusicTycoon.ArtistOn
                 Beam(lamp,new(i*2,2.03f),.10f,.93f,Amber,.17f,2.05f);
                 Halo(lamp,.78f,.57f,Amber,.27f,2.05f);
             }
-            // 光晕与桌灯同用座位坐标，空座也保留桌面照明。
+            // 광륜과 탁상 조명은 동일한 좌석 좌표를 사용하며 빈자리에도 책상 조명을 유지한다.
             for(int i=0;i<4;i++)
             {
                 float x=WorldPerformer.Seat(1,i).x+OtherStudios.WorkshopLamp;
@@ -274,7 +274,7 @@ namespace MusicTycoon.ArtistOn
                 float a=cue.Chorus;
                 if (cue.Bond==2)
                 {
-                    // 弧形双音汇合，四角星的亮度跟随两人共同动作。
+                    // 호 형태의 두 음표가 만나며 네 꼭짓점 별의 밝기는 두 사람의 공동 동작을 따른다.
                     float radius=.16f+.069f*Sin(PI*travel);
                     Halo(centre,.58f,.44f,0xFF668F,a*.52f);
                     for(int k=-1;k<=1;k+=2)

@@ -1,4 +1,4 @@
-// 坐标对应 1672×941 原画。原画和空场的窗框角度不同，背景、灯具和桌沿固定用空场。
+// 좌표는 1672×941 원화에 대응한다. 원화와 빈방의 창틀 각도가 다르므로 배경, 조명, 테이블 끝은 빈방 원화를 고정 사용한다.
 half3 workshopLid(float2 p,float4 eyes,half3 art,float blink)
 {
     float2 center=p.x<(eyes.x+eyes.z)*.5?eyes.xy:eyes.zw;
@@ -6,7 +6,7 @@ half3 workshopLid(float2 p,float4 eyes,half3 art,float blink)
     q.y+=q.x*(eyes.x<400.?-.053:.078);
     float2 a=abs(q)/float2(16.6,11.9);
     float cover=1.-smoothstep(.78,1.18,dot(a*a,a*a));
-    // 眼线沿上眼睑滑下，完全闭合才遮住下缘，避免半闭时出现两层瞳孔。
+    // 아이라인은 위 눈꺼풀을 따라 내려오며 완전히 감았을 때만 아래 가장자리를 덮는다. 반쯤 감은 상태에서 동공이 이중으로 보이지 않게 한다.
     float arch=lerp(-9.5+.031*q.x*q.x,3.8-.020*q.x*q.x,blink);
     float lid=arch+1.+9.*smoothstep(.72,1.,blink);
     cover*=(1.-smoothstep(lid,lid+2.,q.y))*smoothstep(0.,.24,blink);
@@ -15,7 +15,7 @@ half3 workshopLid(float2 p,float4 eyes,half3 art,float blink)
     return lerp(art,lerp(skin,half3(.135,.064,.052),lash),cover);
 }
 
-// 窗边的金发在深蓝色夜景上有细小的暖色轮廓。保留发丝，滤去原画背后的斜窗格。
+// 창가의 금발은 짙은 파란색 야경 위에 작은 따뜻한 윤곽이 있다. 머리카락을 유지하고 원화 뒤의 비스듬한 창살은 제거한다.
 float workshopWindowSeat(float2 p,half3 art)
 {
     float2 h=(p-float2(1325.,292.))/float2(90.,76.);
@@ -33,7 +33,7 @@ float workshopSeat(float2 p,float center,half3 art)
     float dx=abs(p.x-center);
     if(p.y>520.)
     {
-        // 椅腿和踢脚线保持不动，只把坐姿的膝盖、裤脚、鞋子及投影放到椅面前。
+        // 의자 다리와 걸레받이는 고정한다. 앉은 인물의 무릎, 바짓단, 신발, 그림자만 좌석 앞에 배치한다.
         float span=lerp(70.,48.,smoothstep(546.,610.,p.y));
         float feet=1.-smoothstep(span,span+13.,dx);
         return feet*smoothstep(539.,543.,p.y)*(1.-smoothstep(730.,758.,p.y));
@@ -45,7 +45,7 @@ float workshopSeat(float2 p,float center,half3 art)
     return body*(1.-smoothstep(502.,517.,p.y));
 }
 
-// 同一台电脑从空座画稿独立取样。面板遮住手腕，人物进出时也不切换屏幕大小和位置。
+// 같은 컴퓨터를 빈 좌석 원화에서 독립적으로 샘플링한다. 패널이 손목을 가리며 입퇴장 중에도 화면 크기와 위치를 바꾸지 않는다.
 half3 workshopDesk(float2 p,float4 desk,out float cover)
 {
     float x=p.x-desk.y;
@@ -60,7 +60,7 @@ half3 workshopDesk(float2 p,float4 desk,out float cover)
 
 half3 workshop(float2 p)
 {
-    // 从左到右是 Sage、Haram、Plum、Navy。座位、目标屏幕、空场屏幕和杯子分别标定。
+    // 왼쪽부터 Sage, Haram, Plum, Navy다. 좌석, 대상 화면, 빈방 화면, 컵 위치를 각각 보정한다.
     float4 desk,eyes;
     float3 pose,motion;
     if(p.x<488.)
@@ -96,7 +96,7 @@ half3 workshop(float2 p)
     half3 emptyRoom=workshopDesk(p,desk,panel);
     float2 q=p;
     float dx=p.x-desk.x;
-    // 以原画的肩线为支点把肘部收向身体，桌面接触线与杯子保持静止。
+    // 원화의 어깨선을 중심으로 팔꿈치를 몸쪽으로 모으고 책상 접촉선과 컵은 이동하지 않는다.
     float sleeve=smoothstep(391.,448.,p.y)*(1.-smoothstep(482.,495.,p.y));
     sleeve*=1.-smoothstep(86.,103.,abs(dx));
     sleeve*=smoothstep(20.,34.,desk.w-p.x);
@@ -105,7 +105,7 @@ half3 workshop(float2 p)
     float key=1.-smoothstep(73.,88.,abs(p.x-desk.y));
     q.y+=.82*lift*key*smoothstep(444.,462.,p.y)*(1.-smoothstep(470.,484.,p.y));
 
-    // 视线从键盘回到屏幕时只轻抬下巴。眼皮与面部共用同一局部坐标。
+    // 건반에서 화면으로 시선을 옮길 때 턱만 살짝 올린다. 눈꺼풀과 얼굴은 동일한 로컬 좌표를 공유한다.
     float headX=(eyes.x+eyes.z)*.5;
     float head=(1.-smoothstep(63.,100.,abs(p.x-headX)))*smoothstep(201.,288.,p.y)*(1.-smoothstep(367.,408.,p.y));
     float shoulder=(1.-smoothstep(0.,40.,abs(abs(dx)-60.)))*smoothstep(357.,384.,p.y)*(1.-smoothstep(395.,438.,p.y));
@@ -114,7 +114,7 @@ half3 workshop(float2 p)
     float iris=1.-smoothstep(.27,1.,dot(pupil*pupil,float2(1./225.,1./100.)));
     float2 gaze=float2(1.28*motion.y,1.15-1.55*motion.x);
     half3 art=tex2D(_Band,paperUV(q-gaze*iris)).rgb;
-    // Sage 左袖在画面右侧。借用同件衬衫的卷袖褶皱补到旧屏幕后面，保留背光和椅背的边缘。
+    // Sage의 왼쪽 소매는 화면 오른쪽에 있다. 같은 셔츠의 접힌 소매 주름으로 기존 화면 뒤를 채우고 역광과 의자 등받이 가장자리를 유지한다.
     if(pose.x>0. && p.x>389. && p.x<441. && p.y>379. && p.y<487.)
     {
         float fold=smoothstep(393.,430.,q.y)*(1.-smoothstep(438.,469.,q.y));
@@ -129,13 +129,13 @@ half3 workshop(float2 p)
         art=workshopLid(q,eyes,art,pose.y);
 
     float mask=workshopSeat(q,desk.x,art)*(1.-panel);
-    // 前景电脑下面沿用空桌的底座，避免露出原画中较靠右的旧机身。
+    // 앞쪽 컴퓨터 아래에는 빈 테이블 원화의 받침대를 사용해 원화에서 더 오른쪽에 놓인 기존 본체가 드러나지 않게 한다.
     if(p.x<488.)mask*=1.-smoothstep(482.,488.,p.y)*(1.-smoothstep(505.,516.,p.y))*(1.-smoothstep(74.,82.,abs(p.x-desk.y)));
     float cup=box(p,float4(desk.w-25.,455.,desk.w+30.,504.));
     float2 vapor=(p-float2(desk.w,446.))/float2(14.,32.);
     cup=max(cup,(1.-smoothstep(.25,1.,dot(vapor,vapor)))*.61);
     half3 col=lerp(emptyRoom,art,pose.x*max(mask,cup));
-    // 只在空着的窗格上保留雨滴，不让白色雨线落在脸上。
+    // 빈 창 유리 영역에만 빗방울을 유지해 흰 빗줄기가 얼굴 위로 떨어지지 않게 한다.
     bool glass=p.x>1308. && p.y<376. && (pose.x<.5 || mask<.05);
     if(glass || (pose.x>.5 && abs(p.x-desk.w)<23. && p.y>385. && p.y<462.))
         col=weather(p,col,float2(desk.w,458.));

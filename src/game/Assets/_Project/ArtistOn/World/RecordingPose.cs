@@ -6,7 +6,7 @@ namespace MusicTycoon.ArtistOn
 {
     internal sealed partial class PerformanceRig
     {
-        // 四套耳机根据原画耳廓和发顶独立定位，随头部一起倾斜。头带用双曲线压在鬓发上。
+        // 네 헤드폰은 원화의 귀와 정수리에 맞춰 별도로 배치하고 머리와 함께 기울인다. 헤드밴드는 양쪽 곡선으로 옆머리에 붙인다.
         static readonly (V a,V b,float crown,int trim)[] EarPads={
             (new V(308,431),new V(748,415),64,0xF0B15B),
             (new V(337,395),new V(686,395),68,0xE1BE81),
@@ -48,7 +48,7 @@ namespace MusicTycoon.ArtistOn
             return contact;
         }
 
-        // 移走原画挂在颈部的耳机时，同时补上外套的驳领、T 恤和拉链，两侧袖山随后盖住领口边缘。
+        // 원화에서 목에 건 헤드폰을 제거할 때 재킷의 라펠, 티셔츠, 지퍼를 함께 복원한다. 양쪽 소매 윗부분이 옷깃 가장자리를 덮는다.
         void RecordingCollar()
         {
             V Q(float x,float y)=>OnBody(new V(x,y));
@@ -88,7 +88,7 @@ namespace MusicTycoon.ArtistOn
             var song=new RehearsalPose(phrase);
             RecordingCollar();
             int ear=MonitorPhones();
-            // 右手拇指搭在衣袋开口处，大臂与折袖的共用轮廓随呼吸轻轻起伏。
+            // 오른손 엄지는 주머니 입구에 걸친다. 위팔과 접힌 소매의 공통 윤곽이 호흡에 맞춰 조금씩 움직인다.
             V pocket=OnBody(new V(667,847));
             Arm(true,right+new V(108+5*song.Sway,146+5*song.Bob),pocket);
             V P(float x,float y)=>pocket+new V(x,y);
@@ -103,7 +103,7 @@ namespace MusicTycoon.ArtistOn
             Pill(P(22,-15),P(12,0),27,Peach[0]);
             Dart(P(-8,-17),P(5,-9),P(17,-13),Palm);
 
-            // 从肩点向外屈肘。掌根保持在耳杯下沿，换气只松开指尖，避免手离开耳罩。
+            // 어깨점에서 바깥 방향으로 팔꿈치를 굽힌다. 손바닥 뿌리는 이어컵 아래쪽에 고정하고 숨을 쉴 때 손끝만 풀어 손이 헤드폰에서 떨어지지 않게 한다.
             V pad=OnBody(EarPads[who].a);
             V palm=pad+new V(-8,36);
             V elbow=left+new V(-153-6*song.Sway,80+6*song.Breath+6*song.Bob);
@@ -130,7 +130,7 @@ namespace MusicTycoon.ArtistOn
             }
             Vector3 centre=(points[first]+points[first+Sides/2])*.5f;
             Vector3 target=(points[ear]+points[ear+Sides/2])*.5f+new Vector3(-8,-36,0);
-            target.z=centre.z; // 只比较平面上的接触点，深度层用来遮挡。
+            target.z=centre.z; // 평면의 접촉점만 비교한다. 깊이 레이어는 가림 처리에 사용한다.
             gear.MonitorContact(renderer.transform.TransformPoint(centre),renderer.transform.TransformPoint(target));
         }
     }

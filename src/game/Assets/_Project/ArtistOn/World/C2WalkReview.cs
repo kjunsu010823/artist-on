@@ -10,7 +10,7 @@ namespace MusicTycoon.ArtistOn
     {
         internal float WalkSample(int frame)
         {
-            // 将去程与回程在唱机处拼接。实际姿势取自休息室同一条路线。
+            // 턴테이블 위치에서 가는 구간과 오는 구간을 연결한다. 실제 자세는 휴게실의 동일 경로에서 가져온다.
             bool returning=frame>=72;
             float t=(frame%72)/71f;
             float elapsed=returning?Mathf.Lerp(Leave,Home-.001f,t):Mathf.Lerp(WalkStart,Arrive-.001f,t);
@@ -31,7 +31,7 @@ namespace MusicTycoon.ArtistOn
         }
     }
 
-    // 每人一个跟随观察框，保留原摄像方向与鞋底高度，便于近看袖口和换脚。
+    // 각 멤버에 추적 관찰 프레임을 하나씩 두고 기존 카메라 방향과 발바닥 높이를 유지하여 소맷단과 발 교대를 가까이에서 확인한다.
     public static class C2WalkReview
     {
         public static int Capture(string output)

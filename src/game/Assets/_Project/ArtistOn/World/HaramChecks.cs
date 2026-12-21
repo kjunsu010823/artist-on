@@ -7,7 +7,7 @@ namespace MusicTycoon.ArtistOn
 {
     internal sealed partial class RainPractice
     {
-        // 采样点以 320×512 透明图的左上角为原点。用亮度和通道差检查闭眼残留与串色。
+        // 샘플 좌표는 320×512 투명 이미지의 왼쪽 위가 원점이다. 명도와 채널 차이로 감은 눈의 잔상과 색상 섞임을 확인한다.
         static void CheckFace(Color32[][] faces)
         {
             static int Delta(Color32 a,Color32 b) =>
@@ -32,7 +32,7 @@ namespace MusicTycoon.ArtistOn
                     if (blink>=12 && left) nearEye++;
                     if (blink>=12 && right) farEye++;
                     if (vowel>=12) mouth++;
-                    // 闭眼时不能残留原瞳孔，也不能多出一个鼻尖。
+                    // 눈을 감았을 때 기존 동공이 남거나 코끝이 하나 더 나타나면 안 된다.
                     if (index>=3 && x==152 && y==126 && (c.g<140 || c.b<95)) leaks++;
                     if (index>=3 && x==173 && y==117 && c.g<145) leaks++;
                 }
@@ -43,7 +43,7 @@ namespace MusicTycoon.ArtistOn
             Debug.Log("HARAM FACE PASS combinations=9 leaks=0");
         }
 
-        // 使用与游戏一致的着色函数在无背景缓冲区独立绘制角色，检查透明边界和脚底。
+        // 게임과 같은 셰이딩 함수로 배경 없는 버퍼에 캐릭터를 독립적으로 그려 투명 경계와 발바닥을 확인한다.
         partial void RunSoloChecks(string folder)
         {
             if (ensembleLoaded || paint.GetTexture(BandId) || paint.GetTexture(SettleId) || paint.GetTexture(StepsId))
@@ -89,7 +89,7 @@ namespace MusicTycoon.ArtistOn
                 Save("vowel",new Vector4(3,2,1,0));
                 for(int arm=0;arm<6;arm++) Save("arm"+arm,new Vector4(arm,0,0,0));
                 for(int step=1;step<=4;step++) Save("step"+step,new Vector4(0,0,2,step));
-                // 穷举眼睛与嘴的组合，避免只检查动画时序却漏掉边缘闪烁。
+                // 눈과 입의 모든 조합을 검사해 애니메이션 타이밍 확인에서 놓칠 수 있는 경계 깜박임을 막는다.
                 var faces=new Color32[9][];
                 for(int index=0;index<faces.Length;index++)
                 {

@@ -211,7 +211,7 @@ namespace MusicTycoon.ArtistOn
                     bool occupied=!outside && grid.filled[slot]!=null && grid.filled[slot]!=selected;
                     if(!valid && (outside || occupied))
                         Ui.Icon(cell,"close",unit*.47f,Color.white,unit*.25f,unit*.25f);
-                    // 重叠时仍由选中块接收拖动，保留手指按住的格子。能否确认由预览另行判断。
+                    // 겹친 상태에서도 선택한 블록이 드래그를 받으며 손가락이 누른 칸을 유지한다. 확정 가능 여부는 미리보기에서 따로 판단한다.
                     Attach(cell,selected,slot,true);
                 }
                 return group;
@@ -242,7 +242,7 @@ namespace MusicTycoon.ArtistOn
                 ghost.anchoredPosition=new Vector2(px-Col(grip)*unit,-py+Row(grip)*unit);
                 if(recallPrompt && removing!=release)
                     recallPrompt.text=release?"손을 떼면 장착이 해제돼요":"여기로 끌어 놓으면 보관함으로 돌아가요";
-                // 按手指指向的旧块预览旋转，离开时恢复原方向和抓取点。只在确认时改库存。
+                // 손가락이 가리킨 기존 블록을 기준으로 회전 미리보기를 보여 준다. 벗어나면 방향과 잡은 위치를 복원한다. 확정할 때만 재고를 바꾼다.
                 var under=inside?grid.filled[Origin+y*Step+x]:null;
                 var replacement=UpgradeFits(grid,artist,selected,under,out _)?under:null;
                 if(replacement!=snap)

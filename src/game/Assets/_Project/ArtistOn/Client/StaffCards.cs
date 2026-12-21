@@ -19,7 +19,7 @@ namespace MusicTycoon.ArtistOn
             var rims=new Image[count];
             var badges=new RectTransform[count];
 
-            // 创立教程已签约的职员在 C 级也保留席位。B 级门槛只针对空缺。
+            // 창립 튜토리얼에서 계약한 직원은 C등급에서도 자리를 유지한다. B등급 조건은 빈자리에만 적용한다.
             bool Locked(int i)=>a.staff[i]<0 && RequiresRank(i);
             bool RequiresRank(int i)=>a.StaffRankNeeded(i)>a.rank;
             int Recommend()

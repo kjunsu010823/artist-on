@@ -116,7 +116,7 @@ namespace MusicTycoon.ArtistOn
             if(room==1)
                 for(int i=0;i<4;i++)
                     stations[1,i]=new RoomStation(home,RoomAction.Laptop,WorldPerformer.Seat(1,i),lv);
-            // 录音室的乐器随当前独奏者显隐。调音台由专职工程师使用。
+            // 녹음실 악기는 현재 솔로 연주자에 따라 표시하거나 숨긴다. 콘솔은 전담 엔지니어가 사용한다.
         }
 
 #if UNITY_EDITOR

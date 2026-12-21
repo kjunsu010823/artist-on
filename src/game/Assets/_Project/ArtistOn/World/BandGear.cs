@@ -6,7 +6,7 @@ namespace MusicTycoon.ArtistOn
 {
     internal sealed partial class SessionGear
     {
-        // 无线手持话筒。拾音头和手柄共用刚体，手指握点始终在开关下方。
+        // 무선 핸드 마이크. 그릴과 손잡이는 하나의 강체를 공유하며 손가락의 파지점은 항상 스위치 아래에 있다.
         Transform capsule;
         static readonly V3 MicHold=new(0,-.218f,-.055f);
         void BuildMic()
@@ -112,7 +112,7 @@ namespace MusicTycoon.ArtistOn
                 brass.Disc(0,0,0,.218f,.037f,.20f,Gold);
                 brass.Disc(0,.022f,0,.125f,.045f,.128f,0xE59749);
                 brass.Rod(V3.zero,V3.up*.102f,.022f,Ink);
-                // 踩镲下片随支架固定，只有上片在触击后轻微振动。
+                // 하이햇 하단 심벌은 스탠드에 고정한다. 상단 심벌만 타격 후 가볍게 진동한다.
                 if(s>0)f.Disc(c.x,c.y-.049f,c.z,.214f,.018f,.195f,0xCA7938);
                 cymbals[index]=Bake(brass,root,s>0?"Hi-hat":"Crash");
             }
@@ -132,8 +132,8 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        // 画面左手打二、四拍军鼓，右手打八分音符，后半句从踩镲转回通鼓。
-        // 手腕沿浅弧换位，鼓棒绕手掌转动。前伸的棒在正面自然缩短，不能画成两根平行杆。
+        // 화면 왼손은 2, 4박에 스네어를 치고 오른손은 8분음표를 연주한다. 후반 악구는 하이햇에서 탐으로 전환한다.
+        // 손목은 얕은 호를 따라 이동하고 스틱은 손바닥을 중심으로 회전한다. 앞으로 향한 스틱은 정면 투시로 짧아지므로 두 평행 막대로 그리지 않는다.
         internal V3 Drumstick(int side,PerformancePhrase phrase,float grip)
         {
             int i=(side+1)/2;
@@ -170,7 +170,7 @@ namespace MusicTycoon.ArtistOn
             V3 direction=axis*Cos(angle)+V3.up*Sin(angle);
             V3 atImpact=axis*Cos(strike)+V3.up*Sin(strike);
             V3 wrist=pivot+V3.up*(StickTip+height*(treble?.045f:.062f)+turn*.041f)-atImpact*StickLength;
-            // 换向时避免手腕随棒尖横扫，保留手心到鼓皮的纵深。
+            // 방향을 바꿀 때 손목이 스틱 끝을 따라 가로로 쓸리지 않도록 손바닥에서 드럼 헤드까지의 깊이를 유지한다.
             wrist.x=Lerp(wrist.x,.447f,turn);
             wrist.z=Min(wrist.z,-.078f);
             var rod=sticks[i];
@@ -198,7 +198,7 @@ namespace MusicTycoon.ArtistOn
             f.Rod(new(0,.31f,.14f),new(0,.864f,.14f),.029f,Slate);
             f.Box(0,.85f,.093f,.315f,.063f,.109f,Ink);
             if(Level>=2)Monitor(f);
-            // 把琴架退到脚跟之后，抬脚和转动鞋尖时支架不穿过裤腿。
+            // 악기 받침대를 발뒤꿈치 뒤로 물려 발을 들거나 발끝을 돌릴 때 지지대가 바짓가랑이를 관통하지 않게 한다.
             Bake(f,root,"Instrument rack").localPosition+=V3.forward*.14f;
 
             if(!bass)
@@ -238,7 +238,7 @@ namespace MusicTycoon.ArtistOn
             instrument=Bake(f,root,"Electric bass");
         }
 
-        // 截面从尾钉沿琴弦方向排到琴颈。弧形面板、内凹的 C 腰和角木共用同一条外轮廓。
+        // 단면은 엔드핀에서 현 방향을 따라 넥까지 배치한다. 아치형 상판, 오목한 C자 허리와 코너 블록은 동일한 외곽선을 공유한다.
         static readonly (float x,float radius)[] ViolinSections =
         {
             (-.443f,0),(-.437f,.076f),(-.418f,.141f),(-.389f,.198f),(-.350f,.237f),
@@ -262,7 +262,7 @@ namespace MusicTycoon.ArtistOn
                 var b=ViolinSections[j];
                 for(int side=-1;side<=1;side+=2)
                 {
-                    // 依次沿拱面铺到镶线、翻边、侧板和背板，镜像时保持正面绕序。
+                    // 아치형 표면에서 퍼플링, 테두리, 측판, 후판 순으로 이어 붙이며 좌우 반전 시에도 앞면의 정점 순서를 유지한다.
                     V3 u=new(a.x,0,-.058f), v=new(b.x,0,-.058f);
                     Color last=honey;
                     void Strip(float fraction,float z,Color color)
@@ -291,7 +291,7 @@ namespace MusicTycoon.ArtistOn
             var f=new Furnishing();
             ViolinPlate(f);
             const int ebony=0x241925, varnish=0xA54620;
-            // 两个反向弯曲的音孔及其圆眼，留出琴码两侧的空隙。
+            // 서로 반대 방향으로 휘어진 두 f홀과 원형 끝부분을 그리고 브리지 양쪽에 여유를 둔다.
             for(int side=-1;side<=1;side+=2)
             {
                 V3 a=new(-.138f,.117f*side,-.063f), b=new(-.11f,.151f*side,-.063f);
@@ -326,7 +326,7 @@ namespace MusicTycoon.ArtistOn
             if(Level==3) f.Disc(.937f,.006f,-.158f,.015f,.015f,.008f,ebony);
             instrument=Bake(f,root,"Violin");
 
-            // 弓毛沿局部 Y 轴。弓杆向内微弯，弓根、握点和弓尖整组移动。
+            // 활털은 로컬 Y축을 따른다. 활대는 안쪽으로 약간 휘며 활 밑부분, 파지점, 활 끝이 함께 이동한다.
             f=new Furnishing();
             const float length=1.385f;
             f.Rod(V3.up*.083f,V3.up*length,.012f,Ivory);
@@ -354,7 +354,7 @@ namespace MusicTycoon.ArtistOn
                 instrument.localRotation=Quaternion.Euler(0,0,Lerp(80,23+5*sway,grip));
                 return;
             }
-            // 琴身围绕固定腮托俯仰，琴弓绕弦上的接触点换弦；在正面镜头中能看到持弓手向左下展开。
+            // 악기는 고정된 턱받침을 중심으로 기울이고 활은 현의 접촉점을 중심으로 현을 바꾼다. 정면에서 활을 든 손이 왼쪽 아래로 펼쳐져 보인다.
             var chin=new V3(.04f+.025f*pose.Sway,1.851f+.016f*pose.Bob,-.143f);
             var tilt=Quaternion.Euler(44,47,13+1.8f*pose.Sway);
             instrument.localRotation=Quaternion.Slerp(Quaternion.Euler(0,0,80),tilt,grip);

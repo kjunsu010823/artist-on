@@ -16,7 +16,7 @@ namespace MusicTycoon.ArtistOn
         static readonly string[] Titles = { "작업실의 오후", "첫눈에", "안녕 그대 안녕", "그대 눈에 눈이 와요", "얼어 죽어도 아이스", "Just Right", "불 꺼진 방" };
         static readonly double[] Bpm = { 0,74.85,67.54,72,98,85.66,90 };
         static readonly int[] Beat = { 0,160,720,0,1065,308,0 };
-        // 正式混音与短预览不是同一录音。两首代表曲保留各自的预览节拍。
+        // 정식 믹스와 짧은 미리듣기는 서로 다른 녹음이다. 대표곡 두 곡은 각각의 미리듣기 박자를 유지한다.
         static readonly double[] MixTempo = { 95,74.85,67.54,65.73,98,85.66,103.01 };
         static readonly int[] MixOriginMs = { 0,160,720,725,1065,308,455 };
         static readonly string[] Genre = { "발라드", "R&B" };
@@ -59,7 +59,7 @@ namespace MusicTycoon.ArtistOn
         static float MixBeat(int track, int sample, int rate) =>
             (float)(((double)sample/rate - MixOriginMs[track]*.001) * (MixTempo[track]/60));
 
-        // 录音界面的分类不是播放器当前曲目。预听和成曲都按实际播放的曲目取风格。
+        // 녹음 화면의 분류는 플레이어의 현재 곡과 독립적이다. 미리듣기와 완성곡은 실제 재생 곡의 장르를 사용한다.
         static StageGenre StyleOf(int track) => track switch {
             >=1 and <=3 => StageGenre.Ballad, >=4 and <=6 => StageGenre.Rnb, _ => StageGenre.Default
         };
@@ -77,7 +77,7 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        // 一次读取同一采样位置，避免跨 DSP 缓冲区时节拍与强度错位。分轨预听使用中性强度。
+        // 같은 샘플 위치를 한 번에 읽어 DSP 버퍼 경계에서 박자와 강도가 어긋나지 않게 한다. 스템 미리듣기는 중립 강도를 사용한다.
         internal float? ReadPerformance(out float strength)
         {
             strength=.5f;

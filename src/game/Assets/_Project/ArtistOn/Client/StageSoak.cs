@@ -22,7 +22,7 @@ namespace MusicTycoon.ArtistOn
         }
     }
 
-    // 只供独立测试包使用。四段都从相同歌曲位置开始，模拟进度单独冻结。
+    // 독립 테스트 패키지 전용이다. 네 구간 모두 같은 곡 위치에서 시작하며 시뮬레이션 진행은 별도로 멈춘다.
     [DefaultExecutionOrder(-300)]
     public sealed class StageSoak : MonoBehaviour
     {
@@ -81,7 +81,7 @@ namespace MusicTycoon.ArtistOn
             using var unity = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
             using var activity = unity.GetStatic<AndroidJavaObject>("currentActivity");
             using var filter = new AndroidJavaObject("android.content.IntentFilter", "android.intent.action.BATTERY_CHANGED");
-            // 明确空接收器的签名，只读取系统最近的电池广播，不注册持久监听器。
+            // 빈 리시버의 시그니처를 명시하고 시스템의 최근 배터리 브로드캐스트만 읽는다. 상시 리스너는 등록하지 않는다.
             var method = AndroidJNI.GetMethodID(activity.GetRawClass(), "registerReceiver",
                 "(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;");
             using var battery = activity.Call<AndroidJavaObject>(method, null, filter);

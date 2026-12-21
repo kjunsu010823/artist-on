@@ -28,13 +28,16 @@ namespace MusicTycoon.ArtistOn
                 if(best==null || a.revision>best.revision)best=a;
             }
             if(best==null && found)throw new InvalidDataException("저장 파일을 읽지 못했어요. 기존 기록은 보존했어요.");
-            if(best==null)return new Agency{seed=Guid.NewGuid().GetHashCode()};
+            if(best==null)return new Agency{seed=Guid.NewGuid().GetHashCode(),growthCurveVersion=Agency.CurrentGrowthCurveVersion};
+            // 기존 경험치를 보존하고 새 성장 기준을 적용한다.
+            best.growthCurveVersion=Agency.CurrentGrowthCurveVersion;
             best.RestoreProgress();
             return best;
         }
         public void Write(Agency a)
         {
             Directory.CreateDirectory(path);
+            a.growthCurveVersion=Agency.CurrentGrowthCurveVersion;
             long previous=a.revision++;
             try
             {

@@ -4,7 +4,7 @@ using static UnityEngine.Mathf;
 
 namespace MusicTycoon.ArtistOn
 {
-    // 整件上衣沿原画边界接到动态袖山。肘内侧的布料和外侧轮廓分开采样。
+    // 상의 전체를 원화 경계에 따라 움직이는 어깨 소매와 연결한다. 팔꿈치 안쪽 천과 바깥 실루엣은 별도로 샘플링한다.
     internal sealed partial class PerformanceRig
     {
         static readonly V[] CollarL = {new(412,577),new(415,525),new(406,521),new(410,516)};
@@ -34,7 +34,7 @@ namespace MusicTycoon.ArtistOn
             return new V(512+v.x,bottom-v.y);
         }
 
-        // 衣袖抬起后露出的侧片跟着腰围移动，不会悬挂在肩点下面。
+        // 소매를 들어 올렸을 때 드러나는 옆면은 허리선과 함께 움직이며 어깨점 아래에 매달리지 않는다.
         void DrawJacketSides()
         {
             for(int s=-1;s<=1;s+=2)
@@ -75,7 +75,7 @@ namespace MusicTycoon.ArtistOn
             public Curve Mix(Curve to,float t) => new(V.Lerp(a,to.a,t),V.Lerp(b,to.b,t),V.Lerp(c,to.c,t),V.Lerp(d,to.d,t));
         }
 
-        // 所有弧面写入同一张顶点色网格；每个色块只占一个深度层。翻转的袖褶仍正对相机。
+        // 모든 곡면을 동일한 정점 색상 메시로 기록한다. 각 색 영역은 하나의 깊이 레이어만 점유하며 뒤집힌 소매 주름도 카메라를 향한다.
         void Silk(Curve outer,Curve inner,int colour,int divisions=8)
         {
             z-=.00058f;
@@ -102,7 +102,7 @@ namespace MusicTycoon.ArtistOn
             Silk(new(root,bulge,bulge,point),new(root,V.Lerp(root,point,.33f),V.Lerp(root,point,.67f),point),color,5);
         }
 
-        // 低垂、平伸、屈肘三种袖山轮廓在同一组锚点间过渡，衣领处没有闭合圆环。
+        // 내려뜨림, 수평으로 뻗기, 팔꿈치 굽히기의 세 소매 실루엣은 동일한 기준점으로 전환한다. 옷깃에는 닫힌 원형 윤곽이 없다.
         void Arm(bool far,V elbow,V contact,bool typing=false,bool keys=false)
         {
             int side=far?1:-1;
@@ -111,10 +111,10 @@ namespace MusicTycoon.ArtistOn
             V outside=new(side,0);
             V start=OnBody(far?CollarR[who]:CollarL[who]);
             V seam=SideEdge(side,6)-outside*17+new V(0,who==0?58:28);
-            // 手掌靠近肘部时向外让肘，避免前臂方向在经过零长度时反转。
+            // 손바닥이 팔꿈치에 가까워질 때 팔꿈치를 바깥으로 이동해 아래팔 길이가 0을 지나며 방향이 반전되는 것을 방지한다.
             float clearance=rolled ? (keys?48:typing?72:120) : 103;
             V fold=elbow-contact;
-            // 法线方向始终沿实际前臂延长，琴键横移时不会突然把肘部翻到手的另一边。
+            // 법선은 항상 실제 아래팔 연장 방향을 따른다. 건반 위 가로 이동 중 팔꿈치가 손 반대쪽으로 갑자기 뒤집히지 않는다.
             float length=fold.magnitude;
             if(length<clearance)
             {
@@ -138,14 +138,14 @@ namespace MusicTycoon.ArtistOn
                 outerEnd-along*(96-raise*25)+normal*(6+14*raise),outerEnd);
             if(typing)
             {
-                // 肩线从衣领自然过渡到袖山。呼吸只改变布料的两处控制点，不挪动肘和手腕。
+                // 어깨선은 옷깃에서 소매 윗부분으로 자연스럽게 이어진다. 호흡은 천의 제어점 두 곳만 바꾸고 팔꿈치와 손목은 고정한다.
                 float rise=5.4f*deskPose.Breath+side*2.1f*(deskPose.Gesture-.5f);
                 float cap=who switch {1=>86,3=>95,2=>89,_=>81};
                 top=new Curve(start,start+outside*cap+new V(0,11-rise),
                     outerEnd+new V(-side*(rolled?22:33),(rolled?-107:-91)-.58f*rise),outerEnd);
                 if(keys && rolled)
                 {
-                    // 演奏时肘部在肩下，袖山沿上臂落下，卷边露在手背上方。
+                    // 연주 중 팔꿈치는 어깨 아래에 있으며 소매 윗부분은 위팔을 따라 내려오고 접어 올린 끝단은 손등 위쪽에 보인다.
                     outerEnd=elbow+outside*(width-4)+new V(0,2);
                     innerEnd=elbow-outside*(width-10)+new V(0,6);
                     top=new Curve(start,start+outside*72+new V(0,24),
@@ -154,7 +154,7 @@ namespace MusicTycoon.ArtistOn
             }
             var low=new Curve(seam,
                 under+outside*4,innerEnd-along*65+normal*(9*flex),innerEnd);
-            // 内缝从腋下才开始。肩口敞开，后片被外层曲线覆盖。
+            // 안쪽 솔기는 겨드랑이부터 시작한다. 어깨 부분은 열려 있고 뒷면은 바깥 곡선에 가려진다.
             bool tucked=typing && !rolled;
             if(!tucked)
             {
@@ -179,11 +179,11 @@ namespace MusicTycoon.ArtistOn
                 Silk(top.Mix(low,.076f),top.Mix(low,who==0?.115f:.142f),Gleam[who]);
             if(rolled)
             {
-                // 卷袖的褶皱收在腋下，不切断从领口到袖口的外轮廓和高光。
+                // 접은 소매 주름은 겨드랑이 아래로 모인다. 옷깃부터 소맷단까지의 외곽선과 하이라이트는 끊지 않는다.
                 var foldLine=top.Mix(low,.64f);
                 Dart(low.At(.67f),foldLine.At(.56f)+along*11,top.Mix(low,.47f).At(.51f),shade);
             }
-            // 前后两块布在同一处弯折，外轮廓在这里封口，内侧不画关节线。
+            // 앞뒤 천은 같은 곳에서 구부러지고 바깥 윤곽은 여기서 닫힌다. 안쪽에는 관절선을 그리지 않는다.
             if(tucked)
             {
                 DeskSleeve(elbow,contact,dir,side,outerEnd,innerEnd,width);
@@ -194,7 +194,7 @@ namespace MusicTycoon.ArtistOn
             else FoldedSleeve(elbow,contact,dir,side,rolled,width,flex);
         }
 
-        // 长袖向屏幕后收拢，袖山的两条曲线接着绕过肘部。条纹随袖子转面，内侧不留横切线。
+        // 긴 소매는 화면 뒤쪽으로 좁아지며 어깨 소매의 두 곡선이 팔꿈치를 감싼다. 줄무늬는 소매 회전을 따르고 안쪽에는 가로 절단선이 남지 않는다.
         void DeskSleeve(V elbow,V palm,V axis,int side,V outer,V inner,float width)
         {
             V across=new(side,0),down=new(0,1);
@@ -207,7 +207,7 @@ namespace MusicTycoon.ArtistOn
             Silk(outside.Mix(inside,.13f),outside.Mix(inside,.93f),Coat[who]);
             if(who==2)
                 Silk(outside.Mix(inside,.09f),outside.Mix(inside,.245f),Trim[2]);
-            // 指尖交替时只有肘内侧折痕起伏，手腕和桌面接触线保持稳定。
+            // 손끝을 교대로 움직일 때는 팔꿈치 안쪽 주름만 변화한다. 손목과 책상 접촉선은 고정한다.
             float fold=side*(deskPose.Gesture-.5f)*5;
             V end=elbow+across*(width*.39f)-down*(23-fold);
             Dart(wrist-down*50,elbow-down*(width*.82f-fold),end,Seam[who]);
@@ -215,7 +215,7 @@ namespace MusicTycoon.ArtistOn
             SleeveRib(wrist,axis,side*new V(axis.y,-axis.x),side,51,false);
         }
 
-        // 打字时前臂朝向镜头。卷边包住袖山下方的布料，短透视不需要把肘推到身体两侧。
+        // 타이핑 중 아래팔은 카메라를 향한다. 말아 올린 소매가 어깨 아래 천을 감싸므로 짧은 원근에서는 팔꿈치를 몸 바깥으로 밀 필요가 없다.
         void DeskCuff(V elbow,V palm,V axis,int side)
         {
             V n=side*new V(axis.y,-axis.x);
@@ -225,7 +225,7 @@ namespace MusicTycoon.ArtistOn
             var b=new Curve(fold-n*38,fold-n*36+axis*19,palm-n*28-axis*9,palm-n*26);
             Silk(a,b,line);
             Silk(a.Move(-n*7),b.Move(n*7),Peach[who]);
-            // 卷边向手背微微倾斜。内外两条弧在两端闭合，袖口不露出矩形切边。
+            // 접은 소매는 손등 방향으로 약간 기울인다. 안팎의 두 호는 끝에서 닫히고 소맷단의 직사각형 절단면은 노출하지 않는다.
             V top=fold+n*46+axis*5,baseEdge=fold-n*47-axis*5;
             var inner=new Curve(top+axis*16,top+axis*23-n*20,baseEdge+axis*22+n*18,baseEdge+axis*13);
             var outer=new Curve(top-axis*11,top-axis*34-n*18,baseEdge-axis*32+n*17,baseEdge-axis*9);
@@ -238,7 +238,7 @@ namespace MusicTycoon.ArtistOn
             var i=new Curve(top+axis*10-n*7,top+axis*14-n*18,baseEdge+axis*14+n*18,baseEdge+axis*9+n*7);
             Silk(o,i,Trim[who],6);
             Dart(o.At(.63f),i.At(.62f)-axis*8,i.At(.24f),RibShade[who]);
-            // 卷边在手腕前面，整个色块共面，盖住手掌和前臂的接缝。
+            // 소맷단은 손목 앞에 있으며 색 영역 전체를 동일 평면에 두어 손바닥과 아래팔의 이음매를 가린다.
             for(int k=firstEdge;k<points.Count;k++)
                 points[k]+=Vector3.back*.074f;
             V crease=baseEdge+axis*9;
@@ -256,7 +256,7 @@ namespace MusicTycoon.ArtistOn
             V end=e+axis*span;
             float cuffWidth=rolled?54:who==2?49:51;
             int line=Border[who],cloth=Coat[who],shade=Seam[who];
-            // 轻微收腕、折线和背面宽度取决于前臂的转向，短袖露出前臂。
+            // 작은 손목 굽힘, 접힌 선, 뒷면 너비는 아래팔의 회전 방향에 따라 결정한다. 반소매는 아래팔이 드러난다.
             V h=e-axis*Min(28,length*.18f);
             float wide=width-5;
             var a=new Curve(h+n*(wide-7),e+n*(wide+12)+axis*span*.39f,
@@ -268,7 +268,7 @@ namespace MusicTycoon.ArtistOn
             var inner=b.Move(n*9);
             Silk(outer,inner,shade);
             Silk(outer,outer.Mix(inner,.84f-.13f*flex),cloth);
-            // 只有肘内侧留短的锥形折痕。抬手时粉色条纹绕到另一面。
+            // 팔꿈치 안쪽에는 짧고 뾰족한 주름만 남긴다. 손을 올리면 분홍색 줄무늬가 반대쪽으로 돌아간다.
             Dart(inner.At(.83f),inner.At(.67f)+n*32,inner.At(.23f)+n*53,shade);
             if(who==2)
             {
@@ -288,7 +288,7 @@ namespace MusicTycoon.ArtistOn
                 Silk(up.Move(-n*8),down.Move(n*8),Palm);
                 Silk(up.Move(-n*9).Move(axis*9),down.Move(n*11).Move(axis*9),Peach[who]);
             }
-            // 袖口按同一手腕定位。外沿弯曲，挡住手掌根部和小臂切口。
+            // 소맷단은 동일한 손목을 기준으로 배치한다. 바깥 가장자리는 휘어 손바닥 뿌리와 아래팔 절단면을 가린다.
             SleeveRib(rolled?end:wrist-axis*16,axis,n,side,cuffWidth,rolled);
         }
 
@@ -316,7 +316,7 @@ namespace MusicTycoon.ArtistOn
                 for(int i=1;i<6;i++)Bar(c1.At(i/6f),c2.At(i/6f),5,RibShade[who]);
         }
 
-        // 握持时保留中心对称的接触点；手指的颜色叠在乐器把手前面。
+        // 파지 시 중심 대칭 접촉점을 유지한다. 손가락 색상이 악기 손잡이 앞에 겹치도록 그린다.
         void Fist(V p,int side)
         {
             V inwards=new(-side,0);
@@ -336,7 +336,7 @@ namespace MusicTycoon.ArtistOn
 
         static V FingerOffset(int side)=>new(-side*12,43);
 
-        // 握点保持在第一圈顶点的中心。拇指压在柄上，指节依照柄的方向转动。
+        // 파지점은 첫 번째 정점 고리의 중심에 고정한다. 엄지는 손잡이를 누르고 손가락 마디는 손잡이 방향에 따라 회전한다.
         void WrapHandle(V p,V axis,int side,bool vocal)
         {
             int line=Border[who],skin=Peach[who];
@@ -384,9 +384,9 @@ namespace MusicTycoon.ArtistOn
         {
             var pose=new RehearsalPose(phrase);
             int line=Border[who],skin=Peach[who];
-            // 掌心留在实际琴弓或指板坐标，指尖在弦面上轮换发力。
+            // 손바닥은 실제 활 또는 지판 좌표에 고정하며 손끝은 현의 표면에서 번갈아 힘을 가한다.
             Oval(p,43,39,line);
-            // 弓根穿过虎口，指节在朝向观众的一侧覆盖弓根，掌心接触点不动。
+            // 활 밑부분은 엄지와 검지 사이를 통과하며 관객 쪽의 손가락 마디가 이를 가린다. 손바닥 접촉점은 움직이지 않는다.
             if(side<0)z-=.069f;
             Oval(p,36,32,skin);
             if(side>0)
@@ -409,7 +409,7 @@ namespace MusicTycoon.ArtistOn
                     Bar(p+new V(-27,i*11-4),p+new V(-11,i*11+2),4,Palm);
             }
         }
-        // 手背接住前臂，指尖朝琴面下落。中间一指的轮廓下缘就是按键接触点。
+        // 손등은 아래팔과 연결되고 손끝은 건반 쪽으로 내려간다. 가운데 손가락의 아래 윤곽이 건반 접촉점이다.
         void PianoFingers(V palm,V tip,int side)
         {
             int skin=Peach[who],line=Border[who];
@@ -440,7 +440,7 @@ namespace MusicTycoon.ArtistOn
 
         void Fingers(V p,int side,V? key=null)
         {
-            // 食指尖的网格顶点落在目标键面，供接触检测直接读取。
+            // 검지 끝 메시의 정점을 대상 건반 표면에 두어 접촉 검사에서 직접 읽을 수 있게 한다.
             V tip=key??p+FingerOffset(side);
             int skin=Peach[who],line=Border[who];
             Oval(p+new V(0,-9),47,32,line);
@@ -453,7 +453,7 @@ namespace MusicTycoon.ArtistOn
             Oval(p+new V(0,-8),40,25,skin);
             if(key.HasValue && (who==1 || who==3))
             {
-                // 连接掌根与露出的小臂，只保留手掌外侧的线。
+                // 손바닥 뿌리와 드러난 아래팔을 연결한다. 손바닥 바깥쪽 윤곽선만 유지한다.
                 Oval(p+new V(side*36,-6),14,18,skin);
             }
             for(int i=-1;i<=1;i++)
@@ -464,7 +464,7 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        // 唱歌时另一只手从下垂的手势向上打开，手心和拇指随手腕转向。
+        // 노래할 때 다른 손은 아래로 늘어뜨린 자세에서 위로 펼쳐지며 손바닥과 엄지는 손목 회전을 따른다.
         void OpenPalm(V p, int side, float lift)
         {
             float angle=side*Lerp(.18f,3.25f,SmoothStep(0,1,lift));

@@ -10,7 +10,7 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp
     {
-        static readonly int[] SessionSteps={0,120,13162,51562};
+        static readonly int[] SessionSteps=Artist.SessionSteps;
         static readonly string[] SessionIcons={"mic","piano","strings","drum","synth","bass"};
         static readonly string[] Jobs={"대기","외주","연습","정기 녹음","휴식"};
 
@@ -199,7 +199,7 @@ namespace MusicTycoon.ArtistOn
                 line.face.color=selected?Theme.Hex(0x21403E):Theme.Raised;
                 line.icon.color=line.title.color=line.level.color=selected?Mint:Theme.Ink;
                 line.title.text=(x.Main==i?"★ ":"")+Sessions[i];
-                line.level.text=Skills[skill];
+                line.level.text=$"Lv.{x.SessionLevel(i)} {Skills[skill]}";
                 line.xp.text=limit?"MAX  ·  "+cap.ToString("N0"):((int)x.xp[i]).ToString("N0")+" / "+end.ToString("N0")+" EXP";
                 line.xp.color=selected?Mint:Theme.Muted;
                 line.fill.color=selected?Mint:Lilac;

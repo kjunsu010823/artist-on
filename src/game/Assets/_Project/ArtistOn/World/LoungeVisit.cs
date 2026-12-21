@@ -37,7 +37,7 @@ namespace MusicTycoon.ArtistOn
     internal sealed partial class WorldPerformer
     {
         internal bool Crossing {get;private set;}
-        // 给步行留出约三秒，保留唱机原有的 5.8 秒触点周期。
+        // 걷기에 약 3초를 할당하고 턴테이블의 기존 5.8초 접촉 주기를 유지한다.
         const float WalkStart=5.26f,Arrive=8.32f,Leave=14.12f,Home=17.18f;
         RoomStation Visit(ref float elapsed,ref float grip,ref float step,out float seatWeight)
         {
@@ -79,7 +79,7 @@ namespace MusicTycoon.ArtistOn
             Crossing=true;
             grip=0;
             float p=phase<Arrive?InverseLerp(WalkStart,Arrive,phase):InverseLerp(Home,Leave,phase);
-            // 向过道迈出时同时朝目标前进，减少在正交镜头中原地踏步的时间。
+            // 통로로 나서면서 동시에 목표 방향으로 이동해 직교 카메라에서 제자리걸음하는 시간을 줄인다.
             float run=deck.x-seat.x;
             Vector3 a=new(seat.x+run*.29f,seat.y+.019f,-1.9f);
             Vector3 b=new(deck.x-run*.23f,a.y,a.z);

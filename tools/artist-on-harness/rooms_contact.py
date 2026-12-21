@@ -38,7 +38,7 @@ def main():
     require(len(names) == 25 and sorted(names) == sorted(info['images']), 'Wrong capture list')
     require(sorted(names) == sorted(frame['name'] for frame in info['frames']), 'Unexpected names in log')
 
-    # 保留整个画面，下方两张说明卡标明座位标准和比较范围。
+    # 전체 화면을 유지하고 아래의 설명 카드 두 장에 좌석 기준과 비교 범위를 표시한다.
     tw, th = 672, 314
     canvas_w, canvas_h = 2136, 3728
     bg, fg, accent, muted = '0x181923', '0xFFF3DF', '0xF8BC82', '0xB6BDCE'
@@ -95,7 +95,7 @@ def main():
                        ['-filter_complex_script', str(spec), '-map', '[sheet]', '-frames:v', '1',
                         '-q:v', '3', '-pix_fmt', 'yuvj444p', '-threads', '2', str(jpg)], check=True)
         require(jpg.is_file(), 'Missing output')
-        # 小图只筛查大面积黑屏或着色器故障，不作为逐帧像素验证。
+        # 축소 이미지는 넓은 검은 영역이나 셰이더 이상을 찾는 데만 사용하며 프레임별 픽셀 검증에는 사용하지 않는다.
         pixels = subprocess.check_output(ffmpeg + ['-i', str(jpg), '-vf', 'scale=iw/8:ih/8',
                                          '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'])
         for x, y, name in checks:

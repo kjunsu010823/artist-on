@@ -1,4 +1,4 @@
-// 所有轮廓使用合奏底图的像素坐标。遮罩覆盖起点和终点，不把矩形贴片的背景带进来。
+// 모든 윤곽은 합주 배경의 픽셀 좌표를 사용한다. 마스크는 시작점과 끝점을 덮어 사각형 조각의 배경이 함께 따라오지 않게 한다.
 float bandStroke(float2 p,float2 a,float2 b,float radius)
 {
     float2 axis=b-a;
@@ -11,7 +11,7 @@ float bandEdge(float dist)
     return smoothstep(0.,2.,dist);
 }
 
-// 刘海、鼻尖、下颌和话筒永远来自底图。闭眼和口型可以独立切换。
+// 앞머리, 코끝, 턱선, 마이크는 항상 배경 원화에서 가져온다. 감은 눈과 입 모양은 독립적으로 전환할 수 있다.
 float2 bandSinger(float2 p)
 {
     float split=p.y-335.5+.6*(p.x-642.);
@@ -58,7 +58,7 @@ float leftStick(float2 p,float pose)
     return max(max(arm,rest),bandStroke(p,float2(949.,416.),float2(993.,396.),5.));
 }
 
-// 右手落点相对鼓沿低九像素。只校准落下的手和鼓棒，收起的鼓棒沿原路径擦除。
+// 오른손의 타격점은 드럼 가장자리보다 9픽셀 아래다. 내려온 손과 스틱만 조정하고 들린 스틱은 기존 경로를 따라 지운다.
 float rightStick(float2 p,float pose,out float offset)
 {
     float rest=bandStroke(p,float2(1017.,420.),float2(1076.,327.),6.5);
@@ -113,7 +113,7 @@ half3 act(float2 p,half3 col)
         {
             float side=min(455.,453.-.52*(p.y-472.));
             mask=bandEdge(min(min(p.x-410.,side-p.x),min(p.y-max(455.,457.+.62*(432.-p.x)),493.-p.y)));
-            // 原画半闭眼的眉梢略低，用同一张绘片的额头肤色过渡。
+            // 원화에서 반쯤 감은 눈의 눈썹 끝은 조금 낮다. 같은 원화의 이마 피부색으로 경계를 연결한다.
             at=lerp(float2(441.,467.),p,smoothstep(462.,471.,p.y));
             pose=_Eyes.y;
         }
@@ -139,7 +139,7 @@ half3 act(float2 p,half3 col)
         {
             pose=_Hands.w;
             mask=picking(p,pose);
-            // 袖口外沿保持连续，在袖内对齐两张原画的接缝。
+            // 소맷단 바깥 가장자리는 연속성을 유지하며 두 원화의 이음매는 소매 내부에서 맞춘다.
             offset=(pose>1.5?12.:5.)*(1.-smoothstep(519.,552.,p.y));
         }
         else {mask=fretting(p);pose=_Groove.y;}

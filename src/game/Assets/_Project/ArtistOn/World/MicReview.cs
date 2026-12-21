@@ -9,7 +9,7 @@ namespace MusicTycoon.ArtistOn
 {
     internal sealed partial class RainPractice
     {
-        // 使用固定的姿势时钟和音乐时钟。六秒后停止播放，留下两秒检查松手和静止。
+        // 고정 자세 시계와 음악 시계를 사용한다. 6초 후 재생을 멈추고 2초 동안 손을 놓는 동작과 정지 자세를 확인한다.
         internal void CaptureMicrophone(string folder,int level)
         {
             const int width=1460,height=720,rate=20;

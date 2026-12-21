@@ -16,17 +16,17 @@ namespace MusicTycoon.ArtistOn
         internal static Vector3 Seat(int room, int number) => Seats[room, number];
 
         static readonly string[] Cast = { "Haram", "Sage", "Plum", "Navy" };
-        // 按耳廓宽、眼线至下巴的距离校准四张正面图。只收短发顶，保留眼、鼻、嘴的纵向间距。
-        // 下颌一行的纹理和网格共用同一高度，避免转头时三角形斜穿脸颊。
+        // 귀의 너비와 눈선에서 턱까지 거리로 네 정면 원화를 보정한다. 정수리 길이만 줄이고 눈, 코, 입의 세로 간격은 유지한다.
+        // 턱선 행의 텍스처와 메시 높이를 일치시켜 고개를 돌릴 때 삼각형이 볼을 비스듬히 관통하지 않게 한다.
         static readonly (float centre, float width, float crown, float jaw)[] PortraitFit =
             { (532,.86f,32,540), (512,1,0,505), (525,.93f,0,505), (521,1,0,505) };
         const int BrowRow = 1, JawRow = 4, CollarRow = 6;
         float RowY(int i) => !Singing && i==JawRow ? PortraitFit[identity].jaw : Band[i];
 
-        // 按原画的双眼高度和脸部中线校正阅读姿势。企划室和工作室共用，顺序与 Cast 相同。
+        // 원화의 두 눈 높이와 얼굴 중앙선에 맞춰 읽기 자세를 보정한다. 기획실과 작업실이 공유하며 순서는 Cast와 동일하다.
         static readonly (float shift, float roll)[] DeskHead =
             { (-26f,-.075f), (0f,0f), (-17f,-.071f), (-10f,-.007f) };
-        // 耳机、翻领和高领在肩线上的高度不同，坐稳后分别给领口留出空间。
+        // 헤드폰, 라펠, 터틀넥이 어깨선에서 놓이는 높이가 다르므로 착석 후 각각 옷깃 공간을 남긴다.
         static readonly float[] WorkshopLift = { 46f, 25f, 29f, 24f };
         static readonly string[] Activities = { "mic", "piano", "strings", "drum", "synth", "bass", "briefcase", "headphones", "calendar" };
         // Transparent gap underneath each pair of shoes, measured on 1024x1536 originals.
@@ -56,7 +56,7 @@ namespace MusicTycoon.ArtistOn
         readonly PerformanceRig rig;
         readonly Vector2[] source = new Vector2[2 * (Rows+1)];
         int part = -1;
-        // 仅双人返场沿用持麦专用画。总览中没有固定麦架的歌手也使用四人的正面衣袖。
+        // 듀오 앵콜에서만 핸드 마이크 전용 원화를 재사용한다. 전체 화면에서 고정 마이크 스탠드가 없는 보컬도 네 멤버의 정면 소매를 사용한다.
         bool Singing { get; set; }
         float Floor => Singing ? (identity == 0 ? 1522 : 1508) : Feet[identity];
         readonly Transform root, tag;
@@ -73,7 +73,7 @@ namespace MusicTycoon.ArtistOn
         static readonly int RT = Shader.PropertyToID("_LidRT"), RB = Shader.PropertyToID("_LidRB");
         static readonly int Skin = Shader.PropertyToID("_Skin");
 
-        // 五个采样点跟随原画的上下眼线，避免闭眼时盖住刘海。最后两个为歌手专用姿势。
+        // 다섯 샘플 위치는 원화의 위아래 눈선을 따라가며 눈 감을 때 앞머리를 가리지 않는다. 마지막 둘은 보컬 전용 자세다.
         readonly struct Face
         {
             readonly Vector4 eyes, lt, lb, rt, rb, ends, lip;
@@ -146,7 +146,7 @@ namespace MusicTycoon.ArtistOn
                 return 1;
             }
             Vector3 origin=seat-PracticeLayout.Foot(bay);
-            // 靠近各自半边的门入场，前排和后排错开通道，避免四人同时穿过中线。
+            // 각자 가까운 쪽 문으로 입장하고 앞줄과 뒷줄 통로를 엇갈리게 해 네 명이 동시에 중앙선을 가로지르지 않게 한다.
             Vector3 lane=origin+new Vector3(0,.028f,(bay==0 || bay==3)?-2.41f:-2.91f);
             Vector3 side=seat+Vector3.right*((bay&1)==0?1.30f:-1.30f);
             Vector3 bend=new(side.x,lane.y,lane.z);
@@ -295,7 +295,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 BindC2Body();
             }
-            // 合奏特写复用身体、手臂和脚底阴影。标签保留在楼层总览层级。
+            // 합주 클로즈업은 몸, 팔, 발바닥 그림자를 재사용한다. 라벨은 층 전체 화면에서만 유지한다.
             int layer=instrument?.Recording==true ? AgencyWorld.RecordingLayer :
                 instrument!=null ? AgencyWorld.RehearsalLayer : AgencyWorld.Layer;
             if(artist.gameObject.layer!=layer)
@@ -322,7 +322,7 @@ namespace MusicTycoon.ArtistOn
                 root.gameObject.SetActive(activeId==ArtistId);
         }
 
-        // 脸部作为整体绕颈部转动。手、话筒、杯子和网格复用这次变换，眼口着色仍用原始 UV。
+        // 얼굴 전체가 목을 중심으로 회전한다. 손, 마이크, 컵, 메시는 같은 변환을 사용하며 눈과 입 셰이딩은 기존 UV를 유지한다.
         internal readonly struct HeadPose
         {
             readonly int id;
@@ -342,7 +342,7 @@ namespace MusicTycoon.ArtistOn
 
             internal Vector2 Map(Vector2 p)
             {
-                // 持麦返场图的手臂与话筒画在一起，整张图仍绕腰部转动。
+                // 핸드 마이크 앵콜 원화에는 팔과 마이크가 함께 그려져 있다. 원화 전체는 여전히 허리를 중심으로 회전한다.
                 if(encore)
                 {
                     const float waist=931;
@@ -354,7 +354,7 @@ namespace MusicTycoon.ArtistOn
                 var fit=PortraitFit[id];
                 float follow=Mathf.SmoothStep(0,1,Mathf.InverseLerp(shoulder,fit.jaw,p.y));
                 Vector2 q=p;
-                // 在下颌与衣领之间收回偏移，耳机和领口不被拉出折角。
+                // 턱선과 옷깃 사이에서 오프셋을 줄여 헤드폰과 옷깃이 뾰족하게 꺾이지 않게 한다.
                 float collar=Mathf.SmoothStep(0,1,Mathf.InverseLerp(Band[CollarRow],fit.jaw,p.y));
                 q.x+=(p.x-fit.centre)*(fit.width-1)*collar;
                 q.y+=fit.crown*Mathf.InverseLerp(Band[BrowRow],0,p.y);
@@ -397,11 +397,11 @@ namespace MusicTycoon.ArtistOn
             float pause = performing || atDesk ? 0 : PerformanceRig.Pause(time, identity, part);
             if (rehearsing)
             {
-                // 同一拍上各声部的支点不同。琴枕贴着下颌，运弓不牵动头部。
+                // 같은 박자라도 파트마다 중심점은 다르다. 악기의 턱받침을 턱에 붙이고 활 움직임이 머리를 끌고 가지 않게 한다.
                 switch(part)
                 {
                     case 0 when recording:
-                        // 录音时站稳，随气息靠近防喷罩，长音只抬头，不做舞台后仰。
+                        // 녹음 중에는 안정적으로 서서 호흡을 따라 팝 필터에 접근한다. 긴 음에서는 고개만 들고 무대식 뒤로 젖히기는 하지 않는다.
                         sway=21+12*band.Sway+8*band.Belt;
                         lift=7*breath+8*band.Belt-4*band.Bob;
                         roll=.025f+.020f*band.Sway+.046f*band.Belt;
@@ -458,7 +458,7 @@ namespace MusicTycoon.ArtistOn
                 return;
             }
             if(active?.Action==RoomAction.Sofa)active.Settle(elapsed,seatWeight);
-            // 退场时原乐器可能已被新成员使用，只延续离座姿势，不重新占用乐器。
+            // 퇴장 시 기존 악기는 새 멤버가 이미 사용할 수 있으므로 자리에서 일어나는 자세만 이어 가며 악기를 다시 점유하지 않는다.
             float seatedGrip=Departing ? Mathf.SmoothStep(0,1,Mathf.InverseLerp(.84f,1,VisitProgress(time))) : grip;
             float sit = seatWeight*(active?.Sit ?? (room == 4 ? 145 : gear!=null && (part is 1 or 3 or 4) ? 118*seatedGrip : 0));
             float cycle = Mathf.Repeat(time + identity*1.16f + .16f,3.35f + identity*.18f);
@@ -466,7 +466,7 @@ namespace MusicTycoon.ArtistOn
             float smile = part==7 ? pause : performing ? phrase.Reach*.48f : pause*.54f;
             if (rehearsing)
             {
-                // 乐句后半收眼、换气；触键和运弓时仅以视线回应同伴。
+                // 악구 후반에 눈을 내리고 숨을 쉰다. 건반 연주와 활 운용 중에는 시선으로만 동료에게 응답한다.
                 float answer=cue.Lead==this ? cue.Reply : cue.Partner==this ? cue.Prompt : 0;
                 smile=.12f+.28f*phrase.Reach+.23f*answer;
                 if(part==0)
@@ -487,7 +487,7 @@ namespace MusicTycoon.ArtistOn
             }
             if (performing && !rehearsing)
             {
-                // 缩放肩部和头部的运动幅度，手脚触点和同伴提示的节拍不变。
+                // 어깨와 머리 움직임의 크기를 조정한다. 손발의 접촉점과 동료 반응의 박자는 바꾸지 않는다.
                 sway *= phrase.Gain;
                 lift *= phrase.Gain;
                 roll = Mathf.Clamp(roll*phrase.Gain,-.29f,.29f);
@@ -500,14 +500,14 @@ namespace MusicTycoon.ArtistOn
             }
             if(atDesk)
             {
-                // 桌面阅读只保留呼吸、自然眨眼和轻微低头，不再把清单举向镜头。
+                // 책상에서 읽는 동작에는 호흡, 자연스러운 눈 깜박임, 가벼운 고개 숙임만 남긴다. 목록을 카메라 쪽으로 들어 올리지 않는다.
                 float tired=Mathf.InverseLerp(45,10,member.energy);
                 sway=0;
                 lift=-14+5*breath-18*tired;
                 roll=DeskHead[identity].roll;
                 if(workshop)
                 {
-                    // 腰线只随呼吸变化，低头与抬眼单独绕衣领上方转动。
+                    // 허리선은 호흡에만 반응하며 고개 숙임과 시선 올리기는 옷깃 위쪽에서 독립적으로 회전한다.
                     lift=WorkshopLift[identity]+2.7f*desk.Breath-18*tired;
                     roll+=.006f*desk.Scan;
                     blink=desk.Blink;
@@ -563,7 +563,7 @@ namespace MusicTycoon.ArtistOn
             bool followHands=rehearsing && part!=0 && !Moving;
             if(atDesk || followHands)
             {
-                // 钢琴看键区，弦乐看指板，鼓手看向踩镲。长音时视线稍微抬起。
+                // 피아노는 건반을, 현악기는 지판을, 드러머는 하이햇을 바라본다. 긴 음에서는 시선을 약간 올린다.
                 float scan=atDesk ? desk.Scan : part switch
                 {
                     1=>-.56f*band.Sway,

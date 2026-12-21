@@ -4,7 +4,7 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp
     {
-        // 悬停只检查条件。真正提交时才由 Agency.Assign 选择下一个可练习的声部。
+        // 드래그 중에는 조건만 검사한다. 실제 확정할 때 Agency.Assign이 다음 연습 가능한 파트를 선택한다.
         string DropBlock(int artistId,int destination)
         {
             if(destination<0 || destination>=Rooms.Length || a.rooms[destination]<1)
@@ -38,7 +38,7 @@ namespace MusicTycoon.ArtistOn
 
             void Apply()
             {
-                // 确认期间可能完成休息或结算录音；不得覆盖刚生效的新工作。
+                // 확인 중에도 휴식이나 녹음 정산이 완료될 수 있으므로 새로 시작된 업무를 덮어쓰지 않는다.
                 if(page!=Page.Home || !CanExplore)return;
                 if(a.Find(artistId)!=member || member.Room!=source || member.joinNextRecording!=booked)
                 {

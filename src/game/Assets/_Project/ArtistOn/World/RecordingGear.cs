@@ -6,7 +6,7 @@ namespace MusicTycoon.ArtistOn
 {
     internal sealed partial class SessionGear
     {
-        // 支架、胶圈和防喷罩固定在地板上。歌手换气时只改变嘴到防喷罩的距离。
+        // 스탠드, 고무링, 팝 필터는 바닥에 고정한다. 보컬이 숨을 쉴 때 입에서 팝 필터까지의 거리만 바꾼다.
         void BuildRecordingMic()
         {
             var f=new Furnishing();
@@ -41,7 +41,7 @@ namespace MusicTycoon.ArtistOn
                 f.Rod(upper,new V3(x-s*.076f,1.601f,depth-.095f),.009f,metal);
             }
             f.Rod(new(x-.151f,1.742f,depth-.104f),new(x+.151f,1.742f,depth-.104f),.011f,metal);
-            // 弯颈支架与双层滤网。留出下颌和口型的负空间。
+            // 구부러진 스탠드와 이중 필터 망이다. 턱선과 입 모양이 보일 공간을 확보한다.
             const float filter=x-.194f;
             var bend=new V3(filter,1.603f,depth+.095f);
             f.Rod(At(1.497f),bend,.012f,Ink);
@@ -60,7 +60,7 @@ namespace MusicTycoon.ArtistOn
             capsule=Bake(f,root,"Booth · suspended condenser and pop screen");
         }
 
-        // 录音棚换成电子鼓。鼓垫顶面、打击点和踩镲轴与排练室相同，沿用同一套手腕和鼓棒解算。
+        // 녹음실에서는 전자 드럼을 사용한다. 패드 표면, 타격점, 하이햇 축은 연습실과 동일하여 같은 손목 및 드럼 스틱 계산을 재사용한다.
         void BuildPads(Furnishing f)
         {
             int accent=Level==3 ? Gold : Level==2 ? Mint : Steel;

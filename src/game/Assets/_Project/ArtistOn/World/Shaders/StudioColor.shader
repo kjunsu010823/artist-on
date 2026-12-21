@@ -39,7 +39,7 @@ SubShader{
       float b = lid(left?_LidLB:_LidRB, left?_Ends.y:_Ends.w, t);
       float arch = 4*t*(1-t);
       float closed = lerp(a,b,.55) + arch * (6 - 17*_Expression.z);
-      // 阅读时收低上眼线，原画的眼角、眼白和下眼线保持原位。
+      // 읽기 동작에서는 위쪽 눈선을 낮추고 원화의 눈꼬리, 흰자, 아래쪽 눈선은 원위치에 둔다.
       float rest = reading ? lerp(a,b,(.29-.13*_ScreenFocus)*arch) : a;
       float lash = lerp(rest,closed,_Expression.x);
       float weight = 2+3*arch;
@@ -57,7 +57,7 @@ SubShader{
       #ifdef CUTOUT
       float2 px = float2(i.uv.x,1-i.uv.y)*float2(1024,1536);
       if (_Expression.w>2.5h && px.y < 565) {
-        // 视线朝向桌面物品。按眼角衰减，保留外眼线以及眉毛轮廓。
+        // 시선은 책상 위 물체를 향한다. 눈꼬리 쪽으로 움직임을 감쇠해 바깥 눈선과 눈썹 윤곽을 보존한다.
         float2 region = px.x <= _Eyes.y ? _Eyes.xy : _Eyes.zw;
         float t = saturate((px.x-region.x)/max(1,region.y-region.x));
         float a = lid(px.x<=_Eyes.y?_LidLT:_LidRT, px.x<=_Eyes.y?_Ends.x:_Ends.z, t);
@@ -69,7 +69,7 @@ SubShader{
       if (_Expression.w>.5h && abs(px.y-_Lip.y)<62 && abs(px.x-_Lip.x)<58) {
         float2 d = px-_Lip.xy;
         d.y -= _Lip.z*d.x;
-        // 保持采样顺序，边缘的位移和斜率都归零，避免把下巴外的透明像素拉进口部。
+        // 샘플링 순서를 유지하고 가장자리 변위와 기울기를 0으로 만들어 턱 밖의 투명 픽셀이 입 안으로 끌려오지 않게 한다.
         float w = 1-smoothstep(.71,1.27,abs(d.x)/_Lip.w);
         float falloff = saturate(1-abs(d.y)/34);
         float voice = (_Expression.w>1.5h ? 0 : 1)*d.y*_Expression.y*2.35*falloff*falloff;
@@ -82,7 +82,7 @@ SubShader{
       #ifdef CUTOUT
       clip(c.a-.38);
       if (_Expression.w>.5h) c.rgb=eyelid(px,c.rgb);
-      // 正面原画只有微笑线，发声时在嘴角之间补画口腔和舌面。持麦原画保留原有口型。
+      // 정면 원화에는 미소선만 있으므로 발성 시 입꼬리 사이에 구강과 혀 표면을 덧그린다. 마이크를 든 원화는 기존 입 모양을 유지한다.
       if (_Expression.w>1.5h && _Expression.w<2.5h && abs(px.y-_Lip.y)<46 && abs(px.x-_Lip.x)<54) {
         float2 q = px-_Lip.xy;
         q.y -= q.x*_Lip.z;

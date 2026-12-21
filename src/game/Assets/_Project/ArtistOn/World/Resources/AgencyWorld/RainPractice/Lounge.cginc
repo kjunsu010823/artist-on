@@ -91,7 +91,7 @@ half3 lounge(float2 p,half3 vacant,half3 band,half3 beat,half3 decor)
             hand*=smoothstep(366.,372.,p.y-.43*max(0.,p.x-1342.));
             pose=max(_Blink.w*eye,_Gesture.w*hand);
         }
-        // 暖色墙面上能看出不同原画的底色，越过发梢后用较宽的过渡带。
+        // 따뜻한 색의 벽에서 원화별 기본색 차이가 보이므로 머리카락 끝을 지난 부분에 더 넓은 전환 영역을 사용한다.
         float left=seat==0?161.:seat==1?border:seat==2?790.:1090.;
         float right=seat==0?border:seat==1?790.:seat==2?1090.:1590.;
         float top=seat==0?246.:seat==1?237.:seat==2?286.:190.;

@@ -11,7 +11,7 @@ namespace MusicTycoon.ArtistOn
 
         bool CanPickStaff=>Interactive && StaffTapped!=null && !roomView && !RainVisible && show==null && !DraggingArtist;
 
-        // 名牌与人物都从同一个镜头投影。图层不接收射线，滑动、双指缩放仍由 WorldGestures 处理。
+        // 명패와 캐릭터는 동일 카메라로 투영한다. 레이어는 레이캐스트를 받지 않으며 스와이프와 핀치는 WorldGestures에서 처리한다.
         void UpdateStaffMarkers(Rect area)
         {
             if(!CanPickStaff)
@@ -57,7 +57,7 @@ namespace MusicTycoon.ArtistOn
                 if(distance<best){best=distance;picked=i;}
             }
             if(picked<0)return -1;
-            // 缩略图中的最小触控范围可能相交，按实际中心距离区分相邻艺人。
+            // 축소 화면에서 최소 터치 영역이 서로 겹칠 수 있으므로 실제 중심 간 거리로 인접 아티스트를 구분한다.
             if(ArtistTapped!=null)
                 foreach(var actor in people)
                     if(ActorDistance(actor,uv,area.size)<best)return -1;
@@ -107,7 +107,7 @@ namespace MusicTycoon.ArtistOn
                 float reach=Mathf.Max(22,bodyHeight*.52f);
                 figure=new Rect(x-radius,y+bodyHeight*.5f-reach,2*radius,2*reach);
 
-                // 六层全景里三块名牌落在同一行，逐渐收窄内边距并向左让出训练师的位置。
+                // 6층 전체 화면에서 명패 세 개가 같은 줄에 오면 내부 여백을 점차 줄이고 왼쪽으로 이동시켜 트레이너의 위치를 확보한다.
                 float compact=Mathf.InverseLerp(22,17.3f,scale);
                 float width=fullWidth-Mathf.Round(10*compact);
                 float left=Mathf.Clamp(x-width*.5f,safe.xMin,safe.xMax-width);
@@ -121,7 +121,7 @@ namespace MusicTycoon.ArtistOn
                 float top=(1-room.yMax)*frame.y;
                 float gap=Mathf.Clamp(scale*.14f,7,16);
                 float bottom=Mathf.Lerp(Mathf.Min(y-gap,top+scale*(id==2?.88f:1.15f)),y-gap,Mathf.InverseLerp(45,85,scale));
-                // 六层远景中可借用楼板厚度，避免标签压住发顶或被直接隐藏。
+                // 6층 원거리 구도에서는 바닥판 두께를 활용해 라벨이 정수리를 가리거나 그대로 숨겨지는 것을 방지한다.
                 label=new Rect(Mathf.Round(left),Mathf.Round(Mathf.Max(top-.5f*scale,bottom-Height)),width,Height);
                 bool visible=label.yMin>=safe.yMin && label.yMax+Edge<Mathf.Min(safe.yMax,y) &&
                     label.xMin>=safe.xMin && label.xMax<=safe.xMax && x>=label.xMin+Edge && x<=label.xMax-Edge;

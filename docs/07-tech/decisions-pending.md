@@ -22,14 +22,14 @@
 | --- | --- | --- | --- | --- |
 | P-6 | 세영의 성능 변경(TS-050 Tomcat 설정 · TS-052 Caffeine · TS-053) 브랜치가 master에 언제 들어오는지 | 세영 | 들어오기 전에는 운영 compose가 `MUSIC_TYCOON_ACCEPT_COUNT` · `MUSIC_TYCOON_HTTP_THREADS`를 미리 넣어 둔다(지금 코드는 무시한다) | 운영 용량 측정(T-C3)은 들어온 뒤의 코드로 해야 의미가 있다 |
 | P-9 | `tools/load-test`(세영)와 `tools/stage-test`(준수)를 하나로 합칠지 | 함께 | 준수 쪽에 축소 시험용 k6(`k6/rps.js` · `players.js`)와 `scale/`을 먼저 만들었다(시험 설계 v4). 세영 도구가 master에 들어오면 요청 비율 · 계정 만들기를 세영 쪽에 맞추고, 준수 쪽은 축소 예측 · 클라우드 보정 · 비용만 둔다 | 세영 도구가 아직 master에 없다 |
-| P-16 | 서버 오류율 · 응답 시간 경보가 워커 안 측정값만 봐서 API 5xx를 못 보는 문제(QA-D-002, S2)를 어떻게 고칠지 | 준수 | A안: API가 분마다 자기 측정값을 `ops_minute`에 쓰고 워커 경보는 그 표를 읽는다(표가 이미 있음). 결정 전에는 운영자가 콘솔 실시간 화면을 직접 본다 | 경보 구조(ADR-001 워커 단일 실행)를 바꾸는 일이라 선택이 필요. [결과 보고서 4.3](qa/qa-test-report-2026-12-21.md) |
-| P-17 | DB 단절 때 Caddy가 5초 뒤 본문 없는 503을 주는 문제(QA-D-003, S3) | 준수 | A안: Caddy 상태 확인을 `/actuator/health/liveness`로 바꾸고 readiness는 배포 스모크에만 쓴다. 그러면 API가 3초 안에 게임 형식 503을 준다 | 블루/그린 전환 동작과 얽힌 배포 설정이라 선택이 필요 |
-| P-18 | Caddy · 운영 콘솔 · MySQL 이미지의 수정 가능한 CRITICAL 취약점(QA-D-004) 해소 방법 | 준수 | 베이스 이미지를 최신 패치로 바꿔 재빌드(`--pull`, nginx는 지원 중인 stable-alpine)하고 Trivy로 다시 확인 | 이미지 태그 변경은 배포 결과물이 바뀌는 일 |
 
 ## 처리된 결정
 
 | ID | 결정 | 날짜 |
 | --- | --- | --- |
+| P-16 | QA-D-002(경보가 API 트래픽을 못 봄)는 **A안**: 모든 API 프로세스가 분마다 자기 측정값을 `ops_minute`에 쓰고(열 `heap_max_mb` · `db_max` · `error_logs` 추가), 워커 경보는 마지막 완료 분 5개를 모든 프로세스에 걸쳐 합쳐 읽는다. 공유 데이터를 바꾸는 작업은 여전히 워커만 돈다(ADR-001 유지). INF-02 재시험 통과 | 2026-12-21 |
+| P-17 | QA-D-003은 **A안**: Caddy 상태 확인을 `/actuator/health/liveness`로 바꾼다. 배포 전환 판단은 readiness 스모크 그대로. RES-02(단절 503 p95 3.02초) · DEP-01 재시험 통과 | 2026-12-21 |
+| P-18 | QA-D-004는 베이스 이미지 갱신: Caddy 2.11, nginx 1.30-alpine, API `--pull`. 수정 가능한 CRITICAL 0. `mysql:8.4`(8.4.13, 최신)의 2건(gosu Go 표준 라이브러리 · certifi)은 태그로 못 없애므로 **위험 수용**(내부망 전용) | 2026-12-21 |
 | — | 서버 코드 성능은 세영, 인프라 · 배포는 준수 (ADR-023) | 2026-12-20 |
 | P-5 | 역할 분리는 `SchedulingConfig`를 고치지 않고 **이미 있는 스위치 `musictycoon.jobs.enabled`를 Spring 프로필로** 켠다: `prod` = api(작업 끔), `prod,worker` = worker(작업 켬). 세영 파일 변경 없음. 로컬 시험에서 스케줄러 스레드가 worker 1 · api 0임을 확인 | 2026-12-20 |
 | — | caddy-ratelimit 고정 버전 `v0.1.0`: 빌드 성공으로 존재 확인 (ADR-027) | 2026-12-20 |

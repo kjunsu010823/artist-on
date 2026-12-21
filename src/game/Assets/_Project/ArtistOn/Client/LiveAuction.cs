@@ -27,7 +27,9 @@ namespace MusicTycoon.ArtistOn
         FirstRecruitApi.Result starter;
         RectTransform hammer, flash;
         Text countdown;
-        Image timeFill;
+        RectTransform timeFill;
+        float trackWidth;
+        bool showingSkills, passed;
         Button offerButton;
         Text offerStatus, extensionLabel;
         float extensionUntil;
@@ -57,10 +59,19 @@ namespace MusicTycoon.ArtistOn
             marketError=null;
         }
 
-        void SetHall(Hall state)
+        void SetHall(Hall state,int requestedLot=-1)
         {
             hall=state;
-            if(state==Hall.Live)nextRead=0;
+            showingSkills=false;
+            passed=false;
+            if(state==Hall.Live)
+            {
+                // Honor the chosen tile for older, already-open simultaneous auctions.
+                selectedLot=requestedLot>=0 && requestedLot<market.lots.Length &&
+                    market.lots[requestedLot].status=="OPEN" ? requestedLot : market.ActiveIndex;
+                extensionUntil=0;
+                nextRead=0;
+            }
             if(state==Hall.Result){strikeAt=Time.realtimeSinceStartup;struck=false;}
             Go(Page.Exchange);
         }
@@ -68,6 +79,7 @@ namespace MusicTycoon.ArtistOn
         void ExchangeBack()
         {
             if(loginOpen || writingMarket)return;
+            if(showingSkills){showingSkills=false;Go(Page.Exchange);return;}
             if(hall==Hall.Live || hall==Hall.Result || hall==Hall.Recruit)
             {
                 if(rehearsal)LeaveExchange();
@@ -95,7 +107,8 @@ namespace MusicTycoon.ArtistOn
                 if(hammer)Strike(age);
                 if(hall==Hall.Result)
                 {
-                    if(hammer && age>=.85f)Go(Page.Exchange);
+                    if(market.Open && age>=2.6f)SetHall(Hall.Live);
+                    else if(hammer && age>=.85f)Go(Page.Exchange);
                     return;
                 }
                 if(age<.85f)return;
@@ -116,8 +129,13 @@ namespace MusicTycoon.ArtistOn
             if(!countdown)return;
             string time=TimeSpan.FromSeconds(seconds).ToString(seconds>=3600 ? @"hh\:mm\:ss" : @"mm\:ss");
             if(countdown.text!=time)countdown.text=time;
-            countdown.color=market.Open && seconds<=30 ? Theme.Coral : Theme.AmberTop;
-            if(timeFill)timeFill.rectTransform.sizeDelta=new Vector2(162*Mathf.Clamp01(seconds/60f),10);
+            countdown.color=Theme.Hex(0xEFC66E);
+            if(timeFill)
+            {
+                float fraction=Mathf.Clamp01(seconds/10f);
+                timeFill.sizeDelta=new Vector2(trackWidth*fraction,timeFill.sizeDelta.y);
+                timeFill.GetComponent<RawImage>().color=seconds<=10?Theme.Hex(0xFFDEA0):Color.white;
+            }
             if(offerButton && seconds==0)
             {
                 offerButton.interactable=false;
@@ -148,7 +166,7 @@ namespace MusicTycoon.ArtistOn
             nextRead=now+(data.Open ? 1 : Mathf.Clamp(data.remainingSeconds,1,15));
             if(old?.roundId!=data.roundId)selectedLot=0;
             if(hall==Hall.Live && old?.roundId!=data.roundId){SetHall(Hall.Lobby);return;}
-            if(hall==Hall.Live && !data.Open){SetHall(Hall.Result);return;}
+            if(hall==Hall.Live && (!data.Open || data.lots[selectedLot].status!="OPEN")){SetHall(Hall.Result);return;}
             if(old?.roundId==data.roundId && data.extendCount>old.extendCount)extensionUntil=now+2;
             if(redraw || (offerButton && data.remainingSeconds>0 && offerStatus.text=="결과 확인 중"))Go(Page.Exchange);
             UpdateClock(data.remainingSeconds);
@@ -156,7 +174,7 @@ namespace MusicTycoon.ArtistOn
 
         void SubmitOffer(Lot item)
         {
-            if(writingMarket || marketError!=null || !item.CanBid || item.mine || !market.Open ||
+            if(hall!=Hall.Live || passed || showingSkills || writingMarket || marketError!=null || !item.CanBid || item.mine || !market.Open ||
                SecondsLeft==0 || marketSession!=GameSession.Version || market.lots[selectedLot]!=item)return;
             #if UNITY_EDITOR
             if(rehearsal){ReviewBid(item);return;}
@@ -199,9 +217,16 @@ namespace MusicTycoon.ArtistOn
             offerButton=null;
             offerStatus=extensionLabel=null;
             hammer=flash=null;
+            if(hall==Hall.Live || hall==Hall.Result)
+            {
+                DrawBidding(market.lots[selectedLot]);
+                if(hall==Hall.Live)UpdateClock(SecondsLeft);
+                if(marketError!=null)Notify(marketError);
+                return;
+            }
             Plate(view,"Hall",0,0,w,h,Theme.Hex(0x10131F),0);
             Btn(view,"‹  이전",18,10,116,62,ExchangeBack).name="돌아가기";
-            Txt(view,hall==Hall.Live?"라이브 영입 경매":"경매장",28,Theme.Ink,152,10,w-416,62,true);
+            Txt(view,"경매장",28,Theme.Ink,152,10,w-416,62,true);
             if(market!=null)Txt(view,$"온라인  {market.currency:N0} 원",22,Theme.AmberTop,w-264,10,246,62,true).alignment=TextAnchor.MiddleRight;
             if(hall==Hall.Intro){DrawGavel(h/2);return;}
             if(hall==Hall.Recruit)
@@ -214,7 +239,7 @@ namespace MusicTycoon.ArtistOn
                     ()=>RequestMarket(FirstRecruitApi.Confirm(rollChoice,StarterReady,MarketFailed)));
             }
             else if(hall==Hall.Lobby)DrawLobby();
-            else DrawBidding(market.lots[selectedLot]);
+
             UpdateClock(SecondsLeft);
             if(marketError!=null)Notify(marketError);
         }
@@ -242,15 +267,18 @@ namespace MusicTycoon.ArtistOn
             else
             {
                 countdown=Txt(box,"",34,Theme.Ink,10,72,width-20,52,true,true);
-                Txt(box,open?"마감까지  ·  마지막 30초 입찰 시 30초 연장 (최대 5회)":"개장까지  ·  예정 후보",20,Theme.Muted,12,124,width-24,36,false,true);
+                Txt(box,open?"현재 후보 마감까지  ·  마지막 30초 입찰 시 30초 연장 (회차당 5회)":"개장까지  ·  예정 후보",20,Theme.Muted,12,124,width-24,36,false,true);
                 var lineup=open?market.lots:market.preview;
                 float cell=(width-32-10*((lineup?.Length??1)-1))/Math.Max(1,lineup?.Length??1);
                 for(int i=0;i<(lineup?.Length??0);i++)
                 {
                     int index=i;
                     Lot candidate=lineup[i];
-                    var tile=Btn(box,"",16+i*(cell+10),176,cell,124,open?()=>{selectedLot=index;SetHall(Hall.Live);}:null);
-                    Txt(tile.transform,candidate.potentialGrade+"   "+candidate.name,24,candidate.potentialGrade=="S"?Theme.AmberTop:Theme.Ink,6,12,cell-12,48,true,true);
+                    bool active=open && candidate.status=="OPEN";
+                    string label=!open ? "예정" : active ? "진행 중" : candidate.status=="WAITING" ? "다음" :
+                        candidate.status=="SOLD" ? "낙찰" : "유찰";
+                    var tile=Btn(box,"",16+i*(cell+10),176,cell,124,active?()=>SetHall(Hall.Live,index):null,active?2:0);
+                    Txt(tile.transform,label+"   ·   "+candidate.potentialGrade+"   "+candidate.name,24,candidate.potentialGrade=="S"?Theme.AmberTop:Theme.Ink,6,12,cell-12,48,true,true);
                     Txt(tile.transform,$"{candidate.session}  ·  {(open?candidate.currentPrice:candidate.startPrice):N0} 원",19,Theme.Ink,4,62,cell-8,42,false,true);
                 }
                 if(market.ownedCount==0)

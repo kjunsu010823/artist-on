@@ -249,7 +249,7 @@ namespace MusicTycoon.Features.Auction
                 shade.Top = Color.white;
                 shade.Bottom = Theme.Muted;
             }
-            string status = preview ? null : !open ? (lot.status == "SOLD" ? lot.mine ? "낙찰 성공" : "낙찰" : "유찰")
+            string status = preview ? null : lot.status == "WAITING" ? "다음 순서" : lot.status != "OPEN" ? (lot.status == "SOLD" ? lot.mine ? "낙찰 성공" : "낙찰" : "유찰")
                 : lot.mine ? "내가 최고가예요" : lot.outbid ? "최고가 갱신" : null;
             if (status != null)
             {

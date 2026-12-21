@@ -50,7 +50,7 @@ class AuctionTest extends IntegrationTest {
         JsonNode open = ok(reads.getFirst());
         assertThat(ok(reads.getLast())).isEqualTo(open);
         assertThat(open.get("status").asString()).isEqualTo("OPEN");
-        assertThat(open.get("remainingSeconds").asInt()).isEqualTo(600);
+        assertThat(open.get("remainingSeconds").asInt()).isEqualTo(300);
         assertThat(open.get("lots").size()).isEqualTo(2);
         assertThat(events(p, "AUCTION_OPEN")).isOne();
         assertThat(waiting.get("preview").valueStream().map(l -> l.get("artistId").asLong()))
@@ -421,12 +421,60 @@ class AuctionTest extends IntegrationTest {
     }
 
     @Test
-    void onlyAcceptedBidsAtThirtySecondsExtendAllLotsAtMostFiveTimes() {
+    void fiveAgenciesCompeteInOrderAndBothAwardsSurviveReconnect() throws Exception {
+        openRound();
+        List<Player> players = java.util.stream.IntStream.range(0, 5).mapToObj(i -> started(10000)).toList();
+        for (Player player : players) ok(post(ROOT + "/presence", player.token(), "{}"));
+        Player first = players.get(0);
+        Player second = players.get(1);
+        JsonNode initial = board(first);
+        assertThat(initial.get("participantCount").asInt()).isEqualTo(5);
+        assertThat(lot(initial, 1).get("minimumBid").asLong()).isZero();
+        ok(bid(players.get(2), initial, 0, 1500));
+        ok(bid(players.get(4), board(players.get(4)), 0, 1575));
+        clock.advance(Duration.ofSeconds(294));
+        JsonNode extended = ok(bid(first, board(first), 0, 1654));
+        assertThat(extended.get("remainingSeconds").asInt()).isEqualTo(36);
+        clock.advance(Duration.ofSeconds(35));
+        assertThat(bid(second, initial, 1, 1500).code()).isEqualTo("BID_BLOCKED");
+        clock.advance(Duration.ofSeconds(1));
+        List<Reply> opens = race(() -> get(ROOT, first.token()), () -> get(ROOT, second.token()));
+        for (Reply reply : opens) {
+            assertThat(lot(ok(reply), 0).get("status").asString()).isEqualTo("SOLD");
+            assertThat(lot(ok(reply), 1).get("status").asString()).isEqualTo("OPEN");
+        }
+        assertThat(events(first, "AUCTION_WON")).isOne();
+        ok(bid(players.get(3), board(players.get(3)), 1, 1500));
+        clock.advance(Duration.ofSeconds(279));
+        JsonNode finale = ok(bid(second, board(second), 1, 1575));
+        assertThat(finale.get("remainingSeconds").asInt()).isEqualTo(51);
+        clock.advance(Duration.ofSeconds(51));
+        assertThat(board(relogin(second)).get("status").asString()).isEqualTo("CLOSED");
+        assertWon(first, lot(initial, 0));
+        assertWon(second, lot(initial, 1));
+        assertFunds(board(first), 8346, 0);
+        assertFunds(board(second), 8425, 0);
+    }
+
+    @Test
+    void arrivingAfterTheFirstDeadlineSkipsTheUnsoldArtist() {
+        openRound();
+        Player player = started(3000);
+        clock.advance(Duration.ofSeconds(302));
+        JsonNode live = board(player);
+        assertThat(lot(live, 0).get("status").asString()).isEqualTo("UNSOLD");
+        assertThat(lot(live, 1).get("status").asString()).isEqualTo("OPEN");
+        assertThat(live.get("remainingSeconds").asInt()).isEqualTo(298);
+        ok(bid(player, live, 1, 1500));
+    }
+
+    @Test
+    void extensionsPreserveTheSecondSlotAndRespectTheSharedLimit() {
         openRound();
         Player p = started(10000);
         Player other = started(5000);
         JsonNode open = board(p);
-        clock.advance(Duration.ofSeconds(569));
+        clock.advance(Duration.ofSeconds(269));
         JsonNode state = ok(bid(p, open, 0, 1600));
         assertThat(state.get("remainingSeconds").asInt()).isEqualTo(31);
         assertThat(state.get("extendCount").asInt()).isZero();
@@ -440,7 +488,11 @@ class AuctionTest extends IntegrationTest {
             assertThat(board(other).get("remainingSeconds")).isEqualTo(state.get("remainingSeconds"));
             clock.advance(Duration.ofSeconds(30));
         }
-        // At exactly 12:30 the valid quote for another lot must already be rejected.
+        JsonNode second = board(other);
+        assertThat(second.get("remainingSeconds").asInt()).isEqualTo(300);
+        assertThat(lot(second, 0).get("status").asString()).isEqualTo("SOLD");
+        assertThat(lot(second, 1).get("status").asString()).isEqualTo("OPEN");
+        clock.advance(Duration.ofMinutes(5));
         assertThat(bid(other, open, 1, 1600).code()).isEqualTo("AUCTION_CLOSED");
         assertThat(ledger(other)).isEmpty();
         assertThat(board(p).get("status").asString()).isEqualTo("CLOSED");
@@ -455,8 +507,13 @@ class AuctionTest extends IntegrationTest {
         Player b = started(3000);
         JsonNode open = board(a);
         ok(bid(a, open, 0, 1600));
+        assertThat(lot(open, 1).get("status").asString()).isEqualTo("WAITING");
+        assertThat(bid(b, board(b), 1, 1700).code()).isEqualTo("BID_BLOCKED");
+        clock.advance(Duration.ofMinutes(5));
+        assertThat(bid(b, open, 0, 1800).status()).isEqualTo(409);
+        assertThat(board(a).get("ownedCount").asInt()).isEqualTo(2);
         ok(bid(b, board(b), 1, 1700));
-        clock.advance(Duration.ofMinutes(10));
+        clock.advance(Duration.ofMinutes(5));
         Player back = relogin(a);
         List<Reply> readers = race(() -> {
             rounds.sync();

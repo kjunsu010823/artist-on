@@ -31,7 +31,9 @@ class AuctionService {
     record Skill(String name, int rank) {}
     record Bidder(String name, long amount, boolean mine) {}
     record Refund(long mailId, String name, long amount) {}
-    private record Round(long id, Instant closesAt, int extensions, String status) {}
+    private record Round(long id, Instant closesAt, int extensions, String status, Instant firstClose) {
+        Instant deadline() { return firstClose == null ? closesAt : firstClose; }
+    }
     private record Price(long floor, long percent) {
         long minimum(long current, boolean hasBid) {
             if (!hasBid) return current;
@@ -98,20 +100,21 @@ class AuctionService {
         Instant now = clock.now();
         Player p = player(agency);
         Round last = jdbc.sql("""
-                        SELECT id, closes_at, extend_count, status FROM auction_round
+                        SELECT id, closes_at, extend_count, status, first_closes_at FROM auction_round
                         WHERE status IN ('OPEN', 'CLOSED') AND opens_at <= ? ORDER BY opens_at DESC LIMIT 1
                         """).param(Timestamp.from(now)).query((r, n) -> new Round(r.getLong(1),
-                        r.getTimestamp(2).toInstant(), r.getInt(3), r.getString(4))).optional()
-                .orElse(new Round(0, Instant.EPOCH, 0, "CLOSED"));
+                        r.getTimestamp(2).toInstant(), r.getInt(3), r.getString(4),
+                        r.getTimestamp(5) == null ? null : r.getTimestamp(5).toInstant())).optional()
+                .orElse(new Round(0, Instant.EPOCH, 0, "CLOSED", null));
         record Upcoming(long id, Instant time) {}
         Upcoming next = jdbc.sql("""
                         SELECT id, opens_at FROM auction_round WHERE status = 'SCHEDULED' ORDER BY opens_at LIMIT 1
                         """).query((r, n) -> new Upcoming(r.getLong(1), r.getTimestamp(2).toInstant())).single();
         boolean open = last.status().equals("OPEN");
-        Instant deadline = open ? last.closesAt() : next.time();
+        Instant deadline = open ? last.deadline() : next.time();
         int remaining = Math.toIntExact(Math.max(0, deadline.getEpochSecond() - now.getEpochSecond()));
         Price price = prices();
-        List<Lot> lots = last.id() == 0 ? List.of() : lots(last.id(), p, price, open);
+        List<Lot> lots = last.id() == 0 ? List.of() : lots(last.id(), p, price, open, last.firstClose() != null);
         boolean firstWin = p.guest() && !open && lots.stream().anyMatch(Lot::mine)
                 && jdbc.sql("SELECT COUNT(*) FROM auction_lot WHERE winner_agency_id = ?")
                         .param(agency).query(Long.class).single() == 1;
@@ -125,12 +128,12 @@ class AuctionService {
         return new Board(last.id(), last.status(), remaining,
                 DateTimeFormatter.ofPattern("MM.dd HH:mm").withZone(clock.zone()).format(next.time()),
                 last.extensions(), p.balance(), p.held(), p.owned(), p.capacity(), firstWin, lots,
-                open ? List.of() : lots(next.id(), p, price, false), refunds,
+                open ? List.of() : lots(next.id(), p, price, false, false), refunds,
                 open ? jdbc.sql("SELECT COUNT(*) FROM auction_presence WHERE round_id = ? AND last_seen > ?")
                         .params(last.id(), Timestamp.from(now.minusSeconds(12))).query(Integer.class).single() : 0);
     }
 
-    private List<Lot> lots(long roundId, Player p, Price price, boolean open) {
+    private List<Lot> lots(long roundId, Player p, Price price, boolean open, boolean firstOnly) {
         ArtistRanks ranks = ArtistRanks.load(config);
         var skills = new java.util.HashMap<Long, List<Skill>>();
         jdbc.sql("""
@@ -169,11 +172,14 @@ class AuctionService {
                     long id = r.getLong(1);
                     boolean hasBid = r.getLong(10) != 0;
                     boolean mine = r.getLong(11) == p.id();
-                    long min = open ? price.minimum(r.getLong(8), hasBid) : 0;
-                    String reason = open ? p.restriction(id) : "입찰 시간이 아니에요.";
+                    boolean waiting = firstOnly && n > 0;
+                    String status = waiting ? "WAITING" : r.getString(9);
+                    boolean active = open && status.equals("OPEN");
+                    long min = active ? price.minimum(r.getLong(8), hasBid) : 0;
+                    String reason = active ? p.restriction(id) : waiting ? "다음 순서예요." : "경매가 종료됐어요.";
                     if (reason.isEmpty() && min - (mine ? p.held() : 0) > p.balance()) reason = "재화가 부족해요.";
                     return new Lot(id, r.getInt(2), r.getLong(3), r.getString(4), r.getString(5), r.getString(6),
-                            "S".equals(r.getString(5)) ? 2 : 1, r.getLong(7), r.getLong(8), min, r.getString(9),
+                            "S".equals(r.getString(5)) ? 2 : 1, r.getLong(7), r.getLong(8), min, status,
                             mine, !mine && r.getBoolean(12), hasBid, reason, skills.getOrDefault(id, List.of()),
                             bidders.getOrDefault(id, List.of()));
                 }).list();
@@ -182,13 +188,18 @@ class AuctionService {
     @Transactional
     public void bid(long agency, long roundId, long lotId, int expectedVersion, long amount) {
         Round round = jdbc.sql("""
-                        SELECT id, closes_at, extend_count, status FROM auction_round
+                        SELECT id, closes_at, extend_count, status, first_closes_at FROM auction_round
                         WHERE id = ? AND status = 'OPEN' FOR UPDATE
                         """).param(roundId).query((r, n) -> new Round(r.getLong(1), r.getTimestamp(2).toInstant(),
-                        r.getInt(3), r.getString(4))).optional().orElseThrow(AuctionService::closed);
+                        r.getInt(3), r.getString(4),
+                        r.getTimestamp(5) == null ? null : r.getTimestamp(5).toInstant())).optional().orElseThrow(AuctionService::closed);
         lockAgency(agency);
         Instant now = clock.now();
-        if (!now.isBefore(round.closesAt())) throw closed();
+        if (!now.isBefore(round.deadline())) throw closed();
+        if (round.firstClose() != null && lotId != jdbc.sql("SELECT MIN(id) FROM auction_lot WHERE round_id = ?")
+                .param(roundId).query(Long.class).single()) {
+            throw conflict("BID_BLOCKED", "아직 입찰 순서가 아니에요.");
+        }
         // Take the first consistent read only after acquiring both locks, including on MySQL REPEATABLE READ.
         Player p = player(agency);
         record Current(long price, int version, long bidId, long bidder) {}
@@ -227,10 +238,12 @@ class AuctionService {
         jdbc.sql("UPDATE auction_lot SET top_bid_id = ?, current_price = ?, version = version + 1 WHERE id = ?")
                 .params(bidId, amount, lotId).update();
         if (round.extensions() < config.getInt("auction.extend.max") &&
-                !now.isBefore(round.closesAt().minusSeconds(config.getInt("auction.extend.window.seconds")))) {
-            jdbc.sql("UPDATE auction_round SET closes_at = ?, extend_count = extend_count + 1 WHERE id = ?")
-                    .params(Timestamp.from(round.closesAt().plusSeconds(config.getInt("auction.extend.seconds"))),
-                            roundId).update();
+                !now.isBefore(round.deadline().minusSeconds(config.getInt("auction.extend.window.seconds")))) {
+            int extra = config.getInt("auction.extend.seconds");
+            jdbc.sql("""
+                    UPDATE auction_round SET closes_at = ?, first_closes_at = TIMESTAMPADD(SECOND, ?, first_closes_at),
+                        extend_count = extend_count + 1 WHERE id = ?
+                    """).params(Timestamp.from(round.closesAt().plusSeconds(extra)), extra, roundId).update();
         }
     }
 

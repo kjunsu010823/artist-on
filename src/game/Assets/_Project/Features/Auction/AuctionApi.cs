@@ -18,13 +18,15 @@ namespace MusicTycoon.Features.Auction
             public Refund[] refunds;
 
             public bool Open => status == "OPEN";
+            public int ActiveIndex => Array.FindIndex(lots, lot => lot?.status == "OPEN");
             public bool Valid => (Open || status == "CLOSED") && remainingSeconds >= 0 &&
                 currency >= 0 && held >= 0 && capacity > 0 && ownedCount >= 0 &&
                 !string.IsNullOrEmpty(nextOpen) && lots != null &&
+                (!Open || ActiveIndex >= 0) &&
                 ((lots.Length == 2 || lots.Length == 3) && roundId > 0 || !Open && lots.Length == 0) &&
                 !Array.Exists(lots, l => l == null || l.id <= 0 || string.IsNullOrEmpty(l.name) ||
                     string.IsNullOrEmpty(l.session) || l.startPrice <= 0 || l.currentPrice < 0 ||
-                    (Open ? l.status != "OPEN" : l.status != "SOLD" && l.status != "UNSOLD")) &&
+                    (l.status != "SOLD" && l.status != "UNSOLD" && (!Open || l.status != "OPEN" && l.status != "WAITING"))) &&
                 (preview == null || preview.Length == 0 || (preview.Length == 2 || preview.Length == 3) &&
                     !Array.Exists(preview, l => l == null || string.IsNullOrEmpty(l.name) || l.startPrice <= 0)) &&
                 refunds != null && !Array.Exists(refunds, r => r == null || r.mailId <= 0 || r.amount <= 0);
@@ -39,6 +41,7 @@ namespace MusicTycoon.Features.Auction
                     !SameRefunds(other) || preview?.Length != other.preview?.Length) return false;
                 for (int i = 0; i < lots.Length; i++)
                     if (lots[i].id != other.lots[i].id || lots[i].version != other.lots[i].version ||
+                        lots[i].status != other.lots[i].status ||
                         lots[i].mine != other.lots[i].mine || lots[i].outbid != other.lots[i].outbid ||
                         lots[i].currentPrice != other.lots[i].currentPrice || lots[i].hasBid != other.lots[i].hasBid ||
                         lots[i].minimumBid != other.lots[i].minimumBid ||

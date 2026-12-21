@@ -22,18 +22,19 @@ import org.springframework.transaction.annotation.Transactional;
 /** FR-012. Bids and lifecycle changes both serialize on the round before acquiring any agency locks. */
 @Service
 public class AuctionRounds {
-    private record Round(long id, Instant opensAt, Instant closesAt, String status, boolean announced) {
+    private record Round(long id, Instant opensAt, Instant closesAt, String status, boolean announced, Instant firstClose) {
         boolean due(Instant now, int noticeSeconds) {
-            return !now.isBefore(closesAt) || (status.equals("SCHEDULED")
+            return !now.isBefore(closesAt) || (firstClose != null && !now.isBefore(firstClose)) || (status.equals("SCHEDULED")
                     && (!now.isBefore(opensAt) || (!announced && !now.isBefore(opensAt.minusSeconds(noticeSeconds)))));
         }
     }
 
     private record Lot(long id, long artistId, Long bidId, Long winnerId) {}
     private static final String SELECT_ROUND =
-            "SELECT id, opens_at, closes_at, status, notice_sent_at FROM auction_round ";
+            "SELECT id, opens_at, closes_at, status, notice_sent_at, first_closes_at FROM auction_round ";
     private static final RowMapper<Round> ROUND = (r, i) -> new Round(r.getLong(1), r.getTimestamp(2).toInstant(),
-            r.getTimestamp(3).toInstant(), r.getString(4), r.getTimestamp(5) != null);
+            r.getTimestamp(3).toInstant(), r.getString(4), r.getTimestamp(5) != null,
+            r.getTimestamp(6) == null ? null : r.getTimestamp(6).toInstant());
 
     private final JdbcClient jdbc;
     private final GameClock clock;
@@ -85,9 +86,10 @@ public class AuctionRounds {
         if (rounds.stream().anyMatch(r -> r.opensAt().equals(opens))) return;
         // The unique opening time serializes concurrent first visits. Only the creator builds the pool.
         jdbc.sql("""
-                        INSERT INTO auction_round (opens_at, closes_at) VALUES (?, ?)
+                        INSERT INTO auction_round (opens_at, closes_at, first_closes_at) VALUES (?, ?, ?)
                         ON DUPLICATE KEY UPDATE id = id
-                        """).params(Timestamp.from(opens), Timestamp.from(opens.plusSeconds(duration))).update();
+                        """).params(Timestamp.from(opens), Timestamp.from(opens.plusSeconds(duration)),
+                        Timestamp.from(opens.plusSeconds(duration / 2))).update();
         Round round = jdbc.sql(SELECT_ROUND + "WHERE opens_at = ? FOR UPDATE")
                 .param(Timestamp.from(opens)).query(ROUND).single();
         if (round.status().equals("CLOSED")) return;
@@ -102,8 +104,8 @@ public class AuctionRounds {
         Instant now = clock.now().truncatedTo(ChronoUnit.SECONDS);
         jdbc.sql("""
                         SELECT id FROM auction_round WHERE status IN ('OPEN', 'SETTLING', 'SCHEDULED')
-                        AND closes_at <= ? ORDER BY opens_at
-                        """).param(Timestamp.from(now)).query(Long.class).list()
+                        AND (closes_at <= ? OR first_closes_at <= ?) ORDER BY opens_at
+                        """).params(Timestamp.from(now), Timestamp.from(now)).query(Long.class).list()
                 .forEach(id -> advance(id, 0, now));
     }
 
@@ -113,6 +115,11 @@ public class AuctionRounds {
         if (round.status().equals("CLOSED") || !round.due(now, noticeSeconds)) return;
         if (!now.isBefore(round.closesAt())) {
             settle(id, now);
+        } else if (round.firstClose() != null && !now.isBefore(round.firstClose())) {
+            // A single locked transaction awards the first artist and enables the next one.
+            settleLots(id, true);
+            jdbc.sql("UPDATE auction_round SET first_closes_at = NULL, status = 'OPEN' WHERE id = ?")
+                    .param(id).update();
         } else if (!now.isBefore(round.opensAt())) {
             jdbc.sql("UPDATE auction_round SET status = 'OPEN' WHERE id = ?").param(id).update();
             announce("AUCTION_OPEN", "경매가 시작됐어요.", now);
@@ -125,12 +132,22 @@ public class AuctionRounds {
 
     private void settle(long id, Instant now) {
         jdbc.sql("UPDATE auction_round SET status = 'SETTLING' WHERE id = ?").param(id).update();
+        settleLots(id, false);
+        int unsold = jdbc.sql("SELECT COUNT(*) FROM auction_lot WHERE round_id = ? AND status = 'UNSOLD'")
+                .param(id).query(Integer.class).single();
+        if (unsold > 0) announce("AUCTION_UNSOLD", "입찰이 없던 아티스트 " + unsold + "명이 유찰됐어요.", now);
+        jdbc.sql("UPDATE auction_round SET status = 'CLOSED', first_closes_at = NULL WHERE id = ?").param(id).update();
+    }
+
+    private void settleLots(long id, boolean firstOnly) {
         // Only unfinished lots participate in a retry. Acquire winners' agency locks in ascending order.
         List<Lot> lots = jdbc.sql("""
                         SELECT l.id, l.artist_id, l.top_bid_id AS bid_id, b.agency_id AS winner_id
                         FROM auction_lot l LEFT JOIN bid b ON b.id = l.top_bid_id
-                        WHERE l.round_id = ? AND l.status = 'OPEN' ORDER BY b.agency_id, l.id
-                        """).param(id).query((r, i) -> new Lot(r.getLong(1), r.getLong(2),
+                        WHERE l.round_id = ? AND l.status = 'OPEN'
+                        AND (? = FALSE OR l.id = (SELECT MIN(id) FROM auction_lot WHERE round_id = ?))
+                        ORDER BY b.agency_id, l.id
+                        """).params(id, firstOnly, id).query((r, i) -> new Lot(r.getLong(1), r.getLong(2),
                         r.getObject(3, Long.class), r.getObject(4, Long.class))).list();
         for (Lot lot : lots) {
             if (lot.bidId() == null) {
@@ -144,10 +161,6 @@ public class AuctionRounds {
                 award(lot);
             }
         }
-        int unsold = jdbc.sql("SELECT COUNT(*) FROM auction_lot WHERE round_id = ? AND status = 'UNSOLD'")
-                .param(id).query(Integer.class).single();
-        if (unsold > 0) announce("AUCTION_UNSOLD", "입찰이 없던 아티스트 " + unsold + "명이 유찰됐어요.", now);
-        jdbc.sql("UPDATE auction_round SET status = 'CLOSED' WHERE id = ?").param(id).update();
     }
 
     /** BID_HOLD already charged the full winning price. Do not charge the buyer a second time. */

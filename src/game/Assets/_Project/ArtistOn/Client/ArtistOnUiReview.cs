@@ -62,7 +62,7 @@ namespace MusicTycoon.ArtistOn
             if(weekly){readability=true;pages=WeeklyShots;}
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             if(readability)sizes=sizes.Concat(new[] {
-                new Vector2Int(1000,720),new Vector2Int(820,720),new Vector2Int(1412,652),new Vector2Int(652,1412)
+                new Vector2Int(1280,720),new Vector2Int(1000,720),new Vector2Int(820,720),new Vector2Int(1412,652),new Vector2Int(652,1412)
             }).ToArray();
             int count = 0;
             if(pages.Contains("RestFull")) File.WriteAllText(Path.Combine(output,"hair.csv"),
@@ -75,6 +75,7 @@ namespace MusicTycoon.ArtistOn
                 // 온라인 버전의 CanvasScaler는 너비와 높이를 함께 고려해 크기를 조정한다. 오프라인 버전의 짧은 변은 최소 720이다.
                 if(readability)
                 {
+                    if(size.x==1280 && !label.StartsWith("Hall",StringComparison.Ordinal))continue;
                     bool online=label.StartsWith("Online",StringComparison.Ordinal);
                     if(online ? size.x==820 : Math.Min(size.x,size.y)<720)continue;
                 }
@@ -491,7 +492,7 @@ namespace MusicTycoon.ArtistOn
                 tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 tex.Apply();
                 File.WriteAllBytes(file, tex.EncodeToPNG());
-                if(label=="HallIntro" && width==1460)CaptureExchange(file,cam,target,tex);
+                if(label=="HallIntro" && width==1280)CaptureExchange(file,cam,target,tex);
                 if(WeeklyShots.Contains(label) && page==Page.Weekly)ReviewType(file,label,view);
                 else if(PuzzleShots.Contains(label) && label.StartsWith("Mix",StringComparison.Ordinal))
                     ReviewType(file,label,view.GetComponentsInChildren<RectTransform>().Single(r=>r.name=="Mix result"));

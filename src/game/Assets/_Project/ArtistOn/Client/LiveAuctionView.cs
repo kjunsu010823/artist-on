@@ -53,109 +53,286 @@ namespace MusicTycoon.ArtistOn
             audio.PlayOneShot(knock,.5f);
         }
 
+        // Artwork and controls share the same 16:9 reference grid. On a phone in
+        // portrait orientation the bidders move below the artwork in two rows.
+        static readonly Color AuctionGold=Theme.Hex(0xEFC66E);
+        static readonly Color AuctionSub=Theme.Hex(0xA9AAB6);
+        static readonly Color AuctionWhite=Theme.Hex(0xF6F2E9);
+        static Texture2D hallLight, captionShade, shield, brass, winningLight;
+
+        static Texture2D AuctionTexture(int width,int height,Func<float,float,Color> pixel)
+        {
+            var texture=new Texture2D(width,height,TextureFormat.RGBA32,false);
+            texture.wrapMode=TextureWrapMode.Clamp;
+            var colors=new Color32[width*height];
+            for(int y=0;y<height;y++)
+                for(int x=0;x<width;x++)
+                    colors[y*width+x]=pixel(x/(width-1f),y/(height-1f));
+            texture.SetPixels32(colors);
+            texture.Apply(false,true);
+            return texture;
+        }
+
+        static void PrepareAuctionArt()
+        {
+            if(hallLight)return;
+            hallLight=AuctionTexture(256,144,(x,y)=>{
+                float glow=Mathf.Clamp01(1-Vector2.Distance(new Vector2(x,y),new Vector2(.5f,.55f))/.61f);
+                float light=Mathf.Clamp01(1-new Vector2((x-.5f)*1.9f,(1-y)*1.25f).magnitude);
+                Color ground=Color.Lerp(Theme.Hex(0x121723),Theme.Hex(0x36232D),glow);
+                return Color.Lerp(ground,Theme.Hex(0x8B6236),light*.32f);
+            });
+            captionShade=AuctionTexture(2,96,(_,y)=>Theme.Hex(0x090D16,Mathf.Pow(1-y,1.45f)));
+            shield=AuctionTexture(144,158,(x,y)=>{
+                float edge=Mathf.Min(y-.32f*Mathf.Abs(x-.5f),1.47f-y-1.24f*Mathf.Abs(x-.5f));
+                float value=y*.7f+(1-x)*.3f;
+                Color tint=value<.5f ? Color.Lerp(Theme.Hex(0x885A1D),Theme.Hex(0xD2A143),value*2) :
+                    Color.Lerp(Theme.Hex(0xD2A143),Theme.Hex(0xFFF0B2),value*2-1);
+                return Theme.Alpha(tint,Mathf.Clamp01(edge*118));
+            });
+            brass=AuctionTexture(128,12,(x,y)=>Color.Lerp(Theme.Hex(0xF5D790),Theme.Hex(0xD3A04A),x*.89f+(1-y)*.11f));
+            winningLight=AuctionTexture(128,12,(x,y)=>Color.Lerp(Theme.Hex(0x4C3923),Theme.Hex(0x23202A),x));
+        }
+
+        static RectTransform AuctionImage(Transform owner,string title,Texture2D texture,float x,float y,float width,float height)
+        {
+            var node=Ui.Place(Ui.Node(owner,title),x,y,width,height);
+            var graphic=node.gameObject.AddComponent<RawImage>();
+            graphic.texture=texture;
+            graphic.raycastTarget=false;
+            return node;
+        }
+
+        static void AuctionRing(RectTransform owner,float inset,int radius,float stroke,Color tint)
+        {
+            var rim=Ui.Shape(owner,"Edge",Shapes.Ring(radius,stroke),tint);
+            rim.raycastTarget=false;
+            Ui.Fill(rim.rectTransform);
+            rim.rectTransform.offsetMin=Vector2.one*inset;
+            rim.rectTransform.offsetMax=-Vector2.one*inset;
+        }
+
+        static void AuctionGlow(RectTransform owner,int radius,Color tint)
+        {
+            var shadow=Ui.Shape(owner.parent,"Light",Shapes.Shadow(radius),tint);
+            shadow.raycastTarget=false;
+            var rect=owner.rect;
+            Ui.Place(shadow,owner.anchoredPosition.x-18,
+                -owner.anchoredPosition.y-18,rect.width+36,rect.height+36);
+            shadow.transform.SetSiblingIndex(owner.GetSiblingIndex());
+        }
+
         void DrawBidding(Lot item)
         {
+            PrepareAuctionArt();
             bool result=hall==Hall.Result;
-            float center=w/2;
-            float height=Math.Min(h-332,610);
-            float width=Math.Min(height*.88f,w*.38f);
-            float top=143+(h-332-height)*.5f;
+            bool wide=w>=h;
+            float unit=Mathf.Min(w/1280f,h/720f);
+            float header=wide?Mathf.Max(76,90*unit):90;
+            float footer=wide?Mathf.Max(99,106*unit):186;
+            float bottom=h-footer-(wide?21*unit:22);
+            float margin=w*.03f;
+            float top=header+(wide?Mathf.Max(68,72*unit):96);
+            float available=bottom-top-(wide?16*unit:22);
+            AuctionImage(view,"Stage",hallLight,0,0,w,h);
+            Plate(view,"Header",0,0,w,header,Theme.Hex(0x131823),0);
+            Plate(view,"Rule",0,header-1,w,1,Theme.Hex(0x292C35),0);
+            float backSize=Mathf.Max(58,header*.6f);
+            var back=Btn(view,"‹",margin,(header-backSize)/2,backSize,backSize,ExchangeBack);
+            back.name="돌아가기";
+            back.GetComponent<Image>().color=Theme.Hex(0x131823);
+            back.GetComponentInChildren<Text>().fontSize=36;
+            AuctionRing((RectTransform)back.transform,0,14,2,Theme.Hex(0x3B3E48));
+            float titleX=margin+backSize+20;
+            float titleWidth=wide?Mathf.Max(184,222*unit):194;
+            Txt(view,"라이브 영입 경매",wide?30:25,AuctionWhite,titleX,0,titleWidth,header,true);
             if(!result)
             {
-                Txt(view,$"참여 {market.participantCount:N0}명",22,Mint,20,83,Math.Max(122,center-250),52,true);
-                countdown=Txt(view,"",34,Theme.AmberTop,center-220,81,148,54,true,true);
-                Plate(view,"Minute",center-60,104,162,10,Theme.Raised,4);
-                timeFill=Plate(view,"Countdown",center-60,104,162,10,Theme.AmberTop,0).GetComponent<Image>();
-                timeFill.rectTransform.pivot=new Vector2(0,.5f);
-                Txt(view,$"연장 {market.extendCount}/5",20,Theme.Muted,center+112,81,134,54,true,true);
+                float mark=titleX+titleWidth+4;
+                Ui.Place(Ui.Shape(view,"Live",Shapes.Circle,Theme.Hex(0xFF9466),Image.Type.Simple),mark,header/2-5,10,10);
+                Txt(view,"LIVE",17,Theme.Hex(0xFFAD83),mark+17,0,58,header,true);
+                Txt(view,$"참여 {market.participantCount:N0}명",20,Mint,margin,header,150,top-header,true);
             }
-            else Txt(view,item.mine?"낙찰  ·  온라인 영입 완료":item.hasBid?"낙찰 완료":"유찰",32,
-                Theme.AmberTop,0,80,w,54,true,true);
+            Txt(view,$"보유 {market.currency:N0}원",wide?23:20,Theme.Hex(0xF4CE81),w*.61f,0,w*.36f,header,true)
+                .alignment=TextAnchor.MiddleRight;
+            if(result)
+                Txt(view,item.mine?"낙찰  ·  온라인 영입 완료":item.hasBid?"낙찰 완료":"유찰",32,AuctionGold,0,header,w,top-header,true,true);
+            else DrawPriceClock(header,top);
 
-            var card=Plate(view,"Spotlight",center-width/2,top,width,height,Theme.Raised);
-            bool banbak=item.name=="반박" && item.potentialGrade=="S";
-            if(banbak || item.name=="강다온")
-            {
-                var art=Ui.Fill(Ui.Node(card,"Banbak")).gameObject.AddComponent<Picture>();
-                art.Texture=Resources.Load<Texture2D>(banbak?"Portraits/banbak":"Portraits/daon");
-                art.raycastTarget=false;
-            }
-            else Ui.Icon(card,"user",110,Theme.Muted,width/2-55,height/2-84);
-            Plate(card,"Caption",6,height-88,width-12,82,Theme.Hex(0x0C101B,.89f),8);
-            Txt(card,item.name,29,Theme.Ink,10,height-87,width-20,43,true,true);
-            Txt(card,banbak?"힙합 래퍼  ·  보컬":item.session,20,Theme.AmberTop,8,height-47,width-16,34,true,true);
-            PotentialRim(card,item.potentialGrade=="S"?3:item.potentialGrade=="A"?2:1);
-            var badge=Plate(card,"Grade",13,13,54,54,banbak||item.potentialGrade=="S"?Theme.AmberTop:Theme.Ink,12);
-            Txt(badge,item.potentialGrade,36,Theme.AmberInk,0,0,54,54,true,true);
-
-            float side=Math.Min(350,(w-width-70)/2);
-            float left=center-width/2-side-16, right=center+width/2+16;
-            var others=(item.bidders??Array.Empty<Bidder>()).Where(b=>!b.mine).Take(3).ToArray();
+            float seatH=wide?Mathf.Clamp(118*unit,108,available*.30f):97;
+            float gap=wide?16*unit:12;
+            float artH=wide?available:Mathf.Min(available-2*seatH-36,w*.99f);
+            float artW=wide?Mathf.Min(w*.36f,artH*1.16f):Mathf.Min(w*.78f,artH*.92f);
+            float artY=wide?top:top+(available-artH-2*seatH-gap-22)*.5f;
+            DrawSpotlight(item,artW,artH,artY);
+            float seatW=wide?w*.226f:(w-2*margin-gap)/2;
+            float seatY=wide?top+(available-2*seatH-gap)/2:artY+artH+22;
+            var rivals=(item.bidders??Array.Empty<Bidder>()).Where(b=>!b.mine).Take(3).ToArray();
             var myself=item.bidders?.FirstOrDefault(b=>b.mine);
             if(!result)
             {
                 for(int i=0;i<4;i++)
                 {
-                    float x=i<2?left:right;
-                    float y=top+height/2+(i%2==0?-133:9);
-                    var entry=i==3?myself:i<others.Length?others[i]:null;
-                    bool leading=entry!=null && entry.amount==item.currentPrice && item.hasBid;
-                    var seat=Plate(view,"Agency "+i,x,y,side,124,leading?Theme.Hex(0x423125):Theme.Hex(0x1C2434));
-                    if(leading)Ui.Fill(Ui.Shape(seat,"Lead",Shapes.Ring(16,3),Theme.AmberTop).rectTransform);
-                    Txt(seat,i==3?"내 기획사":entry?.name??"입찰 대기",22,i==3?Mint:Theme.Ink,12,9,side-24,34,true,true);
-                    Txt(seat,entry==null?"—":$"{entry.amount:N0} 원",25,leading?Theme.AmberTop:Theme.Ink,8,43,side-16,40,true,true);
-                    Txt(seat,leading?"최고 입찰":entry==null?"": "이전 입찰",18,leading?Theme.AmberTop:Theme.Muted,6,82,side-12,32,false,true);
+                    var entry=i==3?myself:i<rivals.Length?rivals[i]:null;
+                    float x=i<2?margin:w-margin-seatW;
+                    DrawAgencySeat(item,entry,i,x,seatY+(i%2)*(seatH+gap),seatW,seatH);
                 }
+                DrawOfferBar(item,rivals.FirstOrDefault(),margin,bottom,footer,wide);
             }
             else
             {
-                Txt(view,item.name,32,Theme.Ink,left,top+height/2-56,side,52,true,true);
-                Txt(view,item.hasBid?$"{item.currentPrice:N0} 원":"입찰 없음",26,Theme.AmberTop,left,top+height/2,side,48,true,true);
-                Btn(view,"로비로",right,top+height/2-36,side,72,ExchangeBack,1);
-            }
-            float cell=(w-40)/6;
-            for(int i=0;i<6;i++)
-            {
-                string session=Agency.Sessions[i];
-                var stat=item.skills?.FirstOrDefault(value=>value.name==session);
-                int rank=stat?.rank??(item.session==session?item.rank:-1);
-                var color=session==item.session?Theme.AmberTop:Theme.Ink;
-                Txt(view,session,19,Theme.Muted,20+i*cell,h-177,cell,32,false,true);
-                Txt(view,rank>=0 && rank<4?Agency.Skills[rank]:"—",22,color,20+i*cell,h-145,cell,32,true,true);
-            }
-            if(result)
-            {
-                for(int i=0;i<market.lots.Length;i++)
+                float textY=wide?top+available/2-54:seatY+30;
+                Txt(view,item.hasBid?"최종 낙찰가":"입찰 없음",23,AuctionSub,margin,textY,seatW,44,true,true);
+                Txt(view,item.hasBid?$"{item.currentPrice:N0}원":"—",36,AuctionGold,margin,textY+44,seatW,60,true,true);
+                if(market.Open)
+                    Txt(view,"다음 순서\n"+market.lots[market.ActiveIndex].name,29,AuctionWhite,w-margin-seatW,textY,seatW,106,true,true);
+                else Btn(view,"로비로",w-margin-seatW,textY+17,seatW,74,ExchangeBack,1);
+                if(market.Open)
+                    Txt(view,"잠시 후 다음 경매가 시작돼요",25,AuctionGold,0,bottom,w,footer,true,true);
+                else
                 {
-                    int index=i;
-                    float tab=(w-40-12*(market.lots.Length-1))/market.lots.Length;
-                    Btn(view,market.lots[i].name,20+i*(tab+12),h-92,tab,70,()=>{
-                        selectedLot=index;
-                        Go(Page.Exchange);
-                    },i==selectedLot?2:0);
+                    float tab=(w-2*margin-12*(market.lots.Length-1))/market.lots.Length;
+                    for(int i=0;i<market.lots.Length;i++)
+                    {
+                        int index=i;
+                        Btn(view,market.lots[i].name,margin+i*(tab+12),bottom+(footer-74)/2,tab,74,
+                            ()=>{selectedLot=index;showingSkills=false;Go(Page.Exchange);},i==selectedLot?2:0);
+                    }
                 }
-                if(Time.realtimeSinceStartup-strikeAt<.85f)DrawGavel(top+height*.55f);
-                return;
+                if(Time.realtimeSinceStartup-strikeAt<.85f)DrawGavel(artY+artH*.52f);
             }
-            for(int i=0;i<market.lots.Length;i++)
-            {
-                int index=i;
-                float tabWidth=(side-12*(market.lots.Length-1))/market.lots.Length;
-                Btn(view,market.lots[i].name,left+i*(tabWidth+12),top-4,tabWidth,48,
-                    ()=>{selectedLot=index;Go(Page.Exchange);},i==selectedLot?2:0);
-            }
-            var tray=Plate(view,"Offer",16,h-106,w-32,94,Theme.Hex(0x202939));
-            float span=w-32,button=Math.Min(374,span*.38f);
-            Txt(tray,item.hasBid?"현재 최고가":"시작가",19,Theme.Muted,18,5,span*.29f,32);
-            Txt(tray,$"{item.currentPrice:N0} 원",27,Theme.AmberTop,18,36,span*.29f,48,true);
-            string status=marketError!=null?"재연결 중":writingMarket?"입찰 확인 중":item.mine?"내가 최고 입찰 중":
-                SecondsLeft==0?"결과 확인 중":!item.CanBid?item.blockedReason:item.outbid?"상위 입찰 발생":"입찰 가능";
-            offerStatus=Txt(tray,status,20,item.mine?Mint:Theme.Ink,span*.3f,5,span*.69f-button-14,82,true,true);
-            bool ready=item.CanBid && !item.mine && !writingMarket && marketError==null && SecondsLeft>0;
-            offerButton=Btn(tray,$"{item.minimumBid:N0} 원 입찰",span-button-12,11,button,72,ready?()=>SubmitOffer(item):null,1);
-            offerButton.name="Submit offer";
+        }
+        void DrawPriceClock(float header,float top)
+        {
+            float y=(header+top)/2;
+            trackWidth=Mathf.Min(w*.18f,245);
+            float start=(w-trackWidth-188)/2;
+            Txt(view,"마감까지",18,AuctionSub,start,y-21,72,42,false,true);
+            countdown=Txt(view,"",36,AuctionGold,start+74,y-27,104,54,true,true);
+            Plate(view,"Time track",start+188,y-5,trackWidth,10,Theme.Hex(0x39313A),5);
+            timeFill=AuctionImage(view,"Remaining",brass,start+188,y-5,trackWidth,10);
+            string round=$"{selectedLot+1} / {market.lots.Length}";
+            Txt(view,round,20,AuctionSub,w*.79f,header,w*.18f,top-header,true).alignment=TextAnchor.MiddleRight;
             if(Time.realtimeSinceStartup<extensionUntil)
-                extensionLabel=Txt(view,"+30초",22,Mint,center-60,112,162,30,true,true);
+                extensionLabel=Txt(view,"+30초",18,Mint,start+188,y+5,trackWidth,28,true,true);
+        }
+
+        void DrawSpotlight(Lot item,float width,float height,float y)
+        {
+            float left=(w-width)/2;
+            bool golden=item.potentialGrade=="S";
+            var rim=golden?Theme.Hex(0xE8BA59):Theme.Hex(0xB1BBD1);
+            var frame=Plate(view,"Portrait",left,y,width,height,Theme.Hex(0x151825),16);
+            AuctionGlow(frame,16,Theme.Alpha(rim,.46f));
+            AuctionRing(frame,-5,21,6,Theme.Alpha(rim,.24f));
+            string resource=item.name switch {"반박"=>"banbak","강다온"=>"daon",_=>null};
+            if(resource!=null)
+            {
+                var face=Ui.Fill(Ui.Node(frame,item.name)).gameObject.AddComponent<Picture>();
+                face.Texture=Resources.Load<Texture2D>("Portraits/"+resource);
+                face.FocusY=item.name=="반박"?.775f:.855f;
+                face.Radius=16;
+                face.raycastTarget=false;
+            }
+            else Ui.Icon(frame,"user",110,AuctionSub,width/2-55,height/2-84);
+            AuctionImage(frame,"Shade",captionShade,3,height*.53f,width-6,height*.47f-3);
+            AuctionRing(frame,0,16,4,rim);
+            AuctionRing(frame,9,9,1.6f,Theme.Hex(0xF8DB99,.63f));
+            float emblem=Mathf.Min(78,width*.16f);
+            var badge=AuctionImage(frame,"Grade",shield,13,13,emblem,emblem*1.08f);
+            Txt(badge,item.potentialGrade,(int)(emblem*.7f),Theme.Hex(0x30200F),0,0,emblem,emblem,true,true);
+            float title=Mathf.Min(56,width*.126f);
+            Txt(frame,item.name,(int)title,AuctionWhite,22,height-title*1.45f-45,width-44,title*1.55f,true);
+            string role=item.name switch {"반박"=>"BANBAK   ·   HIP-HOP","강다온"=>"DAON   ·   BASS",_=>item.session};
+            Txt(frame,role,19,Theme.Hex(0xF6D198),23,height-48,width-46,33,true);
+            if(showingSkills)
+            {
+                var info=Plate(frame,"Sessions",6,6,width-12,height-12,Theme.Hex(0x111622,.96f),12);
+                float row=(height-40)/7;
+                Txt(info,item.name+"   ·   "+item.session,24,AuctionGold,16,9,width-44,row,true,true);
+                for(int i=0;i<6;i++)
+                {
+                    string session=Agency.Sessions[i];
+                    int rank=item.skills?.FirstOrDefault(value=>value.name==session)?.rank??(item.session==session?item.rank:-1);
+                    float at=9+(i+1)*row;
+                    Txt(info,session,21,AuctionWhite,22,at,width*.5f,row,true);
+                    Txt(info,rank>=0 && rank<4?Agency.Skills[rank]:"—",21,item.session==session?AuctionGold:AuctionSub,
+                        width*.5f,at,width*.5f-35,row,true).alignment=TextAnchor.MiddleRight;
+                }
+            }
+            Ui.Touch(Ui.Fill(Ui.Node(frame,"Session details")),()=>{showingSkills=!showingSkills;Go(Page.Exchange);});
+        }
+
+        void DrawAgencySeat(Lot item,Bidder bidder,int index,float x,float y,float width,float height)
+        {
+            bool mine=index==3;
+            bool leading=bidder!=null && item.hasBid && bidder.amount==item.currentPrice;
+            var seat=Plate(view,"Agency "+index,x,y,width,height,Theme.Hex(0x1A2030),13);
+            if(leading)
+            {
+                AuctionGlow(seat,13,Theme.Hex(0xD2A04C,.26f));
+                seat.gameObject.AddComponent<Mask>().showMaskGraphic=true;
+                AuctionImage(seat,"Leader",winningLight,0,0,width,height);
+            }
+            AuctionRing(seat,0,13,leading?2:1.5f,leading?Theme.Hex(0xF5C773):Theme.Hex(0x363C4B));
+            float diameter=Mathf.Min(height*.52f,width*.21f);
+            var tint=mine?Theme.Hex(0x273951):leading?Theme.Hex(0xC49548):
+                index==2?Theme.Hex(0x57394E):Theme.Hex(0x305851);
+            var circle=Ui.Place(Ui.Shape(seat,"Agency mark",Shapes.Circle,tint,Image.Type.Simple),12,(height-diameter)/2,diameter,diameter);
+            if(mine)AuctionRing(circle,0,(int)(diameter/2),1,Theme.Hex(0x7594B9));
+            string agency=mine?"내 기획사":bidder?.name??"입찰 대기";
+            string mark=agency switch {"루나 엔터"=>"L","모노 레코드"=>"M","바이브 뮤직"=>"V","내 기획사"=>"A",
+                "입찰 대기"=>"·",_=>agency.Length>0?agency.Substring(0,1):"·"};
+            var ink=mine?Theme.Hex(0xB8D9F9):leading?Theme.Hex(0x251A11):
+                index==2?Theme.Hex(0xEDBFE4):Theme.Hex(0xB4EFE1);
+            Txt(circle,mark,(int)(diameter*.52f),ink,0,0,diameter,diameter,true,true);
+            float at=diameter+26,span=width-at-10;
+            var name=Txt(seat,agency,22,AuctionWhite,at,height*.08f,span,height*.31f,true);
+            name.horizontalOverflow=HorizontalWrapMode.Wrap;
+            name.verticalOverflow=VerticalWrapMode.Truncate;
+            Txt(seat,leading?"최고 입찰":mine?"나의 제안":bidder==null?"":"입찰",17,AuctionSub,at,height*.39f,span,height*.23f);
+            Txt(seat,bidder==null?(mine?"대기":""):$"{bidder.amount:N0}원",24,AuctionWhite,at,height*.61f,span,height*.32f,true);
+        }
+
+        void DrawOfferBar(Lot item,Bidder rival,float x,float y,float height,bool wide)
+        {
+            float width=w-2*x;
+            var bar=Plate(view,"Offer",x,y,width,height,Theme.Hex(0x151B27),15);
+            AuctionRing(bar,0,15,1.5f,Theme.Hex(0x42444E));
+            float left=wide?width*.31f:width*.43f;
+            float line=wide?height:94;
+            Txt(bar,item.hasBid?"현재 최고 입찰가":"시작가",18,AuctionSub,21,9,left-22,line*.33f);
+            Txt(bar,$"{item.currentPrice:N0}원",wide && w>1050?42:34,AuctionGold,20,line*.36f,left-20,line*.55f,true);
+            float right=wide?Mathf.Min(width*.675f,width-269):width-12;
+            string leader=item.mine?"내 기획사":rival?.name;
+            string status=marketError!=null?"재연결 중":writingMarket?"입찰 확인 중":
+                passed?"이번 입찰 포기":item.hasBid && !string.IsNullOrEmpty(leader)?leader+" 최고 입찰 중":"첫 입찰을 기다려요";
+            offerStatus=Txt(bar,status,20,AuctionGold,left,10,right-left,line*.44f,true,true);
+            string note=passed?(selectedLot+1<market.lots.Length?"다음 후보가 자동으로 이어져요":"복귀하면 다시 입찰할 수 있어요"):showingSkills?"카드를 눌러 돌아가기":
+                !item.CanBid?item.blockedReason:item.mine?$"연장 {market.extendCount}/5  ·  마감 대기":$"다음 입찰가 {item.minimumBid:N0}원";
+            Txt(bar,note,17,AuctionSub,left,line*.52f,right-left,line*.32f,false,true);
+            bool ready=item.CanBid && !item.mine && !writingMarket && marketError==null && SecondsLeft>0 && !passed && !showingSkills;
+            float start=wide?right+10:14;
+            float buttonH=wide?Mathf.Max(62,height*.62f):75;
+            float by=wide?(height-buttonH)/2:height-buttonH-13;
+            float passW=wide?Mathf.Max(76,width*.063f):width*.26f;
+            var skip=Btn(bar,passed?"복귀":"포기",start,by,passW,buttonH,
+                item.mine || writingMarket?null:()=>{passed=!passed;Go(Page.Exchange);});
+            AuctionRing((RectTransform)skip.transform,0,14,2,Theme.Hex(0x3C4454));
+            start+=passW+12;
+            float bidW=width-start-17;
+            offerButton=Btn(bar,item.mine?"최고 입찰 중":$"{item.minimumBid:N0}원 입찰",start,by,bidW,buttonH,
+                ready?()=>SubmitOffer(item):null,1);
+            offerButton.name="Submit offer";
+            if(ready)
+            {
+                var button=(RectTransform)offerButton.transform;
+                button.gameObject.AddComponent<Mask>().showMaskGraphic=true;
+                var fill=AuctionImage(button,"Brass",brass,0,0,bidW,buttonH);
+                fill.SetAsFirstSibling();
+                AuctionRing(button,0,15,2,Theme.Hex(0xFFE3A0));
+                offerButton.GetComponentInChildren<Text>().fontSize=24;
+            }
         }
     }
 }

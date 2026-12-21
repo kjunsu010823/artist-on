@@ -163,6 +163,12 @@ namespace MusicTycoon.Features.Auction
                 }
                 else if (old != null && data.Open) message = "새 경매가 열렸어요.";
             }
+            else if (data.Open && old.ActiveIndex != data.ActiveIndex)
+            {
+                var previous = data.lots[old.ActiveIndex];
+                string outcome = previous.status == "UNSOLD" ? "유찰" : previous.mine ? "낙찰 성공" : "낙찰";
+                message = $"{previous.name} {outcome} · {data.lots[data.ActiveIndex].name} 입찰 시작";
+            }
             else if (old.held > 0 && data.held == 0)
                 message = "더 높은 입찰이 나왔어요. 반환 우편을 확인해 주세요.";
             else if (message == null && data.extendCount > old.extendCount)

@@ -1,0 +1,118 @@
+{
+  "label": "before",
+  "jar_sha256": "2fee28bcaf8e1f69befa1861cb9d3f58a1e9a9616f82c057e9619765a82fa5c2",
+  "week": "2027-01-04",
+  "agencies": 10000,
+  "releases": 100000,
+  "fan_events": 100000,
+  "seed_seconds": 9.953,
+  "page_size": 10,
+  "committed_before_kill": 100,
+  "sent": 10000,
+  "vinyl": 195095,
+  "tiers": {
+    "FIRST": 1,
+    "PARTICIPANT": 4999,
+    "SECOND": 1,
+    "THIRD": 1,
+    "TOP10_PERCENT": 991,
+    "TOP10_RANK": 7,
+    "TOP30_PERCENT": 2000,
+    "TOP50_PERCENT": 2000
+  },
+  "correct_ranks": 10000,
+  "duplicates": 0,
+  "omissions": 0,
+  "restart_count": 1,
+  "restart_elapsed": 0.859,
+  "readiness_elapsed": 15.093,
+  "recovery_elapsed": 85.39,
+  "http": {
+    "requests": 1200,
+    "concurrency": 24,
+    "errors": [],
+    "seconds": 5.061,
+    "throughput": 237.12,
+    "p50_ms": 93.15,
+    "p95_ms": 177.62,
+    "p99_ms": 196.39,
+    "endpoints": {
+      "/api/v1/market/fans/weekly": {
+        "p50_ms": 94.16,
+        "p95_ms": 176.83,
+        "p99_ms": 190.17
+      },
+      "/api/v1/market/fans/rewards": {
+        "p50_ms": 92.99,
+        "p95_ms": 180.97,
+        "p99_ms": 237.13
+      },
+      "/api/v1/market/fans": {
+        "p50_ms": 93.34,
+        "p95_ms": 168.93,
+        "p99_ms": 195.13
+      },
+      "/api/v1/market/spotlight": {
+        "p50_ms": 92.71,
+        "p95_ms": 113.47,
+        "p99_ms": 176.73
+      },
+      "/api/v1/market/spotlight/tracks": {
+        "p50_ms": 92.74,
+        "p95_ms": 115.14,
+        "p99_ms": 192.77
+      },
+      "/api/v1/mail": {
+        "p50_ms": 93.96,
+        "p95_ms": 186.16,
+        "p99_ms": 217.21
+      }
+    }
+  },
+  "heavy_http": {
+    "requests": 6000,
+    "concurrency": 48,
+    "errors": [],
+    "seconds": 16.039,
+    "throughput": 374.08,
+    "p50_ms": 100.98,
+    "p95_ms": 193.24,
+    "p99_ms": 218.88,
+    "endpoints": {
+      "/api/v1/market/fans/weekly": {
+        "p50_ms": 102.19,
+        "p95_ms": 190.84,
+        "p99_ms": 204.32
+      },
+      "/api/v1/market/fans/rewards": {
+        "p50_ms": 101.35,
+        "p95_ms": 194.13,
+        "p99_ms": 221.1
+      },
+      "/api/v1/market/fans": {
+        "p50_ms": 98.36,
+        "p95_ms": 191.47,
+        "p99_ms": 203.0
+      },
+      "/api/v1/market/spotlight": {
+        "p50_ms": 99.21,
+        "p95_ms": 188.79,
+        "p99_ms": 207.9
+      },
+      "/api/v1/market/spotlight/tracks": {
+        "p50_ms": 99.17,
+        "p95_ms": 189.53,
+        "p99_ms": 210.33
+      },
+      "/api/v1/mail": {
+        "p50_ms": 110.52,
+        "p95_ms": 200.79,
+        "p99_ms": 274.86
+      }
+    }
+  },
+  "fingerprint": "ae529005e3ae7b70133c88de20dfe32b9f7319c484e5e60ed4bdee311d6c9e4a",
+  "jobs_before": "marketSnapshotJob\t1\t1\tCOMPLETED\t2286.6500\nmarketSnapshotJob\t2\t2\tCOMPLETED\t95.8470\nspotlightJob\t3\t3\tCOMPLETED\t1356.2480\nweeklyRewardJob\t4\t4\tSTARTED\t0.0000",
+  "jobs_after": "marketSnapshotJob\t1\t1\tCOMPLETED\t2286.6500\nmarketSnapshotJob\t2\t2\tCOMPLETED\t95.8470\nspotlightJob\t3\t3\tCOMPLETED\t1356.2480\nweeklyRewardJob\t4\t4\tFAILED\t16435.8690\nweeklyRewardJob\t4\t5\tCOMPLETED\t69146.3630",
+  "docker_stats": "artist-weekly-642a7d19b-api 295.8MiB / 640MiB 5.01%\nartist-weekly-642a7d19b-worker 267.3MiB / 400MiB 3.13%\nartist-weekly-642a7d19b-db 673.2MiB / 1GiB 1.38%"
+}

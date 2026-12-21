@@ -6,3 +6,4 @@ out/
 .env
 bin/
 /private/spotlight/
+__pycache__/

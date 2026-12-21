@@ -1,10 +1,8 @@
 package com.musictycoon.auction;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 
 import com.musictycoon.artist.ArtistRanks;
 import com.musictycoon.common.config.GameConfig;
@@ -15,10 +13,6 @@ import org.springframework.stereotype.Component;
 /** D-33, D-34 and D-37. Preview and live bidding share the same persisted artists. */
 @Component
 class AuctionPool {
-    // Temporary profiles, including the three names from SCR-005.
-    private static final List<String> NAMES = List.of(
-            "류세아", "남도윤", "예서린", "김다율", "차은호", "최이현", "민서하", "문라희",
-            "송준서", "진유나", "유시안", "강태오", "임나래", "신정우", "서이안", "윤가을");
     private final JdbcClient jdbc;
     private final GameConfig config;
 
@@ -30,27 +24,16 @@ class AuctionPool {
     void createLots(long roundId) {
         List<Long> sessions = new ArrayList<>(jdbc.sql("SELECT id FROM `session`").query(Long.class).list());
         if (sessions.size() != 6) throw new IllegalStateException("Auction requires six sessions");
-        List<String> names = new ArrayList<>(NAMES);
-        Collections.shuffle(sessions);
-        Collections.shuffle(names);
-        long vocal = jdbc.sql("SELECT id FROM session WHERE code = 'VOCAL'").query(Long.class).single();
-        int[] weights = Arrays.stream(config.get("auction.grade.weights").split(",", -1))
-                .map(String::trim).mapToInt(Integer::parseInt).toArray();
-        if (weights.length != 3 || Arrays.stream(weights).anyMatch(w -> w < 0) || Arrays.stream(weights).sum() != 100)
-            throw new IllegalStateException("Invalid auction grade weights");
         ArtistRanks ranks = ArtistRanks.load(config);
-        for (int i = 0; i < 3; i++) {
-            int roll = ThreadLocalRandom.current().nextInt(100);
-            String grade = roll < weights[0] ? "S" : roll < weights[0] + weights[1] ? "A" : "B";
-            long price = config.getLong("auction.start." + grade);
-            // Feature the guest vocalist when the first slot rolls S. Keep three distinct sessions.
-            if (i == 0 && grade.equals("S")) Collections.swap(sessions, 0, sessions.indexOf(vocal));
-            String name = grade.equals("S") && sessions.get(i) == vocal ? "반박" : names.get(i);
-            long artistId = createArtist(name, grade, sessions.get(i), sessions, ranks);
+        record Candidate(String name, String session) {}
+        for (Candidate candidate : List.of(new Candidate("반박", "VOCAL"), new Candidate("강다온", "BASS"))) {
+            long main = jdbc.sql("SELECT id FROM session WHERE code = ?").param(candidate.session()).query(Long.class).single();
+            long price = config.getLong("auction.start.S");
+            long artistId = createArtist(candidate.name(), "S", main, sessions, ranks);
             jdbc.sql("""
                             INSERT INTO auction_lot (round_id, artist_id, main_session_id, start_price, current_price)
                             VALUES (?, ?, ?, ?, ?)
-                            """).params(roundId, artistId, sessions.get(i), price, price).update();
+                            """).params(roundId, artistId, main, price, price).update();
         }
     }
 

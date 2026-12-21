@@ -62,6 +62,7 @@ namespace MusicTycoon.ArtistOn
             float top=143+(h-332-height)*.5f;
             if(!result)
             {
+                Txt(view,$"참여 {market.participantCount:N0}명",22,Mint,20,83,Math.Max(122,center-250),52,true);
                 countdown=Txt(view,"",34,Theme.AmberTop,center-220,81,148,54,true,true);
                 Plate(view,"Minute",center-60,104,162,10,Theme.Raised,4);
                 timeFill=Plate(view,"Countdown",center-60,104,162,10,Theme.AmberTop,0).GetComponent<Image>();
@@ -73,10 +74,10 @@ namespace MusicTycoon.ArtistOn
 
             var card=Plate(view,"Spotlight",center-width/2,top,width,height,Theme.Raised);
             bool banbak=item.name=="반박" && item.potentialGrade=="S";
-            if(banbak)
+            if(banbak || item.name=="강다온")
             {
                 var art=Ui.Fill(Ui.Node(card,"Banbak")).gameObject.AddComponent<Picture>();
-                art.Texture=Resources.Load<Texture2D>("Portraits/banbak");
+                art.Texture=Resources.Load<Texture2D>(banbak?"Portraits/banbak":"Portraits/daon");
                 art.raycastTarget=false;
             }
             else Ui.Icon(card,"user",110,Theme.Muted,width/2-55,height/2-84);
@@ -127,7 +128,7 @@ namespace MusicTycoon.ArtistOn
                 for(int i=0;i<market.lots.Length;i++)
                 {
                     int index=i;
-                    float tab=(w-64)/3;
+                    float tab=(w-40-12*(market.lots.Length-1))/market.lots.Length;
                     Btn(view,market.lots[i].name,20+i*(tab+12),h-92,tab,70,()=>{
                         selectedLot=index;
                         Go(Page.Exchange);
@@ -135,6 +136,13 @@ namespace MusicTycoon.ArtistOn
                 }
                 if(Time.realtimeSinceStartup-strikeAt<.85f)DrawGavel(top+height*.55f);
                 return;
+            }
+            for(int i=0;i<market.lots.Length;i++)
+            {
+                int index=i;
+                float tabWidth=(side-12*(market.lots.Length-1))/market.lots.Length;
+                Btn(view,market.lots[i].name,left+i*(tabWidth+12),top-4,tabWidth,48,
+                    ()=>{selectedLot=index;Go(Page.Exchange);},i==selectedLot?2:0);
             }
             var tray=Plate(view,"Offer",16,h-106,w-32,94,Theme.Hex(0x202939));
             float span=w-32,button=Math.Min(374,span*.38f);

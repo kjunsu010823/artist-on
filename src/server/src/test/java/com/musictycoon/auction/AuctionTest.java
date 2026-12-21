@@ -51,7 +51,7 @@ class AuctionTest extends IntegrationTest {
         assertThat(ok(reads.getLast())).isEqualTo(open);
         assertThat(open.get("status").asString()).isEqualTo("OPEN");
         assertThat(open.get("remainingSeconds").asInt()).isEqualTo(600);
-        assertThat(open.get("lots").size()).isEqualTo(3);
+        assertThat(open.get("lots").size()).isEqualTo(2);
         assertThat(events(p, "AUCTION_OPEN")).isOne();
         assertThat(waiting.get("preview").valueStream().map(l -> l.get("artistId").asLong()))
                 .containsExactlyInAnyOrderElementsOf(open.get("lots").valueStream().map(l -> l.get("artistId").asLong()).toList());
@@ -62,42 +62,32 @@ class AuctionTest extends IntegrationTest {
         assertThat(closed.get("status").asString()).isEqualTo("CLOSED");
         assertThat(closed.get("roundId")).isEqualTo(open.get("roundId"));
         assertThat(closed.get("lots").valueStream().map(l -> l.get("status").asString()))
-                .hasSize(3).containsOnly("UNSOLD");
+                .hasSize(2).containsOnly("UNSOLD");
         assertThat(jdbc.sql("""
                         SELECT COUNT(*) FROM auction_lot l JOIN artist a ON a.id = l.artist_id
                         WHERE l.round_id = ? AND l.winner_agency_id IS NULL AND a.owner_agency_id IS NULL
                         AND a.status = 'DISCARDED' AND l.top_bid_id IS NULL
-                        """).param(id(open)).query(Integer.class).single()).isEqualTo(3);
+                        """).param(id(open)).query(Integer.class).single()).isEqualTo(2);
         assertThat(events(p, "AUCTION_UNSOLD")).isOne();
         assertThat(events(p, "AUCTION_WON")).isZero();
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"S", "A", "B"})
-    void threeDistinctLeadsUseTheirGradePriceRankAndHiddenGrowthLimits(String grade) {
-        // Force each grade independently so all three D-33 distributions are exercised on every run.
-        String weights = Map.of("S", "100,0,0", "A", "0,100,0", "B", "0,0,100").get(grade);
-        String setWeights = "UPDATE game_config SET `value` = ? WHERE `key` = 'auction.grade.weights'";
-        String original = jdbc.sql("SELECT `value` FROM game_config WHERE `key` = 'auction.grade.weights'")
-                .query(String.class).single();
-        assertThat(original).isEqualTo("20,50,30");
-        try {
-            jdbc.sql(setWeights).param(weights).update();
-            openRound();
-        } finally {
-            jdbc.sql(setWeights).param(original).update();
-        }
+    @Test
+    void twoFeaturedArtistsUseSGradePriceRankAndHiddenGrowthLimits() {
+        String grade = "S";
+        openRound();
         Player p = started(3000);
         JsonNode board = board(p);
         assertThat(board.toString()).doesNotContain("limit_rank", "limitRank", "agencyId", "guestKey");
         assertThat(board.get("lots").valueStream().map(l -> l.get("session").asString()))
-                .hasSize(3).doesNotHaveDuplicates();
+                .containsExactly("보컬", "베이스");
         if (grade.equals("S")) {
             JsonNode featured = board.get("lots").get(0);
             assertThat(featured.get("name").asString()).isEqualTo("반박");
             assertThat(featured.get("session").asString()).isEqualTo("보컬");
             assertThat(featured.get("skills").size()).isEqualTo(6);
         }
+        assertThat(board.get("lots").get(1).get("name").asString()).isEqualTo("강다온");
         record Skill(String name, int experience, int limit) {}
         for (JsonNode lot : board.get("lots")) {
             assertThat(lot.get("potentialGrade").asString()).isEqualTo(grade);
@@ -131,6 +121,20 @@ class AuctionTest extends IntegrationTest {
         assertThat(leader.get("amount").asLong()).isEqualTo(start);
         assertThat(leader.get("name").asString()).isNotBlank();
         assertThat(lot(leading, 0).get("minimumBid").asLong()).isEqualTo(start + (grade.equals("S") ? 75 : 50));
+    }
+
+    @Test
+    void countsFiveDistinctActiveAgenciesAndExpiresDisconnectedViewers() {
+        openRound();
+        var players = java.util.stream.IntStream.range(0, 5).mapToObj(i -> started(5000)).toList();
+        for (int i = 0; i < players.size(); i++) {
+            JsonNode state = ok(post(ROOT + "/presence", players.get(i).token(), "{}"));
+            assertThat(state.get("participantCount").asInt()).isEqualTo(i + 1);
+        }
+        assertThat(ok(post(ROOT + "/presence", players.getFirst().token(), "{}")).get("participantCount").asInt()).isEqualTo(5);
+        clock.advance(Duration.ofSeconds(13));
+        assertThat(board(players.getFirst()).get("participantCount").asInt()).isZero();
+        assertThat(ok(post(ROOT + "/presence", players.getFirst().token(), "{}")).get("participantCount").asInt()).isOne();
     }
 
     @Test
@@ -234,7 +238,7 @@ class AuctionTest extends IntegrationTest {
         openRound();
         Player p = newPlayer(5000);
         JsonNode market = board(p);
-        assertThat(market.get("lots").size()).isEqualTo(3);
+        assertThat(market.get("lots").size()).isEqualTo(2);
         assertThat(lot(market, 0).get("blockedReason").asString()).isNotBlank();
         assertThat(bid(p, market, 0, 1600).status()).isEqualTo(409);
         assertThat(ledger(p)).isEmpty();
@@ -472,7 +476,7 @@ class AuctionTest extends IntegrationTest {
         assertThat(jdbc.sql("SELECT status FROM bid WHERE round_id = ?").param(id(open))
                 .query(String.class).list()).containsExactly("WON", "WON");
         assertThat(board(a).get("lots").valueStream().map(l -> l.get("status").asString()))
-                .containsExactlyInAnyOrder("SOLD", "SOLD", "UNSOLD");
+                .containsExactlyInAnyOrder("SOLD", "SOLD");
     }
 
     @Test

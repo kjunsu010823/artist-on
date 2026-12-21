@@ -124,8 +124,8 @@ namespace MusicTycoon.Features.Auction
                 Ui.Line(page, "지금은 경매 준비 중이에요", 28, Theme.Ink, 20, top, w, height, true, TextAnchor.MiddleCenter);
                 return;
             }
-            float cw = wide ? (w - 32) / 3 : w;
-            float ch = wide ? height : (height - 32) / 3;
+            float cw = wide ? (w - 16 * (lots.Length - 1)) / lots.Length : w;
+            float ch = wide ? height : (height - 16 * (lots.Length - 1)) / lots.Length;
             int main = board.Open ? Array.FindIndex(lots, l => l.CanBid && l.outbid) : -1;
             if (board.Open && main == -1) main = Array.FindIndex(lots, l => l.CanBid && l.hasBid && !l.mine);
             for (int i = 0; i < lots.Length; i++)

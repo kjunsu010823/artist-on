@@ -84,6 +84,17 @@ namespace MusicTycoon.ArtistOn
                 Txt(safe,"저장 기록을 열 수 없어요. 원본은 그대로 보존했어요.",28,Theme.Ink,16,0,w-32,h,true,true);
                 return;
             }
+#if ARTIST_ON_QA && UNITY_ANDROID
+            string auctionGuest=ReadAuctionQaGuest();
+            if(!string.IsNullOrEmpty(auctionGuest))
+            {
+                a=new Agency { clock=Now };
+                Puzzles.Init(a);
+                a.StartAgency(0);
+                a.AdvanceTour(Now,true);
+                AudioListener.volume=1;
+            }
+#endif
             Puzzles.Init(a);
             world=gameObject.AddComponent<AgencyWorld>();
             world.Init(scene,a);
@@ -99,10 +110,30 @@ namespace MusicTycoon.ArtistOn
             restoreGuest=!GameSession.IsLoggedIn;
             Progress(true);
             Go(a.artists.Count==0 && !a.Founding?Page.Title:Page.Home);
+#if ARTIST_ON_QA && UNITY_ANDROID
+            if(!string.IsNullOrEmpty(auctionGuest))
+            {
+                restoreGuest=false;
+                GameSession.SetServer("http://127.0.0.1:18082/");
+                StartCoroutine(AuthApi.LoginGuest(auctionGuest, session=>{
+                    GameSession.Begin(session,true);
+                    Go(Page.Exchange);
+                }, error=>Debug.LogError("Auction QA login failed: "+error.message)));
+            }
+#endif
 #if ARTIST_ON_STAGE
             if (StageProbe.Active) StartCoroutine(RunStageProbe());
 #endif
         }
+#if ARTIST_ON_QA && UNITY_ANDROID
+        static string ReadAuctionQaGuest()
+        {
+            using var unity=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var activity=unity.GetStatic<AndroidJavaObject>("currentActivity");
+            using var intent=activity.Call<AndroidJavaObject>("getIntent");
+            return intent.Call<string>("getStringExtra","auctionQaGuest");
+        }
+#endif
         void Layout()
         {
             Rect r=Screen.safeArea;

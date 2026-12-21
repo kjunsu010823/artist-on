@@ -24,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 class AuctionService {
     record Board(long roundId, String status, int remainingSeconds, String nextOpen, int extendCount,
                  long currency, long held, int ownedCount, int capacity, boolean firstWinGuest,
-                 List<Lot> lots, List<Lot> preview, List<Refund> refunds) {}
+                 List<Lot> lots, List<Lot> preview, List<Refund> refunds, int participantCount) {}
     record Lot(long id, int version, long artistId, String name, String potentialGrade, String session, int rank,
                long startPrice, long currentPrice, long minimumBid, String status, boolean mine, boolean outbid,
                boolean hasBid, String blockedReason, List<Skill> skills, List<Bidder> bidders) {}
@@ -83,6 +83,16 @@ class AuctionService {
         return new Price(config.getLong("auction.bid.min"), config.getLong("auction.bid.percent"));
     }
 
+    @Transactional
+    public void heartbeat(long agency) {
+        Instant now = clock.now();
+        jdbc.sql("""
+                INSERT INTO auction_presence (round_id, agency_id, last_seen)
+                SELECT id, ?, ? FROM auction_round WHERE status = 'OPEN' AND opens_at <= ? AND closes_at > ?
+                ON DUPLICATE KEY UPDATE last_seen = VALUES(last_seen)
+                """).params(agency, Timestamp.from(now), Timestamp.from(now), Timestamp.from(now)).update();
+    }
+
     @Transactional(readOnly = true)
     public Board board(long agency) {
         Instant now = clock.now();
@@ -115,7 +125,9 @@ class AuctionService {
         return new Board(last.id(), last.status(), remaining,
                 DateTimeFormatter.ofPattern("MM.dd HH:mm").withZone(clock.zone()).format(next.time()),
                 last.extensions(), p.balance(), p.held(), p.owned(), p.capacity(), firstWin, lots,
-                open ? List.of() : lots(next.id(), p, price, false), refunds);
+                open ? List.of() : lots(next.id(), p, price, false), refunds,
+                open ? jdbc.sql("SELECT COUNT(*) FROM auction_presence WHERE round_id = ? AND last_seen > ?")
+                        .params(last.id(), Timestamp.from(now.minusSeconds(12))).query(Integer.class).single() : 0);
     }
 
     private List<Lot> lots(long roundId, Player p, Price price, boolean open) {

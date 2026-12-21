@@ -60,6 +60,7 @@ namespace MusicTycoon.ArtistOn
         void SetHall(Hall state)
         {
             hall=state;
+            if(state==Hall.Live)nextRead=0;
             if(state==Hall.Result){strikeAt=Time.realtimeSinceStartup;struck=false;}
             Go(Page.Exchange);
         }
@@ -105,7 +106,7 @@ namespace MusicTycoon.ArtistOn
             if(!rehearsal && ConnectedMarket && !readingMarket && !writingMarket && now>=nextRead)
             {
                 readingMarket=true;
-                marketCall=StartCoroutine(AuctionApi.Get(ReceiveMarket,MarketFailed));
+                marketCall=StartCoroutine(hall==Hall.Live ? AuctionApi.Presence(ReceiveMarket,MarketFailed) : AuctionApi.Get(ReceiveMarket,MarketFailed));
             }
         }
 
@@ -243,7 +244,7 @@ namespace MusicTycoon.ArtistOn
                 countdown=Txt(box,"",34,Theme.Ink,10,72,width-20,52,true,true);
                 Txt(box,open?"마감까지  ·  마지막 30초 입찰 시 30초 연장 (최대 5회)":"개장까지  ·  예정 후보",20,Theme.Muted,12,124,width-24,36,false,true);
                 var lineup=open?market.lots:market.preview;
-                float cell=(width-52)/3;
+                float cell=(width-32-10*((lineup?.Length??1)-1))/Math.Max(1,lineup?.Length??1);
                 for(int i=0;i<(lineup?.Length??0);i++)
                 {
                     int index=i;

@@ -11,7 +11,7 @@ namespace MusicTycoon.Features.Auction
         [Serializable] public sealed class Board
         {
             public long roundId, currency, held;
-            public int remainingSeconds, extendCount, ownedCount, capacity;
+            public int remainingSeconds, extendCount, ownedCount, capacity, participantCount;
             public string status, nextOpen;
             public bool firstWinGuest;
             public Lot[] lots, preview;
@@ -21,11 +21,11 @@ namespace MusicTycoon.Features.Auction
             public bool Valid => (Open || status == "CLOSED") && remainingSeconds >= 0 &&
                 currency >= 0 && held >= 0 && capacity > 0 && ownedCount >= 0 &&
                 !string.IsNullOrEmpty(nextOpen) && lots != null &&
-                (lots.Length == 3 && roundId > 0 || !Open && lots.Length == 0) &&
+                ((lots.Length == 2 || lots.Length == 3) && roundId > 0 || !Open && lots.Length == 0) &&
                 !Array.Exists(lots, l => l == null || l.id <= 0 || string.IsNullOrEmpty(l.name) ||
                     string.IsNullOrEmpty(l.session) || l.startPrice <= 0 || l.currentPrice < 0 ||
                     (Open ? l.status != "OPEN" : l.status != "SOLD" && l.status != "UNSOLD")) &&
-                (preview == null || preview.Length == 0 || preview.Length == 3 &&
+                (preview == null || preview.Length == 0 || (preview.Length == 2 || preview.Length == 3) &&
                     !Array.Exists(preview, l => l == null || string.IsNullOrEmpty(l.name) || l.startPrice <= 0)) &&
                 refunds != null && !Array.Exists(refunds, r => r == null || r.mailId <= 0 || r.amount <= 0);
 
@@ -35,7 +35,7 @@ namespace MusicTycoon.Features.Auction
                 if (other == null || roundId != other.roundId || status != other.status ||
                     extendCount != other.extendCount || nextOpen != other.nextOpen || currency != other.currency ||
                     held != other.held || capacity != other.capacity || ownedCount != other.ownedCount ||
-                    firstWinGuest != other.firstWinGuest || lots.Length != other.lots.Length ||
+                    participantCount != other.participantCount || firstWinGuest != other.firstWinGuest || lots.Length != other.lots.Length ||
                     !SameRefunds(other) || preview?.Length != other.preview?.Length) return false;
                 for (int i = 0; i < lots.Length; i++)
                     if (lots[i].id != other.lots[i].id || lots[i].version != other.lots[i].version ||
@@ -87,6 +87,9 @@ namespace MusicTycoon.Features.Auction
 
         public static IEnumerator Get(Action<Board> done, Action<ApiError> fail) =>
             ApiClient.Get(Path, done, fail);
+
+        public static IEnumerator Presence(Action<Board> done, Action<ApiError> fail) =>
+            ApiClient.Post(Path + "/presence", new ClaimRequest(), done, fail);
 
         public static IEnumerator Bid(long roundId, Lot lot, long amount, Action<Board> done, Action<ApiError> fail) =>
             ApiClient.Post(Path + "/bids", new Offer

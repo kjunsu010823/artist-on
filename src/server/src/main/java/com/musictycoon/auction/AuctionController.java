@@ -45,6 +45,13 @@ class AuctionController {
         return view(sync());
     }
 
+    @PostMapping("/presence")
+    ResponseEntity<AuctionService.Board> presence() {
+        long agency = sync();
+        auctions.heartbeat(agency);
+        return view(agency);
+    }
+
     @PostMapping("/bids")
     ResponseEntity<AuctionService.Board> bid(@Valid @RequestBody Bid request) {
         long agency = sync();

@@ -20,6 +20,11 @@ class SpotlightScheduler {
         this.job=job;
     }
 
+    @Scheduled(fixedDelayString="${musictycoon.jobs.market-recovery-ms:5000}")
+    void recover() {
+        batch.recoverInterrupted(job);
+    }
+
     @Scheduled(fixedDelayString="${musictycoon.jobs.spotlight-ms:300000}")
     void publish() {
         LocalDate week=spotlight.current();

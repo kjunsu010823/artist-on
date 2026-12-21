@@ -2,4 +2,5 @@ build/
 .gradle/
 bin/
 src/test/
+private/
 *.md

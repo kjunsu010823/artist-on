@@ -86,7 +86,8 @@ $env:MUSIC_TYCOON_DEV_FIXTURES = "true"; .\gradlew.bat bootRun
 | 패키지 | API | 내용 |
 | --- | --- | --- |
 | `account` | `/api/v1/auth/**`, `/api/v1/agency`, `/api/v1/settings` | 게스트 · Google 로그인, 게스트 → Google 연동, 기획사 만들기, 정지 · 차단, 볼륨 |
-| `production` | `/api/v1/productions/**` | 녹음실 보드, 제작 시작 · 완료 · 발매, 평점 · 매출 · 연속 발매 감소, 해금, 진엔딩 |
+| `production` | `/api/v1/productions/**` | 녹음실 보드, 제작 시작 · 완료 · 발매, 평점 · 매출, 해금, 진엔딩 |
+| `market` | `/api/v1/market/**` | [주간 트렌드, 감상·소장, 팬 랭킹과 우편 정산](docs/weekly-market.md) |
 | `music` | `/api/v1/songs/**` | 진열장, BGM 지정 |
 | `summary` | `/api/v1/summary` | 자리 비운 사이 요약 |
 | `admin` | `/admin/api/**` | 운영자 로그인, 유저 검색 · 상세, 지급 · 회수, 제재, 통계, 운영자 계정 |

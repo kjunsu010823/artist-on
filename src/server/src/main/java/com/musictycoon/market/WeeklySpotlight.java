@@ -59,7 +59,7 @@ class WeeklySpotlight {
                     WHERE r.released_at>=? AND r.released_at<? AND p.cost>0 AND p.status='RELEASED'
                     GROUP BY r.agency_id,r.genre_id
                 ), votes AS (
-                    SELECT genre_id,n/SUM(n) OVER (PARTITION BY agency_id) AS vote FROM counts
+                    SELECT genre_id,CAST(n AS DECIMAL(24,12))/SUM(n) OVER (PARTITION BY agency_id) AS vote FROM counts
                 ), shares AS (
                     SELECT genre_id,SUM(vote)/SUM(SUM(vote)) OVER () AS share FROM votes GROUP BY genre_id
                 ), rotation AS (

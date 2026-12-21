@@ -33,7 +33,12 @@ class FoundationTest extends IntegrationTest {
         // Daily genre trends and the transactional period-completion ledger.
         // Nine Spring Batch metadata tables, including the three MySQL sequences.
         // Weekly reward settlement ledger and completion periods.
-        assertThat(tables).isEqualTo(67);
+        // Four spotlight tables and five fan competition tables.
+        assertThat(tables).isEqualTo(76);
+        assertThat(jdbc.sql("""
+                SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE()
+                """).query(String.class).list()).contains("spotlight_track", "weekly_spotlight", "spotlight_weight",
+                "spotlight_ownership", "fan_policy", "encore_ticket", "fan_event", "fan_week", "fan_ranking");
         assertThat(jdbc.sql("SELECT COUNT(*) FROM genre_session").query(Long.class).single()).isEqualTo(8);
     }
 

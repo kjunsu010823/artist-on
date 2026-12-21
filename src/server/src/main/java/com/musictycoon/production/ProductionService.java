@@ -190,6 +190,14 @@ public class ProductionService {
         // A release at the deadline can beat the scheduler. The locked row tells us whether finish already notified.
         if ("IN_PROGRESS".equals(production.status())) notifyCompletion(agencyId);
 
+        // The server can verify the full band from the recording snapshot. Never trust client fan totals.
+        if (slots.size() == 4) {
+            int award = 60 + 2 * slots.stream().mapToInt(Slot::rank).sum();
+            jdbc.sql("""
+                    INSERT INTO encore_ticket(release_id,agency_id,fan_award)
+                    SELECT ?,agency_id,? FROM production WHERE id=? AND cost>0
+                    """).params(releaseId, award, productionId).update();
+        }
         long balance = revenue > 0
                 ? wallet.earn(agencyId, revenue, "RELEASE_REVENUE", new WalletService.Ref("release", releaseId))
                 : wallet.balance(agencyId);

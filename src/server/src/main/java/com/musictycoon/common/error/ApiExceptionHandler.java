@@ -1,8 +1,17 @@
 package com.musictycoon.common.error;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.dao.RecoverableDataAccessException;
+import org.springframework.dao.TransientDataAccessResourceException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionSystemException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -11,6 +20,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class ApiExceptionHandler {
     public record ErrorBody(String code, String message) {}
+
+    static final String DB_UNAVAILABLE = "SERVICE_UNAVAILABLE";
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ErrorBody> api(ApiException e) {
@@ -21,5 +33,23 @@ public class ApiExceptionHandler {
     ResponseEntity<ErrorBody> badRequest(Exception e) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ErrorBody("INVALID_REQUEST", "요청 형식이 올바르지 않습니다."));
+    }
+
+    /**
+     * The database could not be reached in time (QA R-05): no connection from the pool, a cut or silent socket, or
+     * a statement timeout. A 503 the game can show beats a 500 or a client timeout. The write normally did not
+     * commit, so the player can try again; if the cut came during the commit itself, the expected-state guards
+     * (STALE_ROLL_COUNT, ALREADY_RECRUITED, ...) reject the repeat instead of applying it twice.
+     * TransactionSystemException is the commit or rollback itself failing on a dead connection (RES-02 found it
+     * as a 500: "JDBC rollback failed").
+     */
+    @ExceptionHandler({DataAccessResourceFailureException.class, TransientDataAccessResourceException.class,
+            RecoverableDataAccessException.class, QueryTimeoutException.class, CannotCreateTransactionException.class,
+            TransactionSystemException.class})
+    ResponseEntity<ErrorBody> databaseUnavailable(Exception e) {
+        log.warn("Database unavailable, answered 503: {}", e.toString());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "5")
+                .body(new ErrorBody(DB_UNAVAILABLE, "서버가 잠시 바쁩니다. 잠시 뒤에 다시 시도해 주세요."));
     }
 }

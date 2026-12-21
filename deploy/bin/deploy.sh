@@ -2,6 +2,7 @@
 # Blue/green deploy on the app node (ADR-014, deploy-cicd 7.2). CI runs it through SSM Run Command:
 #   deploy.sh <sha>            production: images from ECR, secrets from SSM
 #   STAGE=1 deploy.sh <sha>    local staging (compose.stage.yaml): local images and a MySQL container
+#   STAGE=1 EXTRA_COMPOSE=../tools/qa/compose.qa.yaml deploy.sh <sha>   staging plus the QA entry points (qa-test-plan 6)
 # Steps: config -> pull -> stop worker -> start new color -> readiness -> smoke -> ANALYZE -> ops limits -> warm-up -> switch Caddy
 #        -> stop old color -> start worker -> record. A failure before the switch leaves the old color serving.
 set -Eeuo pipefail
@@ -12,6 +13,8 @@ cd "$DIR"
 mkdir -p state
 FILES=(-f compose.prod.yaml)
 [[ -n ${STAGE:-} ]] && FILES+=(-f compose.stage.yaml)
+# Staging only: production never reads an extra file.
+[[ -n ${STAGE:-} && -n ${EXTRA_COMPOSE:-} ]] && FILES+=(-f "$EXTRA_COMPOSE")
 SSM_PREFIX=${SSM_PREFIX:-/musictycoon/test}
 READY_TIMEOUT=${READY_TIMEOUT:-180}
 WARMUP_SECONDS=${WARMUP_SECONDS:-30}

@@ -66,7 +66,7 @@ class Gate implements OpsTasks.Source {
 
     @Override
     public List<OpsTasks.Task> tasks() {
-        return List.of(new OpsTasks.Task("점검·잠금 설정 확인", Duration.ofSeconds(5), this::refresh));
+        return List.of(OpsTasks.Task.everyProcess("점검·잠금 설정 확인", Duration.ofSeconds(5), this::refresh));
     }
 
     void refresh() {

@@ -23,22 +23,27 @@ class MinuteHistory implements OpsTasks.Source {
     private final JdbcClient jdbc;
     private final Telemetry telemetry;
     private final Pulse pulse;
+    private final ErrorJournal errors;
     private final Instant since = Instant.now();
     private long lastMinute = Instant.now().getEpochSecond() / 60;
 
-    MinuteHistory(JdbcClient jdbc, Telemetry telemetry, Pulse pulse) {
+    MinuteHistory(JdbcClient jdbc, Telemetry telemetry, Pulse pulse, ErrorJournal errors) {
         this.jdbc = jdbc;
         this.telemetry = telemetry;
         this.pulse = pulse;
+        this.errors = errors;
     }
 
     @Override
     public List<OpsTasks.Task> tasks() {
-        return List.of(new OpsTasks.Task("분 단위 기록", Duration.ofSeconds(5), this::store),
+        return List.of(OpsTasks.Task.everyProcess("분 단위 기록", Duration.ofSeconds(5), this::store),
                 new OpsTasks.Task("오래된 기록 정리", Duration.ofHours(1), this::clean));
     }
 
-    /** Writes the minute that just ended. If the server was busy, earlier minutes still in memory are written too. */
+    /**
+     * Writes the minute that just ended. If the server was busy, earlier minutes still in memory are written too.
+     * Runs in every process: the rows are what the worker's alert rules read (Metrics, QA-D-002).
+     */
     synchronized void store() {
         long current = Instant.now().getEpochSecond() / 60;
         for (long minute = Math.max(lastMinute, current - 30); minute < current; minute++) {
@@ -46,12 +51,12 @@ class MinuteHistory implements OpsTasks.Source {
             Pulse.Server s = pulse.server();
             jdbc.sql("""
                             INSERT INTO ops_minute (minute_at, instance, requests, client_errors, server_errors, p50_ms, p95_ms, p99_ms,
-                                                    sql_count, online, heap_mb, cpu, db_active)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE requests = VALUES(requests)
+                                                    sql_count, online, heap_mb, cpu, db_active, heap_max_mb, db_max, error_logs)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE requests = VALUES(requests)
                             """)
                     .params(Timestamp.from(Instant.ofEpochSecond(minute * 60)), pulse.instance(), t.count, t.clientErrors,
                             t.serverErrors, Telemetry.round(t.percentile(.5)), Telemetry.round(t.percentile(.95)),
-                            Telemetry.round(t.percentile(.99)), t.sql, telemetry.online(300), s.heapUsedMb(), s.cpu(), s.dbActive())
+                            Telemetry.round(t.percentile(.99)), t.sql, telemetry.online(300), s.heapUsedMb(), s.cpu(), s.dbActive(), s.heapMaxMb(), s.dbMax(), errors.errorsAt(minute))
                     .update();
         }
         lastMinute = current;

@@ -16,11 +16,27 @@ import org.springframework.stereotype.Component;
 /**
  * Runs the console's own background work on its own threads, one per task. The game's completion jobs share Spring's single
  * scheduler thread, so a slow console query must never run there.
+ * <p>
+ * Most tasks change shared state, so like the game's jobs they run only where jobs are on (the worker, ADR-001). Tasks that
+ * read or serve this process's own memory (its request measurements, its console viewers, its copy of the maintenance
+ * setting) run in every process: the worker never sees a player request (QA-D-002).
  */
 @Component
 class OpsTasks implements SmartLifecycle {
-    /** @param every time between the end of one run and the start of the next */
-    record Task(String name, Duration every, Runnable work) {}
+    /**
+     * @param every        time between the end of one run and the start of the next
+     * @param everyProcess run in every process (api colors too), not only where jobs are on
+     */
+    record Task(String name, Duration every, Runnable work, boolean everyProcess) {
+        Task(String name, Duration every, Runnable work) {
+            this(name, every, work, false);
+        }
+
+        /** For work on this process's own memory: its measurements, its viewers, its cached settings. */
+        static Task everyProcess(String name, Duration every, Runnable work) {
+            return new Task(name, every, work, true);
+        }
+    }
 
     /** Features publish their tasks by implementing this. */
     interface Source {
@@ -58,15 +74,16 @@ class OpsTasks implements SmartLifecycle {
     public synchronized void start() {
         if (scheduler != null) return;
         if (states.isEmpty()) sources.orderedStream().flatMap(s -> s.tasks().stream()).map(State::new).forEach(states::add);
-        if (!enabled) return;
+        List<State> here = states.stream().filter(s -> enabled || s.task.everyProcess()).toList();
+        if (here.isEmpty()) return;
         ThreadPoolTaskScheduler created = new ThreadPoolTaskScheduler();
-        created.setPoolSize(Math.max(2, states.size())); // a task that waits for the database must not hold up the others
+        created.setPoolSize(Math.max(2, here.size())); // a task that waits for the database must not hold up the others
         created.setThreadNamePrefix("ops-");
         created.setWaitForTasksToCompleteOnShutdown(true);
         created.setAwaitTerminationSeconds(5);
         created.initialize();
         scheduler = created;
-        for (State state : states)
+        for (State state : here)
             created.scheduleWithFixedDelay(() -> run(state), Instant.now().plusMillis(1500), state.task.every());
     }
 

@@ -41,6 +41,8 @@ class OpsConsoleTest extends IntegrationTest {
     private MinuteHistory history;
     @Autowired
     private LiveHub live;
+    @Autowired
+    private Metrics metrics;
 
     @AfterEach
     void openTheGameAgain() {
@@ -157,6 +159,43 @@ class OpsConsoleTest extends IntegrationTest {
                 {"name":"x","metric":"no.such","comparator":"GT","threshold":1,"forSeconds":0,"severity":"WARN","enabled":true}""").code())
                 .isEqualTo("METRIC_UNKNOWN");
         jdbc.sql("UPDATE ops_alert_rule SET enabled = FALSE WHERE id = ?").param(id).update();
+    }
+
+    /**
+     * QA-D-002: the rules run in the worker, which serves no player. What an api process measured reaches them through
+     * the minute rows every process writes, so 10% of 5xx on "another" process opens the error rate incident.
+     */
+    @Test
+    void alertRulesSeeWhatEveryProcessMeasured() {
+        String operator = createOperator("OPERATOR");
+        jdbc.sql("UPDATE ops_alert_rule SET enabled = FALSE").update();
+        // The last two complete minutes and the one filling, so a minute ending during the test changes nothing.
+        long now = java.time.Instant.now().getEpochSecond() / 60 * 60;
+        for (long at = now - 120; at <= now; at += 60)
+            jdbc.sql("""
+                    INSERT INTO ops_minute (minute_at, instance, requests, client_errors, server_errors, p50_ms, p95_ms, p99_ms,
+                                            sql_count, online, heap_mb, cpu, db_active, heap_max_mb, db_max, error_logs)
+                    VALUES (?, 'api-elsewhere', 100000, 0, 10000, 20, 50, 90, 0, 7, 300, 0.5, 9, 400, 10, 3)
+                    """).param(Timestamp.from(java.time.Instant.ofEpochSecond(at))).update();
+        try {
+            metrics.forgetFleet();
+            Metrics.Fleet fleet = metrics.fleet();
+            assertThat(fleet.errorRate()).isGreaterThan(5); // other test traffic in the window only dilutes it a little
+            assertThat(fleet.errorLogs()).isGreaterThanOrEqualTo(3);
+            assertThat(fleet.poolUsage()).isGreaterThanOrEqualTo(90);
+            assertThat(fleet.heapUsage()).isGreaterThanOrEqualTo(75);
+
+            Reply rule = post(OPS + "/alerts", operator, """
+                    {"name":"서버 오류율 (시험)","metric":"http.error_rate","comparator":"GT","threshold":2,"forSeconds":0,"severity":"CRIT","enabled":true}""");
+            long id = rule.body().get("id").asLong();
+            alerts.evaluate();
+            assertThat(open(id)).hasSize(1);
+            jdbc.sql("UPDATE ops_alert_rule SET enabled = FALSE WHERE id = ?").param(id).update();
+            alerts.evaluate();
+        } finally {
+            jdbc.sql("DELETE FROM ops_minute WHERE instance = 'api-elsewhere'").update();
+            metrics.forgetFleet();
+        }
     }
 
     private List<Long> open(long rule) {

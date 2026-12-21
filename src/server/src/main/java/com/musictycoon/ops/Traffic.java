@@ -68,7 +68,7 @@ class Traffic implements OpsTasks.Source {
 
     @Override
     public List<OpsTasks.Task> tasks() {
-        return List.of(new OpsTasks.Task("트래픽 분류 기록", Duration.ofSeconds(5), this::store));
+        return List.of(OpsTasks.Task.everyProcess("트래픽 분류 기록", Duration.ofSeconds(5), this::store));
     }
 
     /** Writes the minutes that ended since the last run. */

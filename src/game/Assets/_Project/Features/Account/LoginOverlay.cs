@@ -41,12 +41,16 @@ namespace MusicTycoon.Features.Account
 
         public static void Open() => Open(continueSession: false);
 
-        private static void Open(bool continueSession)
+        System.Action studioReturn;
+        internal static void OpenForStudio(System.Action onReturn) => Open(false, onReturn);
+
+        private static void Open(bool continueSession, System.Action onReturn = null)
         {
             if (open != null) return;
             var root = ScreenKit.OverlayCanvas("Login", Order);
             PlayTracker.Cover("Login", root.gameObject);
             open = root.gameObject.AddComponent<LoginOverlay>();
+            open.studioReturn = onReturn;
             open.Begin(continueSession);
         }
 
@@ -57,7 +61,7 @@ namespace MusicTycoon.Features.Account
             // Returning players need no tap: the stored guest key, or the Google account used here before.
             if (continueSession && HasGuest) ContinueGuest();
             else if (continueSession && GameSession.RemembersGoogle && GoogleSignIn.SilentProvider != null) ContinueGoogle();
-            else BgmPlayer.PlayMix(null);
+            else if (studioReturn == null) BgmPlayer.PlayMix(null);
         }
 
         private void Update()
@@ -70,7 +74,8 @@ namespace MusicTycoon.Features.Account
 
         private void GoBack()
         {
-            if (busy || step == Step.Choices) return;
+            if (busy) return;
+            if (step == Step.Choices) { if (studioReturn != null) Close(); return; }
             if (step == Step.Name) LeaveNaming();
             else Show(Step.Choices);
         }
@@ -122,6 +127,8 @@ namespace MusicTycoon.Features.Account
             Ui.Line(body, google ? "게스트 기록은 이 기기에만 남아요.\n설정에서 언제든 Google과 연동할 수 있어요."
                     : "게스트 기록은 이 기기에만 남아요.\n앱을 지우면 기록도 사라져요.",
                 Theme.Caption, Theme.Muted, x, y + buttons + 14, w, 56, false, TextAnchor.MiddleCenter);
+            if (studioReturn != null)
+                Choice("Studio", "돌아가기", "back", false, false, GoBack, 18, 16, 170);
             Version();
         }
 
@@ -206,7 +213,7 @@ namespace MusicTycoon.Features.Account
             busy = busyGoogle = offline = false;
             GameSession.Begin(session, viaGuestKey, viaGoogle);
             // The start-up calls outlive this overlay on their own runner.
-            SessionStartup.Run(session.previousLoginAt);
+            if (studioReturn == null) SessionStartup.Run(session.previousLoginAt);
             if (session.hasAgency) Close();
             else Show(Step.Name);
         }
@@ -377,7 +384,7 @@ namespace MusicTycoon.Features.Account
         {
             busy = false;
             GameSession.MarkAgencyCreated();
-            SessionStartup.Run(GameSession.PreviousLoginAt);
+            if (studioReturn == null) SessionStartup.Run(GameSession.PreviousLoginAt);
             var hud = FindAnyObjectByType<HubHudSync>();
             if (hud != null) hud.RefreshSoon();
             Close();
@@ -462,6 +469,7 @@ namespace MusicTycoon.Features.Account
             open = null;
             gameObject.SetActive(false);
             Destroy(gameObject);
+            studioReturn?.Invoke();
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

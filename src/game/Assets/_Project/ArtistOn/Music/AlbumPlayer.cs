@@ -52,7 +52,14 @@ namespace MusicTycoon.ArtistOn
         float videoStart;
         bool videoError;
         bool Previewing => stems != null && stems.IsPlaying;
-        bool Listening => !m.paused && !Previewing && video == null;
+        bool weeklyPlaying;
+        internal void WeeklyPlayback(bool playing)
+        {
+            weeklyPlaying=playing;
+            if(playing)source.Pause();
+            else Resume();
+        }
+        bool Listening => !weeklyPlaying && !m.paused && !Previewing && video == null;
         int Style => m.genre;
         int Target => m.Target(Style);
 

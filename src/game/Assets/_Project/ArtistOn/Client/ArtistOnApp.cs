@@ -11,7 +11,7 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp : MonoBehaviour
     {
-        enum Page { Title, Home, Build, People, Office, Scout, Auction, PuzzleRoster, Puzzle, Mail, Alerts, Profile, Studio, Music, Money, Options, Idle, Room, Moment, Live, Receipt }
+        enum Page { Title, Home, Build, People, Office, Scout, Auction, PuzzleRoster, Puzzle, Mail, Alerts, Profile, Studio, Music, Money, Options, Idle, Room, Moment, Live, Receipt, Weekly }
         Agency a;
         AgencyStore store;
         AgencyWorld world;
@@ -156,6 +156,7 @@ namespace MusicTycoon.ArtistOn
         {
             if(!loaded)return;
             float t=Time.unscaledTime;
+            if(page==Page.Weekly && WeeklyTick())return;
             hud?.Tick();
             world.Interactive=CanExplore;
             if (page==Page.Home && CanExplore) WarmArtistDetails();
@@ -179,6 +180,7 @@ namespace MusicTycoon.ArtistOn
                 if(page==Page.Idle && (player.CloseFocusQueue() || CloseFocusRooms()))return;
                 if(page==Page.Idle && focusQuiet){QuietFocus(false);return;}
                 if((page==Page.Studio||page==Page.Music) && player.CloseStudioDialog())return;
+                if(page==Page.Weekly){WeeklyBack();return;}
                 if(Guiding){if(review)Destroy(review.gameObject);else SkipTour();return;}
                 if(page==Page.Puzzle){if(!Puzzles.TryBack(view))Go(puzzleOrigin);return;}
                 if(review)
@@ -241,6 +243,7 @@ namespace MusicTycoon.ArtistOn
         void Go(Page p)
         {
             if(Guiding && p!=Page.Home)return;
+            if(page==Page.Weekly && p!=Page.Weekly)LeaveWeekly();
             world.CancelTouches();
             if(page==Page.Live && p!=Page.Live){world.Concert(null);player.EndSong();}
             if(p==Page.Idle && RewardsOpen)return;
@@ -315,7 +318,10 @@ namespace MusicTycoon.ArtistOn
                 case Page.Live: StageScreen();break;
                 case Page.Receipt: ShowReceipt();break;
                 case Page.Profile: Profile();break;
-                case Page.Studio: case Page.Music: player.Show(view,p==Page.Studio,()=>Go(Page.Home));break;
+                case Page.Weekly: WeeklyPage();break;
+                case Page.Studio: case Page.Music:
+                    player.OpenTrend=()=>OpenWeekly(WeeklyTab.Trend,Page.Music);
+                    player.Show(view,p==Page.Studio,()=>Go(Page.Home));break;
                 case Page.Idle: Idle();break;
             }
             DrawRewards();

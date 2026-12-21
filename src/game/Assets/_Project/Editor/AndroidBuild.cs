@@ -39,6 +39,18 @@ namespace MusicTycoon.Editor
             });
         }
 
+        /// <summary>
+        /// Development APK for the automatic Android smoke test (qa-test-plan TW-10/11): its own package so it never
+        /// replaces the phone build, and the QA autopilot (Core/Qa) inside. ARM64 only, like the phone build: Unity 6.6
+        /// removed x86_64, so the emulator runs it through the ARM translation of its x86_64 system image.
+        /// The address stays the development default http://127.0.0.1:8080/, which run.ps1 maps with adb reverse.
+        ///   Unity -batchmode -quit -projectPath src/game -buildTarget Android
+        ///         -executeMethod MusicTycoon.Editor.AndroidBuild.BuildQaEmulator
+        /// </summary>
+        [MenuItem("Music Tycoon/Build QA Emulator Android APK")]
+        public static void BuildQaEmulator() =>
+            BuildApk(development: true, guest: (".emuqa", " Emulator QA", "MusicTycoon-emulator-qa.apk"));
+
         private static void BuildApk(bool development, (string idSuffix, string nameSuffix, string filename)? guest = null)
         {
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)

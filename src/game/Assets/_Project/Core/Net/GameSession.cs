@@ -10,9 +10,24 @@ namespace MusicTycoon.Core.Net
     /// </summary>
     public static class GameSession
     {
-        private const string GuestKeyPref = "musictycoon.guestKey";
+        private static readonly string GuestKeyPref = "musictycoon.guestKey" + QaProfileSuffix();
         private const string ServerPref = "musictycoon.server";
-        private const string GooglePref = "musictycoon.google";
+        private static readonly string GooglePref = "musictycoon.google" + QaProfileSuffix();
+
+        /// <summary>
+        /// Development builds started with <c>-qaProfile N</c> keep their own guest, so several Windows QA clients on one
+        /// PC play as different players (qa-test-plan TW-05). Everything else, and every release build, uses one guest.
+        /// </summary>
+        private static string QaProfileSuffix()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            var args = Environment.GetCommandLineArgs();
+            int index = Array.IndexOf(args, "-qaProfile");
+            if (index >= 0 && index + 1 < args.Length && int.TryParse(args[index + 1], out int profile) && profile is > 0 and < 100)
+                return ".qa" + profile;
+#endif
+            return "";
+        }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         // Development: the local API through `adb reverse tcp:8080 tcp:8080` on a USB phone.

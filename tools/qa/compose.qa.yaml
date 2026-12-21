@@ -1,0 +1,44 @@
+# QA entry points on the local staging stack (docs/07-tech/qa/qa-test-plan.md 6.1). Staging only:
+#   cd deploy && STAGE=1 EXTRA_COMPOSE=../tools/qa/compose.qa.yaml bin/deploy.sh <sha>
+# Start toxiproxy and webhook before the first deploy (tools/qa/stack.sh up does it): the api reaches MySQL through
+# the "db" proxy, so it must exist before an api starts.
+#
+# Caddy's internal listener :8088 follows the live color like the public site, but has no TLS, rate limits or hidden
+# paths. The QA clients reach it over plain HTTP to loopback, which development builds allow, so no root certificate
+# is installed anywhere:
+#   127.0.0.1:28088  straight to Caddy :8088
+#   127.0.0.1:28089  the same through Toxiproxy "edge_http": latency, bandwidth and cuts for the clients (tools/qa/net.ps1)
+#   127.0.0.1:28474  Toxiproxy API
+# Toxiproxy "db" (toxiproxy:23306 -> db:3306) sits between api/worker and MySQL for the database faults (RES-02).
+# Both proxies come from toxiproxy.json at start, so a restarted Toxiproxy keeps them.
+# The fake webhook receives the alert incidents (INF-02); GET http://webhook:8080/log inside the network lists them.
+# The Android emulator maps its own 127.0.0.1:8080 to 28089 with adb reverse. adb traffic does not pass the emulator's
+# virtual network, so airplane mode or `network delay` in the emulator would not touch the game's calls: the network
+# conditions are made here instead. Cases about TLS, rate limits and the hidden admin paths (SEC-03/05, UF-11) keep
+# using https://localhost:28443.
+x-qa-db: &qa-db
+  MUSIC_TYCOON_DB_URL: "jdbc:mysql://toxiproxy:23306/${MUSIC_TYCOON_DB_NAME}?${MUSIC_TYCOON_DB_OPTIONS}"
+  MUSIC_TYCOON_ALERT_WEBHOOK_URL: "http://webhook:8080/hook"
+
+services:
+  caddy:
+    ports: !override ["127.0.0.1:28080:80", "127.0.0.1:28443:443", "127.0.0.1:28088:8088"]
+
+  api-blue:
+    environment: *qa-db
+  api-green:
+    environment: *qa-db
+  worker:
+    environment: *qa-db
+
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    command: ["-host=0.0.0.0", "-config=/config/toxiproxy.json"]
+    volumes: ["../tools/qa/toxiproxy.json:/config/toxiproxy.json:ro"]
+    ports: ["127.0.0.1:28089:28089", "127.0.0.1:28474:8474"]
+    depends_on: [db]
+
+  webhook:
+    image: python:3.12-alpine
+    command: ["python", "-u", "/hook/hook.py"]
+    volumes: ["../tools/qa/webhook:/hook:ro"]

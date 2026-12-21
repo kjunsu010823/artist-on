@@ -3,6 +3,7 @@ using System;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using MusicTycoon.Features.Mail;
 
 namespace MusicTycoon.ArtistOn
 {
@@ -10,7 +11,7 @@ namespace MusicTycoon.ArtistOn
     {
         bool weeklyFixture;
         static readonly string[] WeeklyShots={"WeeklyAlbum","WeeklyMenu","WeeklyProfile","WeeklyMail",
-            "WeeklyConnect","WeeklyTrend","WeeklyOrder","WeeklyEmpty","WeeklyFans","WeeklyPending","WeeklyUnranked"};
+            "WeeklyConnect","WeeklyTrend","WeeklyOrder","WeeklyEmpty","WeeklyFans","WeeklyPending","WeeklyUnranked","WeeklyRewards","WeeklyTiers","WeeklyClaimed","WeeklyNoTitle"};
         static string NextMonday()
         {
             var now=DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(9));
@@ -41,6 +42,23 @@ namespace MusicTycoon.ArtistOn
                 if(label=="WeeklyPending")board=null;
                 if(label=="WeeklyUnranked"){board.mine=null;fanStats.weekDelta=0;}
             }
+            if(label is "WeeklyRewards" or "WeeklyTiers" or "WeeklyClaimed" or "WeeklyNoTitle")
+            {
+                feature=null;
+                weeklyTab=WeeklyTab.Rewards;
+                weeklyOrigin=Page.Mail;
+                showTiers=label=="WeeklyTiers";
+                bool done=label=="WeeklyClaimed";
+                benefits.vinylBalance=done?125:95;
+                var title=new MailApi.RankingTitle{name="트렌드세터",rank=87,expiresAt=NextMonday(),
+                    startsAt=TimeOf(NextMonday()).AddDays(-7).ToString("O")};
+                benefits.activeTitle=label=="WeeklyNoTitle"?null:title;
+                lettersAt=Time.realtimeSinceStartupAsDouble;
+                weeklyLetters=label=="WeeklyNoTitle"?Array.Empty<MailApi.Letter>():new[]{
+                    new MailApi.Letter{mailId=1,rankingTitle=title,itemQty=30,remainingSeconds=86400,expiresAt="01.20 00:05",claimed=done},
+                    new MailApi.Letter{mailId=2,rankingTitle=new MailApi.RankingTitle{name="라이징 스타",rank=214},
+                        itemQty=25,claimed=true}};
+            }
             if(label=="WeeklyOrder")buying=tracks[0];
             if(label=="WeeklyEmpty"){feature.pick=null;tracks=Array.Empty<Track>();}
             Go(Page.Weekly);
@@ -56,6 +74,32 @@ namespace MusicTycoon.ArtistOn
                 WeeklyBack();Check(page==(label=="WeeklyMenu"?Page.Home:Page.Profile));
             }
             bool Has(string s)=>view.GetComponentsInChildren<Text>().Any(t=>t.text==s);
+            if(label=="WeeklyMail")
+            {
+                WeeklyTap("주간 보상");Check(page==Page.Weekly && weeklyTab==WeeklyTab.Rewards);
+                WeeklyBack();Check(page==Page.Mail);
+            }
+            if(label=="WeeklyRewards")
+            {
+                Check(Has("트렌드세터") && Has("95개") && Claimable(weeklyLetters[0]) && !Claimable(weeklyLetters[1]));
+                WeeklyTap("보상 기준");Check(showTiers && Has("바이닐 15개") && Has("바이닐 50개"));
+                WeeklyBack();Check(!showTiers && Has("받기"));
+                benefits.activeTitle.expiresAt=DateTimeOffset.UtcNow.AddSeconds(-1).ToString("O");
+                CheckDeadlines();Check(Has("적용 중인 칭호 없음") && Claimable(weeklyLetters[0]));
+                weeklyLetters[0].remainingSeconds=0;
+                Check(!Claimable(weeklyLetters[0]));
+                Debug.Log("WEEKLY REWARDS PASS tiers=8 title-expiry claim-guard "+w+"x"+h);
+            }
+            if(label=="WeeklyClaimed")
+            {
+                weeklyFixture=false;
+                WeeklyTap("음원 소장하러 가기");
+                Check(weeklyTab==WeeklyTab.Trend && fromRewards);
+                WeeklyBack();Check(weeklyTab==WeeklyTab.Rewards && !fromRewards);
+                WeeklyPreview(label);
+            }
+            if(label=="WeeklyClaimed")Check(Has("125개") && !Has("받기"));
+            if(label=="WeeklyNoTitle")Check(Has("적용 중인 칭호 없음") && !Has("받기"));
             if(label=="WeeklyFans")
             {
                 Check(Has("87위") && Has("+472명") && Has("온뮤직  ·  +823명"));

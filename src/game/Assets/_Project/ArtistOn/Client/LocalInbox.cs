@@ -34,6 +34,7 @@ namespace MusicTycoon.ArtistOn
         void Inbox(bool alerts)
         {
             Header(alerts?"알림":"우편함");
+            if(!alerts)Btn(view,"주간 보상",w-414,12,174,60,()=>OpenWeekly(WeeklyTab.Rewards,Page.Mail),2);
             var rows=new List<(string title,string note,Action open)>();
             var old=alerts?a.seenAlerts:a.openedLetters;
             int current=alerts?AlertMask:LetterMask;

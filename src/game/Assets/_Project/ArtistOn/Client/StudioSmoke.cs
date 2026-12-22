@@ -18,6 +18,23 @@ namespace MusicTycoon.ArtistOn
             using var activity=unity.GetStatic<AndroidJavaObject>("currentActivity");
             using var intent=activity.Call<AndroidJavaObject>("getIntent");
             // Studio 전용 임시 기획사. 사용자의 저장 파일을 열거나 쓰지 않는다.
+            if(intent.Call<bool>("getBooleanExtra","studioScout",false))
+            {
+                a.title="영입 테스트";
+                a.rank=3;
+                for(int i=0;i<a.rooms.Length;i++)a.rooms[i]=3;
+                a.staff=new[]{3,3,3,3};
+                a.money=2_500_000_000;
+                a.seed=1;
+                a.misses=99;
+                a.idleDelay=0;
+                foreach(var member in a.artists)member.potential=member.id==0?1:2;
+                a.clock=a.recoveryClock=Now;
+                Go(Page.Scout);
+                Notify("임시 영입 테스트 · 실제 저장에는 반영되지 않아요.",5);
+                Debug.Log("STUDIO SCOUT READY");
+                return true;
+            }
             string growth=intent.Call<string>("getStringExtra","studioGrowth");
             if(growth is "boards" or "live")
             {

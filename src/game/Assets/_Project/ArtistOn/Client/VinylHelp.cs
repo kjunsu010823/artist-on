@@ -10,9 +10,9 @@ namespace MusicTycoon.ArtistOn
         bool vinylHelpOpen;
         RectTransform vinylHelp;
 
-        void VinylBalance(RectTransform parent,float x,float y,float width,bool stacked=false)
+        void VinylBalance(RectTransform parent,float x,float y,float width,bool stacked=false,float minimumHeight=62)
         {
-            float height=stacked?88:62;
+            float height=stacked?88:Mathf.Max(62,minimumHeight);
             var hit=Ui.Place(Ui.Node(parent,"바이닐 안내"),x,y,width,height);
             Ui.Touch(hit,ShowVinylHelp);
             if(!stacked)Plate(hit,"Balance",0,3,width,height-6,Theme.Hex(0x213449),15);
@@ -40,7 +40,7 @@ namespace MusicTycoon.ArtistOn
             vinylHelp.gameObject.AddComponent<CanvasGroup>().ignoreParentGroups=true;
             Ui.Touch(Ui.Fill(Ui.Node(vinylHelp,"안내 바깥")),CloseVinylHelp);
             float width=Math.Min(w-44,660);
-            const float height=488;
+            const float height=504;
             var card=Plate(vinylHelp,"Vinyl guide",(w-width)/2,(h-height)/2,width,height,Theme.Hex(0x1B2334),24);
             card.GetComponent<Image>().raycastTarget=true;
             Ui.Place(Ui.Record(card,72,Theme.Amber),24,20,72,72);
@@ -53,7 +53,7 @@ namespace MusicTycoon.ArtistOn
             Txt(card,"사용 방법",23,Mint,30,262,width-60,38,true);
             Txt(card,"앨범의 ‘주간 트렌드’에서 ‘영구 소장’을 누르세요.",22,Theme.Ink,30,306,width-60,36);
             Txt(card,"바이닐로 교환한 곡은 무료 기간이 끝나도 들을 수 있어요.",22,Theme.Ink,30,342,width-60,36);
-            Btn(card,"닫기",26,398,width-52,66,CloseVinylHelp,1);
+            Btn(card,"닫기",26,398,width-52,82,CloseVinylHelp,1);
         }
 
         void CloseVinylHelp()

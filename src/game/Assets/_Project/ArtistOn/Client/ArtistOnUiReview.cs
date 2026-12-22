@@ -466,6 +466,7 @@ namespace MusicTycoon.ArtistOn
                     default: if(WeeklyShots.Contains(label))WeeklyPreview(label);break;
                     case "WeeklyAlbum": Go(Page.Music);break;
                     case "WeeklyMenu": Go(Page.Music);break;
+                    case "WeeklyHome": previewWeeklyBadge=true;Go(Page.Home);break;
                     case "WeeklyMail": Go(Page.Mail);break;
                     case "WeeklyProfile": Go(Page.Profile);break;
                 }

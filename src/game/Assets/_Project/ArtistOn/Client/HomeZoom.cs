@@ -53,7 +53,9 @@ namespace MusicTycoon.ArtistOn
                 return b;
             }
             Tool(0,"집중 모드","headphones","집중",Mint,()=>Go(Page.Idle));
-            Tool(1,"앨범","disc","앨범",Lilac,()=>Go(a.music.Count==0 && a.rooms[3]>0?Page.Studio:Page.Music));
+            var album=Tool(1,"앨범","disc","앨범",Lilac,()=>Go(a.music.Count==0 && a.rooms[3]>0?Page.Studio:Page.Music),true);
+            homeTrendBadge=Txt(album.transform,"주간 트렌드",16,Theme.Muted,3,55,width-6,height-55,true,true);
+            RefreshTrendBadge();
             Tool(2,"아티스트 영입","userplus","아티스트\n영입",Mint,()=>Go(Page.Scout));
             puzzleShortcut=Tool(3,"외주 퍼즐","console","외주 퍼즐",Theme.AmberTop,
                 ()=>{if(a.rooms[1]==0)Construction(1);else Go(Page.PuzzleRoster);},true);

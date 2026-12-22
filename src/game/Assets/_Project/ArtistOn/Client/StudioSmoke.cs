@@ -29,6 +29,12 @@ namespace MusicTycoon.ArtistOn
                 a.misses=99;
                 a.idleDelay=0;
                 foreach(var member in a.artists)member.potential=member.id==0?1:2;
+                // 네이비 신규 계약과 기존 멤버의 잠재 승급을 한 세션에서 확인한다.
+                if(intent.Call<bool>("getBooleanExtra","studioSigning",false))
+                {
+                    a.artists.Remove(a.Find(3));
+                    world.Refresh();
+                }
                 a.clock=a.recoveryClock=Now;
                 Go(Page.Scout);
                 Notify("임시 영입 테스트 · 실제 저장에는 반영되지 않아요.",5);

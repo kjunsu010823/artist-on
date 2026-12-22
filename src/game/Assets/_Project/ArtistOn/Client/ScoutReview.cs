@@ -21,11 +21,19 @@ namespace MusicTycoon.ArtistOn
             a.Find(1).potential=2;
             a.Find(2).potential=2;
             if(label!="ScoutOwned")a.artists.Remove(a.Find(3));
-            else a.Find(3).potential=1;
+            else a.Find(3).potential=2;
             void Offer(int id,int start,int end)=>a.offers.Add(new Resume{id=id,original=start,grade=end});
             if(a.premium)
             {
                 Offer(1,1,1);Offer(0,1,2);Offer(3,2,2);Offer(2,2,3);Offer(1,2,2);
+            }
+            else if(label=="ScoutOwned")
+            {
+                a.seed=1;
+                a.staff[1]=-1;
+                if(a.Search(false,false)!="" || a.lastScoutRefund!=a.SearchFee/2)
+                    throw new InvalidOperationException("Scout refund preview requires an empty draw.");
+                a.staff[1]=3;
             }
             else
             {
@@ -93,15 +101,18 @@ namespace MusicTycoon.ArtistOn
             if(label=="ScoutOwned")
             {
                 Check(!d.hasChoice && d.cards.All(c=>c.dim.activeSelf && !c.hit.interactable),"lower or equal grade");
+                Check(d.cost.text.Contains("탐색비 50% 환급") && d.cost.text.Contains(OfferCost(a.SearchFee/2)),
+                    "refund receipt visible");
                 TapSeat("일반  "+OfferCost(a.SearchFee)+" 원");
                 TapSeat("확인");
-                Check(a.money==balance-a.SearchFee && scoutDraw!=d && scoutDraw.Phase==ScoutPhase.Deal,"new search");
+                long netCost=a.SearchFee-a.lastScoutRefund;
+                Check(a.money==balance-netCost && scoutDraw!=d && scoutDraw.Phase==ScoutPhase.Deal,"new search");
                 TickScout(scoutDraw.ready+.01f);
                 Check(scoutDraw.Phase==ScoutPhase.Flip,"ordinary reveal");
                 TapSeat("Resume 2");TickScout(.13f);TapSeat("결과 보기");TickScout(2);
-                Check(scoutDraw.count==5 && scoutDraw.turning<0 && a.money==balance-a.SearchFee,"skip during flip");
+                Check(scoutDraw.count==5 && scoutDraw.turning<0 && a.money==balance-netCost,"skip during flip");
                 Go(Page.Home);Go(Page.Scout);
-                Check(scoutDraw.Phase==ScoutPhase.Result && a.money==balance-a.SearchFee,"return to saved result");
+                Check(scoutDraw.Phase==ScoutPhase.Result && a.money==balance-netCost,"return to saved result");
                 Debug.Log($"SCOUT UI PASS {w}x{h} initial / promotion / rotation / lower / equal / contract / skip");
             }
             if(label is "ScoutResults" or "ScoutRegular")

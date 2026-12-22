@@ -21,7 +21,7 @@ namespace MusicTycoon.ArtistOn
             Header("아티스트 영입   ·   "+a.artists.Count+"명");
             if(a.offers.Count>0){ScoutOffers();return;}
             const string lead="이력서 5장 중 한 명과 계약해요";
-            const string hint="보유 잠재 이하는 재계약과 추가 보상이 없어요.";
+            const string hint="계약 가능한 후보가 없으면 탐색비 50%를 돌려받아요.";
             Txt(view,lead,26,Theme.Ink,Pad,91,w-252,42,true);
             Txt(view,hint,21,Theme.Muted,Pad,133,w-252,34);
             Btn(view,"경매장  ›",w-Pad-184,92,184,74,()=>Go(Page.Exchange));

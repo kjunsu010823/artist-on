@@ -26,7 +26,7 @@ namespace MusicTycoon.ArtistOn
             internal ScoutCard[] cards;
             internal RectTransform actions;
             internal Button skip;
-            internal Text title,progress;
+            internal Text title,progress,cost;
             internal ScoutPhase shown=(ScoutPhase)(-1);
             internal bool hasChoice,affordable;
 
@@ -69,7 +69,7 @@ namespace MusicTycoon.ArtistOn
             draw.shown=(ScoutPhase)(-1);
             draw.title=Txt(view,"",25,Theme.Ink,Pad,95,w-246,42,true);
             string cost=a.premium?"고급 탐색   ·   계약금 포함":"일반 탐색   ·   계약금 "+OfferCost(a.Signing)+" 원";
-            Txt(view,cost,21,Theme.Muted,Pad,136,w-246,32);
+            draw.cost=Txt(view,cost,21,Theme.Muted,Pad,136,w-246,32);
             Btn(view,"경매장  ›",w-Pad-174,94,174,70,()=>Go(Page.Exchange));
 
             float top=174,bottom=h-147;
@@ -164,6 +164,11 @@ namespace MusicTycoon.ArtistOn
                         !d.affordable?"계약금이 부족해요":"계약할 후보 한 명을 눌러 주세요"
                 };
                 d.skip.gameObject.SetActive(!done);
+                if(done && a.lastScoutRefund>0)
+                {
+                    d.cost.text="탐색비 50% 환급   +"+OfferCost(a.lastScoutRefund)+"원";
+                    d.cost.color=Mint;
+                }
                 d.progress.gameObject.SetActive(!done);
                 d.actions.gameObject.SetActive(done);
                 d.progress.text=phase==ScoutPhase.Flip?$"공개한 카드   {d.count} / {d.offers.Length}":"카드를 한 번에 확인할 수 있어요";

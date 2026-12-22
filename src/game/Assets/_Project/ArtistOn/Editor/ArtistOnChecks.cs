@@ -51,6 +51,7 @@ namespace MusicTycoon.ArtistOn.Editor
                 Offline(a);
                 AuctionAndPersistence(a, store);
                 Premium(a, store);
+                ScoutRefunds();
                 LoanAndLimits();
                 GrowthCurveSaves(path);
             }
@@ -423,6 +424,46 @@ namespace MusicTycoon.ArtistOn.Editor
             }
             old=a.money;
             Require(a.Remaining(3)==0 && a.Search(true,true)!="" && a.money==old, "no premium charge after completion");
+        }
+
+        static void ScoutRefunds()
+        {
+            var test=new Agency{rank=3,guided=false,seed=1,money=1000000000,
+                rooms=new[]{3,3,3,3,3},staff=new[]{3,-1,3,3}};
+            for(int i=0;i<4;i++)test.artists.Add(new Artist{id=i,potential=i==0?1:2});
+            long before=test.money, fee=test.SearchFee;
+            Require(test.Search(false,false)=="" && test.offers.All(r=>!test.Eligible(r.id,r.grade)),
+                "regular scout yields no eligible candidate");
+            Require(test.lastScoutRefund==fee/2 && test.money==before-fee/2 && test.spent==fee/2 && test.earned==0,
+                "regular empty scout refunds half the fee once");
+            test=JsonUtility.FromJson<Agency>(JsonUtility.ToJson(test));
+            Require(test.lastScoutRefund==fee/2 && test.money==before-fee/2 && !test.Sign(test.offers[0]),
+                "refund persists with non-contractable offers");
+            test.seed=2;
+            before=test.money;
+            Require(test.Search(false,false)=="" && test.offers.Any(test.CanSign) &&
+                test.lastScoutRefund==0 && test.money==before-fee,"eligible candidate pays full search fee");
+            foreach(var member in test.artists)member.potential=2;
+            before=test.money;
+            Require(test.Search(false,false)!="" && test.money==before && test.lastScoutRefund==0,
+                "fully unlocked regular roster cannot be charged");
+
+            test.staff[1]=3;
+            test.seed=2;
+            test.misses=98;
+            fee=test.SearchFee*10;
+            test.money=2*fee;
+            long spent=test.spent;
+            Require(test.Search(true,true)=="" && test.lastSearch==2 && test.offers.Any(r=>r.grade==3),
+                "premium batch miss then guaranteed S");
+            Require(test.lastScoutRefund==fee/2 && test.money==fee/2 && test.spent==spent+fee+fee/2,
+                "premium batch refunds only empty bundle");
+            test.seed=2;
+            test.offers.Clear();
+            test.misses=98;
+            test.money=fee+fee/2;
+            Require(test.Search(true,true)=="" && test.lastSearch==1 && test.lastScoutRefund==fee/2 &&
+                test.money==fee,"refund cannot extend quoted batch size");
         }
 
         static void LoanAndLimits()

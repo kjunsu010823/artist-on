@@ -13,6 +13,7 @@ namespace MusicTycoon.ArtistOn
     {
         public List<Resume> offers=new();
         public int misses, lastSearch;
+        public long lastScoutRefund;
         public bool premium;
         public int auctionId=-1;
         public long bid, due, nextBid;
@@ -67,7 +68,9 @@ namespace MusicTycoon.ArtistOn
             long fee=SearchFee*(high?10:1);
             if(money<fee+(high?0:Signing))return "탐색 및 계약에 필요한 자금이 부족해요.";
             lastSearch=0;premium=high;
-            int max=high&&untilS?100:1;
+            lastScoutRefund=0;
+            // Limit the batch to the number of bundles affordable before any refunds.
+            int max=high&&untilS?(int)Math.Min(100,money/fee):1;
             double promote=ScoutPromotionChance;
             do
             {
@@ -89,6 +92,14 @@ namespace MusicTycoon.ArtistOn
                         RegularLimit==1?(Roll(100)<30?1:0):(Roll(100)<20?2:Roll(100)<55?1:0);
                     int end=hit&&i==slot?3:g<RegularLimit&&Chance(promote)?g+1:g;
                     offers.Add(new Resume{id=id,grade=end,original=g});
+                }
+                if(!offers.Exists(r=>Eligible(r.id,r.grade)))
+                {
+                    // A failed bundle returns half its own search fee, immediately and once.
+                    long refund=fee/2;
+                    money+=refund;
+                    spent-=refund;
+                    lastScoutRefund+=refund;
                 }
                 if(hit)break;
             }while(lastSearch<max);

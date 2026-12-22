@@ -192,6 +192,7 @@ namespace MusicTycoon.ArtistOn
             if(!loaded)return;
             float t=Time.unscaledTime;
             if(page==Page.Exchange)TickExchange();
+            if(page==Page.Home)CheckHomeTrend(t);
             if(page==Page.Weekly && WeeklyTick())return;
             CountListening();
             CheckPlays(t);

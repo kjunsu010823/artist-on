@@ -10,10 +10,10 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp
     {
-        bool weeklyFixture,previewLink;
+        bool weeklyFixture,previewLink,previewWeeklyBadge;
         static readonly string[] WeeklyShots={"WeeklyAlbum","WeeklyMenu","WeeklyProfile","WeeklyMail",
             "WeeklyConnect","WeeklyLink","WeeklyTrend","WeeklyOrder","WeeklyEmpty",
-            "WeeklyTrendHelp","WeeklyOrderHelp","WeeklyShortage"};
+            "WeeklyTrendHelp","WeeklyOrderHelp","WeeklyShortage","WeeklyPlaying","WeeklyPaused","WeeklyPast","WeeklyHome"};
         static string NextMonday()
         {
             var now=DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(9));
@@ -26,18 +26,25 @@ namespace MusicTycoon.ArtistOn
             weeklyOrigin=Page.Music;
             weeklyFixture=label!="WeeklyConnect";
             previewLink=label=="WeeklyLink";
-            benefits=new Benefits{vinylBalance=125};
+            benefits=new Benefits{vinylBalance=125,serverBalance=750000};
             feature=new Feature{expiresAt=NextMonday(),
                 pick=new Pick{genreId=2,genreName="R&B",trackId=11,title="비가 그친 새벽"},
-                weights=new[]{new Weight{genre=2,shareBps=3810,weightBps=2400}}};
+                weights=new[]{new Weight{genre=1,shareBps=6190,weightBps=7600},new Weight{genre=2,shareBps=3810,weightBps=2400}}};
             tracks=new[]{
-                new Track{id=11,title=feature.pick.title,freeThisWeek=true,onSale=true,price=250000,vinylPrice=100},
-                new Track{id=8,title="밤의 정류장",lastFeatured="2026-12-14",owned=true},
-                new Track{id=5,title="햇살이 머문 자리",lastFeatured="2026-12-07",onSale=true,price=200000,vinylPrice=110},
-                new Track{id=4,title="파도 소리",lastFeatured="2026-11-30"}};
+                new Track{id=11,genreId=2,genreCode="RNB",title=feature.pick.title,freeThisWeek=true,onSale=true,price=250000,vinylPrice=100},
+                new Track{id=8,genreId=1,genreCode="BALLAD",title="밤의 정류장",lastFeatured="2026-12-14",owned=true},
+                new Track{id=5,genreId=2,genreCode="RNB",title="햇살이 머문 자리",lastFeatured="2026-12-07",onSale=true,price=200000,vinylPrice=110},
+                new Track{id=4,genreId=1,genreCode="BALLAD",title="파도 소리",lastFeatured="2026-11-30"}};
             if(label=="WeeklyOrder" || label=="WeeklyShortage")buying=tracks[0];
-            if(label=="WeeklyShortage")benefits.vinylBalance=0;
+            if(label=="WeeklyShortage"){benefits.vinylBalance=0;benefits.serverBalance=50000;}
+            if(label=="WeeklyPast")weeklyScroll=1;
             if(label=="WeeklyEmpty"){feature.pick=null;tracks=Array.Empty<Track>();}
+            if(label=="WeeklyPlaying" || label=="WeeklyPaused")
+            {
+                stream=gameObject.AddComponent<AudioSource>();stream.playOnAwake=false;
+                stream.clip=AudioClip.Create("Review duration",180*8000,1,8000,false);
+                stream.timeSamples=64*8000;playing=tracks[0];weeklyPaused=label=="WeeklyPaused";
+            }
             Go(Page.Weekly);
             if(help || label=="WeeklyShortage")VerifyVinyl(label,help);
         }
@@ -85,7 +92,10 @@ namespace MusicTycoon.ArtistOn
             Check(!vinylHelpOpen && request==requestId && benefits.vinylBalance==balance &&
                 purchase==buying && button.IsInteractable(),"close changed state");
             if(label=="WeeklyShortage")
+                {
                 Check(!view.GetComponentsInChildren<Button>().Single(t=>t.name=="바이닐 100개로 교환").interactable,"exchange guard");
+                Check(!view.GetComponentsInChildren<Button>().Single(t=>t.name=="서버 자금 250,000원으로 구매").interactable,"gold guard");
+            }
             if(leaveOpen)Press(icon);
             Debug.Log($"WEEKLY VINYL PASS {label} {w}x{h}");
         }
@@ -105,13 +115,27 @@ namespace MusicTycoon.ArtistOn
             if(label=="WeeklyLink")Check(Has("기록 연결") && Has("조회만 하기"));
             if(label=="WeeklyTrend")
             {
-                Check(Has("기록 연결됨") && Has("R&B  ·  지난주 활동 비중 38.1%"));
+                Check(Has("기록 연결됨") && Has("38.1%") && Has("61.9%"));
                 Check(CanListen(tracks[0]) && CanListen(tracks[1]) && !CanListen(tracks[2]));
                 WeeklyTap("영구 소장");Check(buying==tracks[0]);
                 WeeklyTap("취소");Check(buying==null && !tracks[0].owned && benefits.vinylBalance==125);
                 feature.expiresAt=DateTimeOffset.UtcNow.AddSeconds(-1).ToString("O");
                 Check(!CanListen(tracks[0]) && CanListen(tracks[1]));
                 Debug.Log("WEEKLY MUSIC PASS free owned expired cancel "+w+"x"+h);
+            }
+            if(label=="WeeklyPlaying" || label=="WeeklyPaused")
+            {
+                Check(weeklySeek!=null && weeklyElapsed!=null && Has(weeklyPaused?"계속 재생":"일시정지"));
+                SeekWeekly(.5f);
+                Check(Math.Abs(stream.timeSamples-stream.clip.samples*.5)<2);
+                StopSong();Check(playing==null && !weeklyPaused);
+                Debug.Log("WEEKLY PLAYBACK PASS "+label+" "+w+"x"+h);
+            }
+            if(label=="WeeklyHome")Check(homeTrendBadge && homeTrendBadge.text=="NEW 무료곡");
+            if(label=="WeeklyPast")
+            {
+                var scroll=view.GetComponentInChildren<ScrollRect>();
+                if(scroll)Check(scroll.verticalNormalizedPosition<.05f);
             }
             if(label=="WeeklyEmpty")Check(!view.GetComponentsInChildren<Button>().Any(b=>b.name=="재생"));
         }

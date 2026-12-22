@@ -80,11 +80,11 @@ namespace MusicTycoon.ArtistOn
             Txt(card,"이 기기의 플레이 기록 연결",28,Mint,16,18,width-32,52,true,true);
             Txt(card,"감상 시간 50%  ·  정식 발매 30%  ·  공연 20%\n이번 주에 보낸 기록이 다음 주 추천곡에 반영돼요.",21,Theme.Ink,16,76,width-32,80,false,true);
             Txt(card,"이 저장 기록은 지금 로그인한 계정에만 연결돼요.",19,Theme.Muted,16,158,width-32,46,false,true);
-            Btn(card,"조회만 하기",width/2-258,224,244,68,()=>{
+            Btn(card,"조회만 하기",width/2-258,224,244,82,()=>{
                 declinedVersion=GameSession.Version;
                 ReloadWeekly();
             });
-            Btn(card,"기록 연결",width/2+14,224,244,68,()=>{
+            Btn(card,"기록 연결",width/2+14,224,244,82,()=>{
                 if(LinkPlays())ReloadWeekly();
             },1);
         }

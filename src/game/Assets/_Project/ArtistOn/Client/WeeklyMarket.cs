@@ -6,6 +6,7 @@ using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Account;
 using UnityEngine;
 using UnityEngine.Networking;
+using UnityEngine.UI;
 
 namespace MusicTycoon.ArtistOn
 {
@@ -18,7 +19,7 @@ namespace MusicTycoon.ArtistOn
         [Serializable] sealed class Feature { public string expiresAt; public Pick pick; public Weight[] weights; }
         [Serializable] sealed class Track
         {
-            public long id,price;
+            public long id,price,genreId;
             public int vinylPrice;
             public string title,lastFeatured,genreCode;
             public bool freeThisWeek,owned,onSale;
@@ -29,6 +30,7 @@ namespace MusicTycoon.ArtistOn
         [Serializable] sealed class Benefits
         {
             public int vinylBalance;
+            public long serverBalance=-1;
         }
         Page weeklyOrigin;
         Feature feature;
@@ -36,6 +38,61 @@ namespace MusicTycoon.ArtistOn
         Benefits benefits;
         Track buying,playing;
         AudioSource stream;
+        bool weeklyPaused;
+        float weeklyScroll;
+        Slider weeklySeek;
+        Text weeklyElapsed;
+        Feature homeFeature;
+        Text homeTrendBadge;
+        int homeFeatureVersion=-1;
+        float nextHomeFeature;
+        bool homeFeatureBusy;
+        string SeenWeeklyKey => "artiston.weekly.seen."+GameSession.UserId;
+
+        void RefreshTrendBadge()
+        {
+            if(!homeTrendBadge)return;
+            bool fresh=GameSession.IsLoggedIn && homeFeatureVersion==GameSession.Version &&
+                homeFeature?.pick!=null && TimeOf(homeFeature.expiresAt)>DateTimeOffset.UtcNow &&
+                PlayerPrefs.GetString(SeenWeeklyKey,"")!=homeFeature.expiresAt;
+#if UNITY_EDITOR
+            if(previewWeeklyBadge)fresh=true;
+#endif
+            homeTrendBadge.text=fresh?"NEW 무료곡":"주간 트렌드";
+            homeTrendBadge.color=fresh?Theme.AmberTop:Theme.Muted;
+        }
+
+        void CheckHomeTrend(float now)
+        {
+            if(!GameSession.IsLoggedIn || !GameSession.HasAgency){RefreshTrendBadge();return;}
+            if(homeFeatureVersion!=GameSession.Version)
+            {homeFeatureVersion=GameSession.Version;homeFeature=null;nextHomeFeature=0;}
+            RefreshTrendBadge();
+            if(homeFeatureBusy || now<nextHomeFeature)return;
+            nextHomeFeature=now+300;
+            StartCoroutine(ReadHomeTrend(homeFeatureVersion));
+        }
+
+        IEnumerator ReadHomeTrend(int version)
+        {
+            homeFeatureBusy=true;
+            Feature result=null;
+            yield return ApiClient.Get<Feature>(Spotlight,x=>result=x,_=>{});
+            homeFeatureBusy=false;
+            if(version!=GameSession.Version || homeFeatureVersion!=version)yield break;
+            if(result!=null)homeFeature=result;
+            RefreshTrendBadge();
+        }
+
+        void MarkWeeklySeen()
+        {
+            if(!GameSession.IsLoggedIn || feature?.pick==null)return;
+            homeFeature=feature;
+            homeFeatureVersion=GameSession.Version;
+            PlayerPrefs.SetString(SeenWeeklyKey,feature.expiresAt??"");
+            PlayerPrefs.Save();
+        }
+
         string weeklyError,weeklyNotice;
         bool weeklyBusy,loginOpen;
         long nextDeadlineCheck;
@@ -53,6 +110,7 @@ namespace MusicTycoon.ArtistOn
         void OpenWeekly(Page from)
         {
             weeklyOrigin=from;
+            weeklyScroll=0;
             ReloadWeekly();
         }
         void ReloadWeekly()
@@ -74,6 +132,7 @@ namespace MusicTycoon.ArtistOn
             benefits=null;
             weeklyBusy=false;
             weeklyNotice=null;
+            weeklySeek=null;weeklyElapsed=null;
         }
         void RunWeekly(IEnumerator operation)
         {
@@ -117,15 +176,21 @@ namespace MusicTycoon.ArtistOn
             if(error!=null){FailedWeekly(error);yield break;}
             if(library?.items==null || week==null || walletData==null)
             {weeklyError="목록을 다시 불러와 주세요.";yield break;}
+            // An unavailable HUD does not hide the music library. Never substitute local money.
+            yield return ApiClient.Get<ServerMoney>("api/v1/hub/hud",x=>walletData.serverBalance=x.balance,_=>{});
+            if(!Current(id))yield break;
             feature=week;
             tracks=library.items;
             benefits=walletData;
+            MarkWeeklySeen();
         }
+        [Serializable] sealed class ServerMoney { public long balance=-1; }
         bool WeeklyTick()
         {
             if(loginOpen)return true;
             if(weeklyVersion!=GameSession.Version){ReloadWeekly();return true;}
-            if(playing!=null && stream!=null && !stream.isPlaying && !AudioListener.pause)
+            UpdateWeeklyPlayer();
+            if(playing!=null && stream!=null && !weeklyPaused && !stream.isPlaying && !AudioListener.pause)
             {StopSong();Go(Page.Weekly);}
             if(nextDeadlineCheck==Now)return false;
             nextDeadlineCheck=Now;
@@ -143,16 +208,17 @@ namespace MusicTycoon.ArtistOn
         }
         void WeeklyPage()
         {
-            float width=Math.Min(w-44,1080),left=(w-width)/2;
-            Btn(view,"‹  이전",left,16,110,62,WeeklyBack);
-            Txt(view,"주간 트렌드",30,Theme.Ink,left+132,12,width-440,70,true);
+            weeklySeek=null;weeklyElapsed=null;
+            float width=Math.Min(w-44,1160),left=(w-width)/2;
+            Btn(view,"‹  이전",left,8,110,82,WeeklyBack);
+            Txt(view,"주간 트렌드",30,Theme.Ink,left+122,8,width-424,82,true);
             if(WeeklyOnline && !OfferLink)
             {
                 string label=SyncLabel();
-                if(label=="기록 연결")Btn(view,label,left+width-286,16,130,62,weeklyBusy?null:()=>{declinedVersion=-1;ReloadWeekly();},2);
-                else Txt(view,label,18,Theme.Muted,left+width-310,16,154,62).alignment=TextAnchor.MiddleRight;
+                if(label=="기록 연결")Btn(view,label,left+width-286,8,130,82,weeklyBusy?null:()=>{declinedVersion=-1;ReloadWeekly();},2);
+                else Txt(view,label,18,Theme.Muted,left+width-310,8,154,82).alignment=TextAnchor.MiddleRight;
             }
-            if(WeeklyOnline)Btn(view,"새로고침",left+width-144,16,144,62,weeklyBusy?null:ReloadWeekly);
+            if(WeeklyOnline)Btn(view,"새로고침",left+width-144,8,144,82,weeklyBusy?null:ReloadWeekly);
             var body=Ui.Place(Ui.Node(view,"Weekly content"),left,100,width,h-120);
             if(!WeeklyOnline)
             {
@@ -160,7 +226,7 @@ namespace MusicTycoon.ArtistOn
                 var card=Plate(body,"Connect",0,(h-390)/2,width,238,Theme.Surface);
                 Txt(card,"온라인 기획사",29,Mint,20,18,width-40,56,true,true);
                 Txt(card,configured?"로그인하면 이 기기의 감상·발매·공연 기록을 연결할 수 있어요.":"서버 주소가 설정된 Studio에서 이용할 수 있어요.",21,Theme.Ink,20,76,width-40,46,false,true);
-                Btn(card,configured?"로그인":"돌아가기",width/2-134,144,268,68,()=>{
+                Btn(card,configured?"로그인":"돌아가기",width/2-134,136,268,82,()=>{
                     if(!configured){WeeklyBack();return;}
                     loginOpen=true;
                     LoginOverlay.OpenForStudio(()=>{loginOpen=false;if(this!=null && page==Page.Weekly)ReloadWeekly();});
@@ -171,7 +237,7 @@ namespace MusicTycoon.ArtistOn
             if(weeklyBusy || weeklyError!=null)
             {
                 Txt(body,weeklyError??"서버에 연결 중…",23,Theme.Ink,20,(h-260)/2,width-40,90,true,true);
-                if(!weeklyBusy)Btn(body,"다시 시도",width/2-120,h/2,240,64,ReloadWeekly,2);
+                if(!weeklyBusy)Btn(body,"다시 시도",width/2-120,h/2,240,82,ReloadWeekly,2);
                 return;
             }
             TrendPage(body,width,h-120);
@@ -183,10 +249,12 @@ namespace MusicTycoon.ArtistOn
         void StopSong()
         {
             playing=null;
+            weeklyPaused=false;
             if(stream==null || stream.clip==null)return;
             stream.Stop();
-            Destroy(stream.clip);
+            var old=stream.clip;
             stream.clip=null;
+            if(Application.isPlaying)Destroy(old);else DestroyImmediate(old);
             player.WeeklyPlayback(false);
         }
         IEnumerator Listen(Track track)
@@ -229,6 +297,7 @@ namespace MusicTycoon.ArtistOn
             if(error!=null){FailedWeekly(error);yield break;}
             if(receipt==null || receipt.trackId!=track.id){weeklyError="보관함에서 소장 여부를 다시 확인하세요.";yield break;}
             track.owned=true;
+            if(!vinyl)benefits.serverBalance=receipt.balance;
             if(vinyl)benefits.vinylBalance=(int)receipt.vinylBalance;
             weeklyNotice=receipt.alreadyOwned?"이미 소장한 음원이에요.":"영구 소장 완료  ·  "+track.title;
         }

@@ -30,6 +30,19 @@ namespace MusicTycoon.Core.UI.Kit
         /// <summary>색을 입히는 원. 큰 원을 9-slice로 만들면 텍스처가 커지므로 한 장을 늘려 쓴다.</summary>
         public static Sprite Circle => Round("circle", 256, r => (1, Soft(.99f - r)));
 
+        // A solid five-point star allows fractional horizontal UI fills.
+        public static Sprite RatingStar => Get("rating-star",32,(_,x,y)=>
+        {
+            const float step=Mathf.PI/5;
+            var p=new Vector2(x-32,y-32);
+            float angle=Mathf.Repeat(Mathf.Atan2(p.x,p.y),Mathf.PI*2);
+            int sector=Mathf.FloorToInt(angle/step);
+            float phase=angle-sector*step;
+            float a=sector%2==0?30:14, b=sector%2==0?14:30;
+            float edge=a*b*Mathf.Sin(step)/(b*Mathf.Sin(step-phase)+a*Mathf.Sin(phase));
+            return Edge(p.magnitude-edge);
+        },0);
+
         /// <summary>진행 원. 두께는 지름의 4%.</summary>
         public static Sprite Dial => Round("dial", 512, r => (1, Mathf.Min(Soft(.99f - r), Soft(r - .91f))));
 

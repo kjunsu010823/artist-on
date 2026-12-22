@@ -222,6 +222,8 @@ namespace MusicTycoon.ArtistOn
             Resume();
             recording=studio;
             cancelling=false;
+            ratingInitialized=false;
+            releaseResult=null;
             if(Receipt())return;
             pickingDuet=false;duetTier=0;releasedBand=false;
             showRequirements=false;
@@ -237,6 +239,7 @@ namespace MusicTycoon.ArtistOn
         {
             if (panel==null) return;
             Remove(body);
+            ratingGauge=resultGauge=null;
             panelSize=panel.rect.size;
             body=Ui.Fill(Ui.Node(panel,"Album content"));
             float w=panelSize.x, h=panelSize.y;
@@ -252,7 +255,11 @@ namespace MusicTycoon.ArtistOn
             if(!recording && OpenTrend!=null)
                 KeyButton(body,"주간 트렌드","주간 트렌드",w-464,12,154,56,OpenTrend);
             KeyButton(body,"앨범 목록","보관함  "+m.Count+"/6",w-297,12,136,56,()=>Mode(false),!recording);
-            KeyButton(body,"정식 제작","편성",w-150,12,130,56,()=>Mode(true),recording);
+            pendingReceiptShown=agency.receiptTrack>0;
+            if(pendingReceiptShown)
+                KeyButton(body,"발매 결과 열기","발매 결과",w-150,12,130,56,()=>Receipt(),true);
+            else
+                KeyButton(body,"정식 제작","편성",w-150,12,130,56,()=>Mode(true),recording);
             if (recording) Studio(w,h);
             else Collection(w,h);
         }

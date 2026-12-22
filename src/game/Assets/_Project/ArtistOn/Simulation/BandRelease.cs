@@ -12,7 +12,7 @@ namespace MusicTycoon.ArtistOn
         {
             internal int[] ids;
             internal int duet,parts,score,index,teamPercent,studioTicks;
-            internal long at,cost,profit,firstBonus;
+            internal long at,cost,profit,baseNet,bandBonus,firstBonus;
             internal bool pass;
             internal string block;
         }
@@ -44,13 +44,14 @@ namespace MusicTycoon.ArtistOn
             q.index=MusicState.Index(q.score,rank,staff[3]);
             q.pass=MusicState.Qualifies(target,q.parts,q.score,q.index);
             q.duet=Duet(ids,out _,out _);
-            long net=Margin(team,ids);
+            long net=q.baseNet=Margin(team,ids);
             q.profit=net+Premium(net,q.duet);
             if(q.parts==4)
             {
                 q.teamPercent=TeamPercent(ids);
                 if(q.pass && !music.Available(target))q.firstBonus=Math.Max(0,net)*NewSongPercent/100;
-                q.profit+=BandPremium(net,q.teamPercent)+q.firstBonus;
+                q.bandBonus=BandPremium(net,q.teamPercent);
+                q.profit+=q.bandBonus+q.firstBonus;
             }
             return q;
         }

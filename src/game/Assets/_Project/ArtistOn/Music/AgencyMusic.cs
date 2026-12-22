@@ -3,12 +3,21 @@ using System.Linq;
 
 namespace MusicTycoon.ArtistOn
 {
+    [Serializable]
+    public sealed class ReleaseResult
+    {
+        public int track,score,index,teamPercent;
+        public int[] members,tiers;
+        public long cost,profit,baseNet,bandBonus,firstBonus;
+    }
+
     public sealed partial class Agency
     {
         public MusicState music = new MusicState();
         public int[] fixedParts, previousJobs;
         public int producingTrack, receiptTrack;
         public long receiptProfit, productionStart;
+        public ReleaseResult lastReleaseResult;
         public bool Producing => producingTrack>0;
         public const int SongPercent=3;
         public int CatalogPercent => (music?.Count??0)*SongPercent;
@@ -73,6 +82,12 @@ namespace MusicTycoon.ArtistOn
             if(!ReleaseAt(fixedParts,at,out long profit,out _,out bool fresh) || !fresh)return;
             receiptTrack=producingTrack;
             receiptProfit=profit;
+            lastReleaseResult=new ReleaseResult{
+                track=producingTrack,score=q.score,index=q.index,teamPercent=q.teamPercent,
+                members=(int[])fixedParts.Clone(),
+                tiers=fixedParts.Select((id,slot)=>Find(id).Skill(Parts[music.genre][slot])).ToArray(),
+                cost=q.cost,profit=profit,baseNet=q.baseNet,bandBonus=q.bandBonus,firstBonus=q.firstBonus
+            };
             if(live!=null)live.recorded=true;
             if(report!=null)
             {
@@ -104,6 +119,11 @@ namespace MusicTycoon.ArtistOn
             if(b.receiptTrack!=1 || b.CatalogPercent!=SongPercent || b.published!=1 || b.contracts!=0 ||
                 b.Producing || b.music.Count!=1 || b.WorkRate(1000,0)!=1030)
                 throw new InvalidOperationException("offline production "+b.receiptTrack+" / "+b.WorkRate(1000,0));
+            var result=UnityEngine.JsonUtility.FromJson<Agency>(UnityEngine.JsonUtility.ToJson(b)).lastReleaseResult;
+            if(result==null || result.track!=1 || result.members.Length!=4 || result.tiers.Length!=4 ||
+                result.score!=result.tiers.Sum(tier=>PartPoints[tier]) || result.profit!=b.receiptProfit ||
+                result.profit!=result.baseNet+result.bandBonus+result.firstBonus)
+                throw new InvalidOperationException("Missing or inconsistent release result");
             b.Advance(2600);
             if(b.published!=1 || b.music.Count!=1)throw new InvalidOperationException("duplicate production");
         }

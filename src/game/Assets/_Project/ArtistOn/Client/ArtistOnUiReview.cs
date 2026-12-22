@@ -64,8 +64,11 @@ namespace MusicTycoon.ArtistOn
             if(mailUx)pages=MailShots;
             bool storageUx=Environment.GetCommandLineArgs().Contains("-artistStorageUX");
             if(storageUx)pages=StorageShots.Concat(MailShots).ToArray();
+            bool scoutUx=Environment.GetCommandLineArgs().Contains("-artistScoutUX");
+            if(scoutUx)pages=ScoutShots;
             if(Environment.GetCommandLineArgs().Contains("-artistHomeShortcuts"))pages=new[]{"Home","Manage","Return","HQMenu"};
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
+            if(scoutUx)sizes=sizes.Concat(new[]{new Vector2Int(820,720),new Vector2Int(1280,720),new Vector2Int(720,720)}).ToArray();
             if(readability)sizes=sizes.Concat(new[] {
                 new Vector2Int(1280,720),new Vector2Int(1000,720),new Vector2Int(820,720),new Vector2Int(1412,652),new Vector2Int(652,1412)
             }).ToArray();
@@ -87,12 +90,13 @@ namespace MusicTycoon.ArtistOn
                 var root = new GameObject("Review " + label, typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
                 var app = root.AddComponent<ArtistOnApp>();
                 app.enabled = false;
-                string name = label + (size.y == 900 ? "Mini" : "") + size.x + ".png";
+                string name = label + (size.y == 900 ? "Mini" : size.x==size.y?"Square":"") + size.x + ".png";
                 app.ReviewPage(size.x, size.y, label, Path.Combine(output, name));
                 int buttons = root.GetComponentsInChildren<Button>().Count(b => b.isActiveAndEnabled && b.IsInteractable());
                 int labels = root.GetComponentsInChildren<Text>().Count(t => t.isActiveAndEnabled && !string.IsNullOrWhiteSpace(t.text));
                 index.WriteLine($"{name},{size.x},{size.y},{app.page},{buttons},{labels},{app.a.rewards.focus},{app.RewardsOpen}");
                 app.VerifyReviewAction(label);
+                if(scoutUx)app.CheckScout(label);
                 if(weekly)app.CheckWeekly(label);
                 else if(storageUx && StorageShots.Contains(label))app.CheckStorage(label);
                 else if(mailUx||storageUx)app.CheckMail(label);
@@ -469,6 +473,7 @@ namespace MusicTycoon.ArtistOn
                 ReviewMenu(label);
                 if(MailShots.Contains(label))MailPreview(label);
                 if(StorageShots.Contains(label))StoragePreview(label);
+                if(ScoutShots.Contains(label))ScoutPreview(label);
                 switch(label)
                 {
                     default: if(WeeklyShots.Contains(label))WeeklyPreview(label);break;
@@ -502,6 +507,12 @@ namespace MusicTycoon.ArtistOn
                 tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 tex.Apply();
                 File.WriteAllBytes(file, tex.EncodeToPNG());
+                if(ScoutShots.Contains(label))
+                {
+                    ReviewType(file,label,view);
+                    if((label is "ScoutSleeves" or "ScoutUpgrade" or "ScoutNew") && width==1280 && Environment.GetCommandLineArgs().Contains("-artistMotion"))
+                        CaptureScout(file,cam,target,tex);
+                }
                 if(label=="HallIntro" && width==1280)CaptureExchange(file,cam,target,tex);
                 if(label=="HallRace")CaptureRace(file,cam,target,tex);
                 if(WeeklyShots.Contains(label) && page==Page.Weekly)ReviewType(file,label,view);

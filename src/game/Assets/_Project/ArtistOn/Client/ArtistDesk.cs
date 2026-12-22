@@ -1,7 +1,5 @@
 using System;
-using System.Linq;
 using UnityEngine;
-using UnityEngine.UI;
 using MusicTycoon.Core.UI;
 using MusicTycoon.Core.UI.Kit;
 using static MusicTycoon.ArtistOn.Agency;
@@ -10,9 +8,6 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp
     {
-        // Avoid depending on static field initialisation order between partial files.
-        static readonly Color[] Rarity={Theme.Muted,Theme.Teal,Theme.Rnb,Theme.AmberTop};
-
         // Compact only when the unit divides exactly. 102,400,000 must not look like 102,000,000.
         static string OfferCost(long amount)
         {
@@ -24,16 +19,13 @@ namespace MusicTycoon.ArtistOn
         void Scout()
         {
             Header("아티스트 영입   ·   "+a.artists.Count+"명");
-            bool offers=a.offers.Count!=0;
-            string lead=offers?"계약할 후보를 골라 주세요":"이력서 5장 중 한 명과 계약해요";
-            string hint=offers ? a.premium?"계약금 포함":"계약금 "+OfferCost(a.Signing)+" 원" :
-                "같은 멤버도 잠재 등급이 다를 수 있어요.";
+            if(a.offers.Count>0){ScoutOffers();return;}
+            const string lead="이력서 5장 중 한 명과 계약해요";
+            const string hint="영입 실패 또는 포기 시 탐색비 50%를 돌려받아요.";
             Txt(view,lead,26,Theme.Ink,Pad,91,w-252,42,true);
             Txt(view,hint,21,Theme.Muted,Pad,133,w-252,34);
             Btn(view,"경매장  ›",w-Pad-184,92,184,74,()=>Go(Page.Exchange));
-            if(offers) ScoutOffers();
-            else ScoutOptions();
-            reveal=false;
+            ScoutOptions();
         }
 
         void ScoutOptions()
@@ -67,78 +59,30 @@ namespace MusicTycoon.ArtistOn
             }
             Txt(view,"재계약하면 기존 성장 기록을 유지하고 잠재 등급을 높여요.",21,Theme.Ink,
                 Pad,h-98,span,40,false,true);
-            ScoutSummary(h-58);
+            ScoutSummary(view,h-58);
         }
 
-        void ScoutSummary(float y)
+        void ScoutSummary(RectTransform parent,float y)
         {
             string message=a.Advanced ? $"다음 S 확률 {a.SChance*100:0.####}%   ·   연속 실패 {a.misses}회   ·   운 {a.Luck}" +
                 (a.lastSearch>0?$"   ·   최근 {a.lastSearch}묶음":"") : "고급 탐색과 모의 경매에서 잠재 S를 만날 수 있어요.";
             if(a.Max && a.Advanced)message+="   ·   100회 안에 S 확정";
-            Txt(view,message,20,Theme.Muted,Pad,y,w-2*Pad,38,false,true);
+            Txt(parent,message,20,Theme.Muted,Pad,y,w-2*Pad,38,false,true);
         }
 
-        void ScoutOffers()
-        {
-            bool rows=w<920;
-            float span=w-2*Pad,gap=12,available=h-334;
-            float cw=rows?span:(span-4*gap)/5, ch=rows?(available-4*gap)/5:available;
-            for(int i=0;i<a.offers.Count;i++)
-            {
-                var offer=a.offers[i];
-                var existing=a.Find(offer.id);
-                float x=Pad+(rows?0:i*(cw+gap)),y=184+(rows?i*(ch+gap):0);
-                var tile=Plate(view,"Resume "+i,x,y,cw,ch,Theme.Surface,16);
-                string grade=offer.original==offer.grade?"잠재 "+Grades[offer.grade]:"잠재 "+Grades[offer.original]+" → "+Grades[offer.grade];
-                float artWidth=rows?Mathf.Min(195,ch*.94f):cw-16;
-                var art=Ui.Portrait(tile,Portraits.Find(Names[offer.id]));
-                Ui.Place(art,8,8,artWidth,rows?ch-16:ch-168);
-                PotentialRim(art,offer.grade);
-                float tx=rows?artWidth+30:10,tw=rows?cw-tx-220:cw-20,ty=rows?ch/2-34:ch-156;
-                Txt(tile,Names[offer.id],22,Theme.Ink,tx,ty,tw,34,true,!rows);
-                var label=Txt(tile,grade,21,Rarity[offer.grade],tx,ty+34,tw,33,true,!rows);
-                string action=existing==null?"계약":a.Eligible(offer.id,offer.grade)?"재계약":"보유 중";
-                float buttonHeight=Mathf.Min(76,ch-8);
-                Btn(tile,action,rows?cw-194:12,rows?(ch-buttonHeight)/2:ch-84,rows?176:cw-24,buttonHeight,a.CanSign(offer)?()=>Confirm(Names[offer.id]+"  잠재 "+Grades[offer.grade]+"  ·  "+(a.premium?"추가 비용 없음":OfferCost(a.Signing)+"원")+"\n이 계약으로 다른 후보는 마감돼요.",()=>{
-                    if(!a.Sign(offer)){Notify("계약 조건이 바뀌었어요.");return;}
-                    artist=offer.id; focus=a.Find(artist).Room; Done(Names[artist]+" 계약 완료  ·  캐릭터를 눌러 업무를 정하세요.",Page.Home);
-                }):null,offer.grade==3?1:2);
-                if(reveal)StartCoroutine(Reveal(tile,label,offer,i));
-            }
-            bool mustSign=a.offers.Any(o=>o.grade==3 && a.Eligible(o.id,3));
-            if(mustSign)
-                Txt(view,"새 후보를 찾으려면 잠재 S 후보와 먼저 계약하세요.",22,Theme.AmberTop,Pad,h-136,span,72,true,true);
-            else
-            {
-                float width=(span-24)/3;
-                Btn(view,"일반  "+OfferCost(a.SearchFee)+" 원",Pad,h-134,width,72,()=>Search(false,false));
-                Btn(view,a.Advanced?"고급  "+OfferCost(10*a.SearchFee)+" 원":"고급 탐색 잠김",Pad+width+12,h-134,width,72,()=>Search(true,false));
-                Btn(view,"S까지 연속 탐색",Pad+2*(width+12),h-134,width,72,a.Advanced?()=>Search(true,true):null);
-            }
-            ScoutSummary(h-52);
-        }
-        bool reveal;
-        System.Collections.IEnumerator Reveal(RectTransform card,Text grade,Resume r,int index)
-        {
-            grade.color=Rarity[r.original];card.localScale=new Vector3(.01f,1,1);
-            yield return new WaitForSecondsRealtime(index*.12f);
-            float start=Time.unscaledTime;
-            while(card&&Time.unscaledTime-start<.32f)
-            {
-                card.localScale=new Vector3(Mathf.SmoothStep(.01f,1,(Time.unscaledTime-start)/.32f),1,1);
-                yield return null;
-            }
-            if(card){card.localScale=Vector3.one;grade.color=Rarity[r.grade];}
-        }
-        void Search(bool high,bool batch)
+        void Search(bool high,bool batch,bool abandon=false)
         {
             long fee=a.SearchFee*(high?10:1);
-            long count=batch?Math.Min(a.money/fee,a.Max?100-a.misses:100):1;
+            long refund=a.ScoutAbandonRefund;
+            long count=batch?Math.Min((a.money+refund)/fee,a.Max?100-a.misses:100):1;
             if(high&&!a.Advanced){Notify("기획사와 스카우터 S, 기획실 Lv.3에서 열려요.");return;}
             if(count<=0){Notify("탐색 비용이 부족해요.");return;}
-            Confirm((a.offers.Count>0?"현재 후보를 마감해요.\n":"")+(batch?"S 발견 시 중단  ·  최대 "+count+"묶음  ":"다섯 장을 탐색할까요?  ")+OfferCost(count*fee)+"원",()=>{
-                string reason=a.Search(high,batch);if(reason!=""){Notify(reason);return;}
-                reveal=true;Done();
+            string close=a.offers.Count==0?"":refund>0?
+                "현재 후보 포기 · 50% 환급 +"+OfferCost(refund)+"원\n":"현재 후보 마감 · 추가 환급 없음\n";
+            Confirm(close+(batch?"S 발견 시 중단  ·  최대 "+count+"묶음  ":"다섯 장을 탐색할까요?  ")+OfferCost(count*fee)+"원",()=>{
+                string reason=a.Search(high,batch,abandon);if(reason!=""){Notify(reason);return;}
+                scoutDraw=new ScoutDraw(a.offers,false);
+                Done(refund>0?"이전 탐색비 50% 환급  +"+OfferCost(refund)+"원":"");
             });
         }
         void Auction()

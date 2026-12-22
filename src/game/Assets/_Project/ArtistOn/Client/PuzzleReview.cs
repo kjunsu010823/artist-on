@@ -40,6 +40,30 @@ namespace MusicTycoon.ArtistOn
             int stock=full?Capacity(a):10;
             for(int i=0;i<stock;i++)Issue(s,i%4,i<4?a.Find(2).Main:2,i%8,i%5);
         }
+
+        internal static PuzzleBlock SeedSynergy(Agency a,int grade,bool complete)
+        {
+            var member=a.Find(0);
+            member.xp[member.Main]=51562;
+            var state=a.puzzle;
+            state.blocks.Clear();
+            state.revision++;
+            state.encore[0]=1;
+            state.autoMix=-1;
+            // Five horizontal pieces tile the practice room. The second row
+            // contains a turquoise ×2 zone, which becomes ×4 when matched.
+            PuzzleBlock waiting=null;
+            for(int row=0;row<5;row++)
+            {
+                int trait=new[]{1,1,0,2,3}[row];
+                var block=Issue(state,grade,member.Main,9,trait);
+                if(row==1 && !complete){waiting=block;continue;}
+                if(!Manual(state,member,0,block,0,Origin+row*Step))
+                    throw new InvalidOperationException("Synergy fixture placement failed");
+            }
+            for(int i=0;i<9;i++)Issue(state,i%4,member.Main,i%4,i%5);
+            return waiting;
+        }
     }
 #if UNITY_EDITOR
     public static partial class Puzzles
@@ -184,7 +208,9 @@ namespace MusicTycoon.ArtistOn
 
         static readonly string[] PuzzleShots={"PuzzleMembers","PuzzleEligible","PuzzleHold","PuzzleExchange","PuzzleDone",
             "PuzzleOverlap","PuzzleMoved","PuzzleFull","PuzzleChoice","PuzzleMix","PuzzleFit","PuzzleAlert",
-            "MixSingle","MixPair","MixMany","MixFour","MixTail"};
+            "MixSingle","MixPair","MixMany","MixFour","MixTail",
+            "SynergySelect","SynergyPreview","SynergyC","SynergyB","SynergyA","SynergyS","SynergyUnion","SynergyReward",
+            "BoardGradeS","BoardGradeZoom"};
 
         void PuzzleReview(string label)
         {
@@ -194,6 +220,59 @@ namespace MusicTycoon.ArtistOn
                 if(!ok)throw new InvalidOperationException($"Puzzle view {label} {w}x{h}");
             }
             int Count(string name)=>view.GetComponentsInChildren<RectTransform>().Count(t=>t.name==name);
+            if(label.StartsWith("Synergy",StringComparison.Ordinal))
+            {
+                int grade=label switch {"SynergyC"=>0,"SynergyB"=>1,"SynergyA"=>2,_=>3};
+                bool completed=label is not ("SynergySelect" or "SynergyPreview");
+                var candidate=Puzzles.SeedSynergy(a,grade,completed);
+                artist=0;
+                Go(Page.Puzzle);
+                Canvas.ForceUpdateCanvases();
+                if(!completed)
+                {
+                    void Tap(string key)
+                    {
+                        var item=view.GetComponentsInChildren<PuzzleGesture>().Single(t=>t.name==key);
+                        var e=new PointerEventData(null){eligibleForClick=true,pointerCurrentRaycast=new RaycastResult{gameObject=item.gameObject}};
+                        item.OnPointerDown(e);item.OnPointerUp(e);item.OnPointerClick(e);
+                    }
+                    string original=JsonUtility.ToJson(a.puzzle);
+                    Tap("Block "+candidate.uid);
+                    Check(Count("Synergy target "+(Puzzles.OriginForReview+25))==1);
+                    Check(view.GetComponentsInChildren<Text>().Any(t=>t.text=="×4"));
+                    if(label=="SynergyPreview")
+                    {
+                        var item=view.GetComponentsInChildren<PuzzleGesture>().Single(t=>t.name=="Block "+candidate.uid);
+                        var dropCell=view.GetComponentsInChildren<RectTransform>().Single(t=>t.name=="Cell "+(Puzzles.OriginForReview+24));
+                        Vector2 Point(RectTransform rect)=>RectTransformUtility.WorldToScreenPoint(canvas.worldCamera,rect.TransformPoint(rect.rect.center));
+                        var ray=new RaycastResult{gameObject=item.gameObject,module=GetComponent<GraphicRaycaster>()};
+                        var point=Point((RectTransform)item.transform);
+                        var pointer=new PointerEventData(null){eligibleForClick=true,position=point,pressPosition=point,
+                            pointerPressRaycast=ray,pointerCurrentRaycast=ray};
+                        item.OnPointerDown(pointer);
+                        item.CheckHold(PuzzleGesture.HoldSeconds);
+                        item.OnBeginDrag(pointer);
+                        pointer.position=Point(dropCell);
+                        item.OnDrag(pointer);
+                        var floating=view.GetComponentsInChildren<RectTransform>().Single(t=>t.name=="Placement preview");
+                        Check(floating.GetComponentsInChildren<Text>().Count(t=>t.text=="×4")==1);
+                        item.OnPointerUp(pointer);
+                        item.OnEndDrag(pointer);
+                        var ghost=view.GetComponentsInChildren<RectTransform>().Single(t=>t.name=="Placement preview");
+                        Check(ghost.GetComponentsInChildren<Text>().Count(t=>t.text=="×4")==1);
+                        Check(view.GetComponentsInChildren<Button>().Single(b=>b.name=="배치 확정").interactable);
+                    }
+                    Check(JsonUtility.ToJson(a.puzzle)==original);
+                }
+                else
+                {
+                    Check(Count("Glow")==1 && Count("Completion glint")==new[]{0,4,8,12}[grade]);
+                    Check(Puzzles.BoardProgress(a,a.Find(0),0)==(25,25));
+                    if(label=="SynergyUnion"){TapSeat("효과 보기  ›");TapSeat("완성 보너스  ›");}
+                    if(label=="SynergyReward")TapSeat("강화 선택");
+                }
+                return;
+            }
             if(label.StartsWith("Mix",StringComparison.Ordinal))
             {
                 Puzzles.SeedMix(a,label);

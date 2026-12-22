@@ -41,9 +41,9 @@ namespace MusicTycoon.ArtistOn
                 foreach(int i in map.cells) {
                     var p = filled[i];
                     if (p == null) continue;
-                    int j = map.zone[i], w = map.weight[i];
-                    bonus[j] += (p.trait == j ? 2 : 1) * w;
-                    if (p.trait == 4 && w == 2) bonus[4] += .01;
+                    int j = map.zone[i];
+                    bonus[j] += map.Multiplier(i,p.trait);
+                    if (map.LuckBonus(i,p.trait)) bonus[4] += .01;
                 }
                 multiplier = Complete ? CompletionRate(minimum) : 0;
                 for(int j=0;j<4;j++)

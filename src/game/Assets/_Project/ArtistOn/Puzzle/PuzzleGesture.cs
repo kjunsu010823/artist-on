@@ -209,6 +209,8 @@ namespace MusicTycoon.ArtistOn
                     var cell=Box(group,"Ghost",Col(offset)*unit+1,Row(offset)*unit+1,unit-2,unit-2,
                         valid?Ink[selected.trait]:Theme.Hex(0xED6972),6);
                     Edge(cell,valid?Color.white:Theme.Hex(0xFFC7BF),6,2);
+                    MakeEffectBadge(cell,false);
+                    if(placed)SetEffectBadge(cell,anchor+offset,selected.trait,valid);
                     if(!placed)continue;
                     int slot=anchor+offset;
                     bool outside=(uint)slot>=Size || grid.map.weight[slot]==0;
@@ -264,6 +266,9 @@ namespace MusicTycoon.ArtistOn
                 if(snap!=null)
                 {
                     ghost.anchoredPosition=BoardAnchorOnPage(snap.anchor);
+                    GhostEffects(snap.anchor,snap.turn,true);
+                    string replacementSynergy=PlacementSynergy(snap.anchor,snap.turn);
+                    synergyLegend.text=replacementSynergy.Length>0?"교체 후   "+replacementSynergy:"블록 교체";
                     if(statusLabel!=null)
                     {
                         statusLabel.color=Gold;
@@ -275,6 +280,9 @@ namespace MusicTycoon.ArtistOn
                 bool ok=inside && vacant.Fits(selected,turn,target);
                 Color c=ok?Ink[selected.trait]:release?Gold:Theme.Hex(0xED6972);
                 foreach(Transform t in ghost)t.GetComponent<Image>().color=c;
+                GhostEffects(destination,turn,ok);
+                string synergy=ok?PlacementSynergy(destination,turn):"";
+                synergyLegend.text=synergy.Length>0?"배치 시   "+synergy:"같은 색 ×2   ·   특수 칸 ×2   ·   중첩 ×4";
                 if(statusLabel)
                 {
                     statusLabel.color=ok?Mint:release?Gold:Theme.Coral;

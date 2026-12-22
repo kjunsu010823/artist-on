@@ -56,7 +56,7 @@ namespace MusicTycoon.ArtistOn
             static readonly Color Sky=Theme.Hex(0x89DCFF), Gold=Theme.Hex(0xFFD46F), Mint=Theme.Hex(0x75E5C6),
                 Deep=Theme.Hex(0x101D31), Card=Theme.Hex(0x192B42), Line=Theme.Hex(0x31516B);
             static readonly Color[] Ink={Gold,Mint,Theme.Rnb,Theme.Ballad,Theme.Coral};
-            static readonly Color[] Radiance={Sky,Mint,Theme.Hex(0xC8A3FF),Gold};
+            static readonly Color[] Radiance={BoardColor(0),BoardColor(1),BoardColor(2),BoardColor(3)};
             static string Stars(int grade) => new string('★',grade+1);
             RectTransform page, playfield, inventory;
             Vector2 bounds;
@@ -112,6 +112,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 if (timer && lastTimer!=State.supplyProgress) { lastTimer=State.supplyProgress; timer.text=Timer(); }
                 AnimateStats();
+                AnimateCompletionAura(Time.unscaledTime);
             }
 
             string Timer()
@@ -199,6 +200,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 modal=null;
                 Dispose(page);
+                completionHalo=null;
                 bounds=root.rect.size;
                 version=State.revision;
                 timer=null;
@@ -268,13 +270,8 @@ namespace MusicTycoon.ArtistOn
                 var map=grid.map;
                 FrameBoard(p,w,h,map);
                 float bw=map.w*unit, bh=map.h*unit;
-                if (grid.Complete) {
-                    var c=Radiance[grid.minimum];
-                    Ui.Fill(Ui.Shape(playfield,"Glow",Shapes.Shadow(16),Theme.Alpha(c,.86f)).rectTransform,-30,-30,-30,-30);
-                    Box(playfield,"Resonance",-6,-6,bw+12,bh+12,Deep,11);
-                    Edge(playfield,Theme.Alpha(c,.35f),14,3,-12);
-                    Edge(playfield,c,11,3,-7);
-                } else Edge(playfield,Line,11,2,-6);
+                if(grid.Complete)DrawCompletionAura(bw,bh);
+                else Edge(playfield,Line,11,2,-6);
                 foreach (int i in map.cells) {
                     int slot=i;
                     var block=grid.filled[i];
@@ -290,19 +287,23 @@ namespace MusicTycoon.ArtistOn
                     var tile=Box(playfield,"Cell "+i,u+1,v+1,unit-2,unit-2,color,5);
                     bool first=block!=null && block.anchor==i;
                     bool condensed=unit<78;
-                    bool split=first && map.weight[i]==2;
-                    float markOffset=split?unit*.46f:0;
-                    if (map.weight[i]==2)
-                        Label(tile,"×2",0,markOffset,unit-2,unit-2-markOffset,Mathf.Clamp((int)(unit*.45f),12,20),block==null?zone:Deep,
-                            true,TextAnchor.MiddleCenter).verticalOverflow=VerticalWrapMode.Overflow;
+                    bool split=first && block!=null && map.Multiplier(i,block.trait)>1;
+                    if(block==null && map.weight[i]==2)
+                        Label(tile,"×2",0,0,unit-2,unit-2,Mathf.Clamp((int)(unit*.40f),10,20),zone,true,TextAnchor.MiddleCenter);
+                    if(block!=null && map.Multiplier(i,block.trait)>1)
+                    {
+                        MakeEffectBadge(tile,first);
+                        SetEffectBadge(tile,i,block.trait,true);
+                    }
                     if (first)
                         Label(tile,condensed?"★"+(block.grade+1):Stars(block.grade),1,0,unit-4,
-                            split?markOffset:Mathf.Min(32,unit-2),Mathf.Clamp((int)(unit*.4f),12,17),
+                            split?unit*.46f:Mathf.Min(32,unit-2),Mathf.Clamp((int)(unit*.36f),10,17),
                             Deep,true,TextAnchor.MiddleCenter).verticalOverflow=VerticalWrapMode.Overflow;
                     Attach(tile,block,slot);
                 }
                 if(Editable)
                 {
+                    if(Modified)ShowSynergyTargets();
                     if (Modified && !removing) {
                         HideOrigin();
                         placedGhost=Ghost(playfield,target,preview!=null);
@@ -325,6 +326,8 @@ namespace MusicTycoon.ArtistOn
                 else if(zoomed && !Modified && hint==null && (selected==null || Editable))status="밀어서 이동  ·  블록은 길게 눌러 배치";
                 long change=0;
                 if(preview!=null)status=PreviewIncome(out change);
+                string synergy=Editable && !removing && preview!=null?PlacementSynergy(target,turn):"";
+                if(synergy.Length>0)synergyLegend.text="배치 시   "+synergy;
                 statusLabel=Label(p,status,12,h-42,w-24,36,preview==null?18:21,
                     (Modified && preview==null) || change<0?Theme.Coral:preview!=null?Mint:Sky,preview!=null,TextAnchor.MiddleCenter);
                 DrawChanges(p,w,h);
@@ -374,6 +377,11 @@ namespace MusicTycoon.ArtistOn
                     Sfx.Play(Stats(agency,artist).boards[rank].Complete?"unlock":"gauge",1f+.06f*selected.grade);
                 }
                 var after=Stats(agency,artist).boards[rank];
+                if(after.Complete && (!before.Complete || after.minimum>before.minimum))
+                {
+                    completionStartedAt=Time.unscaledTime;
+                    completionStartedBoard=rank;
+                }
                 Pick(null);
                 RecordChanges(before,after,oldPay,agency.Work(artist));
                 Message(swapped?"교체 완료   ·   기존 블록은 보관함으로 돌아갔어요":recalled?"보관함에 돌려놓았어요":after.Complete?"퍼즐 완성   ·   보상을 선택하세요":"배치를 확정했어요",true);

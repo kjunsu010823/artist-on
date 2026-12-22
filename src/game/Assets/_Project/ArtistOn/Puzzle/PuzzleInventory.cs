@@ -92,7 +92,7 @@ namespace MusicTycoon.ArtistOn
                 Label(panel,"분당 보수",106,40,inner*.47f,32,17,Theme.Ink);
                 Label(panel,"+"+grid.BasePay(b).ToString("#,0.##")+"원",106+inner*.47f,40,inner*.53f,32,18,Mint,true,TextAnchor.MiddleRight);
                 Box(panel,"Union marker",106,84,10,12,Ink[b.trait],3);
-                Label(panel,b.trait==4?"운 · ×2 칸":Effects[b.trait]+" 구역",122,74,inner-67,32,17,Theme.Ink);
+                Label(panel,b.trait==4?"운 · 특수 칸":Effects[b.trait]+" 색상 일치",122,74,inner-67,32,17,Theme.Ink);
                 Label(panel,b.trait==4?"+1%":"×2",106+inner-53,74,53,32,19,Ink[b.trait],true,TextAnchor.MiddleRight);
             }
 
@@ -288,7 +288,7 @@ namespace MusicTycoon.ArtistOn
                 Btn(p,"닫기",mw-115,15,94,49,()=>{dialog=Dialog.None;Message();});
                 string title=dialog switch {
                     Dialog.Mix=>"블록 조합",Dialog.Sell=>"블록 판매",
-                    Dialog.Encore=>"완성 보상 선택",_=>"해금한 판 전체 효과"
+                    Dialog.Encore=>"유니온 강화 선택",_=>"해금한 판 전체 효과"
                 };
                 Label(p,title,24,12,392,56,27,Theme.Ink,true);
                 if(dialog==Dialog.Encore || dialog==Dialog.Effects)EffectsView(p);
@@ -442,17 +442,32 @@ namespace MusicTycoon.ArtistOn
             void EffectsView(RectTransform p)
             {
                 if (dialog==Dialog.Encore) {
-                    Label(p,Stars(grid.minimum)+"   최저 등급으로 한 구역의 효과를 "+(100*grid.multiplier).ToString("0")+"% 강화해요",
-                        24,87,600,52,20,Gold,true);
+                    var tint=Radiance[grid.minimum];
+                    var banner=Box(p,"Union reward",24,78,600,84,Card,12);
+                    Edge(banner,tint,12,2);
+                    Label(banner,Stars(grid.minimum)+"  완성",16,5,300,40,24,tint,true);
+                    Label(banner,"+"+grid.multiplier.ToString("0%"),418,5,166,40,29,tint,true,TextAnchor.MiddleRight);
+                    Label(banner,"강화할 능력치 하나를 선택하세요.",16,47,560,31,18,Theme.Ink);
+                    Label(p,"능력치",36,170,160,35,17,Theme.Muted,true);
+                    Label(p,"기본 효과",228,170,104,35,17,Theme.Muted,true,TextAnchor.MiddleRight);
+                    Label(p,"강화 후",370,170,126,35,17,Theme.Muted,true,TextAnchor.MiddleRight);
                     for (int i=0;i<4;i++) {
                         int k=i;
                         double raw=Union(grid,i);
-                        Btn(p,Effects[i]+"   "+raw.ToString("0.##")+"%   →   "+
-                            (raw*(1+grid.multiplier)).ToString("0.##")+"%",
-                            24,157+i*82,600,68,()=>{
-                                State.encore[Encore]=k;State.revision++;dialog=Dialog.None;Message("완성 효과를 적용했어요",true);
-                            },Reward==i,grid.Complete);
+                        bool active=Reward==i;
+                        var row=Box(p,"Union choice "+i,24,210+i*81,600,70,active?Theme.Hex(0x24434A):Card,12);
+                        if(active)Edge(row,Mint,12,2);
+                        Box(row,"Key",12,16,6,38,Ink[i],3);
+                        Label(row,i==2?"훈련비 절감":Effects[i],28,0,161,70,21,Ink[i],true);
+                        Label(row,raw.ToString("0.##")+"%",196,0,112,70,21,Theme.Ink,true,TextAnchor.MiddleRight);
+                        Label(row,"→",315,0,38,70,22,Theme.Muted,true,TextAnchor.MiddleCenter);
+                        Label(row,(raw*(1+grid.multiplier)).ToString("0.##")+"%",356,0,122,70,23,Ink[i],true,TextAnchor.MiddleRight);
+                        Label(row,active?"적용 중":"선택",490,0,96,70,18,active?Mint:Theme.Ink,true,TextAnchor.MiddleCenter);
+                        if(grid.Complete)BagClick(row,()=>{
+                            State.encore[Encore]=k;State.revision++;dialog=Dialog.None;Message("완성 효과를 적용했어요",true);
+                        });
                     }
+                    Label(p,"완성 등급은 장착한 블록의 최저 성급을 기준으로 정해져요.",24,543,600,52,18,Theme.Muted,false,TextAnchor.MiddleCenter);
                 } else {
                     var totals=Stats(agency,artist);
                     var pay=Box(p,"Payout",24,80,600,68,Theme.Hex(0x193D42));
@@ -475,7 +490,7 @@ namespace MusicTycoon.ArtistOn
                         Row(i==2?"훈련비 절감":Effects[i],Percent(grid.bonus[i]),Percent(totals.bonus[i]),y,Ink[i]);
                         y+=40;
                     }
-                    Label(p,"블록을 하나라도 장착하면 전체 기본액에 500원이 더해져요.\n같은 색 칸은 효과가 두 배, 운 블록을 ×2 칸에 놓으면 운 +1%.",26,y+2,596,62,18,Theme.Muted);
+                    Label(p,"블록 장착 시 전체 기본액 +500원.\n색상 일치 ×2 · 특수 칸 ×2 · 중첩 ×4 · 운 특수 칸 +1%.",26,y+2,596,62,18,Theme.Muted);
                     Label(p,grid.Complete?Stars(grid.minimum)+"  "+Effects[Reward]+" ×"+(1+grid.multiplier).ToString("0.00"):
                         "완성까지 "+(grid.map.cells.Length-grid.occupied)+"칸",26,531,350,60,21,Gold,true);
                     Btn(p,"완성 보너스  ›",422,531,198,60,()=>{

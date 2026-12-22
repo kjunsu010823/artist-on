@@ -186,10 +186,10 @@ namespace MusicTycoon.ArtistOn
                 float w=Mathf.Min(width-36,824),h=638;
                 var p=Box(parent,"Board completion stats",(width-w)/2,(height-h)/2,w,h,Deep,22);
                 Edge(p,Line,22,2);
-                Label(p,"퍼즐판 완성 능력치",24,12,w-162,52,27,Theme.Ink,true);
+                Label(p,"유니온 완성 보너스",24,12,w-162,52,27,Theme.Ink,true);
                 Btn(p,"닫기",w-115,13,94,48,()=>{dialog=Dialog.None;Draw();});
                 var stats=Box(p,"Base stats",20,76,w-40,164,Card,14);
-                Label(stats,grid.map.name+"   ·   기본 능력치",16,6,w-310,42,20,Sky,true);
+                Label(stats,Grades[rank]+"판  "+grid.map.name+"  ·  기본 효과",16,6,w-310,42,20,BoardColor(rank),true);
                 Label(stats,grid.occupied+" / "+grid.map.cells.Length+"칸",w-270,6,212,42,19,Mint,true,TextAnchor.MiddleRight);
                 Box(stats,"Rule",16,50,w-72,1,Line,1);
                 float col=(w-72)/3;
@@ -210,10 +210,11 @@ namespace MusicTycoon.ArtistOn
                     int g=i;
                     bool active=grid.Complete && grid.minimum==g;
                     bool chosen=previewGrade==g;
+                    var tint=Radiance[g];
                     var row=Box(p,"Tier "+(g+1),20,299+66*g,left,58,chosen?Theme.Hex(0x204654):Card,12);
-                    if(chosen)Edge(row,Mint,12,2);
-                    Label(row,Stars(g),14,0,left*.39f,58,22,Gold,true);
-                    Label(row,"+"+Grid.CompletionRate(g).ToString("0%"),left*.44f,0,left*.27f,58,20,chosen?Mint:Theme.Ink,true,TextAnchor.MiddleCenter);
+                    if(chosen || active)Edge(row,tint,12,chosen?2.5f:1.5f);
+                    Label(row,Stars(g),14,0,left*.39f,58,22,tint,true);
+                    Label(row,"+"+Grid.CompletionRate(g).ToString("0%"),left*.44f,0,left*.27f,58,20,tint,true,TextAnchor.MiddleCenter);
                     if(active)Label(row,"적용 중",left*.71f,0,left*.29f-10,58,16,Mint,true,TextAnchor.MiddleRight);
                     BagClick(row,()=>{previewGrade=g;Draw();});
                 }
@@ -227,13 +228,16 @@ namespace MusicTycoon.ArtistOn
                     Label(effect,label,18,y,right*.51f-18,46,19,Theme.Ink);
                     Label(effect,value,right*.51f,y,right*.49f-18,46,21,tint,true,TextAnchor.MiddleRight);
                 }
-                Label(effect,stat+" 유니온 강화",18,8,right-36,48,22,Gold,true);
+                Edge(effect,Radiance[previewGrade],14,2);
+                Label(effect,stat+"  ·  "+Stars(previewGrade),18,8,right-36,48,22,Radiance[previewGrade],true);
                 LineValue("기본 효과",raw.ToString("0.##")+"%",63,Theme.Ink);
                 LineValue("추가 효과","+"+(raw*rate).ToString("0.##")+"%p",110,Mint);
                 Box(effect,"Rule",18,168,right-36,1,Line,1);
                 LineValue("강화 후",(raw*(1+rate)).ToString("0.##")+"%",184,Gold);
-                Label(p,"모든 칸을 채우면 가장 낮은 별에 맞춰 선택한 구역이 강화돼요.",20,566,w-40,30,18,Theme.Ink,true,TextAnchor.MiddleCenter);
-                Label(p,"현재 배치 기준이에요. 성급을 눌러도 실제 보상은 바뀌지 않아요.",20,596,w-40,29,17,Theme.Muted,false,TextAnchor.MiddleCenter);
+                string progress=grid.Complete?"모든 칸 완성  ·  왼쪽 성급은 강화 효과를 미리 볼 수 있어요.":
+                    "완성까지 "+(grid.map.cells.Length-grid.occupied)+"칸  ·  최저 성급 기준으로 보너스를 받아요.";
+                Label(p,progress,20,566,w-40,30,18,Theme.Ink,true,TextAnchor.MiddleCenter);
+                Label(p,"미리보기는 실제 강화 선택에 영향을 주지 않아요.",20,596,w-40,29,17,Theme.Muted,false,TextAnchor.MiddleCenter);
             }
 
         }

@@ -8,12 +8,17 @@ namespace MusicTycoon.ArtistOn
         // Border padding makes the four adjacency checks branch free. Offsets are relative
         // to the first occupied square on the top row for every rotation.
         const int Step = 24, Origin = Step + 1, Size = Step * 18;
+#if UNITY_EDITOR
+        internal const int OriginForReview=Origin;
+#endif
 
         internal sealed class Map
         {
             internal string name;
             internal int w, h;
             internal int[] cells, zone = new int[Size], weight = new int[Size], max = new int[4];
+            internal int Multiplier(int slot,int trait) => weight[slot]*(zone[slot]==trait?2:1);
+            internal bool LuckBonus(int slot,int trait) => trait==4 && weight[slot]==2;
             internal Map(string name, string pattern)
             {
                 this.name = name;

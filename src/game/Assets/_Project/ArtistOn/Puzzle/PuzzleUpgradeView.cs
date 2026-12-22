@@ -33,6 +33,7 @@ namespace MusicTycoon.ArtistOn
             // 클릭 영역이 없는 표시만 겹쳐 그린다. 손가락을 움직이지 않고 오래 누를 때는 기존 제스처 컴포넌트를 유지한다.
             void ShowTargets()
             {
+                ShowSynergyTargets();
                 Dispose(guide);
                 guide=null;
                 if(!CanReplace(selected))return;
@@ -45,7 +46,7 @@ namespace MusicTycoon.ArtistOn
                     float x=Col(d)*unit,y=Row(d)*unit;
                     if(!UpgradeFits(grid,artist,selected,old,out _))
                     {
-                        Box(guide,"Dim",x,y,unit,unit,shadow,4);
+                        if(old!=null)Box(guide,"Dim",x,y,unit,unit,shadow,4);
                         continue;
                     }
                     float line=Mathf.Clamp(unit*.07f,2,4);

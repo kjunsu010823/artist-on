@@ -11,6 +11,7 @@ namespace MusicTycoon.ArtistOn
         {
             RectTransform tray,originMask,boardViewport;
             Text statusLabel;
+            Text synergyLegend;
             Rect pieceBounds;
             bool zoomed;
             ScrollRect boardPan;
@@ -59,9 +60,12 @@ namespace MusicTycoon.ArtistOn
                 if(hasTarget)pieceBounds=RotationBounds(removing?selected.anchor:target);
                 // Keep the action and status area reserved even before selection.
                 // Selection, rotation and placement must never reframe the board.
-                float height=h-114;
-                unit=Mathf.Min((w-32)/map.w,(height-32)/map.h);
-                boardViewport=Box(p,"Board viewport",0,0,w,height,zoomed?Deep:Color.clear,13);
+                const float legendHeight=32;
+                synergyLegend=Label(p,"같은 색 ×2   ·   특수 칸 ×2   ·   중첩 ×4",4,2,w-8,28,17,Theme.Ink,true,TextAnchor.MiddleCenter);
+                float height=h-114-legendHeight;
+                const float framePadding=44;
+                unit=Mathf.Min((w-framePadding)/map.w,(height-framePadding)/map.h);
+                boardViewport=Box(p,"Board viewport",0,legendHeight,w,height,zoomed?Deep:Color.clear,13);
                 boardViewport.GetComponent<Image>().raycastTarget=true;
                 boardViewport.gameObject.AddComponent<RectMask2D>();
                 p=boardViewport;
@@ -75,7 +79,7 @@ namespace MusicTycoon.ArtistOn
                     boardPan.inertia=false;
                     boardPan.movementType=ScrollRect.MovementType.Clamped;
                     boardPan.scrollSensitivity=52;
-                    float fullW=Mathf.Max(w,map.w*unit+32),fullH=Mathf.Max(height,map.h*unit+32);
+                    float fullW=Mathf.Max(w,map.w*unit+framePadding),fullH=Mathf.Max(height,map.h*unit+framePadding);
                     float panX=(fullW-map.w*unit)*.5f+boardCenter.x*unit-w/2;
                     float panY=(fullH-map.h*unit)*.5f+boardCenter.y*unit-height/2;
                     p=Ui.Place(Ui.Node(boardViewport,"Zoom surface"),-Mathf.Clamp(panX,0,fullW-w),-Mathf.Clamp(panY,0,fullH-height),fullW,fullH);
@@ -85,7 +89,7 @@ namespace MusicTycoon.ArtistOn
                 float x=(w-map.w*unit)/2;
                 float y=(height-map.h*unit)/2;
                 playfield=Ui.Place(Ui.Node(p,"Canvas"),x,y,map.w*unit,map.h*unit);
-                if(hasTarget)pieceBounds=new Rect(x+pieceBounds.x*unit,y+pieceBounds.y*unit,
+                if(hasTarget)pieceBounds=new Rect(x+pieceBounds.x*unit,y+legendHeight+pieceBounds.y*unit,
                     pieceBounds.width*unit,pieceBounds.height*unit);
             }
 
@@ -96,7 +100,8 @@ namespace MusicTycoon.ArtistOn
                 float size=56,step=64,width=step*buttons+6;
                 float cx=onGrid?pieceBounds.center.x:w/2;
                 float x=Mathf.Clamp(cx-width/2,6,w-width-6);
-                float y=onGrid?Mathf.Clamp(pieceBounds.yMax+5,5,h-111):h-111;
+                // Confirmation controls never cover the synergy badges.
+                float y=h-111;
                 tray=Box(p,"Block actions",x,y,width,66,Theme.Hex(0x0B1324,.93f),30);
                 Edge(tray,Theme.Hex(0x3B5367),30,1.5f);
                 int index=0;

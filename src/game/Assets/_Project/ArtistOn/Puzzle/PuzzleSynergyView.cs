@@ -31,8 +31,11 @@ namespace MusicTycoon.ArtistOn
                 foreach(int slot in map.cells)
                 {
                     int d=slot-Origin;
-                    var tile=Box(playfield,"Cell "+slot,Col(d)*unit+1,Row(d)*unit+1,unit-2,unit-2,ZoneColor(slot),5);
                     var resident=grid.filled[slot];
+                    // Solid pieces use the entire cell surface. The underlying
+                    // effect color is revealed only by the zone view.
+                    Color color=resident!=null && !zoneView?Ink[resident.trait]:ZoneColor(slot);
+                    var tile=Box(playfield,"Cell "+slot,Col(d)*unit+1,Row(d)*unit+1,unit-2,unit-2,color,5);
                     if(resident==null || zoneView)SpecialMarker(tile,slot);
                     Attach(tile,resident,slot);
                 }
@@ -40,7 +43,6 @@ namespace MusicTycoon.ArtistOn
                 // The footprint layer stays on the original coordinates. Its
                 // decorative graphics never replace or intercept the tile input.
                 var pieces=Ui.Fill(Ui.Node(playfield,"Piece art"));
-                float inset=Mathf.Clamp(unit*.085f,2.5f,7);
                 float line=Mathf.Clamp(unit*.065f,2,4);
                 foreach(int slot in map.cells)
                 {
@@ -61,16 +63,12 @@ namespace MusicTycoon.ArtistOn
                         continue;
                     }
 
-                    // Individual shapes remain connected while the field color
-                    // is visible in the gaps and around the silhouette.
-                    float face=unit-2*inset;
-                    // Overlap the inner rounded corners with a square bridge.
-                    // This produces one uninterrupted silhouette per piece.
-                    if(left)Box(pieces,"Piece join",x-2*inset,y+inset,4*inset,face,tint,0);
-                    if(above)Box(pieces,"Piece join",x+inset,y-2*inset,face,4*inset,tint,0);
+                    // Bridge adjacent cells of the same piece at full width,
+                    // retaining the thin separation between different pieces.
+                    if(left)Box(pieces,"Piece join",x-6,y+1,12,unit-2,tint,2);
+                    if(above)Box(pieces,"Piece join",x+1,y-6,unit-2,12,tint,2);
                     if(left && above && grid.filled[slot-Step-1]==block)
-                        Box(pieces,"Piece join",x-2*inset,y-2*inset,4*inset,4*inset,tint,0);
-                    Box(pieces,"Piece face",x+inset,y+inset,face,face,tint,Mathf.RoundToInt(inset));
+                        Box(pieces,"Piece join",x-5,y-5,10,10,tint,2);
                 }
             }
 

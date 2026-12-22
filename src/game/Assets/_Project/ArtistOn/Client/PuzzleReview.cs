@@ -278,6 +278,16 @@ namespace MusicTycoon.ArtistOn
                     Check(Puzzles.BoardProgress(a,a.Find(0),0)==(25,25));
                     var playfield=view.GetComponentsInChildren<RectTransform>().Single(t=>t.name=="Canvas");
                     Check(!playfield.GetComponentsInChildren<Text>().Any(t=>t.text.StartsWith("★") || t.text=="×4"));
+                    // Every occupied cell has the block's solid color in the
+                    // ordinary view, including cells crossing a different zone.
+                    Color32[] rowColors={new Color32(117,229,198,255),new Color32(117,229,198,255),
+                        new Color32(255,212,111,255),new Color32(157,176,255,255),new Color32(232,160,180,255)};
+                    for(int row=0;row<5;row++)
+                    for(int col=0;col<5;col++)
+                    {
+                        var filledTile=playfield.Find("Cell "+(Puzzles.OriginForReview+row*24+col)).GetComponent<Image>();
+                        Check(((Color32)filledTile.color).Equals(rowColors[row]));
+                    }
                     var source=JsonUtility.ToJson(a.puzzle);
                     if(label=="SynergyZones")
                     {
@@ -286,6 +296,8 @@ namespace MusicTycoon.ArtistOn
                         var zones=view.GetComponentsInChildren<RectTransform>().Single(t=>t.name=="Canvas");
                         Check(zones.anchoredPosition==position && zones.sizeDelta==size && Count("Piece outline")>0 &&
                             Count("Piece face")==0 && zones.GetComponentsInChildren<Text>().Count(t=>t.text=="×2")==4);
+                        var zoneTile=zones.Find("Cell "+(Puzzles.OriginForReview+27)).GetComponent<Image>();
+                        Check(!((Color32)zoneTile.color).Equals(rowColors[1]));
                         Check(JsonUtility.ToJson(a.puzzle)==source);
                     }
                     if(label=="SynergyInspect")

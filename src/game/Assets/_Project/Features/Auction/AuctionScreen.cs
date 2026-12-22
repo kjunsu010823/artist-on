@@ -285,7 +285,7 @@ namespace MusicTycoon.Features.Auction
             else
             {
                 bool outbid = result?.lots != null && Array.Exists(result.lots, l => l?.id == lot.id && l.outbid);
-                Receive(result, outbid ? "더 높은 입찰이 나왔어요. 반환 우편을 확인해 주세요."
+                Receive(result, outbid ? (board.budgetRequired?"더 높은 입찰이 나왔어요. 예산으로 반환됐어요.":"더 높은 입찰이 나왔어요. 반환 우편을 확인해 주세요.")
                     : $"{lot.name} · {amount:N0} 입찰 완료 · 추가로 묶인 재화 {amount - lot.Held:N0}");
             }
         }
@@ -318,6 +318,35 @@ namespace MusicTycoon.Features.Auction
             if (Now - receivedAt >= Math.Min(interval, Math.Max(1, board.remainingSeconds))) Refresh();
         }
 
+        private void DrawBudgetEntry(Vector2 size)
+        {
+            float width=Mathf.Min(size.x-40,550);
+            var overlay=Ui.Fill(Ui.Shape(page,"Budget shade",null,Theme.Alpha(Theme.Bg,.95f),Image.Type.Simple).rectTransform);
+            overlay.GetComponent<Image>().raycastTarget=true;
+            var panel=Ui.Place(Ui.Card(overlay,"Auction budget"),(size.x-width)/2,(size.y-320)/2,width,320);
+            Ui.Line(panel,"경매 예산 확정",28,Theme.Ink,20,14,width-40,54,true,TextAnchor.MiddleCenter);
+            Ui.Line(panel,$"보유 {board.walletBalance:N0}원",26,Theme.Amber,20,76,width-40,46,true,TextAnchor.MiddleCenter);
+            Ui.Line(panel,"회차 종료까지 예산을 묶고 남은 골드는 반환해요.",20,Theme.Muted,20,130,width-40,54,false,TextAnchor.MiddleCenter);
+            float cell=(width-52)/2;
+            var half=Ui.Button(panel,"Half budget",ButtonKind.Secondary,"절반",null,null,
+                ()=>JoinBudget(board.walletBalance/2),cell,72);
+            Ui.Place(half,20,210,cell,72);
+            var all=Ui.Button(panel,"Full budget",ButtonKind.Primary,"전액",null,null,
+                ()=>JoinBudget(board.walletBalance),cell,72);
+            Ui.Place(all,32+cell,210,cell,72);
+            half.interactable=board.walletBalance>=2;
+            all.interactable=board.walletBalance>0;
+        }
+
+        private void JoinBudget(long amount)
+        {
+            if(!Interactive || !board.Open || board.budget!=null || amount<=0)return;
+            long round=board.roundId;
+            BeginSend("경매 예산을 확정하고 있어요.");
+            dirty=true;
+            StartCoroutine(AuctionApi.Join(round,amount,data=>{CloseDialog();Receive(data,null);},Failed));
+        }
+
         private void LateUpdate()
         {
             if (!sending && dialog != null && Input.GetKeyDown(KeyCode.Escape)) CloseDialog();
@@ -338,6 +367,8 @@ namespace MusicTycoon.Features.Auction
                 if (Application.isPlaying) ScreenKit.Clear(page);
                 else while (page.childCount > 0) DestroyImmediate(page.GetChild(0).gameObject);
                 view.Draw(size, board, notice, sending || board == null && reading, results);
+                if(board?.Open==true && board.budgetRequired && board.budget==null && !sending)
+                    DrawBudgetEntry(size);
                 elapsed = -1;
             }
             if (board == null) return;

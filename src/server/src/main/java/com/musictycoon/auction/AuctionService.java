@@ -24,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 class AuctionService {
     record Board(long roundId, String status, int remainingSeconds, String nextOpen, int extendCount,
                  long currency, long held, int ownedCount, int capacity, boolean firstWinGuest,
-                 List<Lot> lots, List<Lot> preview, List<Refund> refunds, int participantCount) {}
+                 List<Lot> lots, List<Lot> preview, List<Refund> refunds, int participantCount, boolean budgetRequired, long walletBalance, AuctionBudget.Entry budget, boolean studioBudgetEnabled) {}
     record Lot(long id, int version, long artistId, String name, String potentialGrade, String session, int rank,
                long startPrice, long currentPrice, long minimumBid, long bidStep, String status, boolean mine, boolean outbid,
                boolean hasBid, String blockedReason, String winnerName, List<Skill> skills, List<Bidder> bidders) {}
@@ -44,11 +44,11 @@ class AuctionService {
             return hasBid ? Math.addExact(current, step(current)) : current;
         }
     }
-    private record Player(long id, long balance, int owned, int capacity, long topLot, long held, boolean guest) {
+    private record Player(long id, long balance, int owned, int capacity, long topLot, long held, boolean guest, int pending) {
         String restriction(long lotId) {
             if (owned == 0) return "하람을 먼저 무료로 영입해 주세요.";
             if (topLot != 0 && topLot != lotId) return "다른 출품에 최고 입찰 중이에요.";
-            if (owned >= capacity) return "기획실 정원이 가득 찼어요.";
+            if (owned + pending >= capacity) return "기획실 정원이 가득 찼어요.";
             return "";
         }
     }
@@ -57,15 +57,18 @@ class AuctionService {
     private final GameClock clock;
     private final GameConfig config;
     private final WalletService wallet;
+    private final AuctionBudget budgets;
+    @org.springframework.beans.factory.annotation.Value("${musictycoon.dev.fixtures:false}") private boolean devFixtures;
     private final MailService mail;
     private final NotificationService notifications;
 
     AuctionService(JdbcClient jdbc, GameClock clock, GameConfig config, WalletService wallet,
-                   MailService mail, NotificationService notifications) {
+                   MailService mail, NotificationService notifications, AuctionBudget budgets) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.config = config;
         this.wallet = wallet;
+        this.budgets = budgets;
         this.mail = mail;
         this.notifications = notifications;
     }
@@ -73,14 +76,15 @@ class AuctionService {
     private Player player(long agency) {
         return jdbc.sql("""
                         SELECT a.currency, COALESCE(f.level, 1), u.provider, b.lot_id, b.amount,
-                               (SELECT COUNT(*) FROM artist WHERE owner_agency_id = a.id AND status <> 'DISCARDED')
+                               (SELECT COUNT(*) FROM artist WHERE owner_agency_id = a.id AND status <> 'DISCARDED'),
+                               (SELECT COUNT(*) FROM mail WHERE agency_id=a.id AND type='AUCTION_WON' AND claimed_at IS NULL)
                         FROM agency a JOIN user_account u ON u.id = a.user_id
                         LEFT JOIN facility f ON f.agency_id = a.id AND f.type = 'OFFICE'
                         LEFT JOIN bid b ON b.agency_id = a.id AND b.status = 'TOP'
                         WHERE a.id = ?
                         """).param(agency).query((r, n) -> new Player(agency, r.getLong(1), r.getInt(6),
                         OfficeRoster.capacity(config, r.getInt(2)), r.getLong(4), r.getLong(5),
-                        "GUEST".equals(r.getString(3)))).single();
+                        "GUEST".equals(r.getString(3)), r.getInt(7))).single();
     }
 
     private Price prices() {
@@ -116,6 +120,10 @@ class AuctionService {
         Instant deadline = open ? last.deadline() : next.time();
         int remaining = Math.toIntExact(Math.max(0, deadline.getEpochSecond() - now.getEpochSecond()));
         Price price = prices();
+        long walletBalance=p.balance();
+        boolean required=budgets.required(last.id());
+        var budget=budgets.find(last.id(),agency);
+        if(required && open)p=new Player(p.id(),budget==null?0:budget.availableAmount(),p.owned(),p.capacity(),p.topLot(),p.held(),p.guest(),p.pending());
         List<Lot> lots = last.id() == 0 ? List.of() : lots(last.id(), p, price, open, last.firstClose() != null);
         boolean firstWin = p.guest() && !open && lots.stream().anyMatch(Lot::mine)
                 && jdbc.sql("SELECT COUNT(*) FROM auction_lot WHERE winner_agency_id = ?")
@@ -129,10 +137,10 @@ class AuctionService {
                         """).param(agency).query((r, n) -> new Refund(r.getLong(1), r.getString(2), r.getLong(3))).list();
         return new Board(last.id(), last.status(), remaining,
                 DateTimeFormatter.ofPattern("MM.dd HH:mm").withZone(clock.zone()).format(next.time()),
-                last.extensions(), p.balance(), p.held(), p.owned(), p.capacity(), firstWin, lots,
+                last.extensions(), p.balance(), p.held(), p.owned()+p.pending(), p.capacity(), firstWin, lots,
                 open ? List.of() : lots(next.id(), p, price, false, false), refunds,
                 open ? jdbc.sql("SELECT COUNT(*) FROM auction_presence WHERE round_id = ? AND last_seen > ?")
-                        .params(last.id(), Timestamp.from(now.minusSeconds(12))).query(Integer.class).single() : 0);
+                        .params(last.id(), Timestamp.from(now.minusSeconds(12))).query(Integer.class).single() : 0, required, walletBalance, budget, devFixtures && p.guest());
     }
 
     private List<Lot> lots(long roundId, Player p, Price price, boolean open, boolean firstOnly) {
@@ -209,6 +217,9 @@ class AuctionService {
         }
         // Take the first consistent read only after acquiring both locks, including on MySQL REPEATABLE READ.
         Player p = player(agency);
+        boolean budgetMode=budgets.required(roundId);
+        if(budgetMode && budgets.find(roundId,agency)==null)
+            throw conflict("BUDGET_REQUIRED","경매 예산을 먼저 확정해 주세요.");
         record Current(long price, int version, long bidId, long bidder) {}
         Current top = jdbc.sql("""
                         SELECT l.current_price, l.version, l.top_bid_id, b.agency_id FROM auction_lot l
@@ -231,7 +242,8 @@ class AuctionService {
             if (bidId != 0) {
                 jdbc.sql("UPDATE bid SET status = 'OUTBID', outbid_at = ? WHERE id = ? AND status = 'TOP'")
                         .params(Timestamp.from(now), bidId).update();
-                mail.send(top.bidder(), MailService.MailType.AUCTION_REFUND, top.price(), "BID", bidId);
+                if(budgetMode)budgets.refund(roundId,top.bidder(),top.price());
+                else mail.send(top.bidder(), MailService.MailType.AUCTION_REFUND, top.price(), "BID", bidId);
                 notifications.push(top.bidder(), "AUCTION_OUTBID", "Auction");
             }
             var key = new GeneratedKeyHolder();
@@ -241,7 +253,8 @@ class AuctionService {
                             """).params(lotId, roundId, agency, amount, Timestamp.from(now)).update(key);
             bidId = key.getKey().longValue();
         }
-        wallet.spend(agency, raise ? amount - top.price() : amount, "BID_HOLD", new WalletService.Ref("bid", bidId));
+        if(budgetMode)budgets.debit(roundId,agency,raise ? amount-top.price():amount);
+        else wallet.spend(agency, raise ? amount - top.price() : amount, "BID_HOLD", new WalletService.Ref("bid", bidId));
         jdbc.sql("UPDATE auction_lot SET top_bid_id = ?, current_price = ?, version = version + 1 WHERE id = ?")
                 .params(bidId, amount, lotId).update();
         if (round.extensions() < config.getInt("auction.extend.max") &&
@@ -252,6 +265,16 @@ class AuctionService {
                         extend_count = extend_count + 1 WHERE id = ?
                     """).params(Timestamp.from(round.closesAt().plusSeconds(extra)), extra, roundId).update();
         }
+    }
+
+    @Transactional
+    public void join(long round,long agency,long amount,String owner,Long localBalance) {
+        budgets.join(round,agency,amount,owner,localBalance);
+    }
+
+    @Transactional(readOnly=true)
+    public AuctionBudget.Entry budget(long round,long agency) {
+        return budgets.find(round,agency);
     }
 
     private void lockAgency(long agency) {

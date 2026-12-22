@@ -13,8 +13,13 @@ public final class OfficeRoster {
         return Integer.parseInt(sizes[level - 1].trim());
     }
 
+    public static int pending(JdbcClient jdbc,long agencyId) {
+        return jdbc.sql("SELECT COUNT(*) FROM mail WHERE agency_id=? AND type='AUCTION_WON' AND claimed_at IS NULL")
+                .param(agencyId).query(Integer.class).single();
+    }
+
     public static int reserved(JdbcClient jdbc, long agencyId) {
         return jdbc.sql("SELECT COUNT(*) FROM bid WHERE agency_id = ? AND status = 'TOP'")
-                .param(agencyId).query(Integer.class).single();
+                .param(agencyId).query(Integer.class).single()+pending(jdbc,agencyId);
     }
 }

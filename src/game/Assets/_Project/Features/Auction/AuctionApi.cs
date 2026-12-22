@@ -10,7 +10,9 @@ namespace MusicTycoon.Features.Auction
 
         [Serializable] public sealed class Board
         {
-            public long roundId, currency, held;
+            public long roundId, currency, held, walletBalance;
+            public bool budgetRequired, studioBudgetEnabled;
+            public Budget budget;
             public int remainingSeconds, extendCount, ownedCount, capacity, participantCount;
             public string status, nextOpen;
             public bool firstWinGuest;
@@ -36,7 +38,7 @@ namespace MusicTycoon.Features.Auction
             {
                 if (other == null || roundId != other.roundId || status != other.status ||
                     extendCount != other.extendCount || nextOpen != other.nextOpen || currency != other.currency ||
-                    held != other.held || capacity != other.capacity || ownedCount != other.ownedCount ||
+                    held != other.held || walletBalance != other.walletBalance || budgetRequired != other.budgetRequired || (budget==null)!=(other.budget==null) || capacity != other.capacity || ownedCount != other.ownedCount ||
                     participantCount != other.participantCount || firstWinGuest != other.firstWinGuest || lots.Length != other.lots.Length ||
                     !SameRefunds(other) || preview?.Length != other.preview?.Length) return false;
                 for (int i = 0; i < lots.Length; i++)
@@ -79,6 +81,33 @@ namespace MusicTycoon.Features.Auction
             public long mailId, amount;
             public string name;
         }
+
+        [Serializable] public sealed class Budget
+        {
+            public long roundId,initialAmount,availableAmount,returnedAmount;
+            public bool closed;
+            public string studioOwner;
+        }
+
+        [Serializable] private sealed class JoinRequest
+        {
+            public long roundId,amount;
+        }
+
+        [Serializable] private sealed class StudioJoinRequest
+        {
+            public long roundId,amount,studioBalance;
+            public string studioOwner;
+        }
+
+        public static IEnumerator Join(long round,long amount,Action<Board> done,Action<ApiError> fail) =>
+            ApiClient.Post(Path+"/budget",new JoinRequest{roundId=round,amount=amount},done,fail);
+
+        public static IEnumerator JoinStudio(long round,long amount,long balance,string owner,Action<Board> done,Action<ApiError> fail) =>
+            ApiClient.Post(Path+"/budget",new StudioJoinRequest{roundId=round,amount=amount,studioBalance=balance,studioOwner=owner},done,fail);
+
+        public static IEnumerator GetBudget(long round,Action<Budget> done,Action<ApiError> fail) =>
+            ApiClient.Get(Path+"/budget/"+round,done,fail);
 
         [Serializable] private sealed class Offer
         {

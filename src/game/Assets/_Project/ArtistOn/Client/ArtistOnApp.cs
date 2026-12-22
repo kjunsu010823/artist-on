@@ -195,6 +195,7 @@ namespace MusicTycoon.ArtistOn
             if(page==Page.Weekly && WeeklyTick())return;
             CountListening();
             CheckPlays(t);
+            TickStudioBudget(t);
             hud?.Tick();
             world.Interactive=CanExplore;
             if (page==Page.Home && CanExplore) WarmArtistDetails();
@@ -283,6 +284,7 @@ namespace MusicTycoon.ArtistOn
         {
             if(Guiding && p!=Page.Home)return;
             if(page==Page.Exchange && p!=page)LeaveExchange();
+            if(page==Page.Mail && p!=page)auctionInbox=false;
             if(p==Page.Exchange && page!=p)BeginExchange();
             if(page==Page.Weekly && p!=Page.Weekly)LeaveWeekly();
             world.CancelTouches();

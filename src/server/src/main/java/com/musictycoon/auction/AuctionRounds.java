@@ -40,14 +40,16 @@ public class AuctionRounds {
     private final GameClock clock;
     private final GameConfig config;
     private final AuctionPool pool;
+    private final AuctionBudget budgets;
     private final NotificationService notifications;
 
     AuctionRounds(JdbcClient jdbc, GameClock clock, GameConfig config, AuctionPool pool,
-                  NotificationService notifications) {
+                  NotificationService notifications, AuctionBudget budgets) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.config = config;
         this.pool = pool;
+        this.budgets = budgets;
         this.notifications = notifications;
     }
 
@@ -133,6 +135,7 @@ public class AuctionRounds {
     private void settle(long id, Instant now) {
         jdbc.sql("UPDATE auction_round SET status = 'SETTLING' WHERE id = ?").param(id).update();
         settleLots(id, false);
+        budgets.close(id);
         int unsold = jdbc.sql("SELECT COUNT(*) FROM auction_lot WHERE round_id = ? AND status = 'UNSOLD'")
                 .param(id).query(Integer.class).single();
         if (unsold > 0) announce("AUCTION_UNSOLD", "입찰이 없던 아티스트 " + unsold + "명이 유찰됐어요.", now);
@@ -158,13 +161,13 @@ public class AuctionRounds {
                 requireOne(jdbc.sql("UPDATE auction_lot SET status = 'UNSOLD', version = version + 1 WHERE id = ?")
                         .param(lot.id()).update());
             } else {
-                award(lot);
+                award(lot, budgets.required(id));
             }
         }
     }
 
     /** BID_HOLD already charged the full winning price. Do not charge the buyer a second time. */
-    private void award(Lot lot) {
+    private void award(Lot lot, boolean byMail) {
         jdbc.sql("SELECT id FROM agency WHERE id = ? FOR UPDATE").param(lot.winnerId()).query(Long.class).single();
         requireOne(jdbc.sql("UPDATE bid SET status = 'WON' WHERE id = ? AND status = 'TOP'")
                 .param(lot.bidId()).update());
@@ -172,6 +175,15 @@ public class AuctionRounds {
                         UPDATE auction_lot SET status = 'SOLD', winner_agency_id = ?, version = version + 1
                         WHERE id = ? AND status = 'OPEN'
                         """).params(lot.winnerId(), lot.id()).update());
+        if (byMail) {
+            jdbc.sql("""
+                INSERT INTO mail(agency_id,type,title,source_type,source_id,created_at)
+                VALUES (?,'AUCTION_WON','아티스트 낙찰','AUCTION_LOT',?,?)
+                ON DUPLICATE KEY UPDATE id=id
+                """).params(lot.winnerId(),lot.id(),Timestamp.from(clock.now())).update();
+            notifications.push(lot.winnerId(), "AUCTION_WON", "Mail");
+            return;
+        }
         requireOne(jdbc.sql("""
                         UPDATE artist SET owner_agency_id = ?
                         WHERE id = ? AND owner_agency_id IS NULL AND origin = 'AUCTION' AND status = 'IDLE'

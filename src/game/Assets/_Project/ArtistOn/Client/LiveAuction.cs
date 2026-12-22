@@ -86,6 +86,7 @@ namespace MusicTycoon.ArtistOn
 
         void ExchangeBack()
         {
+            if(budgetModal){CloseBudget();return;}
             if(loginOpen || writingMarket)return;
             if(showingSkills){showingSkills=false;Go(Page.Exchange);return;}
             if(hall==Hall.Live || hall==Hall.Result || hall==Hall.Recruit)
@@ -100,7 +101,7 @@ namespace MusicTycoon.ArtistOn
 
         void TickExchange()
         {
-            if(loginOpen)return;
+            if(loginOpen || budgetModal)return;
             if(marketSession!=GameSession.Version)
             {
                 LeaveExchange();
@@ -177,6 +178,7 @@ namespace MusicTycoon.ArtistOn
         void MarketFailed(ApiError error)
         {
             readingMarket=writingMarket=false;
+            enterAfterBudget=false;
             marketError=error?.message ?? "경매 정보를 다시 확인해 주세요.";
             nextRead=Time.realtimeSinceStartup+3;
             Go(Page.Exchange);
@@ -195,7 +197,14 @@ namespace MusicTycoon.ArtistOn
             float now=Time.realtimeSinceStartup;
             deadline=now+data.remainingSeconds;
             nextRead=now+(data.Open ? 1 : Mathf.Clamp(data.remainingSeconds,1,15));
+            ApplyStudioBudget(data.budget);
             if(old?.roundId!=data.roundId)selectedLot=0;
+            if(enterAfterBudget && data.Open && data.budget!=null && !data.budget.closed)
+            {
+                enterAfterBudget=false;
+                SetHall(Hall.Live);
+                return;
+            }
             if(hall==Hall.Live && old?.roundId!=data.roundId){SetHall(Hall.Lobby);return;}
             if(hall==Hall.Live && (!data.Open || data.lots[selectedLot].status!="OPEN")){SetHall(Hall.Result);return;}
             if(old?.roundId==data.roundId && data.extendCount>old.extendCount)
@@ -248,6 +257,7 @@ namespace MusicTycoon.ArtistOn
         void DrawExchange()
         {
             displayedSeconds=-1;
+            budgetModal=false;
             countdown=null;
             timeFill=null;
             offerButton=null;
@@ -263,7 +273,7 @@ namespace MusicTycoon.ArtistOn
             Plate(view,"Hall",0,0,w,h,Theme.Hex(0x10131F),0);
             Btn(view,"‹  이전",18,10,116,62,ExchangeBack).name="돌아가기";
             Txt(view,"경매장",28,Theme.Ink,152,10,w-416,62,true);
-            if(market!=null)Txt(view,$"온라인  {market.currency:N0} 원",22,Theme.AmberTop,w-264,10,246,62,true).alignment=TextAnchor.MiddleRight;
+            if(market!=null)Txt(view,$"보유  {(market.studioBudgetEnabled?a.money:market.budgetRequired?market.walletBalance:market.currency):N0} 원",22,Theme.AmberTop,w-264,10,246,62,true).alignment=TextAnchor.MiddleRight;
             if(hall==Hall.Intro){DrawGavel(h/2);return;}
             if(hall==Hall.Recruit)
             {
@@ -313,13 +323,13 @@ namespace MusicTycoon.ArtistOn
                     bool active=open && candidate.status=="OPEN";
                     string label=!open ? "예정" : active ? "진행 중" : candidate.status=="WAITING" ? "다음" :
                         candidate.status=="SOLD" ? "낙찰" : "유찰";
-                    var tile=Btn(box,"",16+i*(cell+10),176,cell,124,active?()=>SetHall(Hall.Live,index):null,active?2:0);
+                    var tile=Btn(box,"",16+i*(cell+10),176,cell,124,active?()=>EnterBudget(index):null,active?2:0);
                     Txt(tile.transform,label+"   ·   "+candidate.potentialGrade+"   "+candidate.name,24,candidate.potentialGrade=="S"?Theme.AmberTop:Theme.Ink,6,12,cell-12,48,true,true);
                     Txt(tile.transform,$"{candidate.session}  ·  {(open?candidate.currentPrice:candidate.startPrice):N0} 원",19,Theme.Ink,4,62,cell-8,42,false,true);
                 }
                 if(market.ownedCount==0)
                     Btn(box,"온라인 하람 무료 영입",width/2-174,328,348,74,writingMarket?null:()=>RequestMarket(FirstRecruitApi.Open(StarterReady,MarketFailed)),1);
-                else if(open)Btn(box,"진입하기",width/2-150,328,300,74,()=>SetHall(Hall.Live),1);
+                else if(open)Btn(box,"진입하기",width/2-150,328,300,74,()=>EnterBudget(),1);
                 else if(market.lots.Length>0)
                     Btn(box,"지난 경매 결과",width/2-150,328,300,74,()=>{selectedLot=Math.Max(0,Array.FindIndex(market.lots,l=>l.mine||l.outbid));SetHall(Hall.Result);});
                 else Txt(box,"개장하면 자동으로 갱신돼요",22,Theme.Muted,0,336,width,60,false,true);

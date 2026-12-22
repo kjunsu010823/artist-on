@@ -2,8 +2,11 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using MusicTycoon.Core.UI;
+using MusicTycoon.Core.Net;
+using MusicTycoon.Features.Mail;
 using MusicTycoon.Core.UI.Kit;
 using UnityEngine;
+using UnityEngine.UI;
 using static MusicTycoon.ArtistOn.Agency;
 
 namespace MusicTycoon.ArtistOn
@@ -31,9 +34,85 @@ namespace MusicTycoon.ArtistOn
         int UnreadAlerts=>(a.NextShow!=null?1:0)+(a.HasMoment?1:0)+CountBits(AlertMask&~a.seenAlerts)+
             (!string.IsNullOrEmpty(a.settlement)&&a.settlement!=a.seenSettlement?1:0);
 
+        bool auctionInbox, mailBusy;
+        MailApi.Board auctionLetters;
+        string auctionMailError;
+
+        void OpenAuctionMail()
+        {
+            auctionInbox=true;
+            auctionLetters=null;
+            auctionMailError=null;
+            Go(Page.Mail);
+            if(!rehearsal && ConnectedMarket)FetchAuctionLetters();
+        }
+
+        void FetchAuctionLetters(long claim=0)
+        {
+            if(mailBusy || !ConnectedMarket)return;
+            mailBusy=true;
+            auctionMailError=null;
+            int version=GameSession.Version;
+            Action<MailApi.Board> done=reply=>{
+                mailBusy=false;
+                if(GameSession.Version!=version)return;
+                auctionLetters=reply;
+                if(page==Page.Mail && auctionInbox)Go(Page.Mail);
+            };
+            Action<ApiError> fail=error=>{
+                mailBusy=false;
+                auctionMailError=error?.message??"우편함을 다시 확인해 주세요.";
+                if(page==Page.Mail && auctionInbox)Go(Page.Mail);
+            };
+            StartCoroutine(claim==0?MailApi.Get(done,fail):MailApi.Claim(claim,done,fail));
+        }
+
+        void DrawAuctionInbox()
+        {
+            Header("경매 우편함");
+            Btn(view,"일반 우편",20,88,160,56,()=>{auctionInbox=false;Go(Page.Mail);});
+            Btn(view,"새로고침",w-170,88,150,56,mailBusy?null:()=>FetchAuctionLetters());
+            if(auctionLetters?.mails==null)
+            {
+                Txt(view,auctionMailError??"경매 우편 확인 중",24,Theme.Muted,20,h/2-40,w-40,80,false,true);
+                return;
+            }
+            var letters=auctionLetters.mails.Where(m=>m.type=="AUCTION_WON" || m.type=="AUCTION_REFUND").ToArray();
+            if(letters.Length==0)Txt(view,"받을 경매 우편이 없어요.",24,Theme.Muted,20,h/2-40,w-40,80,false,true);
+            float width=Mathf.Min(900,w-40);
+            float left=(w-width)/2;
+            const float row=104;
+            var holder=Ui.Place(Ui.Node(view,"Auction mail list"),left,160,width,h-180);
+            var content=MemberScroll(null,holder,0,width,h-180,Mathf.Max(h-180,letters.Length*row));
+            for(int i=0;i<letters.Length;i++)
+            {
+                var mail=letters[i];
+                var tile=Plate(content,"Auction mail",0,i*row,width-10,row-8,Theme.Surface);
+                string resource=mail.title.EndsWith("반박",StringComparison.Ordinal)?"banbak":
+                    mail.title.EndsWith("강다온",StringComparison.Ordinal)?"daon":null;
+                if(resource!=null) {
+                    var avatar=Ui.Place(Ui.Node(tile,"Artist portrait"),8,8,80,80).gameObject.AddComponent<Picture>();
+                    avatar.Texture=Resources.Load<Texture2D>("Portraits/"+resource);
+                    avatar.FocusY=.78f;
+                    avatar.Radius=9;
+                    avatar.raycastTarget=false;
+                }
+                else Ui.Icon(tile,"gavel",36,AuctionGold,28,29);
+                Txt(tile,mail.title,22,AuctionGold,100,10,width-264,34,true);
+                string value=mail.type=="AUCTION_WON"?"아티스트 영입 · 기한 없음":$"{mail.currencyAmount:N0}원 반환";
+                Txt(tile,value,18,Theme.Muted,100,48,width-264,34);
+                Btn(tile,mail.claimed?"수령 완료":"받기",width-146,15,126,66,
+                    mail.claimed || mailBusy?null:()=>FetchAuctionLetters(mail.mailId),1);
+            }
+            if(auctionMailError!=null)Notify(auctionMailError);
+        }
+
         void Inbox(bool alerts)
         {
+            if(!alerts && auctionInbox){DrawAuctionInbox();return;}
             Header(alerts?"알림":"우편함");
+            if(!alerts && ConnectedMarket)
+                Btn(view,"경매 우편",w-184,12,164,62,OpenAuctionMail,2);
             var rows=new List<(string title,string note,Action open)>();
             var old=alerts?a.seenAlerts:a.openedLetters;
             int current=alerts?AlertMask:LetterMask;

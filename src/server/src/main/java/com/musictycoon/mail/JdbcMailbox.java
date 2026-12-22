@@ -26,14 +26,14 @@ class JdbcMailbox implements MailService, MailQuery {
 
     // Only auction refunds can live forever. Older mail without a stored deadline uses the original 30 days.
     static final String DEADLINE = """
-            CASE WHEN m.type <> 'AUCTION_REFUND' THEN COALESCE(m.expires_at, m.created_at + INTERVAL 30 DAY) END
+            CASE WHEN m.type NOT IN ('AUCTION_REFUND','AUCTION_WON') THEN COALESCE(m.expires_at, m.created_at + INTERVAL 30 DAY) END
             """;
     static final String EXCLUDE_WEEKLY = " AND m.source_type NOT IN ('WEEKLY_FANS','WEEKLY_CHART')";
     static final String VALID = """
-            (m.currency_amount > 0 OR m.item_id IS NOT NULL)
+            (m.currency_amount > 0 OR m.item_id IS NOT NULL OR (m.type='AUCTION_WON' AND m.source_type='AUCTION_LOT'))
             AND (m.type <> 'AUCTION_REFUND' OR (m.source_type = 'BID' AND m.item_id IS NULL))
             """;
-    static final String VISIBLE = VALID + " AND (m.type = 'AUCTION_REFUND' OR " + DEADLINE + " > ?)";
+    static final String VISIBLE = VALID + " AND (m.type IN ('AUCTION_REFUND','AUCTION_WON') OR " + DEADLINE + " > ?)";
     private static final String MESSAGES = """
             SELECT m.id, m.type, m.title, m.currency_amount, m.item_id, i.name AS item_name, i.code AS item_code,
                    m.item_qty, m.created_at, %s AS deadline, a.name AS artist_name,
@@ -42,7 +42,7 @@ class JdbcMailbox implements MailService, MailQuery {
             LEFT JOIN weekly_chart_reward r ON m.source_type='WEEKLY_FANS' AND m.source_id=r.id
                  AND m.agency_id=r.agency_id
             LEFT JOIN bid b ON m.type = 'AUCTION_REFUND' AND b.id = m.source_id AND b.agency_id = m.agency_id
-            LEFT JOIN auction_lot l ON l.id = b.lot_id LEFT JOIN artist a ON a.id = l.artist_id
+            LEFT JOIN auction_lot l ON l.id = b.lot_id OR (m.type='AUCTION_WON' AND m.source_type='AUCTION_LOT' AND l.id=m.source_id AND l.winner_agency_id=m.agency_id) LEFT JOIN artist a ON a.id = l.artist_id
             WHERE m.agency_id = ? AND %s
             """.formatted(DEADLINE, VISIBLE);
 

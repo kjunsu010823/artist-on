@@ -193,10 +193,10 @@ namespace MusicTycoon.ArtistOn
                 Txt(view,"LIVE",17,Theme.Hex(0xFFAD83),mark+17,0,58,header,true);
                 Txt(view,$"참여 {market.participantCount:N0}명",20,Mint,margin,header,150,top-header,true);
             }
-            Txt(view,$"보유 {market.currency:N0}원",wide?23:20,Theme.Hex(0xF4CE81),w*.61f,0,w*.36f,header,true)
+            Txt(view,$"{(market.budgetRequired && market.Open?"경매 가능":"보유")} {market.currency:N0}원",wide?23:20,Theme.Hex(0xF4CE81),w*.61f,0,w*.36f,header,true)
                 .alignment=TextAnchor.MiddleRight;
             if(result)
-                Txt(view,item.mine?"낙찰  ·  온라인 영입 완료":item.hasBid?"낙찰 완료":"유찰",32,AuctionGold,0,header,w,top-header,true,true);
+                Txt(view,item.mine?(market.budgetRequired?"낙찰  ·  우편함에서 수령":"낙찰  ·  온라인 영입 완료"):item.hasBid?"낙찰 완료":"유찰",32,AuctionGold,0,header,w,top-header,true,true);
             else DrawPriceClock(header,top);
 
             float seatH=wide?Mathf.Clamp(118*unit,108,available*.30f):97;
@@ -228,6 +228,7 @@ namespace MusicTycoon.ArtistOn
                 Txt(view,item.hasBid?$"{item.currentPrice:N0}원":"—",36,AuctionGold,margin,textY+44,seatW,60,true,true);
                 if(market.Open)
                     Txt(view,"다음 순서\n"+market.lots[market.ActiveIndex].name,29,AuctionWhite,w-margin-seatW,sideY,seatW,106,true,true);
+                else if(item.mine && market.budgetRequired)Btn(view,"우편함",w-margin-seatW,sideY+17,seatW,74,OpenAuctionMail,1);
                 else Btn(view,"로비로",w-margin-seatW,sideY+17,seatW,74,ExchangeBack,1);
                 if(market.Open)
                     Txt(view,"잠시 후 다음 경매가 시작돼요",25,AuctionGold,0,bottom,w,footer,true,true);

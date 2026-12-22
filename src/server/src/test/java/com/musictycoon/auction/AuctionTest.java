@@ -570,6 +570,70 @@ class AuctionTest extends IntegrationTest {
         assertThat(unclaimed(back)).isZero();
     }
 
+    @Test
+    void budgetSurvivesDisconnectAndDeliversArtistThroughNonExpiringMail() {
+        openRound();
+        Player a=started(4_000_000);
+        Player b=started(4_000_000);
+        long round=id(board(a));
+        jdbc.sql("UPDATE auction_round SET budget_required=TRUE WHERE id=?").param(round).update();
+        assertThat(bid(a,board(a),0,1_000_000).code()).isEqualTo("BUDGET_REQUIRED");
+        String choice="""
+                {"roundId":%d,"amount":3000000}
+                """.formatted(round);
+        ok(post(ROOT+"/budget",a.token(),choice));
+        ok(post(ROOT+"/budget",a.token(),choice));
+        ok(post(ROOT+"/budget",b.token(),choice));
+        assertThat(balance(a.agencyId())).isEqualTo(1_000_000);
+        jdbc.sql("UPDATE agency SET currency=currency+200000 WHERE id=?").param(a.agencyId()).update();
+        assertThat(board(a).get("currency").asLong()).isEqualTo(3_000_000);
+        ok(bid(a,board(a),0,1_000_000));
+        ok(bid(b,board(b),0,1_050_000));
+        assertThat(board(a).get("currency").asLong()).isEqualTo(3_000_000);
+        ok(bid(a,board(a),0,1_100_000));
+        clock.advance(Duration.ofMinutes(5));
+        rounds.sync();
+        assertThat(board(a).get("ownedCount").asInt()).isEqualTo(2);
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM artist WHERE owner_agency_id=?").param(a.agencyId()).query(Integer.class).single()).isEqualTo(1);
+        ok(bid(a,board(a),1,1_000_000));
+        clock.advance(Duration.ofMinutes(5));
+        rounds.sync();
+        rounds.sync();
+        assertThat(balance(a.agencyId())).isEqualTo(2_100_000);
+        assertThat(balance(b.agencyId())).isEqualTo(4_000_000);
+        var returned=ok(get(ROOT+"/budget/"+round,relogin(a).token()));
+        assertThat(returned.get("returnedAmount").asLong()).isEqualTo(900_000);
+        clock.advance(Duration.ofDays(35));
+        a=relogin(a);
+        b=relogin(b);
+        var mails=ok(get("/api/v1/mail",a.token())).get("mails").valueStream().filter(x->x.get("type").asString().equals("AUCTION_WON")).toList();
+        assertThat(mails).hasSize(2);
+        assertThat(mails.getFirst().get("remainingSeconds").asLong()).isEqualTo(-1);
+        long first=mails.getFirst().get("mailId").asLong();
+        assertThat(post("/api/v1/mail/"+first+"/claim",b.token(),"{}").status()).isEqualTo(404);
+        ok(post("/api/v1/mail/"+first+"/claim",a.token(),"{}"));
+        assertThat(post("/api/v1/mail/"+first+"/claim",a.token(),"{}").status()).isEqualTo(409);
+        ok(post("/api/v1/mail/claim-all",a.token(),"{}"));
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM artist WHERE owner_agency_id=?").param(a.agencyId()).query(Integer.class).single()).isEqualTo(3);
+        assertThat(balance(a.agencyId())).isEqualTo(2_100_000);
+    }
+
+    @Test
+    void testGuestCanImportStudioBalanceOnlyAtEntry() {
+        openRound();
+        Player a=started(600);
+        long round=id(board(a));
+        jdbc.sql("UPDATE auction_round SET budget_required=TRUE WHERE id=?").param(round).update();
+        String join="""
+            {"roundId":%d,"amount":3200000,"studioBalance":3500000,"studioOwner":"0123456789abcdef0123456789abcdef"}
+            """.formatted(round);
+        ok(post(ROOT+"/budget",a.token(),join));
+        ok(post(ROOT+"/budget",a.token(),join));
+        assertThat(balance(a.agencyId())).isEqualTo(300_000);
+        assertThat(board(a).get("currency").asLong()).isEqualTo(3_200_000);
+        assertThat(post(ROOT+"/budget",a.token(),join.replace("3200000","3300000")).status()).isEqualTo(409);
+    }
+
     // Tests share a database and a monotonic server clock. Retire previous rounds before creating each new guest.
     private void beforeOpening(int hour) {
         var now = clock.instant().atZone(SEOUL);
@@ -582,6 +646,8 @@ class AuctionTest extends IntegrationTest {
     private void openRound() {
         beforeOpening(9);
         clock.advance(Duration.ofSeconds(301));
+        rounds.sync();
+        jdbc.sql("UPDATE auction_round SET budget_required=FALSE WHERE status='OPEN'").update();
     }
 
     private Player started(long funds) {

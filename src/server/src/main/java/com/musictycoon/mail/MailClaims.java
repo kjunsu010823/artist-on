@@ -16,14 +16,14 @@ import org.springframework.transaction.annotation.Transactional;
 /** FR-007. The mailbox, claim-all and the auction shortcut share one lock order and one payout path. */
 @Service
 public class MailClaims {
-    private record Attachment(long id, long currency, long itemId, int qty, Timestamp deadline, boolean claimed) {}
+    private record Attachment(long id, long currency, long itemId, int qty, Timestamp deadline, boolean claimed, String type, long sourceId) {}
 
     private static final String SELECT = """
-            SELECT m.id, m.currency_amount, m.item_id, m.item_qty, %s, m.claimed_at IS NOT NULL
+            SELECT m.id, m.currency_amount, m.item_id, m.item_qty, %s, m.claimed_at IS NOT NULL, m.type, m.source_id
             FROM mail m WHERE m.agency_id = ? AND
             """.formatted(JdbcMailbox.DEADLINE);
     private static final RowMapper<Attachment> ATTACHMENT = (r, n) -> new Attachment(
-            r.getLong(1), r.getLong(2), r.getLong(3), r.getInt(4), r.getTimestamp(5), r.getBoolean(6));
+            r.getLong(1), r.getLong(2), r.getLong(3), r.getInt(4), r.getTimestamp(5), r.getBoolean(6),r.getString(7),r.getLong(8));
 
     private final String sourceFilter;
     private final JdbcClient jdbc;
@@ -87,6 +87,12 @@ public class MailClaims {
                             INSERT INTO item_inventory (agency_id, item_id, quantity) VALUES (?, ?, ?)
                             ON DUPLICATE KEY UPDATE quantity = quantity + ?
                             """).params(agency, mail.itemId(), mail.qty(), mail.qty()).update();
+        }
+        if(mail.type().equals("AUCTION_WON")) {
+            long artist=jdbc.sql("SELECT artist_id FROM auction_lot WHERE id=? AND winner_agency_id=? AND status='SOLD'")
+                    .params(mail.sourceId(),agency).query(Long.class).single();
+            if(jdbc.sql("UPDATE artist SET owner_agency_id=? WHERE id=? AND owner_agency_id IS NULL AND status='IDLE'")
+                    .params(agency,artist).update()!=1)throw new IllegalStateException("Award already assigned");
         }
         jdbc.sql("UPDATE mail SET claimed_at = ? WHERE id = ?").params(now, mail.id()).update();
         return mail.currency() == 0 ? balance

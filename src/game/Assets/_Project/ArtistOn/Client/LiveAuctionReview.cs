@@ -63,6 +63,30 @@ namespace MusicTycoon.ArtistOn
             if(label=="HallIntro"){hall=Hall.Intro;Strike(.32f);return;}
             ReceiveMarket(MarketSample(label!="HallWait",0));
             if(label=="HallOpen" || label=="HallWait")return;
+            if(label=="HallBudget")
+            {
+                var fixture=MarketSample(true,0);
+                fixture.budgetRequired=true;
+                fixture.walletBalance=3_200_000;
+                fixture.currency=0;
+                ReceiveMarket(fixture);
+                TapSeat("진입하기");
+                if(!budgetModal || enteredBudget!=3_200_000)throw new Exception("Budget confirmation");
+                TapSeat("절반");
+                if(enteredBudget!=1_600_000)throw new Exception("Budget choice");
+                TapSeat("전액");
+                return;
+            }
+            if(label=="HallMail")
+            {
+                auctionInbox=true;
+                auctionLetters=new MusicTycoon.Features.Mail.MailApi.Board{mails=new[]{
+                    new MusicTycoon.Features.Mail.MailApi.Letter{mailId=1,type="AUCTION_WON",title="아티스트 낙찰 · 반박",remainingSeconds=-1},
+                    new MusicTycoon.Features.Mail.MailApi.Letter{mailId=2,type="AUCTION_WON",title="아티스트 낙찰 · 강다온",remainingSeconds=-1}
+                }};
+                Go(Page.Mail);
+                return;
+            }
             TapSeat("진입하기");
             if(label=="HallBid")
             {

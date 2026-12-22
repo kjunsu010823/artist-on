@@ -236,6 +236,7 @@ namespace MusicTycoon.Features.Mail
         {
             var (icon, color) = type switch
             {
+                "AUCTION_WON" => ("gavel", Theme.Amber),
                 "AUCTION_REFUND" => ("gavel", Theme.Teal),
                 "ADMIN_GRANT" => ("gift", Theme.Rnb),
                 _ => ("award", Theme.Amber)
@@ -248,13 +249,13 @@ namespace MusicTycoon.Features.Mail
         private float LetterRow(Transform parent, Letter mail, int index, float w, float y)
         {
             var card = Ui.Card(parent, "Letter " + mail.mailId);
-            bool refund = mail.type == "AUCTION_REFUND";
+            bool refund = mail.type == "AUCTION_REFUND" || mail.type == "AUCTION_WON";
             string sender = refund ? "스토브리그 경매" : mail.type == "ADMIN_GRANT" ? "운영자" : "보상";
             string expiry = mail.remainingSeconds < 0 ? "기한 없음" : mail.expiresAt + "까지";
             bool urgent = !mail.claimed && mail.remainingSeconds >= 0 && mail.remainingSeconds <= UrgentSeconds;
             string title = mail.title;
             if (mail.itemQty > 0 && title == "운영자 지급 · " + mail.itemName) title = mail.itemName;
-            string value = mail.currencyAmount > 0 ? $"+{mail.currencyAmount:N0}" : $"×{mail.itemQty:N0}";
+            string value = mail.type=="AUCTION_WON"?"아티스트":mail.currencyAmount > 0 ? $"+{mail.currencyAmount:N0}" : $"×{mail.itemQty:N0}";
             var amount = Ui.Label(card, value, 24, Theme.Amber, true, TextAnchor.MiddleRight);
             float amountWidth = Mathf.Ceil(amount.preferredWidth) + 4;
             float available = w - 92 - 110;

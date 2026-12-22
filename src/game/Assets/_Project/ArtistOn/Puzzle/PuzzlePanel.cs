@@ -22,7 +22,7 @@ namespace MusicTycoon.ArtistOn
         public static bool TryBack(RectTransform parent) =>
             parent && parent.GetComponentInChildren<PuzzlePanel>()?.consumeBack?.Invoke()==true;
 
-        public static void Show(RectTransform parent,Agency a,int artistId,Action save,Action back,bool mix=false,Action work=null,Func<Artist,string> netChange=null,bool rosterMix=false)
+        public static void Show(RectTransform parent,Agency a,int artistId,Action save,Action back,bool mix=false,Action work=null,Func<Artist,string> netChange=null,bool rosterMix=false,bool expand=false)
         {
             Init(a);
             var root=Ui.Fill(Ui.Node(parent,"Outsourcing puzzle"));
@@ -32,7 +32,8 @@ namespace MusicTycoon.ArtistOn
             panel.cancel=view.CancelDrag;
             panel.consumeBack=view.TryBack;
             view.Draw();
-            if (mix && view.artist!=null) {view.directMix=rosterMix;view.OpenMix();}
+            if(expand && view.artist!=null)view.OpenExpansion();
+            else if (mix && view.artist!=null) {view.directMix=rosterMix;view.OpenMix();}
         }
 
         sealed partial class Panel

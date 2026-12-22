@@ -99,18 +99,22 @@ namespace MusicTycoon.ArtistOn
             else if(details)RewardBreakdown(panel,inner,height-94,r);
             else RewardOverview(panel,inner,height-94,r);
             bool mail=r.mailedBlocks>0;
-            float split=mail?(inner-28)*.30f:(inner-14)*.42f;
+            bool full=!mail && r.ticks>0 && Puzzles.IsFull(a);
+            bool shortcut=mail||full;
+            float split=shortcut?(inner-28)*.30f:(inner-14)*.42f;
             Btn(panel,details||inventory?"요약으로":"자세히 보기",0,height-82,split,62,()=>DrawRewards(!details&&!inventory)).name="Toggle reward detail";
             float confirm=split+14;
-            if(mail)
+            if(shortcut)
             {
-                Btn(panel,"우편함  "+r.mailedBlocks,confirm,height-82,split,62,()=>{
+                Btn(panel,mail?"우편함  "+r.mailedBlocks:"보관함 정리",confirm,height-82,split,62,()=>{
                     rewardDetails=rewardPieces=false;
-                    if(DismissRewards())Go(Page.Mail);
+                    if(!DismissRewards())return;
+                    if(mail)Go(Page.Mail);
+                    else{Go(Page.Home);StorageChoice();}
                 },2);
                 confirm+=split+14;
             }
-            Btn(panel,mail?"확인":"확인   ·   자동 정산 완료",confirm,height-82,inner-confirm,62,()=>{
+            Btn(panel,shortcut?"확인":"확인   ·   자동 정산 완료",confirm,height-82,inner-confirm,62,()=>{
                 rewardDetails=rewardPieces=false;DismissRewards();
             },1).name="Acknowledge rewards";
         }
@@ -138,6 +142,7 @@ namespace MusicTycoon.ArtistOn
             var tip=r.firstBlockId<0?"보유 수량 변화":pieces.Count>0?
                 (mixed?"자동 조합 후  ·  ":"")+pieces.Count+"개  전체 보기  ›":r.ticks==0?"첫 정산은 30초 후예요.":"새로 보관한 조각이 없어요.";
             if(r.mailedBlocks>0)tip=$"보관함 {pieces.Count:N0}개  ·  우편 {r.mailedBlocks:N0}개";
+            else if(r.ticks>0 && Puzzles.IsFull(a))tip=$"새 조각 {pieces.Count:N0}개  ·  보급 일시정지";
             Txt(panel,tip,19,pieces.Count>0||r.mailedBlocks>0?Mint:Theme.Muted,185,header,width-185,40,true).alignment=TextAnchor.MiddleRight;
             float slot=(width-30)/4;
             for(int i=0;i<4;i++)

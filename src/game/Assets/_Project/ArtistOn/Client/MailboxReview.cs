@@ -9,7 +9,7 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp
     {
-        static readonly string[] MailShots={"MailAvailable","MailFull","MailOnline","MailOverflowReward","MailMany"};
+        static readonly string[] MailShots={"MailAvailable","MailFull","MailOnline","MailLegacyReward","MailMany"};
 
         void MailPreview(string label)
         {
@@ -33,9 +33,12 @@ namespace MusicTycoon.ArtistOn
             {
                 for(int i=0;i<2;i++)bag.Remove(bag.First(b=>b.owner<0));
             }
-            if(label=="MailOverflowReward")
+            if(label=="MailLegacyReward")
             {
                 a.Accrue(a.clock+300,true,out _);
+                for(int i=0;i<4;i++)
+                    a.MailPuzzle(new PuzzleBlock{uid=a.puzzle.nextId++,grade=i%4,session=i,shape=i+1,trait=i},Now);
+                a.rewards.mailedBlocks=4;
                 Go(Page.Home);
                 return;
             }
@@ -48,7 +51,7 @@ namespace MusicTycoon.ArtistOn
 
         void CheckMail(string label)
         {
-            if(label=="MailOverflowReward")
+            if(label=="MailLegacyReward")
             {
                 if(!a.rewards.pending || a.rewards.mailedBlocks<=0)throw new InvalidOperationException("Missing mailed receipt");
                 rewardShield.GetComponentsInChildren<Button>().Single(b=>b.name.StartsWith("우편함",StringComparison.Ordinal)).onClick.Invoke();

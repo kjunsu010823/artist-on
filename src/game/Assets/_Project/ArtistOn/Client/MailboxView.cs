@@ -12,6 +12,19 @@ namespace MusicTycoon.ArtistOn
     {
         const int MailPageSize=20;
         int mailPage;
+        int shownMailStock,shownMailCapacity,shownMailPending;
+
+        void RefreshMailboxStock()
+        {
+            var (stock,capacity)=Puzzles.Storage(a);
+            if(stock==shownMailStock && capacity==shownMailCapacity && a.PendingPuzzleMail==shownMailPending)return;
+            var scroll=view.GetComponentInChildren<ScrollRect>();
+            float position=scroll?scroll.verticalNormalizedPosition:1f;
+            Go(Page.Mail);
+            Canvas.ForceUpdateCanvases();
+            var refreshed=view.GetComponentInChildren<ScrollRect>();
+            if(refreshed)refreshed.verticalNormalizedPosition=position;
+        }
 
         RectTransform MailFrame(out float width)
         {
@@ -82,6 +95,7 @@ namespace MusicTycoon.ArtistOn
             var body=MailFrame(out float width);
             var (stock,capacity)=Puzzles.Storage(a);
             int pending=a.PendingPuzzleMail;
+            shownMailStock=stock;shownMailCapacity=capacity;shownMailPending=pending;
             int free=Math.Max(0,capacity-stock);
             int read=a.openedLetters&LetterMask&~a.deletedLetters;
             var panel=Plate(body,"Storage summary",0,76,width,80,Theme.Surface);

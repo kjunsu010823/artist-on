@@ -14,6 +14,7 @@ param(
     [switch]$Income,
     [switch]$Weekly,
     [switch]$MailUX,
+    [switch]$StorageUX,
     [switch]$PuzzleUX,
     [switch]$Motion,
     [string]$AuctionRaceTrace,
@@ -69,6 +70,7 @@ try {
     if ($PuzzleUX) { $launch += "-artistPuzzleUX" }
     if ($Weekly) { $launch += "-artistWeekly" }
     if ($MailUX) { $launch += "-artistMailUX" }
+    if ($StorageUX) { $launch += "-artistStorageUX" }
     if ($Income) { $launch += "-artistIncome" }
     if ($Slots) { $launch += "-artistSlots" }
     if ($Readability) { $launch += "-artistReadability" }
@@ -134,7 +136,7 @@ try {
         return
     }
     $rows = @(Import-Csv -LiteralPath "$shots/states.csv")
-    $expected = if ($MailUX) { 15 } elseif ($Weekly) { 80 } elseif ($PuzzleUX) { 85 } elseif ($Income) { 75 } elseif ($Slots) { 80 } elseif ($Readability) { 337 } elseif ($Recovery) { 30 } elseif ($BandRewards) { 18 } elseif ($Facilities) { 42 } elseif ($Studio -or $Rooms) { 30 } else { 174 }
+    $expected = if ($StorageUX) { 27 } elseif ($MailUX) { 15 } elseif ($Weekly) { 80 } elseif ($PuzzleUX) { 85 } elseif ($Income) { 75 } elseif ($Slots) { 80 } elseif ($Readability) { 337 } elseif ($Recovery) { 30 } elseif ($BandRewards) { 18 } elseif ($Facilities) { 42 } elseif ($Studio -or $Rooms) { 30 } else { 174 }
     if (!$pass -or $check.returnValue -ne $expected -or $rows.Count -ne $check.returnValue -or
         @($rows.image | Sort-Object -Unique).Count -ne $rows.Count) { throw "Incomplete checks or captures. Inspect $log" }
     foreach ($row in $rows) {

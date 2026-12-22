@@ -62,16 +62,26 @@ namespace MusicTycoon.ArtistOn
         }
         static int Manager(Agency a) => a.staff == null || a.staff.Length == 0 ? -1 : a.staff[0];
         static int Office(Agency a) => a.rooms == null || a.rooms.Length == 0 ? 1 : Math.Max(1, a.rooms[0]);
-        internal static int StorageCapacity(Agency a,int officeLevel) =>
-            Math.Min(130, 50 + 20 * a.rank + 10 * (officeLevel - 1)) + SlotPack*(a.puzzle?.storageUpgrades ?? 0);
-        const int SlotPack=20;
+        internal const int MaxStorageCapacity=1000;
+        static int BaseStorageCapacity(Agency a,int officeLevel) =>
+            Math.Min(130,50+20*a.rank+10*(Math.Max(1,officeLevel)-1));
+        static readonly int[] StorageSlots={50,50,60,70,70,100,100,100,100,100,90};
         static readonly int[] StorageCosts={
             10000,100000,200000,1000000,2000000,4000000,
-            10000000,20000000,40000000,80000000
+            10000000,20000000,40000000,80000000,120000000
         };
-        static readonly int[] StorageLimits={1,3,6,10};
+        static readonly int[] StorageLimits={2,5,8,11};
+        static int StorageCapacityAt(Agency a,int officeLevel,int upgrades)
+        {
+            int slots=BaseStorageCapacity(a,officeLevel);
+            for(int i=0;i<Math.Clamp(upgrades,0,StorageSlots.Length);i++)slots+=StorageSlots[i];
+            return Math.Min(MaxStorageCapacity,slots);
+        }
+        internal static int StorageCapacity(Agency a,int officeLevel) =>
+            StorageCapacityAt(a,officeLevel,a.puzzle?.storageUpgrades??0);
         static int StorageCost(Agency a) =>
-            a.puzzle.storageUpgrades<StorageCosts.Length ? StorageCosts[a.puzzle.storageUpgrades] : 0;
+            a.puzzle.storageUpgrades>=0 && a.puzzle.storageUpgrades<StorageCosts.Length && Capacity(a)<MaxStorageCapacity
+                ? StorageCosts[a.puzzle.storageUpgrades] : 0;
         static int RequiredStorageRank(Agency a) =>
             Array.FindIndex(StorageLimits,limit=>a.puzzle.storageUpgrades<limit);
 
@@ -102,18 +112,15 @@ namespace MusicTycoon.ArtistOn
             return a.puzzle.sMixFailures>=3 ? 100 : 50;
         }
 
-        static PuzzleBlock Issue(PuzzleState s, int g, int session, int shape, int trait,bool stored=true)
+        static PuzzleBlock Issue(PuzzleState s, int g, int session, int shape, int trait)
         {
             var p = new PuzzleBlock {uid = s.nextId++, grade = g, session = session, shape = shape, trait = trait};
-            if(stored)
-            {
-                s.blocks.Add(p);
-                s.revision++;
-            }
+            s.blocks.Add(p);
+            s.revision++;
             return p;
         }
         static int DrawGrade(int rank,int roll) => rank>=1 && roll>=80 ? 1 : 0;
-        static PuzzleBlock Draw(Agency a, int grade,bool stored=true)
+        static PuzzleBlock Draw(Agency a, int grade)
         {
             int shape = DrawShape(a);
             int session = a.Roll(6);
@@ -122,7 +129,7 @@ namespace MusicTycoon.ArtistOn
                 foreach (var x in a.artists)
                     if (TrySession(x,out var best)) { session = best; break; }
             }
-            return Issue(a.puzzle,grade,session,shape,a.Roll(5),stored);
+            return Issue(a.puzzle,grade,session,shape,a.Roll(5));
         }
 
         static bool TrySession(Artist x, out int session)
@@ -156,8 +163,8 @@ namespace MusicTycoon.ArtistOn
             s.starter = true;
         }
 
-        // Live supply pauses at capacity. Offline supply preserves excess draws in mail.
-        public static void Advance(Agency a, int seconds,RewardLedger overflow=null,long at=0)
+        // Capacity limits all new supply, including offline progression.
+        public static void Advance(Agency a, int seconds)
         {
             if (seconds <= 0 || Manager(a) < 0) return;
             Init(a);
@@ -165,30 +172,18 @@ namespace MusicTycoon.ArtistOn
             // 초마다 시간당 생산량을 더해 3,600 단위마다 한 개를 지급한다.
             const int period=3600;
             int cap=Capacity(a), stock=Stock(s);
-            if (stock >= cap && s.autoMix < 0 && overflow==null) return;
+            if (stock >= cap && s.autoMix < 0) return;
             long available = s.supplyProgress + (long)seconds*SupplyRate(a);
             while (available >= period)
             {
                 available -= period;
-                bool combinedBeforeDraw=overflow!=null && stock>=cap && s.autoMix>=0;
-                if(combinedBeforeDraw)
-                {
-                    AutoCombine(a);
-                    stock=Stock(s);
-                }
                 if (stock < cap) Draw(a,DrawGrade(Manager(a),a.Roll(100)));
-                else if(overflow!=null)
-                {
-                    var block=Draw(a,DrawGrade(Manager(a),a.Roll(100)),false);
-                    a.MailPuzzle(block,at);
-                    overflow.mailedBlocks++;
-                }
-                if (s.autoMix>=0 && !combinedBeforeDraw) AutoCombine(a);
+                if (s.autoMix>=0) AutoCombine(a);
                 int next = Stock(s);
-                if (overflow==null && next >= cap && s.autoMix < 0) { s.supplyProgress = 0; return; }
+                if (next >= cap && s.autoMix < 0) { s.supplyProgress = 0; return; }
                 // Auto mixing still runs on its regular tick. If no batch freed
                 // space, the same inventory cannot change on later offline ticks.
-                if (overflow==null && next >= cap && next == stock) { available %= period; break; }
+                if (next >= cap && next == stock) { available %= period; break; }
                 stock = next;
             }
             s.supplyProgress = (int)available;

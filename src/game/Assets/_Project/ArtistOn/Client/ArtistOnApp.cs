@@ -166,6 +166,7 @@ namespace MusicTycoon.ArtistOn
             if(review){refreshPracticeQuote?.Invoke();return;}
             if(page==Page.People)People();
             else if(page==Page.Room || page==Page.Office)refreshRoom?.Invoke();
+            else if(page==Page.Mail && !auctionInbox)RefreshMailboxStock();
             else if(page==Page.PuzzleRoster || page==Page.Money || page==Page.Auction || page==Page.Profile || page==Page.Moment)Go(page);
         }
         void Save() => TrySave();
@@ -354,8 +355,8 @@ namespace MusicTycoon.ArtistOn
                 case Page.PuzzleRoster: PuzzleRoster();break;
                 case Page.Puzzle:
                     Puzzles.Show(view,a,artist,Save,()=>Go(puzzleOrigin),openMix,BeginContractFromPuzzle,
-                        x=>"순수익 "+SignedRate(a.Income(x,1,puzzleSeat?.previous).Net-a.Income().Net)+"/분",rosterMix);
-                    openMix=false;
+                        x=>"순수익 "+SignedRate(a.Income(x,1,puzzleSeat?.previous).Net-a.Income().Net)+"/분",rosterMix,openStorageExpansion);
+                    openMix=openStorageExpansion=false;
                     break;
                 case Page.Mail: Inbox(false);break;
                 case Page.Alerts: Inbox(true);break;

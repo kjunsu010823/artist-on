@@ -21,7 +21,7 @@ namespace MusicTycoon.ArtistOn
         Text storageCount;
         int recommended;
         int lastRoom=-1;
-        bool openMix;
+        bool openMix, openStorageExpansion;
         int constructionRoom;
         RectTransform[] highlights;
         bool CanExplore => (page==Page.Home || page==Page.Build) && !Guiding && !RewardsOpen && !review && !StaffInfoOpen && !recordingWarning;
@@ -129,7 +129,7 @@ namespace MusicTycoon.ArtistOn
             }
             Ui.Touch(Ui.Fill(Ui.Node(mask,"Dismiss storage")),Close);
             float width=Math.Min(w-44,660);
-            const float height=366;
+            const float height=484;
             var card=Plate(mask,"Puzzle storage",(w-width)/2,(h-height)/2,width,height,Theme.Hex(0x161F30),24);
             card.GetComponent<Image>().raycastTarget=true;
             Txt(card,"퍼즐 보관함 정리",28,Theme.Ink,24,16,width-156,52,true);
@@ -147,6 +147,14 @@ namespace MusicTycoon.ArtistOn
             }
             Option("퍼즐 맞추기","멤버를 골라 퍼즐판에 블록을 놓아요.","console",122,true,()=>Go(Page.PuzzleRoster));
             Option("조합하기","같은 성급의 블록 3개를 1개로 합쳐요.","link",240,false,OpenMix);
+            Option("보관함 확장","재화로 슬롯을 최대 1,000칸까지 확장해요.","upgrade",358,true,OpenStorageExpansion);
+        }
+        void OpenStorageExpansion()
+        {
+            if(Guiding || RewardsOpen)return;
+            if(a.Find(artist)==null)artist=a.artists[0].id;
+            openStorageExpansion=true;
+            Go(Page.Puzzle);
         }
         void OpenMix()
         {

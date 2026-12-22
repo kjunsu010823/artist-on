@@ -13,7 +13,7 @@ namespace MusicTycoon.ArtistOn
     {
         public List<Resume> offers=new();
         public int misses, lastSearch;
-        public long lastScoutRefund;
+        public long lastScoutRefund, lastScoutFee;
         public bool premium;
         public int auctionId=-1;
         public long bid, due, nextBid;
@@ -58,15 +58,32 @@ namespace MusicTycoon.ArtistOn
         }
         public bool CanSign(Resume r) => !Touring && r!=null && offers.Contains(r) && Eligible(r.id,r.grade) &&
             (premium || money>=Signing);
-        public string Search(bool high,bool untilS)
+        public long ScoutAbandonRefund=>offers.Count>0 ? lastScoutFee/2 : 0;
+        public bool AbandonScout()
+        {
+            if(Touring || offers.Count==0)return false;
+            RefundScoutBundle();
+            offers.Clear();
+            return true;
+        }
+        void RefundScoutBundle()
+        {
+            long refund=lastScoutFee/2;
+            money+=refund;
+            spent-=refund;
+            lastScoutRefund+=refund;
+            lastScoutFee=0;
+        }
+        public string Search(bool high,bool untilS,bool abandon=false)
         {
             if(Touring)return "시설 안내를 먼저 마쳐 주세요.";
             if(artists.Count==0)return "첫 멤버를 먼저 골라 주세요.";
             if(high&&!Advanced)return "기획사와 스카우터 S, 기획실 Lv.3에서 열려요.";
             if(Remaining(high?3:RegularLimit)==0)return "현재 영입 가능한 잠재 등급을 모두 달성했어요.";
-            if(offers.Exists(r=>r.grade==3 && Eligible(r.id,3)))return "S 후보의 계약을 먼저 완료해 주세요.";
+            if(!abandon && offers.Exists(r=>r.grade==3 && Eligible(r.id,3)))return "S 후보의 계약을 먼저 완료해 주세요.";
             long fee=SearchFee*(high?10:1);
-            if(money<fee+(high?0:Signing))return "탐색 및 계약에 필요한 자금이 부족해요.";
+            if(money+ScoutAbandonRefund<fee+(high?0:Signing))return "탐색 및 계약에 필요한 자금이 부족해요.";
+            AbandonScout();
             lastSearch=0;premium=high;
             lastScoutRefund=0;
             // Limit the batch to the number of bundles affordable before any refunds.
@@ -76,6 +93,7 @@ namespace MusicTycoon.ArtistOn
             {
                 if(!Spend(fee))break;
                 lastSearch++;
+                lastScoutFee=fee;
                 offers.Clear();
                 var ids=new List<int>{0,1,2,3};
                 for(int i=3;i>0;i--)
@@ -96,10 +114,7 @@ namespace MusicTycoon.ArtistOn
                 if(!offers.Exists(r=>Eligible(r.id,r.grade)))
                 {
                     // A failed bundle returns half its own search fee, immediately and once.
-                    long refund=fee/2;
-                    money+=refund;
-                    spent-=refund;
-                    lastScoutRefund+=refund;
+                    RefundScoutBundle();
                 }
                 if(hit)break;
             }while(lastSearch<max);
@@ -110,6 +125,7 @@ namespace MusicTycoon.ArtistOn
             if(!CanSign(r)||(!premium&&!Spend(Signing)))return false;
             Contract(r.id,r.grade);
             offers.Clear();
+            lastScoutFee=0;
             return true;
         }
         void Contract(int id,int grade)

@@ -25,6 +25,7 @@ namespace MusicTycoon.ArtistOn
             void Offer(int id,int start,int end)=>a.offers.Add(new Resume{id=id,original=start,grade=end});
             if(a.premium)
             {
+                a.lastScoutFee=a.SearchFee*10;
                 Offer(1,1,1);Offer(0,1,2);Offer(3,2,2);Offer(2,2,3);Offer(1,2,2);
             }
             else if(label=="ScoutOwned")
@@ -37,6 +38,7 @@ namespace MusicTycoon.ArtistOn
             }
             else
             {
+                a.lastScoutFee=a.SearchFee;
                 Offer(0,0,0);Offer(2,1,1);Offer(3,1,1);Offer(1,2,2);Offer(0,1,1);
             }
             scoutDraw=new ScoutDraw(a.offers,false);
@@ -103,7 +105,10 @@ namespace MusicTycoon.ArtistOn
                 Check(!d.hasChoice && d.cards.All(c=>c.dim.activeSelf && !c.hit.interactable),"lower or equal grade");
                 Check(d.cost.text.Contains("탐색비 50% 환급") && d.cost.text.Contains(OfferCost(a.SearchFee/2)),
                     "refund receipt visible");
-                TapSeat("일반  "+OfferCost(a.SearchFee)+" 원");
+                TapSeat("영입 포기");
+                TapSeat("취소");
+                Check(a.offers.Count==5 && a.money==balance,"cancel abandonment");
+                TapSeat("다시 뽑기");
                 TapSeat("확인");
                 long netCost=a.SearchFee-a.lastScoutRefund;
                 Check(a.money==balance-netCost && scoutDraw!=d && scoutDraw.Phase==ScoutPhase.Deal,"new search");
@@ -113,6 +118,10 @@ namespace MusicTycoon.ArtistOn
                 Check(scoutDraw.count==5 && scoutDraw.turning<0 && a.money==balance-netCost,"skip during flip");
                 Go(Page.Home);Go(Page.Scout);
                 Check(scoutDraw.Phase==ScoutPhase.Result && a.money==balance-netCost,"return to saved result");
+                long abandonRefund=a.ScoutAbandonRefund;
+                TapSeat("영입 포기");TapSeat("확인");
+                Check(a.offers.Count==0 && a.money==balance-netCost+abandonRefund && !a.AbandonScout(),
+                    "abandonment refunds once and returns to search");
                 Debug.Log($"SCOUT UI PASS {w}x{h} initial / promotion / rotation / lower / equal / contract / skip");
             }
             if(label is "ScoutResults" or "ScoutRegular")

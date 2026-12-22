@@ -110,15 +110,20 @@ namespace MusicTycoon.ArtistOn
         void ScoutActions(RectTransform parent)
         {
             float span=w-2*Pad;
-            if(a.offers.Any(o=>o.grade==3 && a.Eligible(o.id,3)))
-            {
-                Txt(parent,"새 후보를 찾으려면 잠재 S 후보와 먼저 계약하세요.",22,Theme.AmberTop,Pad,h-136,span,72,true,true);
-                return;
-            }
-            float width=(span-24)/3;
-            Btn(parent,"일반  "+OfferCost(a.SearchFee)+" 원",Pad,h-134,width,72,()=>Search(false,false));
-            Btn(parent,a.Advanced?"고급  "+OfferCost(10*a.SearchFee)+" 원":"고급 탐색 잠김",Pad+width+12,h-134,width,72,a.Advanced?()=>Search(true,false):null);
-            Btn(parent,"S까지 연속 탐색",Pad+2*(width+12),h-134,width,72,a.Advanced?()=>Search(true,true):null);
+            float width=(span-12)/2;
+            Btn(parent,"영입 포기",Pad,h-134,width,72,ConfirmScoutAbandon);
+            Btn(parent,"다시 뽑기",Pad+width+12,h-134,width,72,()=>Search(a.premium,false,true),2);
+        }
+
+        void ConfirmScoutAbandon()
+        {
+            long refund=a.ScoutAbandonRefund;
+            string message=refund>0?"탐색비 50% 환급  +"+OfferCost(refund)+"원":"추가 환급 금액이 없어요.";
+            Confirm("현재 후보의 영입을 포기할까요?\n"+message,()=>{
+                if(!a.AbandonScout())return;
+                scoutDraw=null;
+                Done(refund>0?"탐색비 50% 환급  +"+OfferCost(refund)+"원":"영입을 마감했어요.");
+            });
         }
 
         void RefreshScoutChoices()
@@ -168,6 +173,11 @@ namespace MusicTycoon.ArtistOn
                 {
                     d.cost.text="탐색비 50% 환급   +"+OfferCost(a.lastScoutRefund)+"원";
                     d.cost.color=Mint;
+                }
+                else if(done && a.ScoutAbandonRefund>0)
+                {
+                    d.cost.text="영입 포기 시 환급  +"+OfferCost(a.ScoutAbandonRefund)+"원";
+                    d.cost.color=Theme.Muted;
                 }
                 d.progress.gameObject.SetActive(!done);
                 d.actions.gameObject.SetActive(done);

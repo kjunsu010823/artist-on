@@ -443,9 +443,12 @@ namespace MusicTycoon.ArtistOn.Editor
             before=test.money;
             Require(test.Search(false,false)=="" && test.offers.Any(test.CanSign) &&
                 test.lastScoutRefund==0 && test.money==before-fee,"eligible candidate pays full search fee");
+            test=JsonUtility.FromJson<Agency>(JsonUtility.ToJson(test));
+            Require(test.ScoutAbandonRefund==fee/2 && test.AbandonScout() &&
+                test.money==before-fee/2 && !test.AbandonScout(),"voluntary abandonment refunds half once across reload");
             foreach(var member in test.artists)member.potential=2;
             before=test.money;
-            Require(test.Search(false,false)!="" && test.money==before && test.lastScoutRefund==0,
+            Require(test.Search(false,false)!="" && test.money==before && test.lastScoutRefund==fee/2,
                 "fully unlocked regular roster cannot be charged");
 
             test.staff[1]=3;
@@ -458,12 +461,26 @@ namespace MusicTycoon.ArtistOn.Editor
                 "premium batch miss then guaranteed S");
             Require(test.lastScoutRefund==fee/2 && test.money==fee/2 && test.spent==spent+fee+fee/2,
                 "premium batch refunds only empty bundle");
+            Require(test.ScoutAbandonRefund==fee/2 && test.AbandonScout() && test.money==fee &&
+                test.lastScoutRefund==fee && !test.AbandonScout(),"abandon only the final S bundle");
             test.seed=2;
-            test.offers.Clear();
             test.misses=98;
             test.money=fee+fee/2;
             Require(test.Search(true,true)=="" && test.lastSearch==1 && test.lastScoutRefund==fee/2 &&
                 test.money==fee,"refund cannot extend quoted batch size");
+            Require(test.ScoutAbandonRefund==0 && test.AbandonScout() && test.money==fee,
+                "failed bundle cannot be refunded again on abandonment");
+
+            test.seed=2;
+            test.misses=99;
+            test.money=fee;
+            Require(test.Search(true,false)=="" && test.offers.Any(r=>r.grade==3),"premium S candidate");
+            Require(test.Search(true,false,true)!="" && test.offers.Any(r=>r.grade==3) &&
+                test.ScoutAbandonRefund==fee/2 && test.money==0,"unaffordable retry keeps existing offers");
+            test.money=fee/2;
+            test.misses=99;
+            Require(test.Search(true,false,true)=="" && test.money==0 && test.lastScoutFee==fee &&
+                test.offers.Any(r=>r.grade==3),"explicit retry refunds old bundle before new charge");
         }
 
         static void LoanAndLimits()

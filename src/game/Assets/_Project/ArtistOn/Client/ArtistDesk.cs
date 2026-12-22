@@ -21,7 +21,7 @@ namespace MusicTycoon.ArtistOn
             Header("아티스트 영입   ·   "+a.artists.Count+"명");
             if(a.offers.Count>0){ScoutOffers();return;}
             const string lead="이력서 5장 중 한 명과 계약해요";
-            const string hint="계약 가능한 후보가 없으면 탐색비 50%를 돌려받아요.";
+            const string hint="영입 실패 또는 포기 시 탐색비 50%를 돌려받아요.";
             Txt(view,lead,26,Theme.Ink,Pad,91,w-252,42,true);
             Txt(view,hint,21,Theme.Muted,Pad,133,w-252,34);
             Btn(view,"경매장  ›",w-Pad-184,92,184,74,()=>Go(Page.Exchange));
@@ -70,16 +70,19 @@ namespace MusicTycoon.ArtistOn
             Txt(parent,message,20,Theme.Muted,Pad,y,w-2*Pad,38,false,true);
         }
 
-        void Search(bool high,bool batch)
+        void Search(bool high,bool batch,bool abandon=false)
         {
             long fee=a.SearchFee*(high?10:1);
-            long count=batch?Math.Min(a.money/fee,a.Max?100-a.misses:100):1;
+            long refund=a.ScoutAbandonRefund;
+            long count=batch?Math.Min((a.money+refund)/fee,a.Max?100-a.misses:100):1;
             if(high&&!a.Advanced){Notify("기획사와 스카우터 S, 기획실 Lv.3에서 열려요.");return;}
             if(count<=0){Notify("탐색 비용이 부족해요.");return;}
-            Confirm((a.offers.Count>0?"현재 후보를 마감해요.\n":"")+(batch?"S 발견 시 중단  ·  최대 "+count+"묶음  ":"다섯 장을 탐색할까요?  ")+OfferCost(count*fee)+"원",()=>{
-                string reason=a.Search(high,batch);if(reason!=""){Notify(reason);return;}
+            string close=a.offers.Count==0?"":refund>0?
+                "현재 후보 포기 · 50% 환급 +"+OfferCost(refund)+"원\n":"현재 후보 마감 · 추가 환급 없음\n";
+            Confirm(close+(batch?"S 발견 시 중단  ·  최대 "+count+"묶음  ":"다섯 장을 탐색할까요?  ")+OfferCost(count*fee)+"원",()=>{
+                string reason=a.Search(high,batch,abandon);if(reason!=""){Notify(reason);return;}
                 scoutDraw=new ScoutDraw(a.offers,false);
-                Done();
+                Done(refund>0?"이전 탐색비 50% 환급  +"+OfferCost(refund)+"원":"");
             });
         }
         void Auction()

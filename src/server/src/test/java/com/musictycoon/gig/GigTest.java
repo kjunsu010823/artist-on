@@ -388,8 +388,10 @@ class GigTest extends IntegrationTest {
         assertThat(payments(p)).hasSize(2);
         Player back = relogin(p);
         JsonNode items = ok(get("/api/v1/summary?since=" + since, back.token())).get("items");
-        assertThat(items.valueStream().map(i -> i.get("linkTarget").asString())).containsExactly("Gig", "Gig");
-        assertThat(items.valueStream().map(i -> i.get("detail").asString()))
+        // Independent auction results may also be produced when the shared clock advances.
+        var gigItems = items.valueStream().filter(i -> "Gig".equals(i.get("linkTarget").asString())).toList();
+        assertThat(gigItems).hasSize(2);
+        assertThat(gigItems.stream().map(i -> i.get("detail").asString()))
                 .anyMatch(text -> text.endsWith("알바 · 보수 +80"))
                 .anyMatch(text -> text.endsWith("보컬 행사 대타 · 보수 +260"));
         JsonNode done = board(back);

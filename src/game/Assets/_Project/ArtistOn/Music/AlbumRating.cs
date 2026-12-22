@@ -4,47 +4,51 @@ using UnityEngine.UI;
 
 namespace MusicTycoon.ArtistOn
 {
-    public sealed partial class AlbumPlayer
+    internal sealed class StarRating
     {
-        sealed class StarRating
+        readonly Image[] fills=new Image[5];
+        readonly Text value;
+        float lastScore=-1;
+
+        internal StarRating(Transform parent,float x,float y,float width,float height,string title,
+            string name="Release rating")
         {
-            readonly Image[] fills=new Image[5];
-            readonly Text value;
-            float lastScore=-1;
-
-            internal StarRating(Transform parent,float x,float y,float width,float height,string title)
+            var root=Ui.Place(Ui.Node(parent,name),x,y,width,height);
+            const float titleWidth=88, valueWidth=108, gap=4;
+            float size=Mathf.Clamp((width-titleWidth-valueWidth-4*gap)/5,16,28);
+            size=Mathf.Min(size,height-2);
+            Ui.Shrink(Ui.Line(root,title,18,Theme.Muted,0,0,titleWidth,height,true),18);
+            for(int i=0;i<fills.Length;i++)
             {
-                var root=Ui.Place(Ui.Node(parent,"Release rating"),x,y,width,height);
-                const float titleWidth=88, valueWidth=108, gap=4;
-                float size=Mathf.Clamp((width-titleWidth-valueWidth-4*gap)/5,16,28);
-                size=Mathf.Min(size,height-2);
-                Word(root,title,18,Theme.Muted,0,0,titleWidth,height,true);
-                for(int i=0;i<fills.Length;i++)
-                {
-                    float sx=titleWidth+i*(size+gap);
-                    float sy=(height-size)*.5f;
-                    Ui.Place(Ui.Shape(root,"Empty star",Shapes.RatingStar,Theme.Hex(0x554E60),Image.Type.Simple).rectTransform,sx,sy,size,size);
-                    var star=Ui.Shape(root,"Filled star",Shapes.RatingStar,Theme.AmberTop,Image.Type.Filled);
-                    Ui.Place(star.rectTransform,sx,sy,size,size);
-                    star.fillMethod=Image.FillMethod.Horizontal;
-                    star.fillOrigin=(int)Image.OriginHorizontal.Left;
-                    fills[i]=star;
-                }
-                float valueX=titleWidth+5*(size+gap)+6;
-                value=Word(root,"",22,Theme.Ink,valueX,0,width-valueX,height,true);
+                float sx=titleWidth+i*(size+gap);
+                float sy=(height-size)*.5f;
+                Ui.Place(Ui.Shape(root,"Empty star",Shapes.RatingStar,Theme.Hex(0x554E60),Image.Type.Simple).rectTransform,sx,sy,size,size);
+                var star=Ui.Shape(root,"Filled star",Shapes.RatingStar,Theme.AmberTop,Image.Type.Filled);
+                Ui.Place(star.rectTransform,sx,sy,size,size);
+                star.fillMethod=Image.FillMethod.Horizontal;
+                star.fillOrigin=(int)Image.OriginHorizontal.Left;
+                fills[i]=star;
             }
-
-            internal void Set(float score)
-            {
-                score=Mathf.Clamp(score,0,100);
-                if(Mathf.Approximately(score,lastScore))return;
-                for(int i=0;i<fills.Length;i++)fills[i].fillAmount=Mathf.Clamp01(score/20-i);
-                if(lastScore<0 || Mathf.RoundToInt(score)!=Mathf.RoundToInt(lastScore))
-                    value.text=Mathf.RoundToInt(score)+" / 100";
-                lastScore=score;
-            }
+            float valueX=titleWidth+5*(size+gap)+6;
+            value=Ui.Shrink(Ui.Line(root,"",22,Theme.Ink,valueX,0,width-valueX,height,true),18);
+            value.name="Rating score";
         }
 
+        internal void Set(float score,string caption=null)
+        {
+            score=Mathf.Clamp(score,0,100);
+            if(!Mathf.Approximately(score,lastScore))
+            {
+                for(int i=0;i<fills.Length;i++)fills[i].fillAmount=Mathf.Clamp01(score/20-i);
+                lastScore=score;
+            }
+            string text=caption??Mathf.RoundToInt(score)+" / 100";
+            if(value.text!=text)value.text=text;
+        }
+    }
+
+    public sealed partial class AlbumPlayer
+    {
         StarRating ratingGauge, resultGauge;
         float ratingFrom,ratingTarget,ratingStarted;
         bool ratingInitialized;

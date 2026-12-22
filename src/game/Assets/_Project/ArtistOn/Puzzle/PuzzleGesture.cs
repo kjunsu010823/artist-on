@@ -107,6 +107,13 @@ namespace MusicTycoon.ArtistOn
                 result.y=-result.y;
             }
 
+            Vector2 BoardAnchorOnPage(int anchor)
+            {
+                int offset=anchor-Origin;
+                return (Vector2)page.InverseTransformPoint(playfield.TransformPoint(
+                    new Vector3(Col(offset)*unit,-Row(offset)*unit)));
+            }
+
             Grid vacant;
             void Attach(RectTransform tile,PuzzleBlock block,int index,bool projected=false)
             {
@@ -152,10 +159,7 @@ namespace MusicTycoon.ArtistOn
                         HideOrigin();
                         if(block.owner>=0)ShowRecallTarget();
                         ghost=Ghost(page,NoSlot,true);
-                        int origin=(projected?target:block.anchor)-Origin;
-                        var position=(Vector2)page.InverseTransformPoint(playfield.TransformPoint(
-                            new Vector3(Col(origin)*unit,-Row(origin)*unit)));
-                        ghost.anchoredPosition=position;
+                        ghost.anchoredPosition=BoardAnchorOnPage(projected?target:block.anchor);
                     }
                     return true;
                 };
@@ -223,7 +227,7 @@ namespace MusicTycoon.ArtistOn
                 Local(playfield,e,out var point);
                 Local(page,e,out var cursor);
                 int x=Mathf.FloorToInt(point.x/unit),y=Mathf.FloorToInt(point.y/unit);
-                bool inView=!boardPan || RectTransformUtility.RectangleContainsScreenPoint(boardPan.viewport,e.position,e.pressEventCamera);
+                bool inView=boardViewport && RectTransformUtility.RectangleContainsScreenPoint(boardViewport,e.position,e.pressEventCamera);
                 bool inside=inView && x>=0 && y>=0 && x<grid.map.w && y<grid.map.h;
                 bool bag=!inside && RectTransformUtility.RectangleContainsScreenPoint(inventory,e.position,e.pressEventCamera);
                 // An equipped list tile must first leave the inventory. A tiny
@@ -235,11 +239,12 @@ namespace MusicTycoon.ArtistOn
                 }
                 if(!bag && selected.owner>=0 && !recallPrompt)ShowRecallTarget();
                 bool release=bag && recallPrompt;
-                // Keep dropped off-board previews within one cell of the edge.
-                int destination=bag || !inView?NoSlot:Origin+Mathf.Clamp(y,-1,grid.map.h)*Step+Mathf.Clamp(x,-1,grid.map.w)-grip;
-                float px=inside?cursor.x-point.x+x*unit:cursor.x-unit*.5f;
-                float py=inside?cursor.y-point.y+y*unit:cursor.y-unit*.5f;
-                ghost.anchoredPosition=new Vector2(px-Col(grip)*unit,-py+Row(grip)*unit);
+                // Use the same anchor while dragging and after release. Outside
+                // the board's one-cell margin, the block follows the pointer freely.
+                bool near=inView && !bag && x>=-1 && x<=grid.map.w && y>=-1 && y<=grid.map.h;
+                int destination=near?Origin+y*Step+x-grip:NoSlot;
+                ghost.anchoredPosition=destination!=NoSlot?BoardAnchorOnPage(destination):
+                    new Vector2(cursor.x-unit*.5f-Col(grip)*unit,-cursor.y+unit*.5f+Row(grip)*unit);
                 if(recallPrompt && removing!=release)
                     recallPrompt.text=release?"손을 떼면 장착이 해제돼요":"여기로 끌어 놓으면 보관함으로 돌아가요";
                 // 손가락이 가리킨 기존 블록을 기준으로 회전 미리보기를 보여 준다. 벗어나면 방향과 잡은 위치를 복원한다. 확정할 때만 재고를 바꾼다.
@@ -258,8 +263,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 if(snap!=null)
                 {
-                    int anchor=snap.anchor-Origin;
-                    ghost.anchoredPosition=new Vector2(cursor.x-point.x+Col(anchor)*unit,-cursor.y+point.y-Row(anchor)*unit);
+                    ghost.anchoredPosition=BoardAnchorOnPage(snap.anchor);
                     if(statusLabel!=null)
                     {
                         statusLabel.color=Gold;

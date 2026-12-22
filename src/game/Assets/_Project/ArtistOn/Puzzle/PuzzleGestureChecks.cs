@@ -59,11 +59,29 @@ namespace MusicTycoon.ArtistOn
 
                 T Find<T>(string key) where T:Component =>
                     root.GetComponentsInChildren<T>().First(t=>t.name==key);
+                Rect BoardFrame()
+                {
+                    var corners=new Vector3[4];
+                    Find<RectTransform>("Canvas").GetWorldCorners(corners);
+                    Vector2 min=frame.InverseTransformPoint(corners[0]);
+                    Vector2 max=frame.InverseTransformPoint(corners[2]);
+                    return new Rect(min,max-min);
+                }
+                void StableBoard(Rect before,string action)
+                {
+                    var after=BoardFrame();
+                    Check(Vector2.Distance(before.position,after.position)<.05f &&
+                        Vector2.Distance(before.size,after.size)<.05f,"board position and scale stay fixed: "+action);
+                }
                 void Click(string key)
                 {
                     var b=Find<Button>(key);
                     Check(b.interactable,"blocked "+key);
+                    bool preserve=key is "회전" or "배치 확정" or "취소" or "회수 확정" ||
+                        key.EndsWith("교체 확정",StringComparison.Ordinal);
+                    Rect before=preserve?BoardFrame():default;
                     b.onClick.Invoke();
+                    if(preserve)StableBoard(before,key);
                 }
                 Vector2 Center(RectTransform r) => r.TransformPoint(r.rect.center);
                 PointerEventData Press(PuzzleGesture item)
@@ -78,14 +96,17 @@ namespace MusicTycoon.ArtistOn
                 }
                 void TapBlock(string source)
                 {
+                    var before=BoardFrame();
                     var item=Find<PuzzleGesture>(source);
                     var pointer=Press(item);
                     item.OnPointerUp(pointer);
                     Check(pointer.eligibleForClick,"tap without movement remains a click");
                     item.OnPointerClick(pointer);
+                    StableBoard(before,"block selection");
                 }
                 void Drag(string source,string destination,bool cancel=false,bool quick=false,int gripCell=0)
                 {
+                    var before=BoardFrame();
                     var item=root.GetComponentsInChildren<PuzzleGesture>().Where(t=>t.name==source).ElementAt(gripCell);
                     var pointer=Press(item);
                     if(!quick)
@@ -97,10 +118,20 @@ namespace MusicTycoon.ArtistOn
                     pointer.dragging=true;
                     pointer.position=Center(Find<RectTransform>(destination));
                     item.OnDrag(pointer);
+                    StableBoard(before,"drag movement");
+                    var canvas=Find<RectTransform>("Canvas");
+                    var floating=root.GetComponentsInChildren<RectTransform>().FirstOrDefault(t=>
+                        t.name=="Placement preview" && !t.IsChildOf(canvas));
+                    bool hadFloating=floating!=null;
+                    Vector3 droppedPosition=hadFloating?floating.position:Vector3.zero;
                     if(destination=="Inventory")Check(Find<RectTransform>("Recall drop"),"visible recall target");
                     if(cancel)pointer.pointerCurrentRaycast=default;
                     item.OnPointerUp(pointer);
                     item.OnEndDrag(pointer);
+                    StableBoard(before,"drag release");
+                    var placed=root.GetComponentsInChildren<RectTransform>().FirstOrDefault(t=>t.name=="Placement preview");
+                    if(!cancel && hadFloating && placed)
+                        Check(Vector3.Distance(droppedPosition,placed.position)<.05f,"preview does not jump on release");
                 }
                 string OriginCell="Cell "+Origin;
                 string inventoryBlock="Block "+block.uid;

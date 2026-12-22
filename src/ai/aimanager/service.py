@@ -99,7 +99,8 @@ def build(settings: Settings, *, llm: LLM | None = None, embedder: Embedder | No
                             threshold=settings.evidence_threshold),
     )
     key = settings.anthropic_api_key.get_secret_value() if settings.anthropic_api_key else None
-    llm = llm or ClaudeLLM(settings.ai_effort, settings.ai_fallbacks, api_key=key)
+    llm = llm or ClaudeLLM(settings.ai_effort, settings.ai_fallbacks, cache=settings.ai_prompt_cache, api_key=key,
+                           base_url=settings.anthropic_base_url)
     graphs: dict[str, ManagerGraph] = {}
     stores: dict[str, ChunkStore] = {}
     versions: dict[str, str] = {}

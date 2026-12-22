@@ -102,7 +102,11 @@ class Telemetry {
                 routes.computeIfAbsent(method + " " + route, k -> new RollingSeries(60, 60)),
                 clients.computeIfAbsent(client, k -> new RollingSeries(60, 60)),
                 statuses.computeIfAbsent(Integer.toString(status), k -> new RollingSeries(60, 60))))
-            series.record(second, counted, ms, trace.sqlCount, trace.sqlMs, trace.bytesIn, trace.bytesOut);
+            // An AI question waits 5-20 s for the model by design. In the fleet total it would set the p95 (and its
+            // "slow" alert) on its own at low traffic, so there it counts as a request and an error but not as a time;
+            // the AI channel and ai.latency keep its time.
+            series.record(second, counted, ms, trace.sqlCount, trace.sqlMs, trace.bytesIn, trace.bytesOut,
+                    series != total || domain != Domain.AI);
         if (trace.userId != null) {
             PlayerActivity activity = players.computeIfAbsent(trace.userId, k -> new PlayerActivity());
             activity.lastSeen = now;

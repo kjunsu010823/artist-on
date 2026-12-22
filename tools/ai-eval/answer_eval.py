@@ -120,7 +120,7 @@ def build_service(version: str, settings: Settings):
         "rerank": v.get("rerank", True), "mcp_url": None,
     })
     key = s.anthropic_api_key.get_secret_value() if s.anthropic_api_key else None
-    llm = ClaudeLLM(s.ai_effort, s.ai_fallbacks, cache=v["cache"], api_key=key)
+    llm = ClaudeLLM(s.ai_effort, s.ai_fallbacks, cache=v["cache"], api_key=key, base_url=s.anthropic_base_url)
     service = svc_mod.build(s, llm=llm)
     service.reindex()
     g = service.graph

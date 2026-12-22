@@ -10,6 +10,7 @@
 #   127.0.0.1:28089  the same through Toxiproxy "edge_http": latency, bandwidth and cuts for the clients (tools/qa/net.ps1)
 #   127.0.0.1:28474  Toxiproxy API
 # Toxiproxy "db" (toxiproxy:23306 -> db:3306) sits between api/worker and MySQL for the database faults (RES-02).
+# Toxiproxy "ai" (toxiproxy:28765 -> this PC's 8765) sits between the api and a local AI service for AI cuts (NET-06).
 # Both proxies come from toxiproxy.json at start, so a restarted Toxiproxy keeps them.
 # The fake webhook receives the alert incidents (INF-02); GET http://webhook:8080/log inside the network lists them.
 # The Android emulator maps its own 127.0.0.1:8080 to 28089 with adb reverse. adb traffic does not pass the emulator's
@@ -21,6 +22,11 @@ x-qa-db: &qa-db
   MUSIC_TYCOON_ALERT_WEBHOOK_URL: "http://webhook:8080/hook"
   # Player token lifetime. LC-06 deploys with QA_TOKEN_MINUTES=6 so the client must renew during the run.
   MUSICTYCOON_AUTH_ACCESSTOKENMINUTES: "${QA_TOKEN_MINUTES:-60}"
+  # AI manager (UF-11 with AI on, NET-06). Run src/ai on this PC (uvicorn on 8765 with INTERNAL_TOKEN=QA_AI_TOKEN) and
+  # deploy with QA_AI_URL=http://toxiproxy:28765 (through the "ai" proxy, so cuts can be made). Unset keeps the AI
+  # off (503 AI_UNAVAILABLE).
+  MUSIC_TYCOON_AI_URL: "${QA_AI_URL:-}"
+  MUSIC_TYCOON_AI_INTERNAL_TOKEN: "${QA_AI_TOKEN:-}"
 
 services:
   caddy:

@@ -53,3 +53,21 @@ pwsh -NoProfile -File ./Verify-Dynamics.ps1
 | `reproduction.txt` | 재생성 전후 해시와 앞선 원본 프레임 수 대조 결과 |
 
 검사 환경은 Python 3.12.16, NumPy 2.3.5, FFmpeg 7.1.1, PowerShell 7.7.0이다. 7곡 총 1,521.48초를 120Hz 간격으로 검사해 182,585개 시점의 범위와 연속성을 확인했다. 인접 시점의 최대 차이는 0.00334, 한 곡의 끝과 시작 사이 최대 차이는 0.00163이었다. Python의 기준값 1,531개와 장면 평균 35개가 허용 오차 안에 들었다. 초기화 후 .NET에서 10만 번 호출하는 동안 현재 스레드의 추가 관리 힙 할당은 0바이트였다. 이 수치는 별도로 검사해야 하는 Unity·IL2CPP의 렌더링 비용이나 기기 지연을 나타내지 않는다.
+
+## 기본 로파이 3곡 (트랙 7~9)
+
+해금 없이 듣는 기본 로파이 곡(`Audio/mix/lofi/1..3.wav`)은 `SongDynamics.cs`와 위 검증 대상(7곡)에 넣지 않고 `LofiDynamics.cs`로 따로 만든다. 연주 강도 계산은 `generate_song_dynamics.py`의 함수를 그대로 쓰고, WAV를 직접 읽어 FFmpeg 없이 돈다. 같은 실행에서 `AlbumPlayer`의 `MixTempo`·`MixOriginMs`에 넣을 박자와 첫 박 위치도 출력한다.
+
+```powershell
+python ./generate_lofi_dynamics.py --audio "$env:ARTIST_ON_AUDIO" --output ../../../src/game/Assets/_Project/ArtistOn/Music
+```
+
+- 박자는 55~110 BPM 범위의 콤 필터 탐색이다. 값을 아는 WAV 믹스 4곡(발라드 1·2, R&B 1·2)에서 오차 0.04 BPM 이내, 박 위치는 약 50ms 이내였다.
+- 첫 박은 마디 안에서 가장 강한 박의 다음 박으로 잡는다(같은 4곡으로 확인). 연출용 값이라 마디 첫 박이 한 박 어긋나도 재생에는 영향이 없다.
+- 음원을 바꾸면 다시 실행한다. `AlbumPlayer.CheckLofi`(ArtistOnChecks)가 분석 길이와 실제 음원 길이가 0.05초 넘게 다르면 실패한다.
+
+| 트랙 | 파일 | 제목 | 길이 | MixTempo | MixOriginMs |
+| --- | --- | --- | --- | --- | --- |
+| 7 | mix/lofi/1.wav | 새벽 연습실 | 165.0초 | 75.000 | 380 |
+| 8 | mix/lofi/2.wav | 비 오는 창가 | 150.0초 | 77.750 | 2683 |
+| 9 | mix/lofi/3.wav | 아침 햇살 카페 | 163.2초 | 67.955 | 3104 |

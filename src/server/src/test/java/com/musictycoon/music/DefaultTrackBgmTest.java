@@ -17,6 +17,9 @@ class DefaultTrackBgmTest extends IntegrationTest {
         JsonNode tracks = showcase.get("tracks");
         assertThat(tracks.size()).isEqualTo(3);
         assertThat(tracks.get(0).get("fullMixKey").asString()).isEqualTo("mix/lofi/1");
+        // Titles must match the client's album list (AlbumPlayer.Titles 7..9).
+        assertThat(java.util.List.of(tracks.get(0).get("title").asString(), tracks.get(1).get("title").asString(),
+                tracks.get(2).get("title").asString())).containsExactly("새벽 연습실", "비 오는 창가", "아침 햇살 카페");
         assertThat(showcase.get("currentBgmTrackId").asLong()).isZero();
         assertThat(showcase.get("unlockedCount").asInt()).isZero();
         int total = showcase.get("totalCount").asInt();

@@ -13,14 +13,15 @@ namespace MusicTycoon.ArtistOn
     // Keep this component on the app host, not on a temporary panel.
     public sealed partial class AlbumPlayer : MonoBehaviour
     {
-        // 7..9는 기본 로파이 곡이다 (Audio/mix/lofi/1..3). 박자(MixTempo)는 음원이 들어오면 실제 값으로 바꾼다. 제목은 서버 default_track과 같아야 한다.
+        // 7..9는 기본 로파이 곡이다 (Audio/mix/lofi/1..3). 제목은 서버 default_track과 같아야 한다.
+        // 로파이의 박자·첫 박과 LofiDynamics.cs는 tools/artist-on-harness/music/generate_lofi_dynamics.py로 만든다.
         static readonly string[] Titles = { "작업실의 오후", "첫눈에", "안녕 그대 안녕", "그대 눈에 눈이 와요", "얼어 죽어도 아이스", "Just Right", "불 꺼진 방",
-            "새벽 연습실", "비 오는 창가", "퇴근길 버스" };
+            "새벽 연습실", "비 오는 창가", "아침 햇살 카페" };
         static readonly double[] Bpm = { 0,74.85,67.54,72,98,85.66,90, 0,0,0 };
         static readonly int[] Beat = { 0,160,720,0,1065,308,0, 0,0,0 };
         // 정식 믹스와 짧은 미리듣기는 서로 다른 녹음이다. 대표곡 두 곡은 각각의 미리듣기 박자를 유지한다.
-        static readonly double[] MixTempo = { 95,74.85,67.54,65.73,98,85.66,103.01, 80,80,80 };
-        static readonly int[] MixOriginMs = { 0,160,720,725,1065,308,455, 0,0,0 };
+        static readonly double[] MixTempo = { 95,74.85,67.54,65.73,98,85.66,103.01, 75,77.75,67.955 };
+        static readonly int[] MixOriginMs = { 0,160,720,725,1065,308,455, 380,2683,3104 };
         // 보관함과 재생 목록의 순서: 기본 음악 넷을 먼저, 그다음 해금곡 여섯.
         static readonly int[] Order = { 0,7,8,9,1,2,3,4,5,6 };
         static readonly Dictionary<int,bool> shipped = new();
@@ -110,7 +111,8 @@ namespace MusicTycoon.ArtistOn
             if (reviewCursor >= 0) sample = reviewCursor;
 #endif
             int rate=source.clip.frequency;
-            if (AgencyWorld.Enhanced) strength=SongDynamics.Sample(m.current,sample/(float)rate);
+            if (AgencyWorld.Enhanced) strength=MusicState.Lofi(m.current) ? LofiDynamics.Sample(m.current,sample/(float)rate)
+                : SongDynamics.Sample(m.current,sample/(float)rate);
             return MixBeat(m.current,sample,rate);
         }
 
@@ -465,7 +467,7 @@ namespace MusicTycoon.ArtistOn
             videoError = false;
         }
 
-        // 로파이 곡은 음원이 들어온 뒤에만 박자 격자를 확인한다. 세기 곡선은 generate_song_dynamics.py로 추가한다.
+        // 로파이 곡은 음원이 들어온 뒤에만 박자 격자와 세기 곡선(LofiDynamics)을 확인한다.
         internal static int CheckLofi()
         {
             if (Titles.Length != MusicState.FirstLofi + MusicState.LofiCount || Bpm.Length != Titles.Length || Beat.Length != Titles.Length)
@@ -483,6 +485,18 @@ namespace MusicTycoon.ArtistOn
                 if (lofi.frequency<=0 || MixTempo[i]<=0 || start + (int)Math.Round(lofi.frequency*240/MixTempo[i]) >= lofi.samples)
                     throw new InvalidOperationException("Invalid lofi bar " + i);
                 if (!Shipped(i)) throw new InvalidOperationException("Lofi shipped cache " + i);
+                // 음원을 바꾸고 세기 곡선을 다시 만들지 않으면 길이가 어긋난다.
+                if (Mathf.Abs(LofiDynamics.Length(i) - lofi.length) > .05f)
+                    throw new InvalidOperationException("Regenerate LofiDynamics for lofi " + i);
+                float low=1, high=0;
+                for (int k=0; k<lofi.length*10; k++)
+                {
+                    float value=LofiDynamics.Sample(i,k*.1f);
+                    if (!(value>=0 && value<=1)) throw new InvalidOperationException("Bad lofi dynamics " + i);
+                    low=Mathf.Min(low,value);
+                    high=Mathf.Max(high,value);
+                }
+                if (high-low<.35f) throw new InvalidOperationException("Missing lofi dynamics " + i);
             }
             return shippedCount;
         }

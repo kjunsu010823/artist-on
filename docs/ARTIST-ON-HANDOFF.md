@@ -2,6 +2,8 @@
 
 ## 현재 기준
 
+2026-12-22 경매 통합 및 검증 기준은 master의 `335b8ea`다. 경매 구현, 5인 시연, 100인 동시 입찰 하네스와 최신 AI 경로 수정까지 포함한다. 전체 서버 테스트 253건 중 251건 통과, 실패 0건, 선택형 시장 부하 테스트 2건 건너뜀. [경매 기술 설계 및 부하 검증](https://app.notion.com/p/43e5a8be18fd81fda147f24496e13afb)에 PDF와 GitLab 병합 기록을 보관했다. 이번 통합 후 Android 앱 업데이트 및 운영 서버 배포는 수행하지 않았다.
+
 새 작업은 원격 `master`의 최신 커밋에서 시작한다. 2026-12-21 기준으로 [세션 숙련도와 종합 랭크](https://app.notion.com/p/43d5a8be18fd81f7a517c2bcaea71875)는 MR !75에 통합했다. 세션별 Lv.1~100과 종합 랭크는 별도이며 기존 등급 단위 경험치 바를 유지한다.
 
 - 퍼즐 변경 `9a6846c`은 [퍼즐 규칙](ai-corpus/artiston/rules-puzzle.md)과 [기획사 규칙](ai-corpus/artiston/rules-agency.md)을 참고한다. 작업실 레벨에 따라 생산량이 증가한다. A·S 블록은 조합으로 얻고 창고는 골드로 20칸씩 확장한다.
@@ -22,9 +24,9 @@
 - Studio는 `musictycoon.dev.fixtures=true`인 서버의 게스트 테스트 계정에서만 로컬 골드를 경매 예산에 연결한다. 입장 시 로컬 보유액을 서버 테스트 지갑으로 맞추고 확정 예산을 로컬에서 차감한다. 확정 전 요청을 로컬 저장에 남기고, 회차 종료 시 동일 계정의 반환액을 한 번 반영한다. 일반 운영 환경에서는 서버 지갑만 사용한다.
 - 로컬 방치 경제 전반의 서버 권위 전환과 반박·강다온의 방별 플레이용 캐릭터 에셋은 별도 개발 범위다.
 
-## Studio 주간 트렌드 · 병합 대기
+## Studio 주간 트렌드
 
-2026-12-22 기준 `feat/seyoung-studio-sync-online` 이후 `feat/seyoung-trend-policy` → `feat/seyoung-trend-signals` → `feat/seyoung-trend-studio` 순으로 쌓았다. 마지막 브랜치에 세 단계가 모두 있다. [주간 시장 문서](../src/server/docs/weekly-market.md)를 확인하고 API와 작업자를 함께 전환한다. Studio 빌드에 같은 서버 주소를 설정한다.
+2026-12-22 기준 `feat/seyoung-studio-sync-online` 이후 `feat/seyoung-trend-policy` → `feat/seyoung-trend-signals` → `feat/seyoung-trend-studio` 순으로 쌓았다. 최종 브랜치가 master에 `8bd8cf6`으로 병합됐다. [주간 시장 문서](../src/server/docs/weekly-market.md)를 확인하고 API와 작업자를 함께 전환한다. Studio 빌드에 같은 서버 주소를 설정한다.
 
 - 주간 랭킹, 순위별 칭호와 우편은 기본 비활성화 상태다. 개인 팬 성장과 이미 받은 바이닐, 영구 소장은 유지한다.
 - 관리 메뉴, 프로필, 앨범에서 주간 트렌드로 들어간다. 최초 로그인 후 기록 연결을 선택한다. 조회만 하기를 선택해도 트렌드 화면에서 다시 연결할 수 있다. Google 세션이 만료되면 다시 로그인한다.
@@ -35,6 +37,7 @@
 ## 새 PC 설정
 
 - Git, Git LFS, Unity **6000.6.11f1** 및 Android Build Support, SDK/NDK/OpenJDK
+- 서버 개발 및 검증은 Java 21, Docker Desktop(MySQL 8.4 및 Testcontainers), 경매 부하 재현에는 k6와 Python 3 + requests가 필요하다.
 - GitLab 프로젝트 읽기·쓰기 권한과 Notion 워크스페이스 접근 권한
 - Codex에서 저장소 루트를 열고 Unity Hub에서는 `src/game`을 연다.
 
@@ -49,6 +52,19 @@ git rev-parse HEAD
 ```
 
 Unity 최초 실행 시 `Packages/manifest.json`과 `packages-lock.json`에 고정된 Git 패키지를 받는다. AIBridge가 초기화되면 프로젝트 로컬 CLI와 워크플로 스킬이 생성된다. `Library`, `Temp`, `Builds`는 새 PC에서 재생성한다. 프로젝트 스킬은 `.agents/skills`에서 사용한다. C2 제작법, 참조 원화, 예제 C# 코드와 측정 스크립트는 [music-tycoon-c2](../.agents/skills/music-tycoon-c2/SKILL.md)에 있다. 예제 코드는 Unity 프로젝트 외부에 있다.
+
+## 로컬 서버 실행 및 검증
+
+기존 PC의 Docker 볼륨과 로컬 데이터는 Git에 포함되지 않는다. 새 로컬 테스트 DB부터 시작하려면 Docker Desktop을 실행한 후 다음 명령을 사용한다.
+
+~~~powershell
+Set-Location src/server
+docker compose up -d --wait
+$env:MUSIC_TYCOON_DEV_FIXTURES = "true"
+.\gradlew.bat bootRun
+~~~
+
+API 기본 주소는 `http://127.0.0.1:8080`이다. 다른 터미널의 `src/server`에서 `.\gradlew.bat test`를 실행하면 별도 MySQL 컨테이너에서 검증한다. 상세 설정은 [서버 README](../src/server/README.md)를 참고한다. 경매 테스트는 [k6 재현 절차](../tools/qa/k6/auction-contention.md)를 따른다. 기존 휴대폰 데이터가 필요한 경우 이전 PC의 서명 키와 필요시 로컬 DB 백업도 별도 이전해야 한다.
 
 ## Android 빌드 및 검사
 

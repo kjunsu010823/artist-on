@@ -488,17 +488,50 @@ namespace MusicTycoon.ArtistOn
             Dart(p-cross*24,p-cross*15+axis*18,p+axis*17,Palm);
         }
 
-        void RelaxedHand(V p,int side)
+        void RelaxedHand(V p,V axis,int side)
         {
             int skin=Peach[who],line=Border[who];
-            V baseHand=p+new V(0,-23);
-            V tip=p+new V(-side*5,27);
-            Pill(baseHand,tip,72,line);
-            Pill(baseHand,tip,56,skin);
-            V thumb=baseHand+new V(-side*30,4);
-            Pill(thumb,thumb+new V(-side*7,33),30,line);
-            Pill(thumb+new V(side*6,0),thumb+new V(-side*2,28),23,skin);
-            Dart(tip+new V(side*10,20),tip+new V(side*16,11),tip+new V(side*16,-10),Palm);
+            V outward=side*new V(axis.y,-axis.x);
+            V wrist=p-axis*35,tip=p+axis*59-outward*5;
+            var outer=new Curve(wrist+outward*28,p-axis*9+outward*33,
+                p+axis*43+outward*42,tip);
+            var inner=new Curve(wrist-outward*28,p-axis*6-outward*39,
+                p+axis*40-outward*37,tip);
+            Silk(outer,inner,line);
+            var fleshOuter=new Curve(wrist+outward*21-axis*6,p-axis*8+outward*25,
+                p+axis*38+outward*34,tip-axis*7);
+            var fleshInner=new Curve(wrist-outward*21-axis*6,p-axis*5-outward*31,
+                p+axis*33-outward*29,tip-axis*7);
+            Silk(fleshOuter,fleshInner,skin);
+            // 엄지와 접힌 손가락은 긴 손등을 따라 내려오고 손목에는 가로 관절선을 남기지 않는다.
+            Dart(p-outward*11-axis*7,p-outward*9+axis*23,p-outward*23+axis*37,line);
+            Dart(p+outward*26+axis*13,p+outward*21+axis*37,tip-axis*9,Palm);
+        }
+
+        // 정면 원화의 팔꿈치와 손등 위치. 대기할 때는 양팔의 무게가 아래로 향하도록 한다.
+        static readonly (V leftElbow,V rightElbow,V leftHand,V rightHand)[] StandingArms =
+        {
+            (new(303,853),new(738,858),new(298,1045),new(745,1048)),
+            (new(327,777),new(696,784),new(309,1009),new(707,1015)),
+            (new(319,810),new(705,817),new(306,1001),new(718,1006)),
+            (new(309,776),new(716,783),new(302,1008),new(722,1015))
+        };
+
+        void StandAtEase()
+        {
+            var pose=StandingArms[who];
+            for(int side=-1;side<=1;side+=2)
+            {
+                bool far=side>0;
+                float swing=side*strideSwing;
+                float breath=Sin(clock*1.86f+who*.7f+side*.6f);
+                V elbow=OnBody(far?pose.rightElbow:pose.leftElbow);
+                V hand=OnBody(far?pose.rightHand:pose.leftHand);
+                elbow+=new V(side*(2*breath+4*swing),-8*swing);
+                hand+=new V(side*(3*breath+6*swing),-19*swing);
+                Arm(far,elbow,hand);
+                RelaxedHand(hand,(hand-elbow).normalized,side);
+            }
         }
     }
 }

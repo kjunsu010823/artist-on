@@ -94,12 +94,7 @@ namespace MusicTycoon.ArtistOn
             DrawJacketSides();
             if(grip<=0 || (station==null && part==8))
             {
-                for(int side=-1;side<=1;side+=2)
-                {
-                    V hand=Resting(side);
-                    Arm(side>0,Elbow(side,hand),hand);
-                    RelaxedHand(hand,side);
-                }
+                StandAtEase();
                 Submit();
                 return;
             }

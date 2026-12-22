@@ -6,6 +6,7 @@ namespace MusicTycoon.ArtistOn
     internal sealed partial class RoomStation
     {
         internal static readonly Vector3 VinylSeat = new(1.72f,.057f,-.32f);
+        internal const float VinylHalfWidth=1.043f;
         internal float VinylListening { get; private set; }
 
         const int VinylWalnut=0x764638, VinylOak=0xB36B44, VinylHoney=0xECA965,
@@ -84,7 +85,7 @@ namespace MusicTycoon.ArtistOn
 
             f=new Furnishing();
             f.Box(0,-.081f,0,2.078f,.144f,1.157f,wood);
-            f.Box(0,-.011f,0,2.086f,.034f,1.163f,trim);
+            f.Box(0,-.011f,0,2*VinylHalfWidth,.034f,1.163f,trim);
             f.Box(0,.013f,0,2.012f,.033f,1.091f,Level>=3?0x315055:0x373142);
             const float axis=-.167f;
             VinylRim(f,axis,.03f,.077f,.506f,0x716E78,0xCBB289);
@@ -200,6 +201,17 @@ namespace MusicTycoon.ArtistOn
 
 #if UNITY_EDITOR
         internal bool PlatterMoved,NeedleMoved,ButtonDown;
+
+        internal void CheckVinylApproach(Vector3 foot)
+        {
+            // 실제 캐비닛과 기울어진 상판의 월드 경계를 사용한다.
+            Bounds cabinet=root.Find("Lounge.Vinyl.Console").GetComponent<Renderer>().bounds;
+            cabinet.Encapsulate(root.Find("Lounge.Vinyl.Deck/Lounge.Vinyl.Plinth").GetComponent<Renderer>().bounds);
+            const float halfWidth=.44f,halfDepth=.10f;
+            if(foot.x+halfWidth>cabinet.min.x && foot.x-halfWidth<cabinet.max.x &&
+               foot.z+halfDepth>cabinet.min.z && foot.z-halfDepth<cabinet.max.z)
+                throw new System.InvalidOperationException($"Lounge walker overlaps vinyl cabinet: {foot}, {cabinet}");
+        }
 #endif
         internal void SampleVinyl(float time,out Vector3 left,out float lGrip,out Vector3 right,out float rGrip)
         {

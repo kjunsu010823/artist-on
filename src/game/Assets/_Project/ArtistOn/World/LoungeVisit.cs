@@ -74,16 +74,19 @@ namespace MusicTycoon.ArtistOn
                 return Station.Deck;
             }
 
-            // Walk in front of the tea table, then around the left speaker.
+            // 찻상 앞 통로를 따라 가되 캐비닛 왼쪽 바깥에서 먼저 뒤쪽으로 돈다.
+            // 정면 카메라에서도 몸이 스피커를 통과하지 않고 뒤에서 LP를 조작한다.
             if(phase>=Leave)Station.ParkPlayer();
             Crossing=true;
             grip=0;
             float p=phase<Arrive?InverseLerp(WalkStart,Arrive,phase):InverseLerp(Home,Leave,phase);
-            // 통로로 나서면서 동시에 목표 방향으로 이동해 직교 카메라에서 제자리걸음하는 시간을 줄인다.
             float run=deck.x-seat.x;
-            Vector3 a=new(seat.x+run*.29f,seat.y+.019f,-1.9f);
-            Vector3 b=new(deck.x-run*.23f,a.y,a.z);
-            Vector3 c=new(deck.x-run*.095f,deck.y,Lerp(a.z,deck.z,.45f));
+            float side=deck.x-RoomStation.VinylHalfWidth-.62f;
+            bool ottoman=Station.Seat.x> -1;
+            float front=deck.z-(ottoman?.44f:1.58f);
+            Vector3 a=new(Min(seat.x+run*.29f,side-.55f),seat.y+.019f,front);
+            Vector3 b=new(side-.29f,a.y,front+(ottoman?0:.20f));
+            Vector3 c=new(side,deck.y,deck.z+.035f);
             step = C2Travel(p, seat, a, b, c, deck, phase>=Leave);
             return null;
         }
@@ -94,18 +97,19 @@ namespace MusicTycoon.ArtistOn
             if(Station?.Deck==null)throw new System.InvalidOperationException("Missing turntable route");
             Vector3 expected=seat+Station.Deck.Seat-Station.Seat;
             Station.Deck.BeginCheck();
-            for(int i=0;i<=176;i++)
+            for(int i=0;i<=352;i++)
             {
-                Pose(stationTime+i*.1f,Quaternion.identity,true,i*.18f,default,.7f);
-                if(i==72 && (!Crossing || root.localPosition.z> -1.4f) ||
-                   i==105 && (Crossing || root.localPosition!=expected) ||
-                   i==152 && !Crossing || i==176 && (root.localPosition!=seat || Station.Excursion))
+                Pose(stationTime+i*.05f,Quaternion.identity,true,i*.09f,default,.7f);
+                if(Crossing || i>=167 && i<283)Station.Deck.CheckVinylApproach(root.position);
+                if(i==144 && (!Crossing || root.localPosition.x<=seat.x) ||
+                   i==210 && (Crossing || root.localPosition!=expected) ||
+                   i==304 && !Crossing || i==352 && (root.localPosition!=seat || Station.Excursion))
                     throw new System.InvalidOperationException("Lounge route at "+i);
             }
             Station.Deck.VerifyTravel();
             if(Station.Deck.Contacts<=0 || Station.Deck.Error>.0002f)
                 throw new System.InvalidOperationException("Missing LP contact");
-            Debug.Log("LOUNGE PASS sofa -> aisle -> vinyl -> sofa");
+            Debug.Log("LOUNGE PASS sofa -> aisle -> vinyl -> sofa, cabinet clearance");
         }
 #endif
     }

@@ -6,6 +6,8 @@ const source=path.resolve(process.argv[2]), out=path.resolve(process.argv[3])
 const roots=[source,path.resolve(source,'../../artist-on-studio-3d')]
 const load=name=>require(require.resolve(name,{paths:roots}))
 const {chromium}=load('playwright-core')
+const portraitRoot=path.resolve(__dirname,'../../docs/09-assets/characters/walk-profile')
+const portraitSpec=JSON.parse(fs.readFileSync(path.join(portraitRoot,'turns.json'),'utf8'))
 async function run(){
  const bundle=await load('esbuild').build({
   stdin:{resolveDir:source,contents:[
@@ -23,6 +25,25 @@ async function run(){
  try{
   const page=await browser.newPage({offline:true})
   await page.addScriptTag({content:bundle.outputFiles[0].text})
+  const portraits=Object.fromEntries(Object.entries(portraitSpec).map(([name,entry])=>[
+   name,{views:entry.views,url:'data:image/png;base64,'+fs.readFileSync(path.join(portraitRoot,entry.file)).toString('base64')}
+  ]))
+  await page.evaluate(async data=>{
+   window.walkPortraits={}
+   for(const [name,entry] of Object.entries(data)){
+    const image=new Image()
+    image.src=entry.url
+    await image.decode()
+    if(entry.views.length!==4)throw Error('Four head angles required: '+name)
+    for(const {crop,pivot,height} of entry.views){
+     const [x,y,w,h]=crop
+     if(x<0||y<0||w<=0||h<=0||x+w>image.width||y+h>image.height||
+        pivot[0]<0||pivot[0]>w||pivot[1]<=0||pivot[1]>h||height<=0)
+      throw Error('Invalid portrait crop: '+name)
+    }
+    window.walkPortraits[name]={image,views:entry.views}
+   }
+  },portraits)
   const data=await page.evaluate(draw)
   fs.mkdirSync(out,{recursive:true})
   fs.writeFileSync(path.join(out,'WalkCrown.bytes'),Buffer.from(data.anchors))
@@ -50,11 +71,8 @@ function draw(){
  const crease=['#7f311f','#504023','','#221925']
  const lining=['#553643','#fae4cf','','#c3b5c7']
  const light=['#ed8552','#cab17a','','#967691']
- const hairs=['#513340','#a15038','','#f3b78c']
- const sheen=['#8c5469','#ed9660','','#ffe2ac']
- const shade=['#301c27','#622d22','','#985d52']
  const skin='#ffcaac',cheek='#ed916d'
- let id,ink,coat,shadow,trim,hair,hi,lo
+ let id,ink,coat,shadow,trim
  function paint(d,col,stroke=ink,w=9){
   const p=new Path2D(d)
   if(col){c.fillStyle=col;c.fill(p)}
@@ -66,63 +84,58 @@ function draw(){
   if(edge){c.lineWidth=w;c.strokeStyle=edge;c.stroke()}
  }
  function at(x,y,r,k,t,fn){c.save();c.translate(x,y);c.rotate(r);c.scale(k,t);fn();c.restore()}
- function eye(x,y,w){
-  if(w<.13)return
-  at(x,y,-.04,w*1.14,id===1?1.26:.95,()=>{
-   paint('M-55 -5 Q-17 -36 43 -11 C30 33 -32 33 -55 -5','#fff8ec',null)
-   oval(6,0,20,20,'#743919','#23121a',5);oval(11,-3,11,14,'#251319')
-   oval(10,-9,6,6,'#fff9f2');oval(3,10,4,3,'#bc642b')
-   paint('M-57 -17 Q-49 -12 -29 -19 Q15 -34 46 -10 Q24 -13 8 -14 Q-30 -17 -42 2 L-63 -13 Z','#180d12',null)
-   paint('M-46 -47 Q-5 -89 36 -55 Q-1 -68 -46 -47Z',ink,null)
-  })
+ function face(heading){
+  const art=window.walkPortraits[names[id]]
+  const cel=art.views[heading-1]
+  const [sx,sy,sw,sh]=cel.crop,[px,py]=cel.pivot
+  const fit=cel.height/py
+  c.drawImage(art.image,sx,sy,sw,sh,-px*fit,-py*fit,sw*fit,sh*fit)
  }
- function face(turn,sway){
-  // The ear follows the jaw round the cheek. Keep the curl clear of the eye.
-  const d=sin(turn),fx=120*d
-  if(id===1)at(-134-75*d,-350,.13*sway-.14,1.21,1.28,()=>{
-   paint('M-59 -79 C-138 -109 -206 -15 -195 53 Q-207 73 -229 63 Q-216 97 -166 78 C-220 170 -153 199 -145 203 Q-119 194 -83 182Z',hair);paint('M-130 -40 Q-186 -4 -184 48 Q-169 5 -133 8 Q-153 12 -130 -40',hi,null)
-   paint('M49 -62 C38 -171 -61 -131 -68 -67 C-115 -96 -161 -33 -139 4 C-224 11 -177 98 -223 108 C-167 122 -229 203 -169 232 C-218 241 -189 304 -158 308 Q-183 361 -211 324 C-218 408 -100 372 -104 294 C-70 307 -35 223 -76 199 C-14 217 36 137 1 100Z',hair)
-   paint('M-32 -90 Q-109 -45 -128 39 Q-163 8 -181 93 Q-150 66 -111 88 Q-118 3 -52 -16Q-97 -6 -32 -90 M-180 176 Q-96 239 -151 297 Q-144 254 -193 234 Q-151 241 -180 176',hi,null)
-   paint('M-121 56 Q-140 146 -189 138 Q-112 215 -96 146 Q-72 251 -150 363 Q-51 321 -80 220 Q-11 188 -22 110Z',lo,null)
-  })
-  paint('M-187 -143 C-259 -200 -196 -329 -125 -348 C-82 -446 142 -434 179 -321 C233 -289 226 -138 163 -151 C200 -64 116 -19 71 -50 Q-9 37 -120 -26 Q-186 -5 -180 -68 Q-234 -77 -187 -143Z',lo)
-  at(18*d,0,0,1-.11*d,1,()=>{
-   if(d<.5)paint('M-152 -229 C-105 -374 88 -370 162 -243 C213 -91 135 -4 56 -4 Q-58 -3 -139 -102 Q-166 -108 -152 -229Z',skin)
-   else paint('M-153 -229 C-105 -374 88 -370 162 -243 Q180 -190 167 -140 L194 -110 Q194 -99 172 -89 Q147 -15 115 -6 C62 7 -99 -37 -139 -102 Q-166 -108 -153 -229Z',skin)
-   paint('M-142 -224 Q-101 -311 -15 -276 Q35 -300 123 -216 Q101 -258 106 -267 Q-64 -394 -142 -224Z',cheek,null)
-  })
-  eye(-66+fx*1.51,-135,1.13-.46*d)
-  eye(64+fx*.86,-137,Math.max(0,1.33-d*1.33))
-  if(d<.86)paint('M'+(fx+7)+' -93l11 11 -11 7Z',cheek,null)
-  at(8+142*d,-62,0,1-d*.45,1,()=>paint('M-29 -4 Q-2 11 30 -2',null,'#8f3f31',6))
-  at(-147+133*d,-104,0,.92,.9,()=>{
-   oval(0,0,42,39,skin,ink);paint("M-56 -66 Q-98 -111 -48 -208 Q-37 -146 -4 -140 Q-35 -97 1 -60 Q-36 -66 -51 -104 L-58 -41Z",hair,null)
-   paint('M-25 4 Q-27 -28 -2 -21 Q16 -17 16 12 Q-12 -12 -25 4',cheek,null)
-   if(id===1)paint('M20 -47 Q68 4 32 47 Q4 74 48 113 Q-16 97 8 44 Q39 11 -2 -33Z',hair,ink,6)
-  })
-  // Front and side silhouettes have independent bangs, parting and flyaways.
-  at(12*d,-8,0,1,1,()=>{
-   if(id===1){
-    paint('M-148 -154 Q-204 -149 -234 -95 Q-254 -149 -221 -190 C-320 -192 -259 -308 -191 -321 C-188 -402 -49 -446 6 -368 C66 -454 168 -392 184 -330 C274 -308 255 -180 214 -173 Q192 -206 154 -214 Q91 -215 75 -269 Q50 -296 3 -276 Q-65 -316 -110 -210 Q-154 -201 -148 -154Z',hair)
-    paint('M-207 -294 Q-134 -410 -12 -353 Q-85 -378 -136 -302 L-134 -322 Q-197 -245 -240 -255Z M32 -351 Q126 -410 170 -300 Q131 -370 32 -351',hi,null)
-    paint('M-204 -226 Q-107 -244 -94 -317 Q-71 -284 -12 -311 Q-65 -296 -112 -207 Q-176 -195 -172 -155Z M20 -285 Q73 -346 119 -284 Q144 -251 192 -274 Q159 -222 103 -264 Q89 -300 20 -285',lo,null)
+ function profileJacket(r,heading){
+  const bomber=id===0,extra=heading===3?19:0,hem=bomber?16:92
+  // The side panel follows the existing shoulder and hip motion. Collars,
+  // hem and the back of each coat are drawn for the profile silhouette.
+  at(0,0,r.lean,1,r.short,()=>{
+   paint('M-50 -477 L-48 -410 Q-3 -392 43 -413 L34 -477Z',skin)
+   paint('M-46 -469 Q-7 -458 35 -467 L36 -437 Q-13 -426 -46 -446Z',cheek,null)
+   paint(`M-49 -411 Q${-102-extra} -415 ${-106-extra} -337
+    C${-111-extra} -238 -86 -161 -96 -111 Q-104 -42 ${-99-extra} ${hem-9}
+    Q-48 ${hem+13} 57 ${hem+6} Q94 ${hem-9} 85 -67
+    C76 -171 92 -253 85 -326 Q63 -401 22 -416Z`,coat)
+   paint(`M${-96-extra} -355 Q-67 -332 -69 -256 C-85 -185 -56 -132 -79 -85
+    Q-86 -38 -71 ${hem-7} Q-95 ${hem-1} ${-96-extra} ${hem-10}
+    Q-76 -75 -100 -144 Q-69 -226 ${-96-extra} -355Z`,shadow,null)
+   paint('M-82 -394 Q-56 -411 -23 -405 Q-49 -402 -77 -375Z',light[id],null)
+   // The shirt and fastening are a narrow frontal edge in the profile view.
+   paint(`M45 -374 Q76 -352 77 -308 L74 ${bomber?-24:18} L45 0
+    Q53 -158 42 -244Z`,id===3?'#4e6063':'#fae3cc',ink,7)
+   if(bomber){
+    paint('M-79 -403 Q-45 -434 -14 -410 Q5 -394 38 -414 L62 -388 L44 -365 Q-8 -383 -48 -372Z',trim,ink,8)
+    paint('M-74 -400 Q-34 -422 -9 -399 M5 -396 L41 -406',null,'#ac8380',5)
+    paint('M72 -356 Q76 -224 75 -32',null,'#ead9c9',8)
+    paint('M-97 -34 Q-45 -18 58 -30 L62 18 Q-42 32 -99 16Z',trim,ink,9)
+    for(let x=-84;x<55;x+=14)paint(`M${x} -26 l1 42`,null,'#3b282f',4)
+    paint('M-15 -145 L24 -181 L39 -165 L0 -130Z',shadow,ink,6)
+    if(heading===3)paint('M34 -304 L65 -305 L67 -288 L37 -285Z','#d8a450',ink,5)
+    paint('M-57 -423 Q-82 -442 -63 -455 Q-16 -466 47 -420 L34 -405 Q-16 -438 -57 -423Z','#332a31',ink,8)
    }else{
-    paint('M-192 -105 Q-212 -149 -200 -172 Q-245 -149 -255 -201 Q-229 -190 -214 -235 C-244 -235 -263 -281 -222 -312 Q-225 -267 -172 -329 Q-257 -303 -224 -389 Q-220 -350 -140 -390 Q-107 -410 -82 -407 Q-111 -435 -72 -454 C-106 -384 67 -491 92 -397 Q156 -438 179 -351 Q232 -341 223 -265 Q246 -249 255 -272 Q269 -213 198 -211 Q204 -189 223 -181 Q176 -156 137 -202 C115 -262 87 -295 54 -271 Q10 -311 -25 -218 Q-62 -146 -122 -163 Q-127 -122 -91 -94 Q-170 -92 -163 -145Z',hair)
-    paint('M-195 -355 Q-119 -372 -66 -400 Q-19 -426 41 -395 Q-23 -405 -55 -356 Q-64 -388 -103 -344 Q-173 -313 -195 -355 M-222 -288 Q-132 -269 -90 -332 Q-116 -253 -222 -288 M93 -378 Q180 -367 166 -299 Q138 -360 93 -378',hi,null)
-    paint('M-165 -252 Q-79 -265 -18 -344 Q-33 -252 -165 -252 M-162 -177 Q-64 -187 -8 -269 Q18 -315 66 -269 Q54 -333 -2 -298 Q-39 -231 -162 -177 M83 -293 Q111 -331 131 -274 Q151 -226 194 -226 Q168 -199 141 -232 Q111 -304 83 -293',lo,null)
-    if(id===0){
-     paint('M-27 -281 Q43 -245 9 -133 Q104 -208 36 -288',hair)
-     paint('M-11 -395 C94 -398 90 -461 -5 -472 Q137 -507 100 -386',hair)
-     paint('M28 -468 Q84 -466 87 -419 Q66 -448 28 -468',hi,null)
-    }else{
-     paint('M-100 -386 Q-25 -488 53 -409 Q-27 -450 -100 -386 M-121 -248 Q-48 -261 2 -353 Q-9 -269 -121 -248',hi,null)
-     paint('M-43 -296 Q-6 -264 -48 -157 Q36 -200 10 -306',hair);paint("M65 -360 Q110 -247 174 -276 Q195 -284 205 -294 Q206 -237 148 -240 Q173 -217 214 -233 Q171 -174 114 -219 Q88 -247 65 -260",hair);paint("M99 -312 Q130 -247 175 -259 Q120 -236 99 -312",hi,null);paint("M-128 -311 Q-65 -353 -39 -396 Q-85 -381 -128 -311",hi,null)
+    paint('M-51 -408 L-88 -369 L-29 -340 L-14 -380 L43 -353 L68 -381 L28 -415 Q-5 -392 -51 -408Z',coat,ink,9)
+    paint('M-57 -399 Q-75 -377 -70 -369 L-29 -345Z',light[id],null)
+    paint(`M55 -352 Q68 -322 69 -243 L64 ${hem-5}`,null,shadow,8)
+    for(let y=-294;y<hem-16;y+=82)oval(69,y,8,9,'#e6ae5b',ink,4)
+    // Profile pockets wrap toward the front rather than becoming frontal squares.
+    paint('M-23 -267 L30 -270 L32 -210 Q8 -198 -21 -210Z',coat,ink,6)
+    paint('M-27 -276 L32 -278 L30 -252 L-24 -251Z',light[id],ink,5)
+    if(id===3){
+     paint('M-57 -40 L32 -46 L31 34 Q-13 45 -58 34Z',coat,ink,7)
+     paint('M-59 -53 L34 -56 L33 -30 L-59 -27Z',light[id],ink,6)
     }
+    paint(`M-75 ${hem-28} Q-46 ${hem-8} 46 ${hem-7}`,null,shadow,6)
    }
   })
  }
-
- function jacket(r){
+ function jacket(r,heading){
+  if(heading>=3){profileJacket(r,heading);return}
   at(0,0,r.lean,1-.22*sin(r.body),r.short,()=>{
    paint('M-50 -477 L-48 -370 Q8 -349 46 -376 L40 -480Z',skin)
    paint('M-64 -407 Q-161 -399 -151 -261 L-122 -201 Q-164 -63 -138 12 Q0 40 133 13 Q147 -33 126 -141 C111 -227 211 -377 53 -410Z',coat)
@@ -136,6 +149,10 @@ function draw(){
    })
    const seam=113*sin(r.body)-42
    if(id!==0){
+    // Sage and Navy wear longer open overshirts than Haram's bomber.
+    paint('M-133 -33 Q-127 33 -137 74 Q-108 104 -30 92 L-22 -43 Q-60 -26 -133 -33Z',coat)
+    paint('M81 -35 Q119 -30 134 -43 Q139 7 133 77 Q98 91 56 85 L47 -36Z',coat)
+    paint('M-129 26 Q-91 40 -68 23 L-84 68 Q-105 82 -129 64Z',shadow,null)
     at(seam,-299,0,1,1,()=>{
      paint('M-47 -97 L-86 -20 L-17 -45 L20 -4 L-6 -71Z',coat)
      paint('M-68 -37 L-30 -86 L-37 -68Z',light[id],null)
@@ -184,6 +201,14 @@ function draw(){
    paint('M-38 45 Q-26 95 25 107 Q-27 102 -36 152Z',shadow,null)
   })
   at(...e,wrist,1,1,()=>paint('M-61 -33 Q-14 -14 -50 37 L18 46 Q-6 24 -34 23Z',shadow,null))
+  if(id===3){
+   // The jacket's muted lavender shoulder stripe bends with the sleeve.
+   c.beginPath()
+   c.moveTo(a[0]-32*k,a[1]-35)
+   c.quadraticCurveTo(a[0]-58*k,a[1]+57,(a[0]+e[0])*.5-35*k,(a[1]+e[1])*.5)
+   c.quadraticCurveTo(e[0]-39*k,e[1]-20,C[0]-31*k,C[1]-15)
+   c.lineWidth=15;c.strokeStyle=light[id];c.stroke()
+  }
   c.restore()
   at(...C,wrist,1,1,()=>{
    paint('M-50 -46 Q-10 -60 51 -44 Q64 -19 43 7 Q7 -2 -42 8 Q-59 -16 -50 -46Z',far&&long?ink:trim,ink,8)
@@ -213,7 +238,7 @@ function draw(){
  }
  for(id=0;id<4;id++){
   const sheet=make(8,6),legs=tintedLegs()
-  ink=inks[id];coat=fabric[id];shadow=crease[id];trim=lining[id];hair=hairs[id];hi=sheen[id];lo=shade[id]
+  ink=inks[id];coat=fabric[id];shadow=crease[id];trim=lining[id]
   for(let i=0;i<48;i++){
    const heading=i<24?4:1+Math.floor((i-24)/8)
    const yaw=heading*PI/8,n=i<24?i:(i%8)*3
@@ -225,16 +250,16 @@ function draw(){
     const r=layout(s,yaw,.055*cos(yaw)),near=armKeys(s,r,-1),far=armKeys(s,r,1)
     if(!far.near)arm(r,far,1)
     r.legs.forEach(({k,h,kn,a,angle,slope},index)=>drawLeg(legs,k,h,kn,a,angle,slope,index===0&&r.side>.3))
-    jacket(r)
+    jacket(r,heading)
     if(far.near)arm(r,far,1)
     arm(r,near,-1)
-    if(id===0)at(-99+110*sin(r.body),-355,0,1,1,()=>{
+    if(id===0)at(heading>=3?-10:-99+110*sin(r.body),-355,0,1,1,()=>{
      oval(16,0,48,56,'#514850',ink)
      oval(15,1,33,42,'#352b31','#dec3b6',7)
      paint('M-11 -11 Q-2 -35 21 -29 Q3 -24 -11 -11','#898082',null)
     })
     const [x,y]=r.chin
-    at(x,y+6*cos(yaw),r.tilt,1,1,()=>face(yaw,s.step.swing))
+    at(x,y+6*cos(yaw),r.tilt,1,1,()=>face(heading))
    })
    const pixels=c.getImageData(0,0,width,height).data
    let left=width,right=0,top=height,bottom=0

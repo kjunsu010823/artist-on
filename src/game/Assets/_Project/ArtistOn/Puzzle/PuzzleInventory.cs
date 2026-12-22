@@ -14,10 +14,8 @@ namespace MusicTycoon.ArtistOn
             enum Dialog { None, Bag, Mix, MixResult, Sell, Effects, Encore, Manager, CompletionInfo, RecallAll, Expand }
             Dialog dialog;
             ScrollRect inventoryScroll, bagScroll;
-            const int BlocksPerPage=120;
-            int inventoryPage,bagPage;
             RectTransform modal, blockCard;
-            int bagGrades=15;
+            readonly BlockFilter inventoryFilter=new(),bagFilter=new();
             readonly List<PuzzleBlock> picked=new List<PuzzleBlock>(3);
             PuzzleBlock inspected;
 
@@ -38,14 +36,16 @@ namespace MusicTycoon.ArtistOn
                     if (OnThisBoard(b)) on.Add(b);
                     else if (b.owner<0) bag.Add(b);
                 }
-                var visible=equipped?on:bag;
+                var all=equipped?on:bag;
+                var visible=all.FindAll(inventoryFilter.Matches);
                 float half=(w-26)*.5f;
-                void Filter(bool onlyOn) { equipped=onlyOn; inventoryScroll=null; inventoryPage=0; Select(null); }
+                void Filter(bool onlyOn) { equipped=onlyOn; inventoryScroll=null; inventoryFilter.open=-1; Select(null); }
                 Btn(p,"보관함 전체 "+bag.Count,10,10,half,46,()=>Filter(false),!equipped);
                 if(equipped && bag.Exists(CanReplace))UpgradeBadge(p,half-10,5,24);
                 Btn(p,"장착 "+on.Count,16+half,10,half,46,()=>Filter(true),equipped);
                 float footer=selected!=null?142:78;
-                BlockGroups(p,visible,10,66,w-20,h-66-footer,false,ref inventoryScroll);
+                float listTop=BlockFilters(p,10,66,w-20,inventoryFilter,visible.Count,all.Count,false);
+                BlockGroups(p,visible,10,listTop,w-20,h-listTop-footer,false,ref inventoryScroll);
                 blockCard=null;
                 UpdateBlockCard();
             }
@@ -93,49 +93,88 @@ namespace MusicTycoon.ArtistOn
                 Label(panel,EquipRequirement(b),106,86,inner,30,15,CanEquip(artist,b)?Mint:Theme.Muted,true);
             }
 
-            // Sort a view-local list. The shared inventory keeps its original acquisition order.
+            sealed class BlockFilter
+            {
+                internal readonly int[] values={-1,-1,-1};
+                internal int open=-1;
+                internal bool Active=>values[0]>=0 || values[1]>=0 || values[2]>=0;
+                internal bool Matches(PuzzleBlock b)=>(values[0]<0 || b.grade==values[0]) &&
+                    (values[1]<0 || Count(b)==values[1]+2) && (values[2]<0 || b.trait==values[2]);
+                internal void Reset()
+                {
+                    for(int i=0;i<values.Length;i++)values[i]=-1;
+                    open=-1;
+                }
+            }
+
+            float BlockFilters(RectTransform p,float x,float y,float w,BlockFilter filter,int matches,int total,bool manual)
+            {
+                string[] titles={"성급","크기","효과"};
+                string Option(int axis,int value)=>value<0?"전체":axis==0?(value+1)+"★":axis==1?(value+2)+"칸":Effects[value];
+                void Apply()
+                {
+                    filter.open=-1;
+                    if(manual)bagScroll=null;
+                    else{inventoryScroll=null;Pick(null);}
+                    Message();
+                }
+                const float gap=6,resetWidth=64,buttonHeight=40;
+                float cell=(w-resetWidth-3*gap)/3;
+                for(int i=0;i<3;i++)
+                {
+                    int axis=i,value=filter.values[i];
+                    string label=titles[i]+" "+Option(i,value);
+                    Color? accent=value>=0?(i==0?Gold:i==2?Ink[value]:Sky):null;
+                    Btn(p,label,x+i*(cell+gap),y,cell,buttonHeight,()=>{
+                        filter.open=filter.open==axis?-1:axis;
+                        Message();
+                    },filter.open==i || value>=0,accent:accent);
+                }
+                Btn(p,"초기화",x+w-resetWidth,y,resetWidth,buttonHeight,()=>{filter.Reset();Apply();},false,filter.Active);
+                y+=buttonHeight+6;
+                if(filter.open>=0)
+                {
+                    int axis=filter.open;
+                    float optionWidth=(w-4*gap)/5;
+                    for(int value=-1;value<4;value++)
+                    {
+                        int chosen=value;
+                        Color? accent=value<0?null:axis==0?Gold:axis==2?Ink[value]:Sky;
+                        Btn(p,Option(axis,value),x+(value+1)*(optionWidth+gap),y,optionWidth,40,()=>{
+                            filter.values[axis]=chosen;
+                            Apply();
+                        },filter.values[axis]==value,accent:accent);
+                    }
+                    y+=46;
+                }
+                if(filter.Active)
+                {
+                    Label(p,$"검색 결과 {matches:N0} / {total:N0}개",x,y,w,28,17,Mint,true,TextAnchor.MiddleRight);
+                    y+=32;
+                }
+                return y;
+            }
+
+            // Group by cell count and sort each section by stars. Catalogues
+            // beyond the usual view window only instantiate nearby rows.
             void BlockGroups(RectTransform parent,List<PuzzleBlock> blocks,float x,float y,float w,float h,
                 bool manual,ref ScrollRect scroll)
             {
                 if(blocks.Count==0)
                 {
-                    string empty=manual?(bagGrades==0?"표시할 성급을 선택하세요":"조건에 맞는 블록이 없어요"):
-                        equipped?"이 판에 장착한 블록이 없어요":"보관함이 비어 있어요";
+                    string empty=(manual?bagFilter:inventoryFilter).Active?"필터에 맞는 블록이 없어요":
+                        !manual && equipped?"이 판에 장착한 블록이 없어요":"보관함이 비어 있어요";
                     Label(parent,empty,x+4,y,w-8,h,18,Theme.Muted,false,TextAnchor.MiddleCenter);
                     scroll=null;
                     return;
                 }
-                // The board prioritizes stars. Only the mixing catalogue groups by size.
-                int Group(PuzzleBlock b)=>manual?Count(b)-2:3-b.grade;
+                int Group(PuzzleBlock b)=>Count(b)-2;
                 blocks.Sort((a,b)=>{
                     int order=Group(a).CompareTo(Group(b));
                     if(order==0)order=b.grade.CompareTo(a.grade);
                     if(order==0)order=a.shape.CompareTo(b.shape);
                     return order==0?a.uid.CompareTo(b.uid):order;
                 });
-                int[] stockCounts=new int[4];
-                foreach(var block in blocks)stockCounts[Group(block)]++;
-                int total=blocks.Count,pages=(total+BlocksPerPage-1)/BlocksPerPage;
-                int current=Mathf.Clamp(manual?bagPage:inventoryPage,0,pages-1);
-                if(manual)bagPage=current;else inventoryPage=current;
-                if(pages>1)
-                {
-                    void TurnPage(int next)
-                    {
-                        if(manual){bagPage=next;bagScroll=null;}
-                        else{inventoryPage=next;inventoryScroll=null;}
-                        Message();
-                    }
-                    int first=current*BlocksPerPage;
-                    int shown=Math.Min(BlocksPerPage,total-first);
-                    Btn(parent,"이전",x,y,66,42,()=>TurnPage(current-1),false,current>0);
-                    Label(parent,$"{first+1:N0}-{first+shown:N0} / {total:N0}    ·    {current+1}/{pages}",
-                        x+69,y,w-138,42,18,Theme.Ink,true,TextAnchor.MiddleCenter);
-                    Btn(parent,"다음",x+w-66,y,66,42,()=>TurnPage(current+1),false,current+1<pages);
-                    blocks=blocks.GetRange(first,shown);
-                    y+=48;
-                    h-=48;
-                }
                 int[] counts=new int[4];
                 foreach(var block in blocks)counts[Group(block)]++;
                 const float gap=8,header=36;
@@ -148,38 +187,83 @@ namespace MusicTycoon.ArtistOn
                 float height=0;
                 foreach(int size in counts)
                     if(size>0)height+=header+((size+columns-1)/columns)*(tileH+gap);
+                h=Mathf.Max(40,h);
                 var list=ScrollList(parent,manual?"Bag blocks":"Inventory blocks",x,y,w,h,height,ref scroll);
+                var scroller=scroll;
+                var entries=new List<(PuzzleBlock block,int group,float x,float y,float h)>(blocks.Count+4);
                 int index=0;
                 float top=0;
                 for(int group=0;group<counts.Length;group++)
                 {
                     int count=counts[group];
                     if(count==0)continue;
-                    Label(list,manual?(group+2)+"칸":(4-group)+"★",2,top,52,header,18,manual?Sky:Gold,true);
-                    bool partialGroup=count<stockCounts[group];
-                    float countWidth=partialGroup?108:60;
-                    Box(list,"Group rule",49,top+header/2,inner-55-countWidth,2,Line,1);
-                    Label(list,partialGroup?$"{count}/{stockCounts[group]}개":count+"개",
-                        inner-countWidth,top,countWidth-2,header,16,Theme.Muted,true,TextAnchor.MiddleRight);
+                    entries.Add((null,group,0,top,header));
                     top+=header;
                     for(int i=0;i<count;i++)
+                        entries.Add((blocks[index++],group,(i%columns)*(tileW+gap),top+(i/columns)*(tileH+gap),tileH));
+                    top+=((count+columns-1)/columns)*(tileH+gap);
+                }
+
+                RectTransform Render(int i)
+                {
+                    var entry=entries[i];
+                    var block=entry.block;
+                    if(block==null)
                     {
-                        var block=blocks[index++];
-                        bool active=manual?picked.Contains(block):block==selected;
-                        string reason=manual || equipped?null:Restriction(block);
-                        var tile=Tile(list,block,(i%columns)*(tileW+gap),top+(i/columns)*(tileH+gap),tileW,tileH,active,reason);
-                        if(!manual)
-                        {
-                            if(!equipped && CanReplace(block))UpgradeBadge(tile,tileW-29,2,27);
-                            Attach(tile,block,0);
-                            continue;
-                        }
+                        var section=Ui.Place(Ui.Node(list,"Size section "+(entry.group+2)),0,entry.y,inner,header);
+                        Label(section,(entry.group+2)+"칸",2,0,52,header,18,Sky,true);
+                        Box(section,"Group rule",49,header/2,inner-115,2,Line,1);
+                        Label(section,counts[entry.group]+"개",inner-60,0,58,header,16,Theme.Muted,true,TextAnchor.MiddleRight);
+                        return section;
+                    }
+                    bool active=manual?picked.Contains(block):block==selected;
+                    string reason=manual || equipped?null:Restriction(block);
+                    var tile=Tile(list,block,entry.x,entry.y,tileW,tileH,active,reason);
+                    if(!manual)
+                    {
+                        if(!equipped && CanReplace(block))UpgradeBadge(tile,tileW-29,2,27);
+                        Attach(tile,block,0);
+                    }
+                    else
+                    {
                         if(inspected==block)Edge(tile,Gold,10,2,1);
                         if(active)Ui.Icon(tile,"check",18,Mint,5,5);
                         BagClick(tile,()=>ChooseIngredient(block));
                     }
-                    top+=((count+columns-1)/columns)*(tileH+gap);
+                    return tile;
                 }
+                if(blocks.Count<=120)
+                {
+                    for(int i=0;i<entries.Count;i++)Render(i);
+                    return;
+                }
+                var rendered=new Dictionary<int,RectTransform>();
+                var recycle=new List<int>();
+                void BindVisible(Vector2 _)
+                {
+                    if(!list || !list.gameObject.activeInHierarchy)return;
+                    float start=Mathf.Max(0,list.anchoredPosition.y-tileH*2);
+                    float end=list.anchoredPosition.y+h+tileH*2;
+                    recycle.Clear();
+                    foreach(var pair in rendered)
+                    {
+                        var entry=entries[pair.Key];
+                        if(entry.y+entry.h>=start && entry.y<=end)continue;
+                        var gesture=pair.Value.GetComponent<PuzzleGesture>();
+                        if(gesture!=null && gesture.HasPointer)continue;
+                        Dispose(pair.Value);
+                        recycle.Add(pair.Key);
+                    }
+                    foreach(int i in recycle)rendered.Remove(i);
+                    for(int i=0;i<entries.Count;i++)
+                    {
+                        var entry=entries[i];
+                        if(entry.y+entry.h>=start && entry.y<=end && !rendered.ContainsKey(i))
+                            rendered.Add(i,Render(i));
+                    }
+                }
+                scroller.onValueChanged.AddListener(BindVisible);
+                BindVisible(Vector2.zero);
             }
 
             string Details(PuzzleBlock b) => Sessions[b.session]+"  ·  "+Effects[b.trait]+"  ·  +"+
@@ -217,7 +301,7 @@ namespace MusicTycoon.ArtistOn
 
             void OpenBag(PuzzleBlock first)
             {
-                bagScroll=null; bagPage=0; bagGrades=15;
+                bagScroll=null; bagFilter.Reset();
                 picked.Clear(); inspected=first;
                 if(first!=null)picked.Add(first);
                 Pick(null); dialog=Dialog.Bag; Draw();
@@ -337,16 +421,12 @@ namespace MusicTycoon.ArtistOn
                 float listW=wide?w-workW-2*pad-gap:w-2*pad;
                 float listH=wide?workH:h-top-pad-gap-workH;
                 var deck=Box(p,"Bag list",wide?pad+workW+gap:pad,top,listW,listH,Theme.Hex(0x0B1729),16);
-                var blocks=State.blocks.FindAll(b=>b.owner<0 && (bagGrades&(1<<b.grade))!=0);
-                Label(deck,"블록  "+blocks.Count+"개",18,8,184,42,21,Theme.Ink,true);
+                var all=State.blocks.FindAll(b=>b.owner<0);
+                var blocks=all.FindAll(bagFilter.Matches);
+                Label(deck,"블록  "+all.Count+"개",18,8,184,42,21,Theme.Ink,true);
                 timer=Label(deck,Timer(),207,8,listW-226,42,18,IsFull(agency)?Gold:Theme.Muted,true,TextAnchor.MiddleRight);
-                StarChecklist(deck,16,55,listW-32,53,bagGrades,15,mask=>{
-                    bagGrades=mask; bagScroll=null; bagPage=0;
-                    picked.RemoveAll(b=>(mask&(1<<b.grade))==0);
-                    if(inspected!=null && (mask&(1<<inspected.grade))==0)inspected=null;
-                    Message();
-                });
-                BlockGroups(deck,blocks,16,119,listW-32,listH-135,true,ref bagScroll);
+                float listTop=BlockFilters(deck,16,55,listW-32,bagFilter,blocks.Count,all.Count,true);
+                BlockGroups(deck,blocks,16,listTop,listW-32,listH-listTop-16,true,ref bagScroll);
                 var work=Box(p,"Manual selection",pad,wide?top:top+listH+gap,workW,workH,Theme.Hex(0x102C3C),16);
                 IngredientsView(work,workW,workH,wide);
             }

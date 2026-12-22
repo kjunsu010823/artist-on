@@ -18,6 +18,7 @@ namespace MusicTycoon.ArtistOn
         internal Action<PointerEventData,bool> end;
         internal ScrollRect list;
         PointerEventData press;
+        internal bool HasPointer=>press!=null;
         bool scrolling,held,moved;
         float pressedAt,slop;
 

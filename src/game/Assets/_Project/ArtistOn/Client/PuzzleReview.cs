@@ -222,7 +222,7 @@ namespace MusicTycoon.ArtistOn
         }
 
         static readonly string[] PuzzleShots={"PuzzleMembers","PuzzleEligible","PuzzleHold","PuzzleExchange","PuzzleDone",
-            "PuzzleOverlap","PuzzleMoved","PuzzleMultiOverlap","PuzzleFull","PuzzleChoice","PuzzleMix","PuzzleFit","PuzzleAlert",
+            "PuzzleOverlap","PuzzleMoved","PuzzleMultiOverlap","PuzzleFilterStock","PuzzleFilterResult","PuzzleFilterBag","PuzzleFull","PuzzleChoice","PuzzleMix","PuzzleFit","PuzzleAlert",
             "MixSingle","MixPair","MixMany","MixFour","MixTail",
             "SynergySelect","SynergyPreview","SynergyC","SynergyB","SynergyA","SynergyS","SynergyUnion","SynergyReward",
             "SynergyZones","SynergyInspect","BoardGradeS","BoardGradeZoom","BoardGradeZones","LuckS1","LuckS4","LuckSInfo"};
@@ -235,6 +235,46 @@ namespace MusicTycoon.ArtistOn
                 if(!ok)throw new InvalidOperationException($"Puzzle view {label} {w}x{h}");
             }
             int Count(string name)=>view.GetComponentsInChildren<RectTransform>().Count(t=>t.name==name);
+            if(label.StartsWith("PuzzleFilter",StringComparison.Ordinal))
+            {
+                a.rank=3;
+                a.rooms[0]=3;
+                a.staff[0]=3;
+                Puzzles.SeedLuckTrial(a,a.Find(0),500);
+                string original=JsonUtility.ToJson(a.puzzle);
+                artist=0;
+                Go(Page.Puzzle);
+                TapSeat("S 판");
+                if(label=="PuzzleFilterStock")
+                {
+                    TapSeat("크기 전체");
+                    Check(Count("Size section 2")==1 && view.GetComponentsInChildren<Button>().Any(b=>b.name=="5칸"));
+                }
+                else if(label=="PuzzleFilterResult")
+                {
+                    TapSeat("성급 전체");TapSeat("4★");
+                    TapSeat("크기 전체");TapSeat("4칸");
+                    TapSeat("효과 전체");TapSeat("경험치");
+                    Check(Count("Size section 4")==1 && Count("Size section 2")==0 &&
+                        view.GetComponentsInChildren<Text>().Any(t=>t.text.StartsWith("검색 결과 ")));
+                }
+                else
+                {
+                    TapSeat("보관함 · 조합");
+                    void BagTap(string name)
+                    {
+                        view.GetComponentsInChildren<RectTransform>().Single(t=>t.name=="Bag list")
+                            .GetComponentsInChildren<Button>().Single(b=>b.name==name && b.interactable).onClick.Invoke();
+                    }
+                    BagTap("성급 전체");BagTap("3★");
+                    BagTap("크기 전체");BagTap("3칸");
+                    BagTap("효과 전체");
+                    Check(view.GetComponentsInChildren<RectTransform>().Any(t=>t.name=="Bag list") &&
+                        view.GetComponentsInChildren<Text>().Any(t=>t.text.StartsWith("검색 결과 ")));
+                }
+                Check(JsonUtility.ToJson(a.puzzle)==original);
+                return;
+            }
             if(label=="PuzzleMultiOverlap")
             {
                 var incoming=Puzzles.SeedMultiOverlap(a);

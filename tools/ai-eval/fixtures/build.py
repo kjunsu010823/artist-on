@@ -271,7 +271,10 @@ def connect(url: str):
     u = urlparse(url)
     return pymysql.connect(host=u.hostname or "127.0.0.1", port=u.port or 3306, user=unquote(u.username or ""),
                            password=unquote(u.password or ""), database=(u.path or "/music_tycoon").lstrip("/"),
-                           charset="utf8mb4", autocommit=False)
+                           charset="utf8mb4", autocommit=False,
+                           # stamp() writes UTC. The game server forces its sessions to UTC too
+                           # (forceConnectionTimeZoneToSession); the DB's own zone (KST) would shift every time by 9 hours.
+                           init_command="SET time_zone = '+00:00'")
 
 
 def main() -> None:

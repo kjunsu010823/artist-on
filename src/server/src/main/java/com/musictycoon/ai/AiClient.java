@@ -61,7 +61,10 @@ public class AiClient {
     private final Duration timeout;
     private final JsonMapper json;
     private final GameClock clock;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+    // HTTP/1.1 only: the JDK default (HTTP/2) adds an h2c Upgrade header on plain http, and uvicorn then reads the
+    // request body, sent separately, as a new request (QA-D-011). The AI service is plain http on a private network.
+    private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(Duration.ofSeconds(2)).build();
     private final AtomicInteger failures = new AtomicInteger();
     private final AtomicReference<Instant> openUntil = new AtomicReference<>(Instant.MIN);
 

@@ -47,6 +47,12 @@ final class RollingSeries {
     }
 
     synchronized void record(long epochSecond, int status, double ms, int sql, double sqlMs, long bytesIn, long bytesOut) {
+        record(epochSecond, status, ms, sql, sqlMs, bytesIn, bytesOut, true);
+    }
+
+    /** @param timed false counts the request and its errors but leaves its time out of the percentiles */
+    synchronized void record(long epochSecond, int status, double ms, int sql, double sqlMs, long bytesIn, long bytesOut,
+                             boolean timed) {
         long stamp = epochSecond / slotSeconds;
         int i = (int) (stamp % slots.length);
         if (stamps[i] != stamp) {
@@ -61,7 +67,7 @@ final class RollingSeries {
         slot.sqlMs += sqlMs;
         slot.bytesIn += bytesIn;
         slot.bytesOut += bytesOut;
-        slot.bins[LatencyHistogram.bin(ms)]++;
+        if (timed) slot.bins[LatencyHistogram.bin(ms)]++;
     }
 
     /** Everything in the last {@code seconds}, ending with the slot that contains now. */

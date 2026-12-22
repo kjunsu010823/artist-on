@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     ai_plan_max_tokens: int = 1024
     # Read from src/ai/.env (never committed) or the container env. Unset = the SDK's own lookup (ant auth profile).
     anthropic_api_key: SecretStr | None = None
+    # A gateway in front of the Claude API, for example SSAFY GMS (https://gms.ssafy.io/gmsapi/api.anthropic.com).
+    # Unset = api.anthropic.com. The gateway's key goes in ANTHROPIC_API_KEY.
+    anthropic_base_url: str | None = None
+    # Prompt cache breakpoint on the system prompt. Turn off behind a gateway that never returns cache reads (GMS
+    # writes the cache on every call and never reads it, so the cache only adds the 1.25x write price).
+    ai_prompt_cache: bool = True
 
     # Game server (Spring). Every tool call goes through it with the per-question read-only token.
     game_api_base: str = "http://127.0.0.1:8080"

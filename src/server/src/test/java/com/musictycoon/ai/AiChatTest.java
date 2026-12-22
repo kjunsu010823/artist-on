@@ -30,6 +30,7 @@ class AiChatTest extends IntegrationTest {
     private static final AtomicInteger STATUS = new AtomicInteger(200);
     private static final AtomicReference<String> COST = new AtomicReference<>("0.001");
     private static final AtomicReference<String> LAST_BODY = new AtomicReference<>("");
+    private static final AtomicReference<String> LAST_UPGRADE = new AtomicReference<>();
 
     static {
         try {
@@ -40,6 +41,7 @@ class AiChatTest extends IntegrationTest {
         STUB.setExecutor(Executors.newFixedThreadPool(8));
         STUB.createContext("/v1/chat", exchange -> {
             LAST_BODY.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            LAST_UPGRADE.set(exchange.getRequestHeaders().getFirst("Upgrade"));
             boolean authorized = "stub-secret".equals(exchange.getRequestHeaders().getFirst("X-Internal-Token"));
             int status = authorized ? STATUS.get() : 401;
             byte[] body = ("""
@@ -95,6 +97,7 @@ class AiChatTest extends IntegrationTest {
         assertThat(sent.get("token").asString()).isNotEqualTo(p.token());
         assertThat(sent.get("message").asString()).isEqualTo("돈 얼마 있어?");
         assertThat(sent.has("agencyName")).isFalse();
+        assertThat(LAST_UPGRADE.get()).as("no h2c upgrade: uvicorn misreads the body after it").isNull();
         assertThat(get("/api/v1/hub/hud", sent.get("token").asString()).status()).isEqualTo(200);
         assertThat(post("/api/v1/ai/chat", sent.get("token").asString(), "{\"message\":\"x\"}").code())
                 .isEqualTo("AI_SCOPE_DENIED");

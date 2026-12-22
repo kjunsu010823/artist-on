@@ -68,8 +68,8 @@ def test_part_points_and_recording_multipliers():
 def test_session_rank_and_grade_thresholds():
     src = code("Simulation/Agency.cs")
     text = doc("rules-members.md")
-    skill = re.search(r"public int Skill\(int s\) => ([^;]+);", src).group(1)
-    assert_all_written(text, [int(x) for x in re.findall(r">= ?(\d+)", skill)], "session rank xp")
+    # The rebalance (157026f) moved the thresholds out of Skill() into the SessionSteps table.
+    assert_all_written(text, array(src, "SessionSteps")[1:], "session rank xp")
     assert_all_written(text, array(src, "Milestones")[1:], "member grade score")
 
 

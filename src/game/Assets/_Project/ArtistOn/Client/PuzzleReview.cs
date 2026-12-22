@@ -281,8 +281,7 @@ namespace MusicTycoon.ArtistOn
             }
             var (old,other,next)=Puzzles.SeedExchange(a);
             var stockBefore=JsonUtility.ToJson(a.puzzle);
-            HomeMenu(false);
-            TapSeat("외주 퍼즐");
+            view.Find("Shortcuts/외주 퍼즐").GetComponent<Button>().onClick.Invoke();
             Check(page==Page.PuzzleRoster && Count("Upgrade available")==2);
             if(label=="PuzzleMembers")return;
             TapSeat("Puzzle 세이지");

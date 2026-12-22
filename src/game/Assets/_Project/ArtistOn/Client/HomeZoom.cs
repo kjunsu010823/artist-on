@@ -8,7 +8,10 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp
     {
-        bool SideShortcuts=>Wide && w>=1200;
+        bool SideShortcuts=>Wide && w>=1400;
+        const float HomeRailSide=110;
+        Button puzzleShortcut;
+        Text shortcutStock;
         int selectedRoom=-1;
         Button roomEntry;
         Text entryTitle;
@@ -34,24 +37,34 @@ namespace MusicTycoon.ArtistOn
         void HomeShortcuts()
         {
             var buttons=Ui.Fill(Ui.Node(view,"Shortcuts"));
-            bool column=SideShortcuts;
-            float first=column?w-104:w-340;
-            void Tool(int order,string name,string icon,string label,Color color,Action click)
+            const float width=98, gap=8, topInset=94, bottomInset=148;
+            float height=Mathf.Min(94,(h-topInset-bottomInset-4*gap)/5);
+            float top=topInset+(h-topInset-bottomInset-(5*height+4*gap))*.5f;
+            Button Tool(int order,string name,string icon,string label,Color color,Action click,bool showStock=false)
             {
-                float left=column?first:first+110*order;
-                float top=column?(h-276)*.5f+98*order:94;
-                var b=Btn(buttons,label,left,top,column?84:102,column?82:62,click);
+                var b=Btn(buttons,label,w-width-14,top+order*(height+gap),width,height,click);
                 b.name=name;
                 b.image.color=Theme.Hex(0x171F31,.96f);
                 var copy=b.GetComponentInChildren<Text>();
-                Ui.Place(copy.rectTransform,column?0:37,column?43:0,column?84:60,column?33:62);
+                Ui.Place(copy.rectTransform,3,showStock?29:34,width-6,showStock?26:height-36);
                 copy.fontSize=copy.resizeTextMaxSize=20;
-                copy.resizeTextMinSize=18;
-                Ui.Icon(b.transform,icon,column?30:25,color,column?27:10,column?11:18);
+                copy.resizeTextMinSize=17;
+                Ui.Icon(b.transform,icon,26,color,(width-26)*.5f,5);
+                return b;
             }
             Tool(0,"집중 모드","headphones","집중",Mint,()=>Go(Page.Idle));
             Tool(1,"앨범","disc","앨범",Lilac,()=>Go(a.music.Count==0 && a.rooms[3]>0?Page.Studio:Page.Music));
-            Tool(2,"관리","briefcase","관리",Theme.AmberTop,()=>HomeMenu(false));
+            Tool(2,"아티스트 영입","userplus","아티스트\n영입",Mint,()=>Go(Page.Scout));
+            puzzleShortcut=Tool(3,"외주 퍼즐","console","외주 퍼즐",Theme.AmberTop,
+                ()=>{if(a.rooms[1]==0)Construction(1);else Go(Page.PuzzleRoster);},true);
+            shortcutStock=Txt(puzzleShortcut.transform,"",16,Theme.Muted,3,55,width-6,height-55,true,true);
+            shortcutStock.name="Shortcut stock";
+            Tool(4,"경매장","gavel","경매장",Theme.AmberTop,()=>Go(Page.Exchange));
+            var build=Btn(buttons,"건설 모드",20,94,170,60,()=>Construction());
+            build.image.color=Theme.Hex(0x171F31,.96f);
+            Ui.Icon(build.transform,"upgrade",25,Theme.AmberTop,12,17);
+            Ui.Place(build.GetComponentInChildren<Text>().rectTransform,42,0,120,60);
+            RefreshHomeShortcutStock();
 
             overview=Btn(view,"전체 보기",0,0,166,66,FitBuilding);
             overview.image.color=Theme.Hex(0x171F31,.96f);
@@ -65,6 +78,16 @@ namespace MusicTycoon.ArtistOn
             roomEntry.image.color=Theme.Hex(0x173D3A);
             entryTitle.resizeTextMinSize=19;
             staffStrip=null;
+        }
+
+        void RefreshHomeShortcutStock()
+        {
+            if(!shortcutStock || !puzzleShortcut)return;
+            var (count,capacity)=Puzzles.Storage(a);
+            bool full=count>=capacity;
+            shortcutStock.text=$"{count}/{capacity}";
+            shortcutStock.color=full?Theme.AmberTop:count*5>=capacity*4?Theme.Amber:Theme.Muted;
+            puzzleShortcut.image.color=full?Theme.Hex(0x342820):Theme.Hex(0x171F31,.96f);
         }
 
         void CreateStaffStrip()
@@ -103,7 +126,7 @@ namespace MusicTycoon.ArtistOn
             bool office=selectedRoom==0;
             bool singleRow=SideShortcuts;
             // 좁은 화면의 네 직책은 한 줄 전체를 사용한다. 방을 선택하지 않았을 때 숨은 버튼의 높이는 확보하지 않는다.
-            world.HomeInsets(singleRow?93:166,singleRow?110:16,office && !singleRow?174:98);
+            world.HomeInsets(singleRow?93:166,HomeRailSide,office && !singleRow?174:98);
             if(!overview)return;
             overview.gameObject.SetActive(world.IsZoomed);
             roomEntry.gameObject.SetActive(selected);

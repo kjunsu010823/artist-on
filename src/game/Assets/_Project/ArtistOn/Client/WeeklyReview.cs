@@ -98,7 +98,7 @@ namespace MusicTycoon.ArtistOn
             if(label is "WeeklyMenu" or "WeeklyProfile")
             {
                 WeeklyTap("주간 트렌드");Check(page==Page.Weekly);
-                WeeklyBack();Check(page==(label=="WeeklyMenu"?Page.Home:Page.Profile));
+                WeeklyBack();Check(page==(label=="WeeklyMenu"?Page.Music:Page.Profile));
             }
             bool Has(string s)=>view.GetComponentsInChildren<Text>().Any(t=>t.text==s);
             Check(!Has("주간 보상") && !Has("주간 팬 랭킹"));

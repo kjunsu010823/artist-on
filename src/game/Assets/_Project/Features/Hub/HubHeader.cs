@@ -28,7 +28,7 @@ namespace MusicTycoon.Features.Hub
         private readonly Image settingsIcon;
         private readonly Sprite preferences, login;
         private float width;
-        private bool wide, atHome, local;
+        private bool wide, atHome, local, localHome;
         private string currentTitle;
         private long? target;
         private long start, shown;
@@ -39,15 +39,22 @@ namespace MusicTycoon.Features.Hub
         internal void BindLocal(Texture portrait, UnityAction openLedger, bool locked, bool floating=false)
         {
             local = true;
+            localHome = floating;
             if(floating)root.Find("HUD background").gameObject.SetActive(false);
             if(!locked)
             {
                 localRate=Ui.Shrink(Ui.Label(money,"",19,Theme.Teal,true,TextAnchor.MiddleCenter),18);
                 localRate.name="Net per minute";
             }
-            mail.gameObject.SetActive(false);
-            settings.gameObject.SetActive(false);
-            Ui.Place(alerts, width - Inset - Side, 10, Side, Side);
+            mail.gameObject.SetActive(localHome);
+            settings.gameObject.SetActive(localHome);
+            alerts.gameObject.SetActive(!localHome);
+            if(localHome)
+            {
+                Ui.Place(mail,width-Inset-Side-Step,10,Side,Side);
+                Ui.Place(settings,width-Inset-Side,10,Side,Side);
+            }
+            else Ui.Place(alerts,width-Inset-Side,10,Side,Side);
             ArrangeWallet();
             if (portrait != null)
             {
@@ -155,7 +162,7 @@ namespace MusicTycoon.Features.Hub
             bool down = string.IsNullOrWhiteSpace(maintenance);
             disconnected.text = down ? ConnectionLostText : maintenance;
             disconnected.color = down ? Theme.Coral : Theme.Amber;
-            ShowCount(mailCount, state?.UnclaimedMail ?? 0);
+            ShowCount(mailCount, (state?.UnclaimedMail ?? 0) + (localHome ? state?.Notifications ?? 0 : 0));
             ShowCount(unreadCount, state?.Notifications ?? 0);
             SetBalance(state?.Balance);
             if (state is { HasAgency: true } data)
@@ -203,7 +210,7 @@ namespace MusicTycoon.Features.Hub
         private void ArrangeWallet()
         {
             if (width <= 0) return;
-            float right = width - Inset - (local ? 1 : 3) * Step;
+            float right = width - Inset - (localHome ? 2 : local ? 1 : 3) * Step;
             int chars = Math.Max(balance.text.Length, Format(target ?? 0).Length);
             float w = Mathf.Min(Mathf.Max(127, 62 + chars * 14), Mathf.Max(100, right - 204));
             if(localRate!=null)

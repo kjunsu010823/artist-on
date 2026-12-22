@@ -6,7 +6,7 @@ namespace MusicTycoon.ArtistOn
     // 所有候选人共用纹理，播放时只改变透明度和变换，不创建材质或粒子对象。
     static class ScoutArt
     {
-        static Sprite vinyl, purple, gold, star, fade;
+        static Sprite vinyl, purple, gold, soft, star, fade;
 
         static Sprite Bake(ref Sprite sprite,string name,int w,int h,Func<float,float,Color> sample)
         {
@@ -38,6 +38,8 @@ namespace MusicTycoon.ArtistOn
             float beam=Mathf.Exp(-150*Mathf.Min(x*x,y*y));
             return new Color(1,1,1,(beam+Mathf.Exp(-r*18))*Mathf.Clamp01(1-r));
         });
+        internal static Sprite SoftAura=>Bake(ref soft,"Scout soft light",192,256,(x,y)=>
+            new Color(1,1,1,Light(x,y,false).a));
         internal static Sprite Aura(bool rare)=>rare?
             Bake(ref gold,"S radiance",192,256,(x,y)=>Light(x,y,true)):
             Bake(ref purple,"A radiance",192,256,(x,y)=>Light(x,y,false));

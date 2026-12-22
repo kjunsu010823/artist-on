@@ -9,17 +9,17 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp
     {
-        static readonly string[] ScoutShots={"ScoutSleeves","ScoutRims","ScoutRise","ScoutTurn","ScoutResults","ScoutRegular","ScoutOwned"};
+        static readonly string[] ScoutShots={"ScoutSleeves","ScoutRims","ScoutRise","ScoutTurn","ScoutResults","ScoutRegular","ScoutOwned","ScoutUpgrade","ScoutNew"};
 
         void ScoutPreview(string label)
         {
             a.rank=3;
             a.rooms[0]=a.staff[1]=3;
             a.money=2500000000;
-            a.premium=label is not ("ScoutRegular" or "ScoutOwned");
+            a.premium=label is not ("ScoutRegular" or "ScoutOwned" or "ScoutNew");
             a.Find(0).potential=1;
             a.Find(1).potential=2;
-            a.Find(2).potential=2;
+            a.Find(2).potential=label=="ScoutUpgrade"?1:2;
             if(label!="ScoutOwned")a.artists.Remove(a.Find(3));
             else a.Find(3).potential=2;
             void Offer(int id,int start,int end)=>a.offers.Add(new Resume{id=id,original=start,grade=end});
@@ -55,6 +55,12 @@ namespace MusicTycoon.ArtistOn
                 return;
             }
             TapSeat("결과 보기");
+            if(label is "ScoutUpgrade" or "ScoutNew")
+            {
+                TapSeat(label=="ScoutUpgrade"?"Resume 3":"Resume 2");
+                TapSeat("확인");
+                scoutSigning.Tick(1.22f);
+            }
         }
 
         void CheckScout(string label)
@@ -64,6 +70,33 @@ namespace MusicTycoon.ArtistOn
             void Check(bool ok,string message)
             {
                 if(!ok)throw new InvalidOperationException($"Scout {label} {w}x{h}: {message}");
+            }
+            if(label is "ScoutUpgrade" or "ScoutNew")
+            {
+                bool fresh=label=="ScoutNew";
+                var s=scoutSigning;
+                Check(page==Page.ScoutSigned && d==null && s.IsNew==fresh && s.id==(fresh?3:2) &&
+                    s.before==(fresh?-1:1) && s.after==(fresh?1:3),"signed snapshot");
+                Check(a.money==2500000000L-(fresh?a.Signing:0) && a.offers.Count==0,"fee");
+                Check(fresh || a.Find(s.id).pendingPotential==s.after,"puzzle promotion retained");
+                float Center(RectTransform card)=>((RectTransform)card.parent).anchoredPosition.x+card.rect.width/2;
+                Check(fresh ? Mathf.Approximately(Center(s.hero),w/2) :
+                    Center(s.previous)<w/2 && Center(s.hero)>w/2,"portrait order");
+                string saved=JsonUtility.ToJson(a);
+                float time=s.elapsed;
+                (w,h)=(h,w);
+                Go(Page.ScoutSigned);
+                Check(scoutSigning==s && time==s.elapsed && (s.previous==null)==fresh,"rotation");
+                var labels=view.GetComponentsInChildren<Text>().Select(t=>t.text).ToArray();
+                Check(labels.Contains("NEW")==fresh && labels.Contains("잠재 B") &&
+                    (fresh || labels.Contains("잠재 S") && labels.Contains("BEFORE") && labels.Contains("AFTER")),
+                    "signing labels");
+                (w,h)=(h,w);
+                Go(Page.ScoutSigned);
+                TapSeat("확인");
+                Check(page==Page.Home && scoutSigning==null && saved==JsonUtility.ToJson(a),"dismissal changed contract");
+                Debug.Log($"SCOUT UI PASS {w}x{h} {label} contract / rotation / dismissal");
+                return;
             }
             if(label=="ScoutSleeves")
                 Check(d.cards.All(c=>!c.badge.gameObject.activeSelf && !c.aura.enabled && !c.front.gameObject.activeSelf),"early reveal");
@@ -135,7 +168,9 @@ namespace MusicTycoon.ArtistOn
                 TapSeat("Resume "+slot);TapSeat("확인");
                 var offer=d.offers[slot];
                 Check(a.Find(offer.id).potential==offer.grade && !a.Sign(offer) && a.money==balance-due &&
-                    a.offers.Count==0 && page==Page.Home,"sign once");
+                    a.offers.Count==0 && page==Page.ScoutSigned,"sign once");
+                TapSeat("확인");
+                Check(page==Page.Home && a.money==balance-due,"contract receipt");
             }
         }
 
@@ -143,14 +178,23 @@ namespace MusicTycoon.ArtistOn
         {
             const int fps=24;
             int[] order={3,1,2,0,4};
-            scoutDraw=new ScoutDraw(a.offers,false);
-            Go(Page.Scout);
-            using var stream=File.Create(Path.ChangeExtension(file,"rgb"));
-            for(int frame=0;frame<8*fps;frame++)
+            bool signed=page==Page.ScoutSigned;
+            if(signed)scoutSigning.elapsed=0;
+            else
             {
-                int tap=frame-92;
-                if(tap>=0 && tap%16==0 && tap/16<order.Length)TapSeat("Resume "+order[tap/16]);
-                TickScout(1f/fps);
+                scoutDraw=new ScoutDraw(a.offers,false);
+                Go(Page.Scout);
+            }
+            using var stream=File.Create(Path.ChangeExtension(file,"rgb"));
+            for(int frame=0;frame<(signed?3:8)*fps;frame++)
+            {
+                if(signed)scoutSigning.Tick(1f/fps);
+                else
+                {
+                    int tap=frame-92;
+                    if(tap>=0 && tap%16==0 && tap/16<order.Length)TapSeat("Resume "+order[tap/16]);
+                    TickScout(1f/fps);
+                }
                 Canvas.ForceUpdateCanvases();
                 camera.Render();
                 RenderTexture.active=target;
@@ -158,6 +202,7 @@ namespace MusicTycoon.ArtistOn
                 var raw=texture.GetRawTextureData();
                 stream.Write(raw,0,raw.Length);
             }
+            if(signed)return;
             scoutDraw=new ScoutDraw(a.offers,false);
             Go(Page.Scout);
             TickScout(scoutDraw.rims-.01f);

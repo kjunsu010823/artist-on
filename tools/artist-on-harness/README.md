@@ -37,10 +37,11 @@ Windows의 이 저장소 루트에서 실행한다. Unity 6000.6.11f1과 Android
 
 ## 아티스트 영입 연출 검사
 
-`./tools/artist-on-harness/Review.ps1 -ScoutUX -Motion`은 Unity 배치 에디터에서 영입 후보를 메모리에 구성하고 화면 크기 6종에서 7개 장면씩 캡처한다. `-Motion`을 붙이면 1280×720, 24fps, 8초 분량의 `Scout.mp4`도 만든다. 실기기 저장이나 서버 재화를 사용하지 않는다.
+`./tools/artist-on-harness/Review.ps1 -ScoutUX -Motion`은 Unity 배치 에디터에서 영입 후보를 메모리에 구성하고 화면 크기 6종에서 9개 장면씩 캡처한다. `-Motion`을 붙이면 1280×720, 24fps로 후보 공개 영상 `Scout.mp4`(8초)와 계약 결과 영상 `ScoutUpgrade.mp4`, `ScoutNew.mp4`(각 3초)를 만든다. 실기기 저장이나 서버 재화를 사용하지 않는다.
 
 - `ScoutSleeves`, `ScoutRims`, `ScoutRise`에서는 마지막 카드가 도착한 뒤 1초 간격으로 최초 잠재 등급과 실제 승급만 공개하는지 확인한다. B → A와 A → S는 비교를 위한 고정 후보이며 실제 당첨률과 무관하다.
 - `ScoutTurn`, `ScoutResults`, `ScoutRegular`, `ScoutOwned`에서 순서 선택, 뒤집는 중 화면 전환, 공개 건너뛰기, 경매 정산, 일반·고급 계약과 취소, 낮거나 같은 잠재의 재계약 차단, 재진입 시 중복 차감 방지를 확인한다. 각 크기의 `SCOUT UI PASS`는 `summary.txt`에서 확인한다.
+- `ScoutUpgrade`에서는 추첨 시 A에서 S로 오른 플럼을 선택해 계약 전 보유 잠재 B와 계약 후 S가 좌우에 뜨는지 검사한다. `ScoutNew`에서는 미보유 네이비를 일반 계약해 NEW 표시와 계약금 차감을 확인한다. 두 경우 모두 화면 회전과 결과 닫기가 계약에 영향을 주지 않는지 검사한다.
 
 ## 외주 퍼즐 교체와 보관함 검사
 

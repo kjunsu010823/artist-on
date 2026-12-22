@@ -138,7 +138,7 @@ try {
         return
     }
     $rows = @(Import-Csv -LiteralPath "$shots/states.csv")
-    $expected = if ($ScoutUX) { 42 } elseif ($StorageUX) { 27 } elseif ($MailUX) { 15 } elseif ($Weekly) { 80 } elseif ($PuzzleUX) { 85 } elseif ($Income) { 75 } elseif ($Slots) { 80 } elseif ($Readability) { 337 } elseif ($Recovery) { 30 } elseif ($BandRewards) { 18 } elseif ($Facilities) { 42 } elseif ($Studio -or $Rooms) { 30 } else { 174 }
+    $expected = if ($ScoutUX) { 54 } elseif ($StorageUX) { 27 } elseif ($MailUX) { 15 } elseif ($Weekly) { 80 } elseif ($PuzzleUX) { 85 } elseif ($Income) { 75 } elseif ($Slots) { 80 } elseif ($Readability) { 337 } elseif ($Recovery) { 30 } elseif ($BandRewards) { 18 } elseif ($Facilities) { 42 } elseif ($Studio -or $Rooms) { 30 } else { 174 }
     if (!$pass -or $check.returnValue -ne $expected -or $rows.Count -ne $check.returnValue -or
         @($rows.image | Sort-Object -Unique).Count -ne $rows.Count) { throw "Incomplete checks or captures. Inspect $log" }
     foreach ($row in $rows) {
@@ -180,10 +180,14 @@ finally {
 }
 if ($unity.ExitCode -ne 0) { throw "Batch editor exited with $($unity.ExitCode). Inspect $log" }
 if ($Motion -and $ScoutUX) {
-    $raw = "$shots/ScoutSleeves1280.rgb"
-    if ((Get-Item -LiteralPath $raw).Length -ne (1280*720*3*8*24)) { throw "Incomplete scout frames" }
-    & $ffmpeg -nostdin -v error -n -f rawvideo -pix_fmt rgb24 -video_size 1280x720 -framerate 24 -i $raw -vf vflip -c:v libx264 -preset veryfast -crf 16 -pix_fmt yuv420p -movflags +faststart "$run/Scout.mp4"
-    if ($LASTEXITCODE -ne 0) { throw "Could not encode Scout.mp4" }
+    foreach ($clip in 'ScoutSleeves','ScoutUpgrade','ScoutNew') {
+        $raw = "$shots/${clip}1280.rgb"
+        $seconds = if ($clip -eq 'ScoutSleeves') { 8 } else { 3 }
+        $video = if ($clip -eq 'ScoutSleeves') { 'Scout' } else { $clip }
+        if ((Get-Item -LiteralPath $raw).Length -ne (1280*720*3*$seconds*24)) { throw "Incomplete $clip frames" }
+        & $ffmpeg -nostdin -v error -n -f rawvideo -pix_fmt rgb24 -video_size 1280x720 -framerate 24 -i $raw -vf vflip -c:v libx264 -preset veryfast -crf 16 -pix_fmt yuv420p -movflags +faststart "$run/$video.mp4"
+        if ($LASTEXITCODE -ne 0) { throw "Could not encode $video.mp4" }
+    }
 }
 elseif ($Motion) {
     $audio = "$game/Assets/_Project/Audio/Resources/Audio"

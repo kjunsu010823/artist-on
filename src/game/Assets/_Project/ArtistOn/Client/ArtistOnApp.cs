@@ -12,7 +12,7 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp : MonoBehaviour
     {
-        enum Page { Title, Home, Build, People, Office, Scout, Auction, PuzzleRoster, Puzzle, Mail, Alerts, Profile, Studio, Music, Money, Options, Idle, Room, Moment, Live, Receipt, Weekly, Exchange }
+        enum Page { Title, Home, Build, People, Office, Scout, Auction, PuzzleRoster, Puzzle, Mail, Alerts, Profile, Studio, Music, Money, Options, Idle, Room, Moment, Live, Receipt, Weekly, Exchange, ScoutSigned }
         Agency a;
         AgencyStore store;
         AgencyWorld world;
@@ -195,6 +195,7 @@ namespace MusicTycoon.ArtistOn
             float t=Time.unscaledTime;
             if(page==Page.Exchange)TickExchange();
             if(page==Page.Scout && scoutDraw!=null)TickScout(Time.unscaledDeltaTime);
+            if(page==Page.ScoutSigned)scoutSigning.Tick(Time.unscaledDeltaTime);
             if(page==Page.Home)CheckHomeTrend(t);
             if(page==Page.Weekly && WeeklyTick())return;
             CountListening();
@@ -289,6 +290,7 @@ namespace MusicTycoon.ArtistOn
             if(Guiding && p!=Page.Home)return;
             if(page==Page.Exchange && p!=page)LeaveExchange();
             if(page==Page.Scout && p!=page)scoutDraw=null;
+            if(page==Page.ScoutSigned && p!=page)scoutSigning=null;
             if(page==Page.Mail && p!=page){auctionInbox=false;mailPage=0;}
             if(p==Page.Exchange && page!=p)BeginExchange();
             if(page==Page.Weekly && p!=Page.Weekly)LeaveWeekly();
@@ -351,6 +353,7 @@ namespace MusicTycoon.ArtistOn
                 case Page.Options: Options();break;
                 case Page.Office: Office();break;
                 case Page.Scout: Scout();break;
+                case Page.ScoutSigned: ShowScoutSigning();break;
                 case Page.Exchange: DrawExchange();break;
                 case Page.Auction: Auction();break;
                 case Page.People: People();break;

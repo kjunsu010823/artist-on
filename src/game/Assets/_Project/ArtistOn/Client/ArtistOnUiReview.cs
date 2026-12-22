@@ -510,7 +510,7 @@ namespace MusicTycoon.ArtistOn
                 if(ScoutShots.Contains(label))
                 {
                     ReviewType(file,label,view);
-                    if(label=="ScoutSleeves" && width==1280 && Environment.GetCommandLineArgs().Contains("-artistMotion"))
+                    if((label is "ScoutSleeves" or "ScoutUpgrade" or "ScoutNew") && width==1280 && Environment.GetCommandLineArgs().Contains("-artistMotion"))
                         CaptureScout(file,cam,target,tex);
                 }
                 if(label=="HallIntro" && width==1280)CaptureExchange(file,cam,target,tex);

@@ -204,9 +204,13 @@ namespace MusicTycoon.ArtistOn
             if(d.Phase!=ScoutPhase.Result || !a.CanSign(offer))return;
             Confirm(Names[offer.id]+"  잠재 "+Grades[offer.grade]+"  ·  "+(a.premium?"추가 비용 없음":OfferCost(a.Signing)+"원")+
                 "\n이 계약으로 다른 후보는 마감돼요.",()=>{
+                // 후보의 추첨 전 등급과 계약 직전 보유 잠재는 서로 다를 수 있다.
+                int before=a.Find(offer.id)?.potential??-1;
                 if(!a.Sign(offer)){Notify("계약 조건이 바뀌었어요.");return;}
-                artist=offer.id;focus=a.Find(artist).Room;
-                Done(Names[artist]+" 계약 완료  ·  캐릭터를 눌러 업무를 정하세요.",Page.Home);
+                var member=a.Find(offer.id);
+                artist=member.id;focus=member.Room;
+                scoutSigning=new ScoutSigning(artist,before,member.potential);
+                Done(dest:Page.ScoutSigned);
             });
         }
     }

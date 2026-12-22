@@ -54,7 +54,7 @@ namespace MusicTycoon.ArtistOn
             float tx=cover+32;
             float span=featuredWidth-tx-16;
             WeeklyCover(head,current,16,18,cover);
-            Txt(head,current==null?"이번 주 무료 공개곡":"이번 주 무료곡 · "+TrackGenre(current),21,Mint,tx,12,span,34,true);
+            Txt(head,current==null?"이번 주 무료 공개곡":(current.owned?"이번 주 공개곡 · ":"이번 주 무료곡 · ")+TrackGenre(current),21,Mint,tx,12,span,34,true);
             if(current==null)
             {
                 Txt(head,"공개곡 준비 중",28,Theme.Ink,tx,50,span,68,true);
@@ -64,7 +64,7 @@ namespace MusicTycoon.ArtistOn
             {
                 Txt(head,current.title,28,Theme.Ink,tx,wide?44:48,span,50,true);
                 Txt(head,current.owned?"영구 소장 중":Korea(feature.expiresAt)+"까지 무료",21,Theme.Ink,tx,wide?87:100,span,34);
-                Txt(head,CurrentWeekRemaining(),19,Theme.Muted,tx,wide?115:134,span,30);
+                Txt(head,current.owned?"기간 제한 없이 감상 가능":CurrentWeekRemaining(),19,Theme.Muted,tx,wide?115:134,span,30);
                 TrackButtons(head,current,16,featuredHeight-88,featuredWidth-32);
             }
             Txt(list,"지난 공개곡  "+past.Length,25,Theme.Ink,pastX+4,pastY,pastWidth-12,56,true);

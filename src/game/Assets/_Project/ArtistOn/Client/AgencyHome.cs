@@ -134,17 +134,44 @@ namespace MusicTycoon.ArtistOn
                     int bars=host.GetComponentsInChildren<RectTransform>().Count(t=>t.name=="Music bar");
                     if(app.page!=target || bars!=(target==Page.Idle?1:0))
                         throw new InvalidOperationException("Music bar visibility on "+target);
-                    if(target==Page.Home && (!app.view.Find("Shortcuts/앨범") || !app.view.Find("Shortcuts/관리") ||
+                    if(target==Page.Home && (!app.view.Find("Shortcuts/앨범") || !app.view.Find("Shortcuts/외주 퍼즐") || app.view.Find("Shortcuts/관리") ||
                         app.view.Find("Shortcuts").GetComponent<Image>()!=null ||
                         !Mathf.Approximately(app.scene.rect.height,height)))
                         throw new InvalidOperationException("Home shortcut and available room height");
                     if(target==Page.Music && !app.view.Find("Album player/Album content/Album controls"))
                         throw new InvalidOperationException("Missing library controls");
                 }
-                Visit(Page.Home,1460,720);
-                app.view.Find("Shortcuts/관리").GetComponent<Button>().onClick.Invoke();
-                if(!app.review || !app.review.Find("Menu/외주 퍼즐"))throw new InvalidOperationException("Management shortcuts");
-                app.review.Find("Menu/닫기").GetComponent<Button>().onClick.Invoke();
+                void CheckShortcuts(int width,int height)
+                {
+                    Visit(Page.Home,width,height);
+                    var shortcuts=app.view.Find("Shortcuts");
+                    var buttons=shortcuts.GetComponentsInChildren<Button>();
+                    if(buttons.Length!=6)throw new InvalidOperationException("Expected five shortcuts and construction");
+                    foreach(var button in buttons)
+                    {
+                        var rect=(RectTransform)button.transform;
+                        if(rect.anchoredPosition.x<0 || rect.rect.width<=0 || rect.rect.height<=0)
+                            throw new InvalidOperationException("Invalid shortcut bounds: "+button.name);
+                    }
+                    foreach(var (shortcut,target) in new[]{"아티스트 영입","외주 퍼즐","경매장","건설 모드"}.Zip(
+                        new[]{Page.Scout,Page.PuzzleRoster,Page.Exchange,Page.Build},(name,destination)=>(name,destination)))
+                    {
+                        app.view.Find("Shortcuts/"+shortcut).GetComponent<Button>().onClick.Invoke();
+                        if(app.page!=target)throw new InvalidOperationException("Home shortcut: "+shortcut);
+                        Visit(Page.Home,width,height);
+                    }
+                    foreach(var (name,target) in new[]{"Mail","Settings"}.Zip(
+                        new[]{Page.Mail,Page.Options},(name,destination)=>(name,destination)))
+                    {
+                        var button=app.view.Find("Agency HUD/"+name).GetComponent<Button>();
+                        if(!button.gameObject.activeSelf)throw new InvalidOperationException("Hidden home HUD "+name);
+                        button.onClick.Invoke();
+                        if(app.page!=target)throw new InvalidOperationException("Home HUD: "+name);
+                        Visit(Page.Home,width,height);
+                    }
+                }
+                CheckShortcuts(720,1460);
+                CheckShortcuts(1460,720);
                 var home=app.view;
                 app.CheckRoomPages();
                 Visit(Page.People,1460,720);

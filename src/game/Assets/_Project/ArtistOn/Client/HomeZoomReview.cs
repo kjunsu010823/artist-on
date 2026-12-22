@@ -98,7 +98,7 @@ namespace MusicTycoon.ArtistOn
                 if(!ok)throw new InvalidOperationException($"{label} {w}x{h}: {reason}");
             }
             Require(page==Page.Home && world.Interactive && Mathf.Approximately(scene.rect.height,h),"home extent");
-            Require(view.Find("Shortcuts/관리") && view.Find("Shortcuts/앨범") &&
+            Require(!view.Find("Shortcuts/관리") && view.Find("Shortcuts/외주 퍼즐") && view.Find("Shortcuts/앨범") &&
                 !view.Find("Shortcuts").GetComponent<Image>(),"floating shortcuts");
             if(label.StartsWith("HQDrag",StringComparison.Ordinal))
             {
@@ -194,7 +194,7 @@ namespace MusicTycoon.ArtistOn
                 Debug.Log($"FIRST FLOOR {label} {w}x{h} bottom={lower:F1} top={upper:F1}");
                 Require(lower>=98 && upper>=(SideShortcuts?93:166),$"floor clipped bottom={lower:F1} top={upper:F1}");
                 float side=(room==2?1-edge.xMax:edge.xMin)*w;
-                Require(side>=(SideShortcuts?110:16),$"side clipped {side:F1}");
+                Require(side>=HomeRailSide,$"side clipped {side:F1}");
                 world.Move(new Vector2(edge.center.x,.5f),new Vector2(.5f,.5f),1);
                 world.RenderFrame(15);
                 Require(world.TryRoomRect(room,out var centered) && centered.yMin*h>=98,"pan along floor");
@@ -219,9 +219,9 @@ namespace MusicTycoon.ArtistOn
             }
             if(label is "HQMenu" or "HQAlbum" or "HQFocus")
             {
-                string target=label=="HQMenu"?"관리":label=="HQAlbum"?"앨범":"집중 모드";
+                string target=label=="HQMenu"?"외주 퍼즐":label=="HQAlbum"?"앨범":"집중 모드";
                 view.Find("Shortcuts/"+target).GetComponent<Button>().onClick.Invoke();
-                Require(label=="HQMenu"?review!=null:label=="HQAlbum"?page==Page.Studio || page==Page.Music:page==Page.Idle,"shortcut "+target);
+                Require(label=="HQMenu"?page==Page.PuzzleRoster:label=="HQAlbum"?page==Page.Studio || page==Page.Music:page==Page.Idle,"shortcut "+target);
                 Canvas.ForceUpdateCanvases();
                 if(scene.gameObject.activeSelf)world.RenderFrame(12);
                 return;

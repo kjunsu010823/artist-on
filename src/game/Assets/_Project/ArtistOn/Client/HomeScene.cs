@@ -29,7 +29,7 @@ namespace MusicTycoon.ArtistOn
         void DrawHud()
         {
             hud=new HubHeader(view,()=>Go(Page.Profile),()=>Go(Page.Home),
-                ()=>Go(Page.Mail),()=>HomeMenu(true),()=>Go(Page.Options));
+                ()=>Go(Page.Mail),()=>Go(Page.Alerts),()=>Go(Page.Options));
             hud.Arrange(w,Wide);
             hud.Navigate(null);
             hud.BindLocal(Portraits.Find(a.artists[0].name),()=>Go(Page.Money),Guiding,page==Page.Home && !Guiding);
@@ -45,12 +45,13 @@ namespace MusicTycoon.ArtistOn
             hud.Refresh(info,false,false);
             var net=a.Income().Net;
             hud.ShowIncome("예상 순수익  "+SignedRate(net)+"/분",RateColor(net));
+            RefreshHomeShortcutStock();
             if(fullNotice!=null && nextAction!=null)
             {
                 bool full=Puzzles.IsFull(a);
                 recommended=full?1:a.HasMoment?3:a.published==0 && a.rooms[3]>0?2:0;
                 fullNotice.gameObject.SetActive(recommended>0);
-                float left=SideShortcuts?(w-NoticeWidth)/2:18;
+                float left=SideShortcuts?(w-NoticeWidth)/2:204;
                 Ui.Place((RectTransform)fullNotice.transform,left,SideShortcuts?11:94,NoticeWidth,62);
                 fullNotice.image.color=full?Theme.Hex(0x342820):Theme.Hex(0x352D23);
                 storageBanner.gameObject.SetActive(full);
@@ -96,52 +97,6 @@ namespace MusicTycoon.ArtistOn
             Btn(view,"전체 보기",w-164,y,146,62,FitBuilding);
         }
 
-        void HomeMenu(bool news)
-        {
-            if(review || RewardsOpen || Guiding)return;
-            var mask=review=Plate(view,"Home menu",0,0,w,h,Theme.Hex(0x030919,.65f),0);
-            void CloseMenu()
-            {
-                review=null;
-                mask.gameObject.SetActive(false);
-                if(Application.isPlaying)Destroy(mask.gameObject);else DestroyImmediate(mask.gameObject);
-            }
-            Ui.Touch(Ui.Fill(Ui.Node(mask,"Dismiss")),CloseMenu);
-            var names=new[]{"아티스트","관리직","아티스트 영입","경매장","외주 퍼즐","건설 모드","재무 장부","설정"};
-            var links=new[]{Page.People,Page.Office,Page.Scout,Page.Exchange,Page.PuzzleRoster,Page.Build,Page.Money,Page.Options};
-            var icons=new[]{"user","briefcase","userplus","gavel","console","upgrade","chart","settings"};
-            if(news)
-            {
-                names=new[]{"우편    "+UnreadLetters,"알림    "+UnreadAlerts};
-                links=new[]{Page.Mail,Page.Alerts};
-                icons=new[]{"mail","bell"};
-            }
-            float width=Math.Min(w-36,690), height=news?194:542;
-            var card=Plate(mask,"Menu", (w-width)/2,h-height-24,width,height,Theme.Hex(0x161F30),24);
-            card.GetComponent<Image>().raycastTarget=true;
-            Txt(card,news?"소식함":"기획사 관리",27,Theme.Ink,24,12,width-174,62,true);
-            Btn(card,"닫기",width-110,14,90,54,CloseMenu);
-            if(!news)Btn(card,"주간 트렌드",20,442,width-40,76,()=>{
-                CloseMenu();
-                OpenWeekly(Page.Home);
-            },2);
-            float cell=(width-52)/2;
-            for(int i=0;i<names.Length;i++)
-            {
-                var link=links[i];
-                var button=Btn(card,names[i],20+(i%2)*(cell+12),88+(i/2)*88,cell,78,()=>{
-                    CloseMenu();
-                    if(link==Page.Build){Construction();return;}
-                    if(link==Page.PuzzleRoster && a.rooms[1]==0){Construction(1);return;}
-                    if(link==Page.People && a.Find(artist)==null)artist=a.artists[0].id;
-                    Go(link);
-                });
-                Ui.Icon(button.transform,icons[i],30,Mint,20,24);
-                var text=button.GetComponentInChildren<Text>();
-                Ui.Place(text.rectTransform,66,0,cell-80,78);
-                text.alignment=TextAnchor.MiddleLeft;
-            }
-        }
         // Room controls and artist details share the same camera and home sizes.
         // Navigating elsewhere or rotating the screen drops the old layout.
         bool SwitchHome(Page destination)

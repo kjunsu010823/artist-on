@@ -60,6 +60,7 @@ namespace MusicTycoon.ArtistOn
             else if(readability)pages=ReadabilityShots;
             bool weekly=Environment.GetCommandLineArgs().Contains("-artistWeekly");
             if(weekly){readability=true;pages=WeeklyShots;}
+            if(Environment.GetCommandLineArgs().Contains("-artistHomeShortcuts"))pages=new[]{"Home","Manage","Return","HQMenu"};
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             if(readability)sizes=sizes.Concat(new[] {
                 new Vector2Int(1280,720),new Vector2Int(1000,720),new Vector2Int(820,720),new Vector2Int(1412,652),new Vector2Int(652,1412)
@@ -265,7 +266,7 @@ namespace MusicTycoon.ArtistOn
                 throw new InvalidOperationException("Requirements disclosure must not publish");
             if(label=="Return" && !Wide && (!overview.gameObject.activeSelf || !world.IsZoomed))
                 throw new InvalidOperationException("Return to focused room needs an overview action");
-            if(label=="Home" && view.GetComponentsInChildren<Button>().Count(b=>b.IsInteractable())>8)
+            if(label=="Home" && view.GetComponentsInChildren<Button>().Count(b=>b.IsInteractable())>11)
                 throw new InvalidOperationException("Home action count increased");
             if(label=="Warning" && (!DismissRecordingWarning() || a.studioTicks!=6 || a.artists[0].job!=1))
                 throw new InvalidOperationException("Recording warning must preserve progress on cancel");
@@ -393,7 +394,7 @@ namespace MusicTycoon.ArtistOn
                 switch (roomShot ? "" : variant ? "FocusBand" : label)
                 {
                     case "Piece": Go(Page.Puzzle); break;
-                    case "Manage": HomeMenu(false); break;
+                    case "Manage": Go(Page.Home); break;
                     case "Return": OnRoomTapped(2); Go(Page.Home); break;
                     case "StartWork":
                         a.artists[0].job=0;
@@ -464,7 +465,7 @@ namespace MusicTycoon.ArtistOn
                 {
                     default: if(WeeklyShots.Contains(label))WeeklyPreview(label);break;
                     case "WeeklyAlbum": Go(Page.Music);break;
-                    case "WeeklyMenu": HomeMenu(false);break;
+                    case "WeeklyMenu": Go(Page.Music);break;
                     case "WeeklyMail": Go(Page.Mail);break;
                     case "WeeklyProfile": Go(Page.Profile);break;
                 }

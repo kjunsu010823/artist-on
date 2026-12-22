@@ -111,8 +111,15 @@ namespace MusicTycoon.ArtistOn
         {
             if(!alerts && auctionInbox){DrawAuctionInbox();return;}
             Header(alerts?"알림":"우편함");
-            if(!alerts && ConnectedMarket)
-                Btn(view,"경매 우편",w-184,12,164,62,OpenAuctionMail,2);
+            wallet.gameObject.SetActive(false);
+            if(alerts)
+                Btn(view,"우편함",w-184,12,164,62,()=>Go(Page.Mail),2);
+            else
+            {
+                Btn(view,$"알림 {UnreadAlerts}",w-184,12,164,62,()=>Go(Page.Alerts),2);
+                if(ConnectedMarket)
+                    Btn(view,"경매 우편",w-356,12,164,62,OpenAuctionMail,2);
+            }
             var rows=new List<(string title,string note,Action open)>();
             var old=alerts?a.seenAlerts:a.openedLetters;
             int current=alerts?AlertMask:LetterMask;

@@ -175,7 +175,7 @@ namespace MusicTycoon.ArtistOn
             }
             void Pick(PuzzleBlock p)
             {
-                exchange=snap=null;
+                exchange.Clear();snap=null;
                 selected=p; turn=p?.turn??0; target=p!=null && p.owner>=0?p.anchor:NoSlot;
                 ClearChanges();
                 hint=null; removing=false;
@@ -202,6 +202,8 @@ namespace MusicTycoon.ArtistOn
                 modal=null;
                 Dispose(page);
                 completionHalo=null;
+                exchangeMarks=null;
+                markedDisplaced.Clear();
                 bounds=root.rect.size;
                 version=State.revision;
                 timer=null;
@@ -245,11 +247,10 @@ namespace MusicTycoon.ArtistOn
                 if(rank>oldRank) { LockedBoard(w,h);return; }
 
                 grid=Stats(agency,artist).boards[rank];
-                Array.Clear(roomByShape,0,roomByShape.Length);
                 preview=Modified ? Preview(State,artist,rank,selected,turn,target,removing) : null;
-                exchange=null;
-                if(Modified && !removing && preview==null && selected.owner<0)
-                    preview=PreviewUpgrade(State,artist,rank,selected,turn,target,out exchange);
+                exchange.Clear();
+                if(Modified && !removing && preview==null)
+                    preview=PreviewExchange(State,artist,rank,selected,turn,target,exchange);
                 float space=h-86;
                 float sideH=tall?Mathf.Clamp(space*.39f,402,570):space;
                 float rightW=tall?w-24:Mathf.Clamp(w*.35f,409,640);
@@ -279,9 +280,10 @@ namespace MusicTycoon.ArtistOn
                     if(Modified)ShowSynergyTargets();
                     if (Modified && !removing) {
                         HideOrigin();
+                        MarkDisplaced(exchange);
                         placedGhost=Ghost(playfield,target,preview!=null);
                     } else if(selected.owner>=0) MarkSelected();
-                    if(exchange!=null)ConfirmExchange(p,w,h);
+                    if(exchange.Count>0)ConfirmExchange(p,w,h);
                     else
                     {
                         if(!Modified)ShowTargets();
@@ -291,7 +293,7 @@ namespace MusicTycoon.ArtistOn
                 else if(selected==null)BoardIdleControls(p,w,h);
                 string status=hint ?? (selected==null && upgrades?"느낌표가 있는 블록을 길게 눌러 교체할 자리를 확인하세요":
                     selected==null && grid.Complete?"강화 선택을 눌러 한 구역의 효과를 높이세요":
-                    selected==null?"블록과 빈 칸을 차례로 누르거나, 블록을 길게 눌러 끌어 보세요":
+                    selected==null?"블록을 길게 눌러 끌어 놓으면 겹친 블록은 회수할 수 있어요":
                     selected.locked?"잠금을 해제하면 옮길 수 있어요":
                     !Editable?Restriction(selected)+"  ·  다른 블록이나 판을 선택하세요":
                     Modified?"놓을 수 없어요. 빨간 블록을 옮기거나 회전하세요.":
@@ -343,14 +345,15 @@ namespace MusicTycoon.ArtistOn
                 if (!Editable || preview==null || dragging || rank>artist.Rank) return;
                 var before=grid;
                 long oldPay=agency.Work(artist);
-                bool recalled=removing,swapped=exchange!=null;
+                bool recalled=removing,swapped=exchange.Count>0;
+                int returned=exchange.Count;
                 if (recalled) {
                     if (!Recall(agency,selected)) { Message("블록의 잠금과 장착 상태를 확인하세요"); return; }
                     Sfx.Play("button",.74f);
                     equipped=false;
                 }
                 else {
-                    bool applied=swapped?SwapUpgrade(State,artist,rank,selected,turn,target,exchange)
+                    bool applied=swapped?SwapExchange(State,artist,rank,selected,turn,target,exchange)
                         :Manual(State,artist,rank,selected,turn,target);
                     if(!applied){Message("위치를 다시 확인해 주세요");return;}
                     Sfx.Play(Stats(agency,artist).boards[rank].Complete?"unlock":"gauge",1f+.06f*selected.grade);
@@ -363,7 +366,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 Pick(null);
                 RecordChanges(before,after,oldPay,agency.Work(artist));
-                Message(swapped?"교체 완료   ·   기존 블록은 보관함으로 돌아갔어요":recalled?"보관함에 돌려놓았어요":after.Complete?"퍼즐 완성   ·   보상을 선택하세요":"배치를 확정했어요",true);
+                Message(swapped?"교체 완료   ·   블록 "+returned+"개를 보관함으로 회수했어요":recalled?"보관함에 돌려놓았어요":after.Complete?"퍼즐 완성   ·   보상을 선택하세요":"배치를 확정했어요",true);
             }
         }
     }

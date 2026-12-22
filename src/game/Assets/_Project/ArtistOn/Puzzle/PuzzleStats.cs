@@ -27,7 +27,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 long current=agency.Work(artist), next=agency.WorkRate(pay>0?pay+500:0,bonus);
                 change=next-current;
-                return (removing?"회수 후":exchange!=null?"교체 후":"배치 후")+" 분당 보수   "+current.ToString("N0")+" → "+
+                return (removing?"회수 후":exchange.Count>0?"교체 후":"배치 후")+" 분당 보수   "+current.ToString("N0")+" → "+
                     next.ToString("N0")+"원   ("+(next-current).ToString("+#,0;-#,0;변동 없음")+")";
             }
 

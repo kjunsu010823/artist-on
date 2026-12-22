@@ -219,11 +219,11 @@ namespace MusicTycoon.ArtistOn
                 int occupied=resident.anchor;
                 Drag(inventoryBlock,"Cell "+occupied);
                 var overlap=Find<RectTransform>("Placement preview").GetComponentsInChildren<PuzzleGesture>();
-                Check(!Find<Button>("배치 확정").interactable && overlap.Length==2 &&
+                Check(Find<Button>("1개 회수 · 교체 확정").interactable && overlap.Length==2 &&
                     overlap.All(t=>t.dragImmediately && t.GetComponent<Image>().raycastTarget) && saves==0,
-                    "full overlap keeps both cells of selected piece draggable without enabling confirmation");
+                    "full overlap keeps both cells draggable and requests replacement confirmation");
                 Drag("Ghost","Cell "+occupied,quick:true,gripCell:1);
-                Check(!Find<Button>("배치 확정").interactable && block.owner<0 && resident.anchor==occupied && saves==0,
+                Check(Find<Button>("1개 회수 · 교체 확정").interactable && block.owner<0 && resident.anchor==occupied && saves==0,
                     "partial overlap remains provisional");
                 Drag("Ghost","Cell "+(Origin+1),quick:true,gripCell:1);
                 Check(Find<Button>("배치 확정").interactable && Bounds("Placement preview").position==Vector2.zero &&
@@ -242,7 +242,7 @@ namespace MusicTycoon.ArtistOn
                 TapBlock(OriginCell);
                 Click("회전");
                 Drag("Ghost","Cell "+occupied,quick:true);
-                Check(!Find<Button>("배치 확정").interactable && saves==1,"rotated equipped piece fully overlaps resident");
+                Check(Find<Button>("1개 회수 · 교체 확정").interactable && saves==1,"rotated equipped piece can replace a resident");
                 Drag("Ghost","Cell "+(Origin+2*Step+1),quick:true,gripCell:1);
                 Check(Find<Button>("배치 확정").interactable &&
                     root.GetComponentsInChildren<Image>().Where(t=>t.name=="Ghost").Select(t=>t.rectTransform.anchoredPosition.y).Distinct().Count()==1,
@@ -315,9 +315,14 @@ namespace MusicTycoon.ArtistOn
                 PreviewFull(a,x);
                 root.GetComponentInChildren<PuzzlePanel>().refresh();
                 Check(InventoryIds().SequenceEqual(StoredIds()) && InventoryIds().Length==3,"full board keeps bag visible");
-                Check(Opacity(noSpace)<1,"no-space block is dim");
-                TapBlock("Block "+noSpace.uid);
-                Check(!VisibleButton("배치 확정") && VisibleButton("조합") && TryBack(frame),"non-fitting block remains inspectable");
+                Check(Opacity(noSpace)==1,"full-board block remains available");
+                Drag("Block "+noSpace.uid,OriginCell);
+                Check(Find<Button>("2개 회수 · 교체 확정").interactable &&
+                    Find<RectTransform>("Displaced pieces").GetComponentsInChildren<Image>().Length>4 &&
+                    root.GetComponentsInChildren<Text>().Any(t=>t.text.Contains("겹치는 블록 2개를 보관함으로 회수하고 배치할까요?")) &&
+                    BoardProgress(a,x,0)==(25,25) && saves==3,"full board permits multi-piece replacement");
+                Click("취소");
+                Check(BoardProgress(a,x,0)==(25,25) && noSpace.owner<0 && saves==3,"cancel all conflicts");
                 Click("보관함 · 조합");
                 var ingredients=Find<ScrollRect>("Bag blocks").content.GetComponentsInChildren<Button>()
                     .Select(b=>b.name).OrderBy(name=>name);

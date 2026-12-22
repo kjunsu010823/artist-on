@@ -21,15 +21,13 @@ namespace MusicTycoon.ArtistOn
             readonly List<PuzzleBlock> picked=new List<PuzzleBlock>(3);
             PuzzleBlock inspected;
 
-            // 보관함은 소유 여부로만 필터링한다. 배치 가능 여부는 현재 퍼즐판 캐시로 판단하며 교체는 따로 처리한다.
-            readonly bool?[] roomByShape=new bool?[ShapesOf.Length];
-            bool FitsBoard(PuzzleBlock b)=> (roomByShape[b.shape]??=grid.HasSpace(b)) || CanReplace(b);
+            // 장착 자격만 제한한다. 빈 공간이 없더라도 기존 블록을 회수하며 배치할 수 있다.
             string Restriction(PuzzleBlock b)
             {
                 if(b.locked)return "잠금";
                 if(b.owner>=0)return null;
                 if(!Eligible(artist,b))return EquipRequirement(b);
-                return FitsBoard(b)?null:"공간 부족";
+                return null;
             }
 
             void Inventory(RectTransform p,float w,float h)

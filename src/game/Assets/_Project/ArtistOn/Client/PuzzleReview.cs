@@ -71,6 +71,13 @@ namespace MusicTycoon.ArtistOn
     public static partial class Puzzles
     {
         internal const int SageTopRight=Origin+4;
+        internal static PuzzleBlock SeedMultiOverlap(Agency a)
+        {
+            var x=a.Find(0);
+            a.puzzle.blocks.Clear();
+            PreviewFull(a,x);
+            return Issue(a.puzzle,0,x.Main,9,1);
+        }
         internal static void SeedMix(Agency a,string label)
         {
             a.staff[0]=3;
@@ -215,7 +222,7 @@ namespace MusicTycoon.ArtistOn
         }
 
         static readonly string[] PuzzleShots={"PuzzleMembers","PuzzleEligible","PuzzleHold","PuzzleExchange","PuzzleDone",
-            "PuzzleOverlap","PuzzleMoved","PuzzleFull","PuzzleChoice","PuzzleMix","PuzzleFit","PuzzleAlert",
+            "PuzzleOverlap","PuzzleMoved","PuzzleMultiOverlap","PuzzleFull","PuzzleChoice","PuzzleMix","PuzzleFit","PuzzleAlert",
             "MixSingle","MixPair","MixMany","MixFour","MixTail",
             "SynergySelect","SynergyPreview","SynergyC","SynergyB","SynergyA","SynergyS","SynergyUnion","SynergyReward",
             "SynergyZones","SynergyInspect","BoardGradeS","BoardGradeZoom","BoardGradeZones","LuckS1","LuckS4","LuckSInfo"};
@@ -228,6 +235,32 @@ namespace MusicTycoon.ArtistOn
                 if(!ok)throw new InvalidOperationException($"Puzzle view {label} {w}x{h}");
             }
             int Count(string name)=>view.GetComponentsInChildren<RectTransform>().Count(t=>t.name==name);
+            if(label=="PuzzleMultiOverlap")
+            {
+                var incoming=Puzzles.SeedMultiOverlap(a);
+                artist=0;
+                Go(Page.Puzzle);
+                Canvas.ForceUpdateCanvases();
+                var source=view.GetComponentsInChildren<PuzzleGesture>().Single(t=>t.name=="Block "+incoming.uid);
+                var target=view.GetComponentsInChildren<RectTransform>().Single(t=>t.name=="Cell "+Puzzles.OriginForReview);
+                Vector2 Point(RectTransform r)=>RectTransformUtility.WorldToScreenPoint(canvas.worldCamera,r.TransformPoint(r.rect.center));
+                var ray=new RaycastResult{gameObject=source.gameObject,module=GetComponent<GraphicRaycaster>()};
+                var point=Point((RectTransform)source.transform);
+                var pointer=new PointerEventData(null){position=point,pressPosition=point,eligibleForClick=true,
+                    pointerPressRaycast=ray,pointerCurrentRaycast=ray};
+                string original=JsonUtility.ToJson(a.puzzle);
+                source.OnPointerDown(pointer);
+                source.CheckHold(PuzzleGesture.HoldSeconds);
+                source.OnBeginDrag(pointer);
+                pointer.position=Point(target);
+                source.OnDrag(pointer);
+                source.OnPointerUp(pointer);
+                source.OnEndDrag(pointer);
+                Check(view.GetComponentsInChildren<Button>().Single(b=>b.name=="2개 회수 · 교체 확정").interactable &&
+                    view.GetComponentsInChildren<Text>().Any(t=>t.text.Contains("겹치는 블록 2개를 보관함으로 회수하고 배치할까요?")) &&
+                    JsonUtility.ToJson(a.puzzle)==original);
+                return;
+            }
             if(label.StartsWith("LuckS",StringComparison.Ordinal))
             {
                 int grade=label=="LuckS1"?0:3;
@@ -449,7 +482,8 @@ namespace MusicTycoon.ArtistOn
                 Drag(view.GetComponentsInChildren<PuzzleGesture>().Single(t=>t.name=="Block "+same.uid),other.anchor,true);
                 Button Confirm()=>view.GetComponentsInChildren<Button>().Single(b=>b.name=="배치 확정");
                 var overlap=view.GetComponentsInChildren<PuzzleGesture>().Where(t=>t.name=="Ghost").ToArray();
-                Check(!Confirm().interactable && overlap.Length==2 && overlap.All(t=>t.dragImmediately));
+                Check(view.GetComponentsInChildren<Button>().Single(b=>b.name=="1개 회수 · 교체 확정").interactable &&
+                    overlap.Length==2 && overlap.All(t=>t.dragImmediately));
                 if(label=="PuzzleMoved")
                 {
                     Drag(overlap[1],Puzzles.SageTopRight,false);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace MusicTycoon.ArtistOn
 {
@@ -13,12 +14,14 @@ namespace MusicTycoon.ArtistOn
             internal readonly double[] bonus = new double[5];
             internal bool Complete => occupied == map.cells.Length;
 
-            internal Grid(PuzzleState s, Artist member, int r, PuzzleBlock except = null)
+            internal Grid(PuzzleState s, Artist member, int r, PuzzleBlock except = null,
+                List<PuzzleBlock> displaced = null)
             {
                 rank = r;
                 map = Layout(member.id,r);
                 foreach (var p in s.blocks) {
-                    if (p.owner != member.id || p.board != r || p == except || !CanEquip(member,p)) continue;
+                    if (p.owner != member.id || p.board != r || p == except ||
+                        (displaced!=null && displaced.Contains(p)) || !CanEquip(member,p)) continue;
                     if (!Fits(p,p.turn,p.anchor)) continue;
                     Add(p,p.turn,p.anchor);
                 }
@@ -60,6 +63,24 @@ namespace MusicTycoon.ArtistOn
                 foreach(int d in Shape(p,turn)) {
                     int i = anchor+d;
                     if ((uint)i >= Size || map.weight[i]==0 || filled[i]!=null) return false;
+                }
+                return true;
+            }
+
+            // Collect whole pieces touched by the candidate. Locked pieces and
+            // cells outside the board invalidate the entire replacement.
+            internal bool CollectOverlaps(PuzzleBlock p,int turn,int anchor,List<PuzzleBlock> overlaps)
+            {
+                overlaps.Clear();
+                if((uint)turn>=4 || (uint)anchor>=Size)return false;
+                foreach(int offset in Shape(p,turn))
+                {
+                    int cell=anchor+offset;
+                    if((uint)cell>=Size || map.weight[cell]==0){overlaps.Clear();return false;}
+                    var resident=filled[cell];
+                    if(resident==null || resident==p)continue;
+                    if(resident.locked){overlaps.Clear();return false;}
+                    if(!overlaps.Contains(resident))overlaps.Add(resident);
                 }
                 return true;
             }

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace MusicTycoon.ArtistOn
 {
     public static partial class Puzzles
@@ -43,30 +45,34 @@ namespace MusicTycoon.ArtistOn
             return resident;
         }
 
-        static Grid PreviewUpgrade(PuzzleState s,Artist x,int rank,PuzzleBlock next,int turn,int anchor,
-            out PuzzleBlock resident)
+        static Grid PreviewExchange(PuzzleState s,Artist x,int rank,PuzzleBlock next,int turn,int anchor,
+            List<PuzzleBlock> overlaps)
         {
-            resident=null;
+            overlaps.Clear();
             if(s==null || x==null || rank<0 || rank>x.Rank || next==null ||
-                !Eligible(x,next) || !s.blocks.Contains(next))return null;
-            var current=UpgradeAt(new Grid(s,x,rank),x,next,turn,anchor);
-            if(current==null)return null;
-            var after=new Grid(s,x,rank,current);
-            if(!after.Fits(next,turn,anchor))return null;
+                next.locked || !CanEquip(x,next) || !s.blocks.Contains(next) ||
+                (next.owner>=0 && (next.owner!=x.id || next.board!=rank)))return null;
+            var current=new Grid(s,x,rank);
+            if(!current.CollectOverlaps(next,turn,anchor,overlaps) || overlaps.Count==0)return null;
+            var after=new Grid(s,x,rank,next,overlaps);
+            if(!after.Fits(next,turn,anchor)){overlaps.Clear();return null;}
             after.Add(next,turn,anchor);
             after.Score(s.encore[x.id*4+rank]);
-            resident=current;
             return after;
         }
 
-        static bool SwapUpgrade(PuzzleState s,Artist x,int rank,PuzzleBlock next,int turn,int anchor,
-            PuzzleBlock expected)
+        static bool SwapExchange(PuzzleState s,Artist x,int rank,PuzzleBlock next,int turn,int anchor,
+            List<PuzzleBlock> expected)
         {
-            if(expected==null || PreviewUpgrade(s,x,rank,next,turn,anchor,out var current)==null ||
-                current!=expected)return false;
-            // 교체된 기존 블록은 회수 규칙에 따라 보호한다. Put에서 버전을 일괄 갱신하며 보관함이 가득 차도 블록을 잃지 않는다.
-            current.owner=-1;
-            current.heldForLayout=true;
+            var current=new List<PuzzleBlock>();
+            if(PreviewExchange(s,x,rank,next,turn,anchor,current)==null || current.Count!=expected.Count)return false;
+            foreach(var piece in current)if(!expected.Contains(piece))return false;
+            // Return every whole displaced piece and update the board once.
+            foreach(var piece in current)
+            {
+                piece.owner=-1;
+                piece.heldForLayout=true;
+            }
             Put(s,x,rank,next,turn,anchor);
             return true;
         }

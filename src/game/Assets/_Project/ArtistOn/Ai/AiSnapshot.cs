@@ -181,7 +181,8 @@ namespace MusicTycoon.ArtistOn.Ai
                 j.Open().Put("name", Agency.Names[x.id]).Put("filled", filled).Put("cells", cells)
                     .Put("payPerMinute", (long)Math.Round(Puzzles.Base(a, x))).Open("effects");
                 string[] effects = { "보수", "경험치", "훈련비", "발매량", "운" };
-                for (int i = 0; i < effects.Length; i++) j.Put(effects[i], Puzzles.Bonus(a, x, i));
+                for (int i = 0; i < 4; i++) j.Put(effects[i], Puzzles.Bonus(a, x, i));
+                j.Put(effects[4], (int)Math.Round(Puzzles.Bonus(a,x,4)*100));
                 j.Close().Close();
             }
             j.End().Close();
@@ -193,6 +194,7 @@ namespace MusicTycoon.ArtistOn.Ai
             long closes = a.due > 0 ? a.due - now : (now / 21600 + 1) * 21600 - now;
             j.Open("scout").Put("searchFee", a.SearchFee).Put("signing", a.Signing).Put("regularTop", G(a.RegularLimit))
                 .Put("premiumOpen", a.Advanced).Put("contracted", a.artists.Count)
+                .Put("luck", a.Luck).Put("luckMultiplier", a.LuckMultiplier)
                 .Open("auction").Put("open", open)
                 .Put("member", a.auctionId >= 0 && a.auctionId < 4 ? Agency.Names[a.auctionId] : "")
                 .Put("minBid", Agency.StartingBid).Put("myBid", a.bid).Put("deposit", a.bid)

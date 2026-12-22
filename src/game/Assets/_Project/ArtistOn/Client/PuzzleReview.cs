@@ -29,7 +29,7 @@ namespace MusicTycoon.ArtistOn
                         if(count>=4+r*3)break;
                         var piece=new PuzzleBlock{shape=count%3==0?2:0};
                         if(!board.Fits(piece,0,anchor))continue;
-                        var block=Issue(s,Math.Min(x.Skill(x.Main),count%4),x.Main,piece.shape,count%5);
+                        var block=Issue(s,Math.Min(x.Skill(x.Main),count%4),x.Main,piece.shape,count%4);
                         board.Add(block,0,anchor);
                         Put(s,x,r,block,0,anchor);
                         count++;
@@ -38,7 +38,7 @@ namespace MusicTycoon.ArtistOn
             }
             if(full){a.rank=2;a.rooms[0]=2;}
             int stock=full?Capacity(a):10;
-            for(int i=0;i<stock;i++)Issue(s,i%4,i<4?a.Find(2).Main:2,i%8,i%5);
+            for(int i=0;i<stock;i++)Issue(s,i%4,i<4?a.Find(2).Main:2,i%8,i%4);
         }
 
         internal static PuzzleBlock SeedSynergy(Agency a,int grade,bool complete)
@@ -63,7 +63,7 @@ namespace MusicTycoon.ArtistOn
                 if(!Manual(state,member,0,block,0,Origin+row*Step))
                     throw new InvalidOperationException("Synergy fixture placement failed");
             }
-            for(int i=0;i<9;i++)Issue(state,i%4,member.Main,i%4,i%5);
+            for(int i=0;i<9;i++)Issue(state,i%4,member.Main,i%4,i%4);
             return waiting;
         }
     }
@@ -83,7 +83,7 @@ namespace MusicTycoon.ArtistOn
                 _=>new[]{3}
             };
             for(int g=0;g<quantities.Length;g++)
-                for(int i=0;i<quantities[g];i++)Issue(a.puzzle,g,i%6,i%20,i%5);
+                for(int i=0;i<quantities[g];i++)Issue(a.puzzle,g,i%6,i%20,i%4);
         }
         internal static (PuzzleBlock vertical,PuzzleBlock horizontal,PuzzleBlock upper) SeedExchange(Agency a)
         {
@@ -218,7 +218,7 @@ namespace MusicTycoon.ArtistOn
             "PuzzleOverlap","PuzzleMoved","PuzzleFull","PuzzleChoice","PuzzleMix","PuzzleFit","PuzzleAlert",
             "MixSingle","MixPair","MixMany","MixFour","MixTail",
             "SynergySelect","SynergyPreview","SynergyC","SynergyB","SynergyA","SynergyS","SynergyUnion","SynergyReward",
-            "SynergyZones","SynergyInspect","BoardGradeS","BoardGradeZoom","BoardGradeZones"};
+            "SynergyZones","SynergyInspect","BoardGradeS","BoardGradeZoom","BoardGradeZones","LuckS1","LuckS4","LuckSInfo"};
 
         void PuzzleReview(string label)
         {
@@ -228,6 +228,24 @@ namespace MusicTycoon.ArtistOn
                 if(!ok)throw new InvalidOperationException($"Puzzle view {label} {w}x{h}");
             }
             int Count(string name)=>view.GetComponentsInChildren<RectTransform>().Count(t=>t.name==name);
+            if(label.StartsWith("LuckS",StringComparison.Ordinal))
+            {
+                int grade=label=="LuckS1"?0:3;
+                Puzzles.SeedLuckBoard(a,a.Find(0),grade);
+                artist=0;
+                Go(Page.Puzzle);
+                TapSeat("S 판");
+                Check(Puzzles.BoardProgress(a,a.Find(0),3)==(100,100) && a.Luck==grade+1);
+                Check(view.GetComponentsInChildren<Text>().Any(t=>t.text.Contains("운 +"+(grade+1))));
+                if(label=="LuckSInfo")
+                {
+                    TapSeat("효과 보기  ›");
+                    TapSeat("완성 보너스  ›");
+                    for(int i=1;i<=4;i++)
+                        Check(view.GetComponentsInChildren<Text>().Any(t=>t.text=="운 +"+i));
+                }
+                return;
+            }
             if(label.StartsWith("Synergy",StringComparison.Ordinal))
             {
                 int grade=label switch {"SynergyC"=>0,"SynergyB"=>1,"SynergyA"=>2,_=>3};

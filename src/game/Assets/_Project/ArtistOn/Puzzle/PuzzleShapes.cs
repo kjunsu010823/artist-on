@@ -18,7 +18,6 @@ namespace MusicTycoon.ArtistOn
             internal int w, h;
             internal int[] cells, zone = new int[Size], weight = new int[Size], max = new int[4];
             internal int Multiplier(int slot,int trait) => weight[slot]*(zone[slot]==trait?2:1);
-            internal bool LuckBonus(int slot,int trait) => trait==4 && weight[slot]==2;
             internal Map(string name, string pattern)
             {
                 this.name = name;

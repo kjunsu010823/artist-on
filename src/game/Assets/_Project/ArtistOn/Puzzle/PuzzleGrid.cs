@@ -35,6 +35,7 @@ namespace MusicTycoon.ArtistOn
             }
             internal double completion;
             internal static double CompletionRate(int grade) => .15 + .10*grade;
+            internal static int CompletionLuck(int rank,int grade) => rank==3?grade+1:0;
             internal void Score(int encore)
             {
                 Array.Clear(bonus,0,bonus.Length);
@@ -43,9 +44,9 @@ namespace MusicTycoon.ArtistOn
                     if (p == null) continue;
                     int j = map.zone[i];
                     bonus[j] += map.Multiplier(i,p.trait);
-                    if (map.LuckBonus(i,p.trait)) bonus[4] += .01;
                 }
                 multiplier = Complete ? CompletionRate(minimum) : 0;
+                bonus[4] = Complete ? CompletionLuck(rank,minimum)*.01 : 0;
                 for(int j=0;j<4;j++)
                     bonus[j] *= (rank == 0 ? 2 : 1) * (j<2 ? .04 : .02) /
                         map.max[j];
@@ -235,6 +236,85 @@ namespace MusicTycoon.ArtistOn
             var completed=Stats(relaxed,learner).boards[0];
             Check(completed.Complete && completed.minimum==3 && Math.Abs(completed.multiplier-.45)<1e-9,
                 "C potential full four-star bonus");
+            Check(relaxed.Luck==0,"C board grants no luck");
+#if UNITY_EDITOR
+            VerifyCompletionLuck();
+#endif
         }
+
+#if UNITY_EDITOR
+        static void VerifyCompletionLuck()
+        {
+            void Check(bool ok,string error)
+            {
+                if(!ok)throw new InvalidOperationException("Puzzle luck: "+error);
+            }
+            var a=new Agency{rank=3,staff=new[]{3,3,3,3},rooms=new[]{3,3,3,3,3}};
+            var x=new Artist{id=0,potential=0};
+            a.artists.Add(x);
+            var legacy=new PuzzleBlock{uid=9,trait=4,owner=0,board=0,shape=0,grade=2,turn=1,anchor=Origin,locked=true};
+            a.puzzle=new PuzzleState();
+            a.puzzle.blocks.Add(legacy);
+            a.puzzleMail.Add(new PuzzleMail{block=new PuzzleBlock{uid=10,trait=4,shape=2,grade=3}});
+            a.rewards.pieces.Add(new PuzzleBlock{uid=9,trait=4});
+            Init(a);
+            Check(legacy.trait==1 && legacy.uid==9 && legacy.owner==0 && legacy.board==0 && legacy.turn==1 &&
+                legacy.anchor==Origin && legacy.grade==2 && legacy.shape==0 && legacy.locked &&
+                a.puzzleMail[0].block.trait==2 && a.rewards.pieces[0].trait==1,"legacy inventory, mail and receipt");
+            for(int i=0;i<64;i++)Check(Draw(a,i%4).trait<4,"standard effect supply");
+            for(int grade=0;grade<4;grade++)
+            {
+                SeedLuckBoard(a,x,grade);
+                var s=a.puzzle;
+                var completed=Stats(a,x).boards[3];
+                Check(completed.Complete && completed.occupied==100 && a.Luck==grade+1,"S completion grade "+grade);
+                Check(Math.Abs(a.SChance-.001*(1+(grade+1)/64d))<1e-10 &&
+                    Math.Abs(a.ScoutPromotionChance-.01*(1+(grade+1)/64d))<1e-10,"scout multiplier");
+                var piece=s.blocks[0];
+                int anchor=piece.anchor;
+                Check(Preview(s,x,3,piece,0,anchor,true).bonus[4]==0 && a.Luck==grade+1,"preview removes luck only provisionally");
+                Check(Recall(a,piece) && a.Luck==0,"incomplete S board");
+                Check(Manual(s,x,3,piece,0,anchor) && a.Luck==grade+1,"restore completed board");
+                s.encore[3]=2;s.revision++;
+                Check(a.Luck==grade+1,"luck independent of chosen completion stat");
+                a.misses=99;
+                Check(a.SChance==1,"preserve guaranteed scouting");
+                a.misses=0;
+            }
+            a.puzzle.blocks[0].grade=0;
+            a.puzzle.revision++;
+            Check(a.Luck==1,"mixed grades use minimum");
+        }
+
+        internal static void SeedLuckBoard(Agency a,Artist x,int grade)
+        {
+            Init(a);
+            x.xp[0]=x.Cap(0);
+            x.xp[4]=x.Cap(4);
+            var s=a.puzzle;
+            s.blocks.Clear();
+            s.revision++;
+            var map=Layout(x.id,3);
+            // LP board horizontal runs can be tiled by dominoes and triominoes.
+            for(int y=0;y<map.h;y++)
+            {
+                int end=0;
+                while(end<map.w)
+                {
+                    int start=end;
+                    if(map.weight[Origin+y*Step+start]==0){end++;continue;}
+                    while(end<map.w && map.weight[Origin+y*Step+end]>0)end++;
+                    for(int col=start;col<end;)
+                    {
+                        int count=(end-col)%2==1?3:2;
+                        var block=Issue(s,grade,x.Main,count==3?2:0,(col+y)%4);
+                        if(!Manual(s,x,3,block,0,Origin+y*Step+col))
+                            throw new InvalidOperationException("S completion fixture placement");
+                        col+=count;
+                    }
+                }
+            }
+        }
+#endif
     }
 }

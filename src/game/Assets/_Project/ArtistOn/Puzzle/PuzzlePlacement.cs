@@ -146,7 +146,7 @@ namespace MusicTycoon.ArtistOn
                     int d=slot-Origin;
                     var tile=Ui.Place(Ui.Node(originMask,"Selected"),Col(d)*unit+1,Row(d)*unit+1,unit-2,unit-2);
                     int multiplier=grid.map.Multiplier(slot,selected.trait);
-                    bool special=grid.map.LuckBonus(slot,selected.trait) || multiplier==4;
+                    bool special=multiplier==4;
                     Color border=removing?Theme.Coral:special?SynergyGold:multiplier==2?Color.white:Theme.Muted;
                     Edge(tile,border,5,special?3.5f:2);
                 }

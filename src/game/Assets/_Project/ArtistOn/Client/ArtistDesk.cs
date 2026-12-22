@@ -64,8 +64,9 @@ namespace MusicTycoon.ArtistOn
 
         void ScoutSummary(RectTransform parent,float y)
         {
-            string message=a.Advanced ? $"다음 S 확률 {a.SChance*100:0.####}%   ·   연속 실패 {a.misses}회   ·   운 {a.Luck}" +
-                (a.lastSearch>0?$"   ·   최근 {a.lastSearch}묶음":"") : "고급 탐색과 모의 경매에서 잠재 S를 만날 수 있어요.";
+            string luck=$"운 {a.Luck} (확률 ×{a.LuckMultiplier:0.####})";
+            string message=a.Advanced ? $"다음 S 확률 {a.SChance*100:0.####}%   ·   연속 실패 {a.misses}회   ·   {luck}" +
+                (a.lastSearch>0?$"   ·   최근 {a.lastSearch}묶음":"") : "고급 탐색과 모의 경매에서 잠재 S를 만날 수 있어요.   ·   "+luck;
             if(a.Max && a.Advanced)message+="   ·   100회 안에 S 확정";
             Txt(parent,message,20,Theme.Muted,Pad,y,w-2*Pad,38,false,true);
         }

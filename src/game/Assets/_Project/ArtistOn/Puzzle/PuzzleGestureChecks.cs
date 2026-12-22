@@ -27,7 +27,7 @@ namespace MusicTycoon.ArtistOn
             // AABBB / ACDDB / CCDDE / FFGGE / FFGGE
             Piece(0,0,1,0,1);
             Piece(2,0,20,0,0);
-            Piece(1,1,1,2,4);
+            Piece(1,1,1,2,1);
             Piece(2,1,4,0,2);
             Piece(4,2,2,1,1);
             Piece(0,3,4,0,2);
@@ -410,7 +410,7 @@ namespace MusicTycoon.ArtistOn
                     state.storageUpgrades=StorageSlots.Length;
                     for(int i=0;i<MaxStorageCapacity;i++)
                     {
-                        var piece=Issue(state,i%4,i%6,i%ShapesOf.Length,i%5);
+                        var piece=Issue(state,i%4,i%6,i%ShapesOf.Length,i%4);
                         piece.locked=i%7==0;
                     }
                     Check(Stock(state)==Capacity(a) && Capacity(a)==1000,"full storage fixture");

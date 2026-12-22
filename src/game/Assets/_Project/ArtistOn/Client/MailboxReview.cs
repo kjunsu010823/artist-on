@@ -44,7 +44,7 @@ namespace MusicTycoon.ArtistOn
             }
             int quantity=label=="MailMany"?25:4;
             for(int i=0;i<quantity;i++)
-                a.MailPuzzle(new PuzzleBlock{uid=a.puzzle.nextId++,grade=i%4,session=i%6,shape=i%4+1,trait=i%5},Now);
+                a.MailPuzzle(new PuzzleBlock{uid=a.puzzle.nextId++,grade=i%4,session=i%6,shape=i%4+1,trait=i%4},Now);
             a.openedLetters=1;
             Go(Page.Mail);
         }

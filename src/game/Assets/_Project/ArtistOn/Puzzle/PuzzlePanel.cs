@@ -55,7 +55,8 @@ namespace MusicTycoon.ArtistOn
             PuzzleState State => agency.puzzle;
             static readonly Color Sky=Theme.Hex(0x89DCFF), Gold=Theme.Hex(0xFFD46F), Mint=Theme.Hex(0x75E5C6),
                 Deep=Theme.Hex(0x101D31), Card=Theme.Hex(0x192B42), Line=Theme.Hex(0x31516B);
-            static readonly Color[] Ink={Gold,Mint,Theme.Rnb,Theme.Ballad,Theme.Coral};
+            static readonly Color[] Ink={Gold,Mint,Theme.Rnb,Theme.Ballad};
+            static Color StatInk(int stat)=>stat==4?BoardColors[3]:Ink[stat];
             static readonly Color[] Radiance={BoardColor(0),BoardColor(1),BoardColor(2),BoardColor(3)};
             static string Stars(int grade) => new string('★',grade+1);
             RectTransform page, playfield, inventory;

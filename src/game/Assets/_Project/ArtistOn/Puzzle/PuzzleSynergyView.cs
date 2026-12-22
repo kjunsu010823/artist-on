@@ -115,17 +115,15 @@ namespace MusicTycoon.ArtistOn
                 bool show=valid && (uint)slot<Size && grid.map.weight[slot]>0;
                 if(!show){badge.gameObject.SetActive(false);return;}
                 var map=grid.map;
-                bool luck=map.LuckBonus(slot,trait);
                 int multiplier=map.Multiplier(slot,trait);
                 // Ordinary ×2 cells are identified by matching outlines and the
                 // summary above the board. Reserve on-piece labels for special cells.
-                if(!luck && multiplier<4){badge.gameObject.SetActive(false);return;}
+                if(multiplier<4){badge.gameObject.SetActive(false);return;}
                 badge.gameObject.SetActive(true);
                 var label=badge.GetComponentInChildren<Text>();
-                label.text=luck?"+1%":"×"+multiplier;
-                bool special=multiplier==4 || luck;
-                badge.GetComponent<Image>().color=special?SynergyGold:Theme.Hex(0x122536,.94f);
-                label.color=special?Deep:Color.white;
+                label.text="×"+multiplier;
+                badge.GetComponent<Image>().color=SynergyGold;
+                label.color=Deep;
             }
 
             void ShowSynergyTargets()
@@ -139,11 +137,10 @@ namespace MusicTycoon.ArtistOn
                     var block=grid.filled[slot];
                     if(block!=null)continue;
                     var map=grid.map;
-                    bool luck=map.LuckBonus(slot,selected.trait);
-                    if(!luck && map.zone[slot]!=selected.trait)continue;
+                    if(map.zone[slot]!=selected.trait)continue;
                     int d=slot-Origin;
                     float x=Col(d)*unit+1,y=Row(d)*unit+1,size=unit-2;
-                    bool special=luck || map.weight[slot]==2;
+                    bool special=map.weight[slot]==2;
                     var tint=special?SynergyGold:Ink[selected.trait];
                     var cell=Box(synergyTargets,"Synergy target "+slot,x,y,size,size,Theme.Alpha(tint,.22f),5);
                     Edge(cell,tint,5,special?3:2);
@@ -154,12 +151,11 @@ namespace MusicTycoon.ArtistOn
 
             string PlacementSynergy(int anchor,int orientation)
             {
-                int doubles=0,quadruples=0,luck=0;
+                int doubles=0,quadruples=0;
                 foreach(int offset in Shape(selected,orientation))
                 {
                     int slot=anchor+offset;
                     if((uint)slot>=Size || grid.map.weight[slot]==0)continue;
-                    if(grid.map.LuckBonus(slot,selected.trait))luck++;
                     switch(grid.map.Multiplier(slot,selected.trait))
                     {
                         case 2:doubles++;break;
@@ -168,7 +164,6 @@ namespace MusicTycoon.ArtistOn
                 }
                 string message=quadruples>0?"×4 "+quadruples+"칸   ":"";
                 if(doubles>0)message+="×2 "+doubles+"칸   ";
-                if(luck>0)message+="운 +"+luck+"%";
                 return message.Trim();
             }
 
@@ -194,7 +189,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 var map=grid.map;
                 int multiplier=map.Multiplier(slot,selected.trait);
-                Color tint=map.LuckBonus(slot,selected.trait) || multiplier==4?SynergyGold:
+                Color tint=multiplier==4?SynergyGold:
                     multiplier==2?Color.white:Theme.Alpha(Deep,.55f);
                 edge.GetComponent<Image>().color=tint;
             }
@@ -237,6 +232,7 @@ namespace MusicTycoon.ArtistOn
                     completionSparks[i]=spark;
                 }
                 synergyLegend.text="퍼즐 완성   "+Stars(auraGrade)+"   ·   강화 +"+grid.multiplier.ToString("0%");
+                if(rank==3)synergyLegend.text+="   ·   운 +"+Grid.CompletionLuck(rank,auraGrade);
                 synergyLegend.color=tint;
                 AnimateCompletionAura(Application.isPlaying?Time.unscaledTime:0);
             }

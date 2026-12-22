@@ -41,6 +41,11 @@ namespace MusicTycoon.ArtistOn
             if (s.encore == null || s.encore.Length != 16) Array.Resize(ref s.encore, 16);
             if (s.cache == null) {
                 MigrateShapes(s);
+                foreach (var block in s.blocks) NormalizeBlockTrait(block);
+                if (a.puzzleMail != null)
+                    foreach (var mail in a.puzzleMail) NormalizeBlockTrait(mail.block);
+                if (a.rewards?.pieces != null)
+                    foreach (var block in a.rewards.pieces) NormalizeBlockTrait(block);
                 // 기존 타이머의 경과 비율을 새 생산 단위로 옮긴다.
                 if(s.timer>0 && Manager(a)>=0)
                 {
@@ -53,6 +58,10 @@ namespace MusicTycoon.ArtistOn
                 foreach (var p in s.blocks) s.nextId = Math.Max(s.nextId, p.uid + 1);
             }
         }
+
+        // Legacy luck pieces retain their identity, shape and placement.
+        internal static int StandardTrait(PuzzleBlock block) => block.trait==4 ? block.uid&3 : block.trait;
+        internal static void NormalizeBlockTrait(PuzzleBlock block) => block.trait=StandardTrait(block);
 
         static Artist Member(Agency a, int id)
         {
@@ -129,7 +138,7 @@ namespace MusicTycoon.ArtistOn
                 foreach (var x in a.artists)
                     if (TrySession(x,out var best)) { session = best; break; }
             }
-            return Issue(a.puzzle,grade,session,shape,a.Roll(5));
+            return Issue(a.puzzle,grade,session,shape,a.Roll(4));
         }
 
         static bool TrySession(Artist x, out int session)

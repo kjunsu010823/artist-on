@@ -28,6 +28,7 @@ namespace MusicTycoon.ArtistOn
 
         internal void MailPuzzle(PuzzleBlock block,long receivedAt)
         {
+            Puzzles.NormalizeBlockTrait(block);
             puzzleMail.Add(new PuzzleMail{block=block,receivedAt=receivedAt});
         }
 
@@ -42,6 +43,7 @@ namespace MusicTycoon.ArtistOn
                 // Preserve the original piece identity and geometry; the mail keeps
                 // an independent receipt so inventory edits cannot change its display.
                 var block=mail.block;
+                Puzzles.NormalizeBlockTrait(block);
                 puzzle.blocks.Add(new PuzzleBlock{uid=block.uid,grade=block.grade,session=block.session,
                     shape=block.shape,trait=block.trait});
                 mail.claimed=true;

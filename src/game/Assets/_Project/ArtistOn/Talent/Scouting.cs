@@ -22,7 +22,8 @@ namespace MusicTycoon.ArtistOn
         static readonly double[] ScoutWeights={.2,.5,.8,1};
         internal static double ScoutBasePercent(int grade)=>ScoutWeights[grade];
         internal double ScoutPromotionChance=>staff[1]<0 ? 0 : .01*(rooms[0]==1?.5:rooms[0]==2?.8:1)*
-            ScoutBasePercent(Math.Min(rank,staff[1]))*(1+Luck/64d);
+            ScoutBasePercent(Math.Min(rank,staff[1]))*LuckMultiplier;
+        public double LuckMultiplier => 1+Luck/64d;
         public int Luck
         {
             get
@@ -41,7 +42,7 @@ namespace MusicTycoon.ArtistOn
             {
                 if(Max && misses>=99)return 1;
                 double p=!Max||misses<70?.001:misses<90?.01:.10;
-                return p*(1+Luck/64d);
+                return p*LuckMultiplier;
             }
         }
         bool Chance(double p) => Roll(1000000)<p*1000000;

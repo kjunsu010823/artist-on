@@ -90,8 +90,8 @@ namespace MusicTycoon.ArtistOn
                 Label(panel,"분당 보수",106,31,inner*.47f,27,17,Theme.Ink);
                 Label(panel,"+"+grid.BasePay(b).ToString("#,0.##")+"원",106+inner*.47f,31,inner*.53f,27,18,Mint,true,TextAnchor.MiddleRight);
                 Box(panel,"Effect marker",106,65,10,12,Ink[b.trait],3);
-                Label(panel,b.trait==4?"운 · 특수 칸":Effects[b.trait]+" 색상 일치",122,57,inner-67,27,17,Theme.Ink);
-                Label(panel,b.trait==4?"+1%":"×2",106+inner-53,57,53,27,18,Ink[b.trait],true,TextAnchor.MiddleRight);
+                Label(panel,Effects[b.trait]+" 색상 일치",122,57,inner-67,27,17,Theme.Ink);
+                Label(panel,"×2",106+inner-53,57,53,27,18,Ink[b.trait],true,TextAnchor.MiddleRight);
                 Label(panel,EquipRequirement(b),106,86,inner,30,15,CanEquip(artist,b)?Mint:Theme.Muted,true);
             }
 
@@ -471,7 +471,8 @@ namespace MusicTycoon.ArtistOn
                             State.encore[Encore]=k;State.revision++;dialog=Dialog.None;Message("완성 효과를 적용했어요",true);
                         });
                     }
-                    Label(p,"완성 등급은 장착한 블록의 최저 성급을 기준으로 정해져요.",24,543,600,52,18,Theme.Muted,false,TextAnchor.MiddleCenter);
+                    Label(p,rank==3?"S판 완성 시 최저 성급만큼 운 +"+Grid.CompletionLuck(rank,grid.minimum)+"도 자동 적용돼요.":
+                        "완성 등급은 장착한 블록의 최저 성급을 기준으로 정해져요.",24,543,600,52,18,Theme.Muted,false,TextAnchor.MiddleCenter);
                 } else {
                     var totals=Stats(agency,artist);
                     var pay=Box(p,"Payout",24,80,600,68,Theme.Hex(0x193D42));
@@ -487,14 +488,14 @@ namespace MusicTycoon.ArtistOn
                     Box(p,"Rule",26,201,596,1,Line);
                     Row("블록 기본액",grid.pay.ToString("#,0.##")+"원",totals.pay.ToString("#,0.##")+"원",206,Theme.Ink);
                     float y=246;
-                    string Percent(double n)=>n>0?"+"+(n*100).ToString("0.##")+"%":"–";
+                    string Amount(double n,int stat)=>n>0?"+"+(n*100).ToString("0.##")+(stat==4?"":"%"):"–";
                     for(int i=0;i<5;i++)
                     {
                         if (totals.bonus[i]<=0)continue;
-                        Row(i==2?"훈련비 절감":Effects[i],Percent(grid.bonus[i]),Percent(totals.bonus[i]),y,Ink[i]);
+                        Row(i==2?"훈련비 절감":Effects[i],Amount(grid.bonus[i],i),Amount(totals.bonus[i],i),y,StatInk(i));
                         y+=40;
                     }
-                    Label(p,"블록 장착 시 전체 기본액 +500원.\n색상 일치 ×2 · 특수 칸 ×2 · 중첩 ×4 · 운 특수 칸 +1%.",26,y+2,596,62,18,Theme.Muted);
+                    Label(p,"장착 시 전체 기본액 +500원. 색상 일치 ×2 · 특수 칸 ×2 · 중첩 ×4\nS판 완성 시 최저 성급에 따라 운 +1~4.",26,y+2,596,62,18,Theme.Muted);
                     Label(p,grid.Complete?Stars(grid.minimum)+"  "+Effects[Reward]+" ×"+(1+grid.multiplier).ToString("0.00"):
                         "완성까지 "+(grid.map.cells.Length-grid.occupied)+"칸",26,531,350,60,21,Gold,true);
                     Btn(p,"완성 보너스  ›",422,531,198,60,()=>{

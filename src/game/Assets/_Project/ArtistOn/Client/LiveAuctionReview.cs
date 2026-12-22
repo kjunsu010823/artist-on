@@ -14,45 +14,81 @@ namespace MusicTycoon.ArtistOn
         static Board MarketSample(bool open, int stage)
         {
             bool mine=stage>0;
-            long amount=mine?1_150_000:1_100_000;
+            long amount=mine?1_170_000:1_110_000;
             var offers=new[] {
-                new Bidder{name="루나 엔터",amount=1_100_000},
+                new Bidder{name="루나 엔터",amount=1_110_000},
                 new Bidder{name="모노 레코드",amount=1_050_000},
                 new Bidder{name="바이브 뮤직",amount=1_000_000},
-                new Bidder{name="내 기획사",amount=1_150_000,mine=true}
+                new Bidder{name="내 기획사",amount=1_170_000,mine=true}
             };
             var entries=Enumerable.Range(0,2).Select(i=>new Lot {
                 id=i+1,name=new[]{"반박","강다온"}[i],session=Agency.Sessions[i==0?0:5],
                 potentialGrade="S",startPrice=1_000_000,
-                currentPrice=i==0?amount:1_000_000,minimumBid=i==0?(mine?1_200_000:1_150_000):0,
-                version=stage,rank=2,hasBid=i==0,mine=i==0 && mine,
+                currentPrice=i==0?amount:1_000_000,minimumBid=i==0?(mine?1_230_000:1_170_000):0,
+                bidStep=i==0?60_000:0,
+                version=i==0?(mine?4:3):0,rank=2,hasBid=i==0,mine=i==0 && mine,
                 status=open?(i==0?"OPEN":"WAITING"):i==0?"SOLD":"UNSOLD",
                 skills=Agency.Sessions.Select((name,j)=>new Skill{name=name,rank=j==(i==0?0:5)?2:0}).ToArray(),
                 bidders=i==0?offers.Take(mine?4:3).ToArray():Array.Empty<Bidder>()
             }).ToArray();
-            return new Board {roundId=8,status=open?"OPEN":"CLOSED",currency=mine?850_000:2_000_000,
-                participantCount=open?5:0,ownedCount=1,capacity=4,remainingSeconds=open?mine?36:8:1820,extendCount=mine?1:0,
+            return new Board {roundId=8,status=open?"OPEN":"CLOSED",currency=mine?830_000:2_000_000,rollingMode=true,budgetRequired=true,walletBalance=2_000_000,
+                budget=open?new Budget{roundId=8,initialAmount=2_000_000,availableAmount=mine?830_000:2_000_000}:null,
+                participantCount=open?5:0,ownedCount=1,capacity=4,remainingSeconds=open?mine?20:8:1820,extendCount=mine?4:3,
                 nextOpen="12.22  19:00",lots=entries,preview=open?Array.Empty<Lot>():entries,refunds=Array.Empty<Refund>()};
+        }
+
+        static Board RollingStart()
+        {
+            var start=MarketSample(true,0);
+            start.remainingSeconds=20;
+            start.extendCount=0;
+            var first=start.lots[0];
+            first.currentPrice=first.minimumBid=1_000_000;
+            first.bidStep=0;
+            first.version=0;
+            first.hasBid=false;
+            first.bidders=Array.Empty<Bidder>();
+            return start;
+        }
+
+        static Board RollingOffer(int count)
+        {
+            var board=MarketSample(true,0);
+            board.remainingSeconds=20;
+            board.extendCount=count;
+            var first=board.lots[0];
+            first.version=count;
+            first.bidders=count switch {
+                1=>new[]{new Bidder{name="바이브 뮤직",amount=1_000_000}},
+                2=>new[]{new Bidder{name="모노 레코드",amount=1_050_000},new Bidder{name="바이브 뮤직",amount=1_000_000}},
+                _=>first.bidders
+            };
+            first.currentPrice=first.bidders[0].amount;
+            first.minimumBid=count switch {1=>1_050_000,2=>1_110_000,_=>1_170_000};
+            first.bidStep=first.minimumBid-first.currentPrice;
+            return board;
         }
 
         static Board SecondArtist()
         {
             var next=MarketSample(true,1);
             next.lots[0].status="SOLD";
+            next.lots[0].version++;
             next.lots[0].minimumBid=0;
             next.lots[1].status="OPEN";
             next.lots[1].minimumBid=1_000_000;
-            next.lots[1].blockedReason="150,000원 부족";
+            next.lots[1].blockedReason="이번 회차 영입 완료 · 관전 가능";
+            next.budgetRequired=true;
             next.ownedCount=2;
-            next.remainingSeconds=300;
+            next.remainingSeconds=20;
             return next;
         }
 
         void ReviewBid(Lot item)
         {
-            if(item.minimumBid!=1_150_000 || !item.CanBid)throw new Exception("Wrong offer");
+            if(item.minimumBid!=1_170_000 || !item.CanBid)throw new Exception("Wrong offer");
             ReceiveMarket(MarketSample(true,1));
-            if(!market.lots[0].mine || SecondsLeft<36 || view.GetComponentsInChildren<Button>()
+            if(!market.lots[0].mine || SecondsLeft<20 || view.GetComponentsInChildren<Button>()
                 .Any(b=>b.name=="Submit offer" && b.interactable))throw new Exception("Bid state");
         }
 
@@ -63,6 +99,19 @@ namespace MusicTycoon.ArtistOn
             hall=Hall.Lobby;
             if(label=="HallIntro"){hall=Hall.Intro;Strike(.32f);return;}
             ReceiveMarket(MarketSample(label!="HallWait",0));
+            if(label=="HallPreEntry")
+            {
+                var waiting=MarketSample(false,0);
+                waiting.preEntryOpen=true;
+                waiting.nextRoundId=9;
+                waiting.walletBalance=3_200_000;
+                waiting.remainingSeconds=120;
+                ReceiveMarket(waiting);
+                TapSeat("경매 예산 확정");
+                if(!budgetModal || enteredBudget!=3_200_000)throw new Exception("Pre-entry budget");
+                CloseBudget();
+                return;
+            }
             if(label=="HallOpen" || label=="HallWait")return;
             if(label=="HallBudget" || label=="HallBudgetDeficit" || label=="HallBudgetZero" || label=="HallBudgetReentry")
             {
@@ -78,6 +127,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 var fixture=MarketSample(true,0);
                 fixture.budgetRequired=true;
+                fixture.budget=null;
                 fixture.studioBudgetEnabled=true;
                 a.money=3_200_000;
                 fixture.walletBalance=3_200_000;
@@ -160,9 +210,30 @@ namespace MusicTycoon.ArtistOn
                 return;
             }
             TapSeat("진입하기");
+            if(label=="HallStart")
+            {
+                ReceiveMarket(RollingStart());
+                if(SecondsLeft!=20 || offerButton.GetComponentInChildren<Text>().text!="1,000,000원 입찰")
+                    throw new Exception("Opening quote");
+                return;
+            }
+            if(label=="HallSecondBid")
+            {
+                var next=SecondArtist();
+                next.lots[0].mine=false;
+                next.lots[0].winnerName="루나 엔터";
+                next.lots[1].blockedReason="";
+                next.currency=2_000_000;
+                ReceiveMarket(next);
+                strikeAt-=3;
+                TickExchange();
+                if(hall!=Hall.Live || selectedLot!=1 || !offerButton.interactable)
+                    throw new Exception("Second bid should remain available to a losing agency");
+                return;
+            }
             if(label=="HallBid")
             {
-                if(offerButton.GetComponentInChildren<Text>().text!="1,150,000원 입찰")throw new Exception("Incorrect raise");
+                if(offerButton.GetComponentInChildren<Text>().text!="1,170,000원 입찰")throw new Exception("Incorrect raise");
                 return;
             }
             if(label=="HallFinal")
@@ -175,9 +246,9 @@ namespace MusicTycoon.ArtistOn
             {
                 var low=MarketSample(true,0);
                 low.currency=600;
-                low.lots[0].blockedReason="1,149,400원 부족";
+                low.lots[0].blockedReason="1,169,400원 부족";
                 ReceiveMarket(low);
-                if(offerButton.interactable || !view.GetComponentsInChildren<Text>().Any(t=>t.text=="1,149,400원 부족"))
+                if(offerButton.interactable || !view.GetComponentsInChildren<Text>().Any(t=>t.text=="1,169,400원 부족"))
                     throw new Exception("Unfunded offer");
                 return;
             }
@@ -217,7 +288,7 @@ namespace MusicTycoon.ArtistOn
                 if(hall!=Hall.Result || selectedLot!=0)throw new Exception("Missing first result");
                 strikeAt-=3;
                 TickExchange();
-                if(hall!=Hall.Live || selectedLot!=1)throw new Exception("Missing second candidate");
+                if(hall!=Hall.Live || selectedLot!=1 || offerButton.interactable || offerButton.GetComponentInChildren<Text>().text!="관전 중")throw new Exception("Winner cannot bid on second candidate");
                 return;
             }
             if(label=="HallWon")
@@ -233,7 +304,7 @@ namespace MusicTycoon.ArtistOn
         int reviewFrame;
         void CaptureExchange(string file,Camera camera,RenderTexture target,Texture2D tex)
         {
-            const int frames=400;
+            const int frames=464;
             string folder=Path.Combine(Path.GetDirectoryName(file),"auction");
             Directory.CreateDirectory(folder);
             reviewMix=new float[frames*HallRate/16];
@@ -245,47 +316,63 @@ namespace MusicTycoon.ArtistOn
                 if(frame==14)
                 {
                     hall=Hall.Lobby;
-                    var start=MarketSample(true,0);
-                    start.remainingSeconds=12;
-                    ReceiveMarket(start);
+                    ReceiveMarket(RollingStart());
                 }
                 if(frame==32)TapSeat("진입하기");
-                if(frame>=32 && frame<64)UpdateClock(10-(frame-32)/16,frame%16/16f);
-                if(frame==64)TapSeat("Submit offer");
-                if(frame>=64 && frame<96)UpdateClock(36-(frame-64)/16);
-                // Omit the wait after the extension. Retain all ten final beats in real time.
-                if(frame>=96 && frame<256)
+                if(frame>=32 && frame<48)UpdateClock(20,frame%16/16f);
+                if(frame==48)ReceiveMarket(RollingOffer(1));
+                if(frame==64)ReceiveMarket(RollingOffer(2));
+                if(frame==80)ReceiveMarket(RollingOffer(3));
+                if(frame>=80 && frame<88)UpdateClock(20,frame%16/16f);
+                if(frame>=88 && frame<96)
                 {
-                    if(frame==96)extensionUntil=0;
-                    UpdateClock(10-(frame-96)/16,frame%16/16f);
+                    if(frame==88)extensionUntil=0;
+                    UpdateClock(5,frame%16/16f);
                 }
-                if(frame==256)ReceiveMarket(SecondArtist());
-                if(frame>=256 && frame<298)Strike((frame-256)/16f);
-                if(frame==298){strikeAt-=3;TickExchange();}
-                if(frame==320)
+                if(frame==96)TapSeat("Submit offer");
+                if(frame>=96 && frame<128)UpdateClock(20-(frame-96)/16);
+                // Shorten the inactive part of the 20 second window. Retain the last ten seconds.
+                if(frame>=128 && frame<288)
+                {
+                    if(frame==128)extensionUntil=0;
+                    UpdateClock(10-(frame-128)/16,frame%16/16f);
+                }
+                if(frame==288)ReceiveMarket(SecondArtist());
+                if(frame>=288 && frame<330)Strike((frame-288)/16f);
+                if(frame==330){strikeAt-=3;TickExchange();}
+                if(frame>=330 && frame<352)UpdateClock(17-(frame-330)/16);
+                if(frame==352 || frame==368)
                 {
                     var rival=SecondArtist();
-                    rival.remainingSeconds=3;
+                    rival.remainingSeconds=20;
+                    rival.extendCount=frame==352?5:6;
                     var item=rival.lots[1];
-                    item.version++;
-                    item.currentPrice=1_050_000;
-                    item.blockedReason="250,000원 부족";
-                    item.minimumBid=1_100_000;
+                    item.version=frame==352?1:2;
+                    item.currentPrice=frame==352?1_000_000:1_050_000;
+                    item.minimumBid=frame==352?1_050_000:1_110_000;
                     item.hasBid=true;
-                    item.bidders=new[]{new Bidder{name="모노 레코드",amount=1_050_000},new Bidder{name="루나 엔터",amount=1_000_000}};
+                    item.bidders=frame==352?new[]{new Bidder{name="루나 엔터",amount=1_000_000}}:
+                        new[]{new Bidder{name="모노 레코드",amount=1_050_000},new Bidder{name="루나 엔터",amount=1_000_000}};
                     ReceiveMarket(rival);
                 }
-                if(frame>=320 && frame<368)UpdateClock(3-(frame-320)/16,frame%16/16f);
-                if(frame==368)
+                if(frame>=384 && frame<432)
+                {
+                    if(frame==384)extensionUntil=0;
+                    UpdateClock(3-(frame-384)/16,frame%16/16f);
+                }
+                if(frame==432)
                 {
                     var closed=MarketSample(false,1);
+                    closed.budgetRequired=true;
+                    closed.extendCount=6;
                     closed.lots[1].status="SOLD";
                     closed.lots[1].winnerName="모노 레코드";
                     closed.lots[1].hasBid=true;
                     closed.lots[1].currentPrice=1_050_000;
+                    closed.lots[1].version=3;
                     ReceiveMarket(closed);
                 }
-                if(frame>=368)Strike((frame-368)/16f);
+                if(frame>=432)Strike((frame-432)/16f);
                 Canvas.ForceUpdateCanvases();
                 camera.Render();
                 RenderTexture.active=target;

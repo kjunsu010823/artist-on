@@ -88,7 +88,11 @@ try {
     $state | ConvertTo-Json | Set-Content "$run/editor.json" -Encoding utf8
     $compile = Invoke-ArtistOnBridge @('compile','unity','--timeout','120000')
     @{ success=$true; data=$compile } | ConvertTo-Json -Depth 5 | Set-Content "$run/compile.json" -Encoding utf8
-    $code = "if (!($guard)) return -1; MusicTycoon.ArtistOn.Editor.ArtistOnChecks.Run(); return MusicTycoon.ArtistOn.ArtistOnApp.CaptureReview();"
+    # The bridge limits a single execution to 60 seconds. Separate logic checks from image/video capture.
+    $logicCode = "if (!($guard)) return -1; MusicTycoon.ArtistOn.Editor.ArtistOnChecks.Run(); return 1;"
+    $logic = Invoke-ArtistOnBridge @('code','execute','--code',$logicCode,'--timeout','180000')
+    if ($logic.returnValue -ne 1) { throw 'Logic check failed or wrong Unity instance.' }
+    $code = "if (!($guard)) return -1; return MusicTycoon.ArtistOn.ArtistOnApp.CaptureReview();"
     $check = Invoke-ArtistOnBridge @('code','execute','--code',$code,'--timeout','180000')
     if ($check.returnValue -eq -1) { throw 'Wrong Unity instance, review skipped.' }
     if ($checkLounge) {
@@ -112,7 +116,7 @@ try {
     if ($errors.logs.Count) { throw "Unity errors detected. Inspect $run/errors.json" }
     $pass = (Select-String -LiteralPath $log -SimpleMatch 'LOCAL_TEST PASS checks=' | Select-Object -Last 1).Line
     $rows = @(Import-Csv -LiteralPath "$shots/states.csv")
-    $expected = if ($Weekly) { 60 } elseif ($PuzzleUX) { 85 } elseif ($Income) { 75 } elseif ($Slots) { 80 } elseif ($Readability) { 319 } elseif ($Recovery) { 30 } elseif ($BandRewards) { 18 } elseif ($Facilities) { 42 } elseif ($Studio -or $Rooms) { 30 } else { 174 }
+    $expected = if ($Weekly) { 60 } elseif ($PuzzleUX) { 85 } elseif ($Income) { 75 } elseif ($Slots) { 80 } elseif ($Readability) { 337 } elseif ($Recovery) { 30 } elseif ($BandRewards) { 18 } elseif ($Facilities) { 42 } elseif ($Studio -or $Rooms) { 30 } else { 174 }
     if (!$pass -or $check.returnValue -ne $expected -or $rows.Count -ne $check.returnValue -or
         @($rows.image | Sort-Object -Unique).Count -ne $rows.Count) { throw "Incomplete checks or captures. Inspect $log" }
     foreach ($row in $rows) {

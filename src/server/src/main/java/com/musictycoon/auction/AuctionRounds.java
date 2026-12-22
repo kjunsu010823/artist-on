@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** FR-012. Bids and lifecycle changes both serialize on the round before acquiring any agency locks. */
 @Service
 public class AuctionRounds {
-    private record Round(long id, Instant opensAt, Instant closesAt, String status, boolean announced, Instant firstClose) {
+    private record Round(long id, Instant opensAt, Instant closesAt, String status, boolean announced, Instant firstClose, boolean rolling) {
         boolean due(Instant now, int noticeSeconds) {
             return !now.isBefore(closesAt) || (firstClose != null && !now.isBefore(firstClose)) || (status.equals("SCHEDULED")
                     && (!now.isBefore(opensAt) || (!announced && !now.isBefore(opensAt.minusSeconds(noticeSeconds)))));
@@ -31,10 +31,10 @@ public class AuctionRounds {
 
     private record Lot(long id, long artistId, Long bidId, Long winnerId) {}
     private static final String SELECT_ROUND =
-            "SELECT id, opens_at, closes_at, status, notice_sent_at, first_closes_at FROM auction_round ";
+            "SELECT id, opens_at, closes_at, status, notice_sent_at, first_closes_at, rolling_mode FROM auction_round ";
     private static final RowMapper<Round> ROUND = (r, i) -> new Round(r.getLong(1), r.getTimestamp(2).toInstant(),
             r.getTimestamp(3).toInstant(), r.getString(4), r.getTimestamp(5) != null,
-            r.getTimestamp(6) == null ? null : r.getTimestamp(6).toInstant());
+            r.getTimestamp(6) == null ? null : r.getTimestamp(6).toInstant(), r.getBoolean(7));
 
     private final JdbcClient jdbc;
     private final GameClock clock;
@@ -58,7 +58,7 @@ public class AuctionRounds {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void sync() {
         Instant now = clock.now().truncatedTo(ChronoUnit.SECONDS);
-        int duration = config.getInt("auction.duration.seconds");
+        int duration = AuctionRules.WINDOW_SECONDS*2;
         int notice = config.getInt("auction.notice.seconds");
         // Ordinary polls read the active rows without taking write locks.
         List<Round> rounds = new ArrayList<>(jdbc.sql(SELECT_ROUND
@@ -88,7 +88,7 @@ public class AuctionRounds {
         if (rounds.stream().anyMatch(r -> r.opensAt().equals(opens))) return;
         // The unique opening time serializes concurrent first visits. Only the creator builds the pool.
         jdbc.sql("""
-                        INSERT INTO auction_round (opens_at, closes_at, first_closes_at) VALUES (?, ?, ?)
+                        INSERT INTO auction_round (opens_at, closes_at, first_closes_at,rolling_mode) VALUES (?, ?, ?, TRUE)
                         ON DUPLICATE KEY UPDATE id = id
                         """).params(Timestamp.from(opens), Timestamp.from(opens.plusSeconds(duration)),
                         Timestamp.from(opens.plusSeconds(duration / 2))).update();
@@ -115,6 +115,10 @@ public class AuctionRounds {
         // A competing request might have announced, opened, extended or closed this round while we waited.
         Round round = jdbc.sql(SELECT_ROUND + "WHERE id = ? FOR UPDATE").param(id).query(ROUND).single();
         if (round.status().equals("CLOSED") || !round.due(now, noticeSeconds)) return;
+        if(round.rolling()) {
+            advanceRolling(round,noticeSeconds,now);
+            return;
+        }
         if (!now.isBefore(round.closesAt())) {
             settle(id, now);
         } else if (round.firstClose() != null && !now.isBefore(round.firstClose())) {
@@ -130,6 +134,44 @@ public class AuctionRounds {
                     .params(Timestamp.from(now), id).update();
             announce("AUCTION_NOTICE", "곧 경매가 시작돼요.", now);
         }
+    }
+
+    private void advanceRolling(Round round,int noticeSeconds,Instant now) {
+        long id=round.id();
+        if(round.status().equals("SCHEDULED")) {
+            if(now.isBefore(round.opensAt())) {
+                if(!round.announced() && !now.isBefore(round.opensAt().minusSeconds(noticeSeconds))) {
+                    jdbc.sql("UPDATE auction_round SET notice_sent_at=? WHERE id=?")
+                            .params(Timestamp.from(now),id).update();
+                    announce("AUCTION_NOTICE","곧 경매가 시작돼요.",now);
+                }
+                return;
+            }
+            // An unlimited rolling round may overlap a scheduled slot.
+            // Do not allow a second round to open while another one is active.
+            if(jdbc.sql("SELECT EXISTS(SELECT 1 FROM auction_round WHERE id<>? AND status IN ('OPEN','SETTLING'))")
+                    .param(id).query(Boolean.class).single())return;
+            if(!now.isBefore(round.closesAt())) {
+                settle(id,now);
+                return;
+            }
+            jdbc.sql("""
+                    UPDATE auction_round SET status='OPEN',first_closes_at=?,closes_at=? WHERE id=?
+                    """).params(Timestamp.from(now.plusSeconds(AuctionRules.WINDOW_SECONDS)),
+                    Timestamp.from(now.plusSeconds(2L*AuctionRules.WINDOW_SECONDS)),id).update();
+            announce("AUCTION_OPEN","경매가 시작됐어요.",now);
+            return;
+        }
+        if(round.firstClose()!=null) {
+            if(now.isBefore(round.firstClose()))return;
+            // Settle the first candidate atomically and give the second a fresh window.
+            // A delayed scheduler or restart must not silently discard the second candidate.
+            settleLots(id,true);
+            jdbc.sql("UPDATE auction_round SET first_closes_at=NULL,status='OPEN',closes_at=? WHERE id=?")
+                    .params(Timestamp.from(now.plusSeconds(AuctionRules.WINDOW_SECONDS)),id).update();
+            return;
+        }
+        if(!now.isBefore(round.closesAt()))settle(id,now);
     }
 
     private void settle(long id, Instant now) {

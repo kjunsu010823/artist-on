@@ -50,6 +50,7 @@ namespace MusicTycoon.ArtistOn
             struck=false;
             strikeAt=Time.realtimeSinceStartup;
             selectedLot=0;
+            enterAfterBudget=false;
             extensionUntil=0;
             nextRead=0;
         }
@@ -169,7 +170,7 @@ namespace MusicTycoon.ArtistOn
                 countdown.color=Color.Lerp(accent,Color.white,pulse*.38f);
                 countdown.rectTransform.localScale=Vector3.one*(1+.084f*pulse);
                 clockHalo.color=Theme.Alpha(accent,urgent?.10f+.15f*pulse:0);
-                float fraction=Mathf.Clamp01((seconds-(urgent?phase:0))/10f);
+                float fraction=Mathf.Clamp01((seconds-(urgent?phase:0))/(market?.rollingMode==true?20f:10f));
                 timeFill.sizeDelta=new Vector2(trackWidth*fraction,timeFill.sizeDelta.y);
                 timeFill.GetComponent<RawImage>().color=urgent?Theme.Hex(seconds<=3?0xFF665D:0xFFAD77):Color.white;
             }
@@ -203,6 +204,9 @@ namespace MusicTycoon.ArtistOn
             deadline=now+data.remainingSeconds;
             nextRead=now+(data.Open ? 1 : Mathf.Clamp(data.remainingSeconds,1,15));
             ApplyStudioBudget(data.budget);
+            ApplyStudioBudget(data.upcomingBudget);
+            if(!data.Open && data.upcomingBudget!=null && !data.upcomingBudget.closed && hall==Hall.Lobby)
+                enterAfterBudget=true;
             if(old?.roundId!=data.roundId)selectedLot=0;
             if(enterAfterBudget && data.Open && data.budget!=null && !data.budget.closed)
             {
@@ -318,7 +322,9 @@ namespace MusicTycoon.ArtistOn
             else
             {
                 countdown=Txt(box,"",34,Theme.Ink,10,72,width-20,52,true,true);
-                Txt(box,open?"현재 후보 마감까지  ·  마지막 30초 입찰 시 30초 연장 (회차당 5회)":"개장까지  ·  예정 후보",20,Theme.Muted,12,124,width-24,36,false,true);
+                string rule=open?(market.rollingMode?"호가 5% · 새 입찰마다 20초 초기화 · 회차당 1명 영입":"현재 후보 마감까지 · 마지막 30초 입찰 시 30초 연장 (회차당 5회)"):
+                    market.preEntryOpen?"개장까지 · 지금 예산을 미리 확정할 수 있어요.":"개장까지  ·  예정 후보";
+                Txt(box,rule,20,Theme.Muted,12,124,width-24,36,false,true);
                 var lineup=open?market.lots:market.preview;
                 float cell=(width-32-10*((lineup?.Length??1)-1))/Math.Max(1,lineup?.Length??1);
                 for(int i=0;i<(lineup?.Length??0);i++)
@@ -335,6 +341,8 @@ namespace MusicTycoon.ArtistOn
                 if(market.ownedCount==0)
                     Btn(box,"온라인 하람 무료 영입",width/2-174,328,348,74,writingMarket?null:()=>RequestMarket(FirstRecruitApi.Open(StarterReady,MarketFailed)),1);
                 else if(open)Btn(box,"진입하기",width/2-150,328,300,74,()=>EnterBudget(),1);
+                else if(market.upcomingBudget!=null)Txt(box,"예산 확정 완료 · 개장 대기",22,Mint,0,325,width,74,true,true);
+                else if(market.preEntryOpen)Btn(box,"경매 예산 확정",width/2-150,328,300,74,()=>EnterBudget(),1);
                 else if(market.lots.Length>0)
                     Btn(box,"지난 경매 결과",width/2-150,328,300,74,()=>{selectedLot=Math.Max(0,Array.FindIndex(market.lots,l=>l.mine||l.outbid));SetHall(Hall.Result);});
                 else Txt(box,"개장하면 자동으로 갱신돼요",22,Theme.Muted,0,336,width,60,false,true);

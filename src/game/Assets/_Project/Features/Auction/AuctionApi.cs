@@ -10,9 +10,9 @@ namespace MusicTycoon.Features.Auction
 
         [Serializable] public sealed class Board
         {
-            public long roundId, currency, held, walletBalance;
-            public bool budgetRequired, studioBudgetEnabled;
-            public Budget budget;
+            public long roundId, currency, held, walletBalance, nextRoundId;
+            public bool budgetRequired, studioBudgetEnabled, rollingMode, preEntryOpen;
+            public Budget budget, upcomingBudget;
             public int remainingSeconds, extendCount, ownedCount, capacity, participantCount;
             public string status, nextOpen;
             public bool firstWinGuest;
@@ -37,7 +37,7 @@ namespace MusicTycoon.Features.Auction
             internal bool SameContent(Board other)
             {
                 if (other == null || roundId != other.roundId || status != other.status ||
-                    extendCount != other.extendCount || nextOpen != other.nextOpen || currency != other.currency ||
+                    extendCount != other.extendCount || rollingMode != other.rollingMode || preEntryOpen != other.preEntryOpen || nextRoundId != other.nextRoundId || (upcomingBudget==null)!=(other.upcomingBudget==null) || nextOpen != other.nextOpen || currency != other.currency ||
                     held != other.held || walletBalance != other.walletBalance || budgetRequired != other.budgetRequired || (budget==null)!=(other.budget==null) || capacity != other.capacity || ownedCount != other.ownedCount ||
                     participantCount != other.participantCount || firstWinGuest != other.firstWinGuest || lots.Length != other.lots.Length ||
                     !SameRefunds(other) || preview?.Length != other.preview?.Length) return false;

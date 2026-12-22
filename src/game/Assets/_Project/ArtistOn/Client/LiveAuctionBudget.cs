@@ -34,9 +34,14 @@ namespace MusicTycoon.ArtistOn
         void EnterBudget(int candidate=-1)
         {
             if(writingMarket || market==null)return;
-            if(!market.budgetRequired || market.budget!=null && !market.budget.closed)
+            if(market.Open && (!market.budgetRequired || market.budget!=null && !market.budget.closed))
             {
                 SetHall(Hall.Live,candidate);
+                return;
+            }
+            if(!market.Open && (!market.preEntryOpen || market.upcomingBudget!=null))
+            {
+                if(market.upcomingBudget!=null)enterAfterBudget=true;
                 return;
             }
             if(a.liveBudgetRound>0)
@@ -170,14 +175,14 @@ namespace MusicTycoon.ArtistOn
 
         void StartBudget(long amount)
         {
-            if(!budgetModal || writingMarket || market==null || !market.Open || amount<=0)return;
+            if(!budgetModal || writingMarket || market==null || (!market.Open && !market.preEntryOpen) || amount<=0)return;
             if(market.studioBudgetEnabled && RoundRate(a.Income().Net)<=0)
             {
                 RefreshBudgetLabels();
                 return;
             }
             CloseBudget();
-            long round=market.roundId;
+            long round=market.Open?market.roundId:market.nextRoundId;
             if(market.studioBudgetEnabled)
             {
                 if(amount>a.money || a.liveBudgetRound>0){Notify("잔액을 다시 확인해 주세요.");return;}
@@ -284,7 +289,7 @@ namespace MusicTycoon.ArtistOn
                     Board reply=null;
                     yield return JoinStudio(round,a.liveBudgetDeposit,a.liveBudgetSnapshot,a.liveBudgetKey,x=>reply=x,e=>error=e);
                     if(GameSession.Version!=version || a.liveBudgetOwner!=owner || a.liveBudgetRound!=round)yield break;
-                    if(reply!=null)ApplyStudioBudget(reply.budget);
+                    if(reply!=null)ApplyStudioBudget(reply.budget?.roundId==round?reply.budget:reply.upcomingBudget);
                     else if(error?.code=="AUCTION_CLOSED" || error?.code=="STUDIO_BUDGET_DISABLED" || error?.code=="BUDGET_LOCKED")
                     {ClearStudioBudget(a.liveBudgetDeposit);Save();}
                 }

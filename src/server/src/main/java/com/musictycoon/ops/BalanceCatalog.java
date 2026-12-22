@@ -85,15 +85,15 @@ class BalanceCatalog {
         one("경매", "auction.start.S", "S등급 시작가", "재화", 1, 10_000_000);
         one("경매", "auction.start.A", "A등급 시작가", "재화", 1, 10_000_000);
         one("경매", "auction.start.B", "B등급 시작가", "재화", 1, 10_000_000);
-        one("경매", "auction.bid.min", "최소 인상액", "재화", 1, 1_000_000);
-        one("경매", "auction.bid.percent", "최소 인상률", "%", 0, 100);
+        one("경매", "auction.bid.min", "이전 회차 최소 인상액", "재화", 1, 1_000_000);
+        one("경매", "auction.bid.percent", "이전 회차 최소 인상률", "%", 0, 100);
         one("경매", "auction.notice.seconds", "개장 예고", "초", 0, 3600);
-        one("경매", "auction.extend.window.seconds", "연장 판정 구간", "초", 1, 300);
-        one("경매", "auction.extend.max", "최대 연장 횟수", "회", 0, 5);
+        one("경매", "auction.extend.window.seconds", "이전 회차 연장 판정 구간", "초", 1, 300);
+        one("경매", "auction.extend.max", "이전 회차 최대 연장 횟수", "회", 0, 5);
         put(new Spec("config:auction.hours", "경매", "개장 시각", "시", 0, false, 0, 23, true, List.of(), null));
-        String schema = "회차 길이는 DB 제약(600초 + 연장 30초)과 묶여 있어 스키마를 함께 바꿔야 합니다";
-        locked("경매", "auction.duration.seconds", "회차 길이", "초", schema);
-        locked("경매", "auction.extend.seconds", "연장 시간", "초", schema);
+        String schema = "이전 회차 전용 값입니다. 신규 회차는 20초 재설정 방식으로 진행됩니다.";
+        locked("경매", "auction.duration.seconds", "이전 회차 길이", "초", schema);
+        locked("경매", "auction.extend.seconds", "이전 회차 연장 시간", "초", schema);
         locked("평점·매출", "release.cover.count", "장르별 커버 수", "장", "앱에 들어 있는 커버 이미지 수와 같아야 합니다");
         one("우편", "mail.expire.days", "우편 보관 기간", "일", 1, 3650);
     }

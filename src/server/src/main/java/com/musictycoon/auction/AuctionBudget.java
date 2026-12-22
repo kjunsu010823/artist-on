@@ -12,11 +12,13 @@ class AuctionBudget {
     private final JdbcClient jdbc;
     private final WalletService wallet;
     private final com.musictycoon.common.time.GameClock clock;
+    private final com.musictycoon.common.config.GameConfig config;
 
-    AuctionBudget(JdbcClient jdbc, WalletService wallet, com.musictycoon.common.time.GameClock clock) {
+    AuctionBudget(JdbcClient jdbc, WalletService wallet, com.musictycoon.common.time.GameClock clock,com.musictycoon.common.config.GameConfig config) {
         this.jdbc = jdbc;
         this.wallet = wallet;
         this.clock=clock;
+        this.config=config;
     }
 
     Entry find(long round, long agency) {
@@ -33,9 +35,9 @@ class AuctionBudget {
     }
 
     void join(long round, long agency, long amount, String studioOwner, Long studioBalance) {
-        record Round(String status,java.time.Instant close) {}
-        var state=jdbc.sql("SELECT status,closes_at FROM auction_round WHERE id=? FOR UPDATE")
-                .param(round).query((r,n)->new Round(r.getString(1),r.getTimestamp(2).toInstant())).optional().orElse(null);
+        record Round(String status,java.time.Instant close,java.time.Instant opens,boolean rolling) {}
+        var state=jdbc.sql("SELECT status,closes_at,opens_at,rolling_mode FROM auction_round WHERE id=? FOR UPDATE")
+                .param(round).query((r,n)->new Round(r.getString(1),r.getTimestamp(2).toInstant(),r.getTimestamp(3).toInstant(),r.getBoolean(4))).optional().orElse(null);
         jdbc.sql("SELECT id FROM agency WHERE id=? FOR UPDATE").param(agency).query(Long.class).single();
         Entry existing=find(round,agency);
         if(existing!=null) {
@@ -43,7 +45,11 @@ class AuctionBudget {
                 throw conflict("BUDGET_LOCKED","이미 이번 경매 예산을 확정했어요.");
             return;
         }
-        if(state==null || !state.status().equals("OPEN") || !clock.now().isBefore(state.close()) || !required(round))throw conflict("AUCTION_CLOSED","경매가 종료됐어요.");
+        var now=clock.now();
+        boolean upcoming=state!=null && state.rolling() && state.status().equals("SCHEDULED") &&
+                now.isBefore(state.opens()) && !now.isBefore(state.opens().minusSeconds(config.getInt("auction.notice.seconds")));
+        boolean open=state!=null && state.status().equals("OPEN") && now.isBefore(state.close());
+        if((!open && !upcoming) || !required(round))throw conflict("AUCTION_CLOSED","경매가 종료됐어요.");
         if(studioBalance!=null) {
             long current=wallet.balance(agency);
             if(studioBalance>current)wallet.earn(agency,studioBalance-current,"STUDIO_QA_SYNC",new WalletService.Ref("auction_round",round));

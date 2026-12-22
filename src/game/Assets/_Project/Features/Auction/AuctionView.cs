@@ -203,7 +203,7 @@ namespace MusicTycoon.Features.Auction
                     var bar = Ui.Bar(strip, 1, Theme.Teal, 8);
                     Ui.Place(bar, 180, 25, span, 8);
                     progress = (RectTransform)bar.transform.GetChild(0);
-                    string rule = $"마감 전 30초 내 입찰 시 30초 연장  ({data.extendCount}/5)";
+                    string rule = data.rollingMode?"새 호가마다 20초 초기화 · 회차당 1명 영입":$"마감 전 30초 내 입찰 시 30초 연장  ({data.extendCount}/5)";
                     Ui.Shrink(Ui.Line(strip, notice ?? rule, 21, notice == null ? Theme.Muted : Theme.Teal, 180, 40, span, 42), 20);
                     notice = null;
                 }
@@ -340,7 +340,7 @@ namespace MusicTycoon.Features.Auction
         }
 
         internal RectTransform Confirm(Lot lot, long currency, int remaining, bool revised,
-            UnityAction close, Action<long> submit, long previousAmount)
+            UnityAction close, Action<long> submit, long previousAmount, bool rolling=false)
         {
             var overlay = Overlay("입찰 확인");
             var safe = Ui.Fill(Ui.Node(overlay, "Bid safe area"));
@@ -365,7 +365,7 @@ namespace MusicTycoon.Features.Auction
                 width - 248, 54, 130, 48, false, TextAnchor.MiddleRight, Theme.Display);
             dialogClock.name = "Bid clock";
 
-            long amount = Math.Max(previousAmount, lot.minimumBid);
+            long amount = rolling?lot.minimumBid:Math.Max(previousAmount, lot.minimumBid);
             long step = lot.bidStep > 0 ? lot.bidStep : Math.Max(50, lot.minimumBid - lot.currentPrice);
             float top = compact ? 118 : 140;
             Ui.Line(sheet, "입찰 금액", 25, Theme.Ink, pad, top, 126, 40, true);
@@ -375,7 +375,7 @@ namespace MusicTycoon.Features.Auction
             var stepper = Ui.Place(Ui.Shape(sheet, "Offer", Shapes.Fill(14), Theme.Bg), pad, top, w, 112);
             var value = Ui.Shrink(Ui.Line(stepper, "", 50, Theme.Amber, 98, 7, w - 196, 62, true, TextAnchor.MiddleCenter, Theme.Display), 22);
             value.name = "Auction amount";
-            Ui.Shrink(Ui.Line(stepper, $"최소 {lot.minimumBid:N0}  ·  {step:N0} 단위", 20, Theme.Muted,
+            Ui.Shrink(Ui.Line(stepper, rolling?(lot.hasBid?"다음 호가 · 5% 인상":"시작가 입찰"):$"최소 {lot.minimumBid:N0}  ·  {step:N0} 단위", 20, Theme.Muted,
                 98, 68, w - 196, 33, false, TextAnchor.MiddleCenter), 18);
             var down = ActionButton(stepper, "Auction decrease", ButtonKind.Secondary, null, null, 14, 18, 76, 76, icon: "minus");
             var up = ActionButton(stepper, "Auction increase", ButtonKind.Secondary, null, null, w - 90, 18, 76, 76, icon: "plus");
@@ -392,7 +392,7 @@ namespace MusicTycoon.Features.Auction
             var balance = Ui.Shrink(Ui.Line(costs, "", 28, Theme.Teal, 156, line * 2 + 12, w - 156, line, true, TextAnchor.MiddleRight), 20);
             balance.name = "Auction balance";
             top += line * 3 + (compact ? 18 : 24);
-            Ui.Shrink(Ui.Line(sheet, "영입 자리 1석을 예약해요.\n더 높은 입찰이 나오면 전액을 우편으로 돌려드려요.",
+            Ui.Shrink(Ui.Line(sheet, rolling?"영입 자리 1석을 예약해요.\n역전 시 예산으로 즉시 반환돼요.":"영입 자리 1석을 예약해요.\n더 높은 입찰이 나오면 전액을 우편으로 돌려드려요.",
                 20, Theme.Muted, pad, top, w, 60), 20);
             if (revised)
                 Ui.Shrink(Ui.Line(sheet, "현재가가 바뀌었어요. 새 금액을 확인해 주세요.", 20, Theme.Coral,
@@ -413,8 +413,8 @@ namespace MusicTycoon.Features.Auction
                 long after = currency - hold;
                 Amount = amount;
                 value.text = amount.ToString("N0");
-                down.interactable = amount > lot.minimumBid;
-                up.interactable = after >= step && amount <= long.MaxValue - step;
+                down.interactable = !rolling && amount > lot.minimumBid;
+                up.interactable = !rolling && after >= step && amount <= long.MaxValue - step;
                 down.GetComponentInChildren<LayoutElement>(true).GetComponent<Image>().color = down.interactable ? Theme.Ink : Theme.Disabled;
                 up.GetComponentInChildren<LayoutElement>(true).GetComponent<Image>().color = up.interactable ? Theme.Ink : Theme.Disabled;
                 balance.text = after < 0 ? $"{-after:N0} 모자라요" : after.ToString("N0");

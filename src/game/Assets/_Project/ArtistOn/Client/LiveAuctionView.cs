@@ -269,7 +269,7 @@ namespace MusicTycoon.ArtistOn
             string round=$"{selectedLot+1} / {market.lots.Length}";
             Txt(view,round,20,AuctionSub,w*.79f,header,w*.18f,top-header,true).alignment=TextAnchor.MiddleRight;
             if(Time.realtimeSinceStartup<extensionUntil)
-                extensionLabel=Txt(view,"+30초",18,Mint,start+188,y+5,trackWidth,28,true,true);
+                extensionLabel=Txt(view,market.rollingMode?"20초 초기화":"+30초",18,Mint,start+188,y+5,trackWidth,28,true,true);
         }
 
         void DrawSpotlight(Lot item,float width,float height,float y)
@@ -359,26 +359,30 @@ namespace MusicTycoon.ArtistOn
             Txt(bar,item.hasBid?"현재 최고 입찰가":"시작가",18,AuctionSub,21,9,left-22,line*.33f);
             Txt(bar,$"{item.currentPrice:N0}원",wide && w>1050?42:34,AuctionGold,20,line*.36f,left-20,line*.55f,true);
             float right=wide?Mathf.Min(width*.675f,width-269):width-12;
+            bool spectator=market.rollingMode && market.lots.Any(l=>l.status=="SOLD" && l.mine);
             string leader=item.mine?"내 기획사":rival?.name;
             string status=marketError!=null?"재연결 중":writingMarket?"입찰 확인 중":
-                passed?"이번 입찰 포기":item.hasBid && !string.IsNullOrEmpty(leader)?leader+" 최고 입찰 중":"첫 입찰을 기다려요";
+                spectator?"이번 회차 영입 완료":passed?"이번 입찰 포기":item.hasBid && !string.IsNullOrEmpty(leader)?leader+" 최고 입찰 중":"첫 입찰을 기다려요";
             offerStatus=Txt(bar,status,20,AuctionGold,left,10,right-left,line*.44f,true,true);
-            string note=passed?(selectedLot+1<market.lots.Length?"다음 후보가 자동으로 이어져요":"복귀하면 다시 입찰할 수 있어요"):showingSkills?"카드를 눌러 돌아가기":
-                item.mine?$"연장 {market.extendCount}/5  ·  마감 대기":
+            string note=spectator?"남은 경매는 관전할 수 있어요.":passed?(selectedLot+1<market.lots.Length?"다음 후보가 자동으로 이어져요":"복귀하면 다시 입찰할 수 있어요"):showingSkills?"카드를 눌러 돌아가기":
+                item.mine?(market.rollingMode?"새 입찰 대기 · 최고가":$"연장 {market.extendCount}/5  ·  마감 대기"):
                 !item.CanBid?item.blockedReason:
-                item.hasBid?$"추천 인상액  +{item.minimumBid-item.currentPrice:N0}원":"시작가로 첫 입찰";
+                item.hasBid?$"{(market.rollingMode?"다음 호가":"추천 인상액")}  +{item.minimumBid-item.currentPrice:N0}원":"시작가로 첫 입찰";
             Txt(bar,note,17,AuctionSub,left,line*.52f,right-left,line*.32f,false,true);
-            bool ready=item.CanBid && !item.mine && !writingMarket && marketError==null && SecondsLeft>0 && !passed && !showingSkills;
+            bool ready=!spectator && item.CanBid && !item.mine && !writingMarket && marketError==null && SecondsLeft>0 && !passed && !showingSkills;
             float start=wide?right+10:14;
             float buttonH=wide?Mathf.Max(62,height*.62f):75;
             float by=wide?(height-buttonH)/2:height-buttonH-13;
             float passW=wide?Mathf.Max(76,width*.063f):width*.26f;
-            var skip=Btn(bar,passed?"복귀":"포기",start,by,passW,buttonH,
-                item.mine || writingMarket?null:()=>{passed=!passed;Go(Page.Exchange);});
-            AuctionRing((RectTransform)skip.transform,0,14,2,Theme.Hex(0x3C4454));
-            start+=passW+12;
+            if(!spectator)
+            {
+                var skip=Btn(bar,passed?"복귀":"포기",start,by,passW,buttonH,
+                    item.mine || writingMarket?null:()=>{passed=!passed;Go(Page.Exchange);});
+                AuctionRing((RectTransform)skip.transform,0,14,2,Theme.Hex(0x3C4454));
+                start+=passW+12;
+            }
             float bidW=width-start-17;
-            offerButton=Btn(bar,item.mine?"최고 입찰 중":$"{item.minimumBid:N0}원 입찰",start,by,bidW,buttonH,
+            offerButton=Btn(bar,spectator?"관전 중":item.mine?"최고 입찰 중":$"{item.minimumBid:N0}원 입찰",start,by,bidW,buttonH,
                 ready?()=>SubmitOffer(item):null,1);
             offerButton.name="Submit offer";
             if(ready)

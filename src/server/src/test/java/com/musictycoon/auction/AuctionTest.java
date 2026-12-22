@@ -634,8 +634,153 @@ class AuctionTest extends IntegrationTest {
         assertThat(post(ROOT+"/budget",a.token(),join.replace("3200000","3300000")).status()).isEqualTo(409);
     }
 
+    @Test
+    void rollingAuctionResetsAfterEveryNewBidAndOneAgencyWinsOnlyOnce() throws Exception {
+        scheduleBeforeOpening(9);
+        List<Player> players=java.util.stream.IntStream.range(0,5).mapToObj(i->started(12_000_000)).toList();
+        clock.advance(Duration.ofSeconds(301));
+        rounds.sync();
+        var initial=board(players.getFirst());
+        assertThat(initial.get("rollingMode").asBoolean()).isTrue();
+        assertThat(initial.get("remainingSeconds").asInt()).isEqualTo(20);
+        long round=id(initial);
+        for(Player p:players) {
+            ok(post(ROOT+"/budget",p.token(),"{\"roundId\":"+round+",\"amount\":10000000}"));
+            ok(post(ROOT+"/presence",p.token(),"{}"));
+        }
+        assertThat(board(players.getFirst()).get("participantCount").asInt()).isEqualTo(5);
+        long expected=1_000_000;
+        Player winner=null;
+        for(int i=0;i<11;i++) {
+            clock.advance(Duration.ofSeconds(19));
+            Player p=players.get(i%players.size());
+            JsonNode current=board(p);
+            assertThat(current.get("remainingSeconds").asInt()).isEqualTo(1);
+            assertThat(lot(current,0).get("minimumBid").asLong()).isEqualTo(expected);
+            assertThat(bid(p,current,0,expected-1).code()).isEqualTo("BID_TOO_LOW");
+            assertThat(bid(p,current,0,expected+1).code()).isEqualTo("BID_CHANGED");
+            JsonNode placed=ok(bid(p,current,0,expected));
+            assertThat(placed.get("remainingSeconds").asInt()).isEqualTo(20);
+            assertThat(placed.get("extendCount").asInt()).isEqualTo(i+1);
+            assertThat(bid(p,placed,0,lot(placed,0).get("minimumBid").asLong()).code()).isEqualTo("BID_ALREADY_LEADING");
+            winner=p;
+            expected=((expected*105+999_999)/1_000_000)*10_000;
+        }
+        Player firstWinner=winner;
+        assertThat(firstWinner).isEqualTo(players.getFirst());
+        long price=lot(board(firstWinner),0).get("currentPrice").asLong();
+        assertThat(price).isGreaterThan(1_500_000);
+        clock.advance(Duration.ofSeconds(20));
+        var second=board(firstWinner);
+        assertThat(second.get("remainingSeconds").asInt()).isEqualTo(20);
+        assertThat(lot(second,0).get("status").asString()).isEqualTo("SOLD");
+        assertThat(lot(second,1).get("blockedReason").asString()).contains("영입 완료");
+        assertThat(bid(firstWinner,second,1,1_000_000).code()).isEqualTo("BID_BLOCKED");
+        var wonMail=ok(get("/api/v1/mail",firstWinner.token())).get("mails").valueStream()
+                .filter(x->x.get("type").asString().equals("AUCTION_WON")).findFirst().orElseThrow();
+        ok(post("/api/v1/mail/"+wonMail.get("mailId").asLong()+"/claim",firstWinner.token(),"{}"));
+        assertThat(bid(firstWinner,board(firstWinner),1,1_000_000).code()).isEqualTo("BID_BLOCKED");
+        // A different agency may win the second artist; simultaneous same quotes settle once.
+        Player b=players.get(1), c=players.get(2);
+        var bBoard=board(b);
+        var cBoard=board(c);
+        var replies=race(()->bid(b,bBoard,1,1_000_000),()->bid(c,cBoard,1,1_000_000));
+        assertThat(replies.stream().map(Reply::status).toList()).containsExactlyInAnyOrder(200,409);
+        clock.advance(Duration.ofSeconds(20));
+        var done=board(relogin(firstWinner));
+        assertThat(done.get("status").asString()).isEqualTo("CLOSED");
+        assertThat(done.get("extendCount").asInt()).isEqualTo(12);
+        assertThat(done.get("lots").valueStream().map(l->l.get("winnerName").asString()).distinct().count()).isEqualTo(2);
+        assertThat(balance(firstWinner.agencyId())).isEqualTo(12_000_000-price);
+    }
+
+    @Test
+    void rollingPreEntryReservesBudgetDuringNoticeAndAllowsFirstBidAtOpening() {
+        scheduleBeforeOpening(9);
+        Player p=started(3_000_000);
+        JsonNode waiting=board(p);
+        long upcoming=waiting.get("nextRoundId").asLong();
+        assertThat(waiting.get("preEntryOpen").asBoolean()).isFalse();
+        String join="{\"roundId\":"+upcoming+",\"amount\":2000000}";
+        assertThat(post(ROOT+"/budget",p.token(),join).status()).isEqualTo(409);
+        clock.advance(Duration.ofSeconds(1));
+        assertThat(board(p).get("preEntryOpen").asBoolean()).isTrue();
+        var entered=ok(post(ROOT+"/budget",p.token(),join));
+        assertThat(entered.get("upcomingBudget").get("initialAmount").asLong()).isEqualTo(2_000_000);
+        assertThat(balance(p.agencyId())).isEqualTo(1_000_000);
+        clock.advance(Duration.ofSeconds(300));
+        var open=board(p);
+        assertThat(open.get("remainingSeconds").asInt()).isEqualTo(20);
+        assertThat(open.get("budget").get("availableAmount").asLong()).isEqualTo(2_000_000);
+        ok(bid(p,open,0,1_000_000));
+        clock.advance(Duration.ofSeconds(20));
+        board(p);
+        clock.advance(Duration.ofSeconds(20));
+        board(p);
+        assertThat(balance(p.agencyId())).isEqualTo(2_000_000);
+    }
+
+    @Test
+    void rollingRoundCanOverlapTheNextScheduledSlotWithoutConcurrentAuctions() {
+        scheduleBeforeOpening(9);
+        Player p=started(3_000_000);
+        clock.advance(Duration.ofSeconds(301));
+        var first=board(p);
+        long round=id(first);
+        // Model the deadline of a prolonged bidding contest across the 14:00 opening.
+        jdbc.sql("""
+            UPDATE auction_round SET first_closes_at=TIMESTAMPADD(SECOND,18010,opens_at),
+                closes_at=TIMESTAMPADD(SECOND,18030,opens_at) WHERE id=?
+            """).param(round).update();
+        clock.advance(Duration.ofHours(5));
+        p=relogin(p);
+        var still=board(p);
+        assertThat(id(still)).isEqualTo(round);
+        assertThat(still.get("remainingSeconds").asInt()).isEqualTo(10);
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM auction_round WHERE status='OPEN'").query(Integer.class).single()).isOne();
+        clock.advance(Duration.ofSeconds(10));
+        assertThat(board(p).get("remainingSeconds").asInt()).isEqualTo(20);
+        clock.advance(Duration.ofSeconds(20));
+        var next=board(p);
+        assertThat(id(next)).isNotEqualTo(round);
+        assertThat(next.get("status").asString()).isEqualTo("OPEN");
+        assertThat(next.get("remainingSeconds").asInt()).isEqualTo(20);
+        clock.advance(Duration.ofSeconds(20));
+        board(p);
+        clock.advance(Duration.ofSeconds(20));
+        board(p);
+    }
+
+    @Test
+    void rollingSecondCandidateGetsFullWindowAfterLateRecoveryAndNoBidEndsRound() {
+        scheduleBeforeOpening(9);
+        Player p=started(3_000_000);
+        clock.advance(Duration.ofSeconds(301));
+        JsonNode initial=board(p);
+        assertThat(initial.get("remainingSeconds").asInt()).isEqualTo(20);
+        clock.advance(Duration.ofSeconds(90));
+        // First candidate's deadline expired while no requests ran.
+        JsonNode second=board(p);
+        assertThat(lot(second,0).get("status").asString()).isEqualTo("UNSOLD");
+        assertThat(lot(second,1).get("status").asString()).isEqualTo("OPEN");
+        assertThat(second.get("remainingSeconds").asInt()).isEqualTo(20);
+        clock.advance(Duration.ofSeconds(20));
+        JsonNode done=board(p);
+        assertThat(done.get("status").asString()).isEqualTo("CLOSED");
+        assertThat(done.get("lots").valueStream().map(l->l.get("status").asString())).containsOnly("UNSOLD");
+    }
+
     // Tests share a database and a monotonic server clock. Retire previous rounds before creating each new guest.
     private void beforeOpening(int hour) {
+        scheduleBeforeOpening(hour);
+        jdbc.sql("""
+            UPDATE auction_round SET rolling_mode=FALSE,first_closes_at=TIMESTAMPADD(SECOND,300,opens_at),
+                closes_at=TIMESTAMPADD(SECOND,600,opens_at)
+            WHERE status='SCHEDULED' AND opens_at=?
+            """).param(java.sql.Timestamp.from(clock.instant().plusSeconds(301))).update();
+    }
+
+    private void scheduleBeforeOpening(int hour) {
         var now = clock.instant().atZone(SEOUL);
         var before = now.toLocalDate().plusDays(1).atTime(hour, 0).atZone(SEOUL).minusSeconds(301);
         if (!before.isAfter(now)) before = before.plusDays(1);

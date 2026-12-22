@@ -24,14 +24,14 @@ import org.springframework.transaction.annotation.Transactional;
 class AuctionService {
     record Board(long roundId, String status, int remainingSeconds, String nextOpen, int extendCount,
                  long currency, long held, int ownedCount, int capacity, boolean firstWinGuest,
-                 List<Lot> lots, List<Lot> preview, List<Refund> refunds, int participantCount, boolean budgetRequired, long walletBalance, AuctionBudget.Entry budget, boolean studioBudgetEnabled) {}
+                 List<Lot> lots, List<Lot> preview, List<Refund> refunds, int participantCount, boolean budgetRequired, long walletBalance, AuctionBudget.Entry budget, boolean studioBudgetEnabled, boolean rollingMode, long nextRoundId, boolean preEntryOpen, AuctionBudget.Entry upcomingBudget) {}
     record Lot(long id, int version, long artistId, String name, String potentialGrade, String session, int rank,
                long startPrice, long currentPrice, long minimumBid, long bidStep, String status, boolean mine, boolean outbid,
                boolean hasBid, String blockedReason, String winnerName, List<Skill> skills, List<Bidder> bidders) {}
     record Skill(String name, int rank) {}
     record Bidder(String name, long amount, boolean mine) {}
     record Refund(long mailId, String name, long amount) {}
-    private record Round(long id, Instant closesAt, int extensions, String status, Instant firstClose) {
+    private record Round(long id, Instant closesAt, int extensions, String status, Instant firstClose, boolean rolling) {
         Instant deadline() { return firstClose == null ? closesAt : firstClose; }
     }
     private record Price(long floor, long percent) {
@@ -106,17 +106,19 @@ class AuctionService {
         Instant now = clock.now();
         Player p = player(agency);
         Round last = jdbc.sql("""
-                        SELECT id, closes_at, extend_count, status, first_closes_at FROM auction_round
-                        WHERE status IN ('OPEN', 'CLOSED') AND opens_at <= ? ORDER BY opens_at DESC LIMIT 1
+                        SELECT id, closes_at, extend_count, status, first_closes_at, rolling_mode FROM auction_round
+                        WHERE status IN ('OPEN', 'CLOSED') AND opens_at <= ? ORDER BY (status='OPEN') DESC, opens_at DESC LIMIT 1
                         """).param(Timestamp.from(now)).query((r, n) -> new Round(r.getLong(1),
                         r.getTimestamp(2).toInstant(), r.getInt(3), r.getString(4),
-                        r.getTimestamp(5) == null ? null : r.getTimestamp(5).toInstant())).optional()
-                .orElse(new Round(0, Instant.EPOCH, 0, "CLOSED", null));
-        record Upcoming(long id, Instant time) {}
+                        r.getTimestamp(5) == null ? null : r.getTimestamp(5).toInstant(),r.getBoolean(6))).optional()
+                .orElse(new Round(0, Instant.EPOCH, 0, "CLOSED", null, false));
+        record Upcoming(long id, Instant time, boolean rolling) {}
         Upcoming next = jdbc.sql("""
-                        SELECT id, opens_at FROM auction_round WHERE status = 'SCHEDULED' ORDER BY opens_at LIMIT 1
-                        """).query((r, n) -> new Upcoming(r.getLong(1), r.getTimestamp(2).toInstant())).single();
+                        SELECT id, opens_at,rolling_mode FROM auction_round WHERE status = 'SCHEDULED' ORDER BY opens_at LIMIT 1
+                        """).query((r, n) -> new Upcoming(r.getLong(1), r.getTimestamp(2).toInstant(),r.getBoolean(3))).single();
         boolean open = last.status().equals("OPEN");
+        boolean preEntry=!open && next.rolling() && now.isBefore(next.time()) &&
+                !now.isBefore(next.time().minusSeconds(config.getInt("auction.notice.seconds")));
         Instant deadline = open ? last.deadline() : next.time();
         int remaining = Math.toIntExact(Math.max(0, deadline.getEpochSecond() - now.getEpochSecond()));
         Price price = prices();
@@ -124,7 +126,7 @@ class AuctionService {
         boolean required=budgets.required(last.id());
         var budget=budgets.find(last.id(),agency);
         if(required && open)p=new Player(p.id(),budget==null?0:budget.availableAmount(),p.owned(),p.capacity(),p.topLot(),p.held(),p.guest(),p.pending());
-        List<Lot> lots = last.id() == 0 ? List.of() : lots(last.id(), p, price, open, last.firstClose() != null);
+        List<Lot> lots = last.id() == 0 ? List.of() : lots(last.id(), p, price, open, last.firstClose() != null,last.rolling());
         boolean firstWin = p.guest() && !open && lots.stream().anyMatch(Lot::mine)
                 && jdbc.sql("SELECT COUNT(*) FROM auction_lot WHERE winner_agency_id = ?")
                         .param(agency).query(Long.class).single() == 1;
@@ -138,12 +140,13 @@ class AuctionService {
         return new Board(last.id(), last.status(), remaining,
                 DateTimeFormatter.ofPattern("MM.dd HH:mm").withZone(clock.zone()).format(next.time()),
                 last.extensions(), p.balance(), p.held(), p.owned()+p.pending(), p.capacity(), firstWin, lots,
-                open ? List.of() : lots(next.id(), p, price, false, false), refunds,
+                open ? List.of() : lots(next.id(), p, price, false, false,next.rolling()), refunds,
                 open ? jdbc.sql("SELECT COUNT(*) FROM auction_presence WHERE round_id = ? AND last_seen > ?")
-                        .params(last.id(), Timestamp.from(now.minusSeconds(12))).query(Integer.class).single() : 0, required, walletBalance, budget, devFixtures && p.guest());
+                        .params(last.id(), Timestamp.from(now.minusSeconds(12))).query(Integer.class).single() : 0, required, walletBalance, budget, devFixtures && p.guest(),last.id()==0?next.rolling():last.rolling(), next.id(),preEntry, !open?budgets.find(next.id(),agency):null);
     }
 
-    private List<Lot> lots(long roundId, Player p, Price price, boolean open, boolean firstOnly) {
+    private List<Lot> lots(long roundId, Player p, Price price, boolean open, boolean firstOnly,boolean rolling) {
+        boolean won=rolling && hasWon(roundId,p.id());
         ArtistRanks ranks = ArtistRanks.load(config);
         var skills = new java.util.HashMap<Long, List<Skill>>();
         jdbc.sql("""
@@ -186,15 +189,19 @@ class AuctionService {
                     boolean waiting = firstOnly && n > 0;
                     String status = waiting ? "WAITING" : r.getString(9);
                     boolean active = open && status.equals("OPEN");
-                    long min = active ? price.minimum(r.getLong(8), hasBid) : 0;
+                    long current=r.getLong(8);
+                    long min=active?(rolling?(hasBid?AuctionRules.nextOffer(current):current):price.minimum(current,hasBid)):0;
                     String reason = active ? p.restriction(id) : waiting ? "다음 순서예요." : "경매가 종료됐어요.";
+                    if(active && won)reason="이번 회차 영입 완료 · 관전 가능";
+                    else if(active && rolling && mine)reason="현재 최고 입찰 중이에요.";
+                    else if(active && min==0)reason="최대 입찰가에 도달했어요.";
                     long shortage = min - (mine ? p.held() : 0) - p.balance();
                     if (reason.isEmpty() && shortage > 0) {
                         reason = String.format(java.util.Locale.ROOT, "%,d원 부족", shortage);
                     }
                     return new Lot(id, r.getInt(2), r.getLong(3), r.getString(4), r.getString(5), r.getString(6),
                             "S".equals(r.getString(5)) ? 2 : 1, r.getLong(7), r.getLong(8), min,
-                            active ? price.step(r.getLong(8)) : 0, status,
+                            active ? (rolling ? (min>current?min-current:0) : price.step(current)) : 0, status,
                             mine, !mine && r.getBoolean(12), hasBid, reason, r.getString(13), skills.getOrDefault(id, List.of()),
                             bidders.getOrDefault(id, List.of()));
                 }).list();
@@ -203,11 +210,11 @@ class AuctionService {
     @Transactional
     public void bid(long agency, long roundId, long lotId, int expectedVersion, long amount) {
         Round round = jdbc.sql("""
-                        SELECT id, closes_at, extend_count, status, first_closes_at FROM auction_round
+                        SELECT id, closes_at, extend_count, status, first_closes_at, rolling_mode FROM auction_round
                         WHERE id = ? AND status = 'OPEN' FOR UPDATE
                         """).param(roundId).query((r, n) -> new Round(r.getLong(1), r.getTimestamp(2).toInstant(),
                         r.getInt(3), r.getString(4),
-                        r.getTimestamp(5) == null ? null : r.getTimestamp(5).toInstant())).optional().orElseThrow(AuctionService::closed);
+                        r.getTimestamp(5) == null ? null : r.getTimestamp(5).toInstant(),r.getBoolean(6))).optional().orElseThrow(AuctionService::closed);
         lockAgency(agency);
         Instant now = clock.now();
         if (!now.isBefore(round.deadline())) throw closed();
@@ -231,7 +238,14 @@ class AuctionService {
             throw conflict("BID_CHANGED", "현재가가 바뀌었어요. 새 가격을 확인해 주세요.");
         String restriction = p.restriction(lotId);
         if (!restriction.isEmpty()) throw conflict("BID_BLOCKED", restriction);
-        long minimum = prices().minimum(top.price(), top.bidId() != 0);
+        if(round.rolling() && hasWon(roundId,agency))
+            throw conflict("BID_BLOCKED","이번 회차에 이미 영입했어요. 관전만 할 수 있어요.");
+        if(round.rolling() && top.bidder()==agency)
+            throw conflict("BID_ALREADY_LEADING","현재 최고 입찰 중이에요.");
+        long minimum=round.rolling()?(top.bidId()==0?top.price():AuctionRules.nextOffer(top.price())):
+                prices().minimum(top.price(),top.bidId()!=0);
+        if(minimum==0)throw conflict("BID_BLOCKED","최대 입찰가에 도달했어요.");
+        if(round.rolling() && amount>minimum)throw conflict("BID_CHANGED","다음 호가를 확인해 주세요.");
         if (amount < minimum) throw conflict("BID_TOO_LOW", "최소 입찰가는 " + minimum + "이에요.");
         long bidId = top.bidId();
         boolean raise = top.bidder() == agency;
@@ -257,7 +271,14 @@ class AuctionService {
         else wallet.spend(agency, raise ? amount - top.price() : amount, "BID_HOLD", new WalletService.Ref("bid", bidId));
         jdbc.sql("UPDATE auction_lot SET top_bid_id = ?, current_price = ?, version = version + 1 WHERE id = ?")
                 .params(bidId, amount, lotId).update();
-        if (round.extensions() < config.getInt("auction.extend.max") &&
+        if(round.rolling()) {
+            Instant deadline=now.truncatedTo(java.time.temporal.ChronoUnit.SECONDS).plusSeconds(AuctionRules.WINDOW_SECONDS);
+            boolean first=round.firstClose()!=null;
+            jdbc.sql("""
+                UPDATE auction_round SET closes_at=?,first_closes_at=?,extend_count=extend_count+1 WHERE id=?
+                """).params(Timestamp.from(first?deadline.plusSeconds(AuctionRules.WINDOW_SECONDS):deadline),
+                    first?Timestamp.from(deadline):null,roundId).update();
+        } else if (round.extensions() < config.getInt("auction.extend.max") &&
                 !now.isBefore(round.deadline().minusSeconds(config.getInt("auction.extend.window.seconds")))) {
             int extra = config.getInt("auction.extend.seconds");
             jdbc.sql("""
@@ -275,6 +296,11 @@ class AuctionService {
     @Transactional(readOnly=true)
     public AuctionBudget.Entry budget(long round,long agency) {
         return budgets.find(round,agency);
+    }
+
+    private boolean hasWon(long round,long agency) {
+        return jdbc.sql("SELECT EXISTS(SELECT 1 FROM auction_lot WHERE round_id=? AND winner_agency_id=? AND status='SOLD')")
+                .params(round,agency).query(Boolean.class).single();
     }
 
     private void lockAgency(long agency) {

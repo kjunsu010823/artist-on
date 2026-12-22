@@ -80,7 +80,7 @@ Windows의 이 저장소 루트에서 실행한다. Unity 6000.6.11f1과 Android
 - `ArtistOnApp.CaptureHomeZoom(dir,w,h,pages)`에서 `pages`에 `HQGrowthSummary,HQGrowthDetail,HQGrowthSolo,HQGrowthRoster,HQGrowthGains,HQGrowthPractice,HQGrowthWork,HQGrowthPieces,HQGrowthPair,HQGrowthTrio,HQGrowthDepleted,HQLoungeChoice,HQLoungeFull,HQLoungeRest`를 넘긴다. 20명 목록은 네 원화를 반복한 화면 검사다. 1~4명 복귀, 개인별 지급 합계, 자동 조합 후 조각, 정산 직전과 직후, 2초 뒤 표시 제거 및 중복 수령 방지를 검사한다.
 - `ArtistOnApp.CapturePuzzleGrades(dir,w,h)`로 등급별 진행, 잠금, A판, S판과 확대를 확인한다. `ArtistOnApp.CapturePracticePlan(dir,w,h)`로 체력 1의 휴식, 자동 전환, 파트 한도와 취소 후 상태를 확인한다. `Agency.VerifyPracticeForecast()`는 승급 예상 시각 1초 전과 도달 시점의 실제 정산을 대조한다.
 - `C2WalkReview.Capture(dir)`는 소파에서 턴테이블까지 왕복하는 네 사람을 같은 시점에서 관찰한다. 결과는 RGB24, 1280×460, 아래에서 위로 기록한 144프레임이다. 24fps와 수직 반전으로 재생한다. 실제 방에서는 `-Recovery`의 `screens/walk`로 체력바와 발 위치를 확인한다.
-- 빌드에는 저장소의 네 캐릭터 시트와 머리 위치 데이터가 들어간다. 원화 작업본에서 다시 구울 때만 `node tools/artist-on-harness/bake-c2-walk.cjs <artist-on-hq-web/Tools 경로> <출력 폴더>`를 사용한다. 스크립트는 아트 작업본의 기존 의존성을 사용한다.
+- 빌드에는 저장소의 네 캐릭터 시트와 머리 위치 데이터가 들어간다. 하람, 세이지, 네이비의 옆모습과 22.5°·45°·67.5° 전환 원화 및 목 연결점은 [walk-profile](../../docs/09-assets/characters/walk-profile)에 보관한다. 원화 작업본에서 다시 구울 때만 `node tools/artist-on-harness/bake-c2-walk.cjs <artist-on-hq-web/Tools 경로> <출력 폴더>`를 사용한다. 스크립트는 아트 작업본의 기존 의존성과 이 원화를 사용한다.
 
 ## 풀 세션 정산과 공연 검사
 

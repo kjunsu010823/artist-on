@@ -16,7 +16,7 @@ namespace MusicTycoon.ArtistOn
             "Locked", "Held", "OnlineOpen", "OnlineLeading", "OnlineBid", "OnlineRaise",
             "OnlinePoor", "OnlineLarge", "OnlineRevised", "OnlineClosed", "OnlinePreview",
             "OnlineStart", "OnlineFirst", "OnlineFull", "CoolDown", "StaffFull", "OfficeFull", "LowCash",
-            "HallIntro","HallBudget","HallBudgetDeficit","HallMail","HallWait","HallOpen","HallBid","HallFinal","HallImpact","HallPoor","HallUnsold","HallExtend","HallWon","HallNext","HallSkills"
+            "HallIntro","HallBudget","HallBudgetDeficit","HallBudgetZero","HallBudgetReentry","HallMail","HallWait","HallOpen","HallBid","HallFinal","HallImpact","HallPoor","HallUnsold","HallExtend","HallWon","HallNext","HallSkills"
         };
 
         static readonly string[] SlotShots={

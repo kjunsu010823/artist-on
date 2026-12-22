@@ -64,14 +64,17 @@ namespace MusicTycoon.ArtistOn
             if(label=="HallIntro"){hall=Hall.Intro;Strike(.32f);return;}
             ReceiveMarket(MarketSample(label!="HallWait",0));
             if(label=="HallOpen" || label=="HallWait")return;
-            if(label=="HallBudget" || label=="HallBudgetDeficit")
+            if(label=="HallBudget" || label=="HallBudgetDeficit" || label=="HallBudgetZero" || label=="HallBudgetReentry")
             {
+                bool training=label=="HallBudgetDeficit" || label=="HallBudgetReentry";
+                bool zero=label=="HallBudgetZero";
+                if(zero)a.staff[0]=-1;
                 foreach(var artist in a.artists)
                 {
                     artist.rest=0;
                     artist.energy=100;
-                    artist.job=label=="HallBudgetDeficit"?2:1;
-                    if(label=="HallBudgetDeficit")artist.xp=new double[6];
+                    artist.job=training?2:zero?0:1;
+                    if(training)artist.xp=new double[6];
                 }
                 var fixture=MarketSample(true,0);
                 fixture.budgetRequired=true;
@@ -79,6 +82,16 @@ namespace MusicTycoon.ArtistOn
                 a.money=3_200_000;
                 fixture.walletBalance=3_200_000;
                 fixture.currency=0;
+                if(label=="HallBudgetReentry")
+                {
+                    fixture.budget=new Budget{roundId=fixture.roundId,initialAmount=3_200_000,availableAmount=3_200_000};
+                    fixture.currency=3_200_000;
+                    ReceiveMarket(fixture);
+                    TapSeat("진입하기");
+                    if(a.Income().Net>=0 || hall!=Hall.Live || budgetModal || !offerButton.interactable)
+                        throw new Exception("Existing auction entry blocked after income change");
+                    return;
+                }
                 ReceiveMarket(fixture);
                 TapSeat("진입하기");
                 if(!budgetModal || enteredBudget!=3_200_000)throw new Exception("Budget confirmation");
@@ -103,21 +116,35 @@ namespace MusicTycoon.ArtistOn
                 budgetSlider.value=0;
                 if(enteredBudget!=0 || budgetJoin.interactable)throw new Exception("Zero budget");
                 TapSeat("전액");
-                if(enteredBudget!=3_200_000 || !budgetJoin.interactable)
-                    throw new Exception("Full budget");
-                if(label=="HallBudgetDeficit")
+                if(enteredBudget!=3_200_000 || budgetJoin.interactable!=(label=="HallBudget"))
+                    throw new Exception("Full budget eligibility");
+                if(training || zero)
                 {
-                    if(a.Income().Net>=0 || a.Income().tuition<=0 || !budgetWarning.text.Contains("훈련을 중단") ||
-                        !budgetDuration.text.Contains("운영 여유금이 없어"))
+                    if(training && (a.Income().Net>=0 || a.Income().tuition<=0 ||
+                       budgetWarning.text!="훈련실에 배치된 아티스트들을 비워 주세요."))
                         throw new Exception("Training deficit warning");
+                    if(zero && (a.Income().Net!=0 || !budgetWarning.text.Contains("외주")))
+                        throw new Exception("Zero income warning");
                     budgetSlider.value=8750;
-                    if(enteredBudget!=2_800_000 || !budgetDuration.text.Contains("예상 여유금 소진"))
-                        throw new Exception("Reserve duration");
+                    if(enteredBudget!=2_800_000 || budgetJoin.interactable ||
+                       !budgetDuration.text.Contains("양수"))
+                        throw new Exception("Reserve cannot bypass income requirement");
+                    long before=a.money;
+                    StartBudget(enteredBudget);
+                    if(!budgetModal || a.money!=before || a.liveBudgetRound!=0 || writingMarket)
+                        throw new Exception("Non-positive income join not blocked");
                     TapSeat("전액");
+                    // A change of assignments must unlock the same modal immediately.
+                    var jobs=a.artists.Select(artist=>artist.job).ToArray();
+                    foreach(var artist in a.artists)artist.job=1;
+                    RefreshBudgetLabels();
+                    if(a.Income().Net<=0 || !budgetJoin.interactable)throw new Exception("Positive income did not unlock");
+                    for(int i=0;i<a.artists.Count;i++)a.artists[i].job=jobs[i];
+                    RefreshBudgetLabels();
                 }
                 else
                 {
-                    if(a.Income().Net<0 || budgetWarning.text.Contains("훈련을 중단"))throw new Exception("False deficit");
+                    if(a.Income().Net<=0 || !budgetJoin.interactable || budgetWarning.text.Contains("훈련실"))throw new Exception("False deficit");
                     budgetSlider.value=6250;
                 }
                 return;

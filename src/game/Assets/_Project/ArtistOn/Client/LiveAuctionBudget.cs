@@ -138,23 +138,25 @@ namespace MusicTycoon.ArtistOn
             double percent=budgetBalance==0?0:enteredBudget*100d/budgetBalance;
             budgetPercent.text=$"{percent:0.##}%";
             budgetSlider.interactable=budgetBalance>0;
-            budgetJoin.interactable=enteredBudget>0;
-            budgetJoin.GetComponent<Image>().color=enteredBudget>0?Theme.Amber:Theme.Track;
-            budgetJoin.GetComponentInChildren<Text>().color=enteredBudget>0?Theme.AmberInk:Theme.Disabled;
             budgetReserve.text=$"운영 여유금 {reserve:N0}원";
             bool linked=market.studioBudgetEnabled;
             var rate=linked?a.Income():default;
+            bool incomeReady=!linked || RoundRate(rate.Net)>0;
+            bool ready=incomeReady && enteredBudget>0;
+            budgetJoin.interactable=ready;
+            budgetJoin.GetComponent<Image>().color=ready?Theme.Amber:Theme.Track;
+            var buttonText=budgetJoin.GetComponentInChildren<Text>();
+            buttonText.text=incomeReady?"경매 참여":"참여 불가";
+            buttonText.color=ready?Theme.AmberInk:Theme.Disabled;
             budgetRate.text=linked?"예상 순수익 "+SignedRate(rate.Net)+"/분":"온라인 지갑의 골드를 사용해요.";
-            budgetRate.color=linked?RateColor(rate.Net):Theme.Muted;
-            if(linked && rate.Net<0)
+            budgetRate.color=incomeReady?(linked?RateColor(rate.Net):Theme.Muted):Theme.Coral;
+            if(!incomeReady)
             {
-                budgetWarning.text=rate.tuition>0?"적자 운영 중 · 경매 전 훈련을 중단해 주세요.":"적자 운영 중 · 운영비를 남기거나 수익 업무를 배정해 주세요.";
+                budgetWarning.text=rate.tuition>0?"훈련실에 배치된 아티스트들을 비워 주세요.":"외주 등 수익 업무를 배정해 주세요.";
                 budgetWarning.color=Theme.Coral;
-                double minutes=reserve/(-rate.Net);
-                budgetDuration.text=reserve==0?"운영 여유금이 없어 경매 중 지출이 막힐 수 있어요.":
-                    minutes<1?"예상 여유금 소진까지 1분 미만":$"예상 여유금 소진까지 {Math.Floor(minutes):N0}분";
+                budgetDuration.text="분당 순수익이 양수가 되면 참여할 수 있어요.";
                 budgetDuration.color=Theme.Coral;
-                budgetReserve.color=reserve==0?Theme.Coral:Mint;
+                budgetReserve.color=reserve==0 && rate.Net<0?Theme.Coral:Mint;
             }
             else
             {
@@ -168,6 +170,12 @@ namespace MusicTycoon.ArtistOn
 
         void StartBudget(long amount)
         {
+            if(!budgetModal || writingMarket || market==null || !market.Open || amount<=0)return;
+            if(market.studioBudgetEnabled && RoundRate(a.Income().Net)<=0)
+            {
+                RefreshBudgetLabels();
+                return;
+            }
             CloseBudget();
             long round=market.roundId;
             if(market.studioBudgetEnabled)

@@ -138,7 +138,7 @@ namespace MusicTycoon.ArtistOn
                 string Readout()=>string.Join("|",Find<RectTransform>("Stats").GetComponentsInChildren<Text>().Select(t=>t.text));
                 string baseline=Readout();
                 bool VisibleButton(string name)=>root.GetComponentsInChildren<Button>().Any(b=>b.name==name);
-                Check(!VisibleButton("강화 선택") && !VisibleButton("모두 해제"),"inapplicable actions are hidden");
+                Check(!VisibleButton("강화 선택") && VisibleButton("모두 해제"),"board recall is discoverable");
                 Click("효과 보기  ›");
                 Check(Find<RectTransform>("Payout") && !Find<RectTransform>("Dialog")
                     .GetComponentsInChildren<Text>().Any(t=>t.text=="+0%"),"details show only active effects");

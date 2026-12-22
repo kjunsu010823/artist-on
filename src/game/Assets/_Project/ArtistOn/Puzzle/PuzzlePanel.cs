@@ -272,35 +272,7 @@ namespace MusicTycoon.ArtistOn
                 float bw=map.w*unit, bh=map.h*unit;
                 if(grid.Complete)DrawCompletionAura(bw,bh);
                 else Edge(playfield,Line,11,2,-6);
-                foreach (int i in map.cells) {
-                    int slot=i;
-                    var block=grid.filled[i];
-                    var zone=Ink[map.zone[i]];
-                    float u=(i-Origin)%Step*unit, v=(i-Origin)/Step*unit;
-                    var color=block==null ? Color.Lerp(Card,zone,.24f) : Ink[block.trait];
-                    if (block!=null && grid.filled[i-1]==block)
-                        Box(playfield,"Join",u-6,v+1,12,unit-2,color,2);
-                    if (block!=null && grid.filled[i-Step]==block)
-                        Box(playfield,"Join",u+1,v-6,unit-2,12,color,2);
-                    if (block!=null && grid.filled[i-Step-1]==block && grid.filled[i-Step]==block && grid.filled[i-1]==block)
-                        Box(playfield,"Center",u-5,v-5,10,10,color,2);
-                    var tile=Box(playfield,"Cell "+i,u+1,v+1,unit-2,unit-2,color,5);
-                    bool first=block!=null && block.anchor==i;
-                    bool condensed=unit<78;
-                    bool split=first && block!=null && map.Multiplier(i,block.trait)>1;
-                    if(block==null && map.weight[i]==2)
-                        Label(tile,"×2",0,0,unit-2,unit-2,Mathf.Clamp((int)(unit*.40f),10,20),zone,true,TextAnchor.MiddleCenter);
-                    if(block!=null && map.Multiplier(i,block.trait)>1)
-                    {
-                        MakeEffectBadge(tile,first);
-                        SetEffectBadge(tile,i,block.trait,true);
-                    }
-                    if (first)
-                        Label(tile,condensed?"★"+(block.grade+1):Stars(block.grade),1,0,unit-4,
-                            split?unit*.46f:Mathf.Min(32,unit-2),Mathf.Clamp((int)(unit*.36f),10,17),
-                            Deep,true,TextAnchor.MiddleCenter).verticalOverflow=VerticalWrapMode.Overflow;
-                    Attach(tile,block,slot);
-                }
+                DrawBoardArt();
                 if(Editable)
                 {
                     if(Modified)ShowSynergyTargets();
@@ -315,6 +287,7 @@ namespace MusicTycoon.ArtistOn
                         ActionTray(p,w,h);
                     }
                 }
+                else if(selected==null)BoardIdleControls(p,w,h);
                 string status=hint ?? (selected==null && upgrades?"느낌표가 있는 블록을 길게 눌러 교체할 자리를 확인하세요":
                     selected==null && grid.Complete?"강화 선택을 눌러 한 구역의 효과를 높이세요":
                     selected==null?"블록과 빈 칸을 차례로 누르거나, 블록을 길게 눌러 끌어 보세요":
@@ -328,6 +301,11 @@ namespace MusicTycoon.ArtistOn
                 if(preview!=null)status=PreviewIncome(out change);
                 string synergy=Editable && !removing && preview!=null?PlacementSynergy(target,turn):"";
                 if(synergy.Length>0)synergyLegend.text="배치 시   "+synergy;
+                else if(selected!=null && selected.owner>=0 && !Modified)
+                {
+                    string applied=PlacementSynergy(selected.anchor,selected.turn);
+                    synergyLegend.text=applied.Length>0?"적용 중   "+applied:"장착 블록";
+                }
                 statusLabel=Label(p,status,12,h-42,w-24,36,preview==null?18:21,
                     (Modified && preview==null) || change<0?Theme.Coral:preview!=null?Mint:Sky,preview!=null,TextAnchor.MiddleCenter);
                 DrawChanges(p,w,h);

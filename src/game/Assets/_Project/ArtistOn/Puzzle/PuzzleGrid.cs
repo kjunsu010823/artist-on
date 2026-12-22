@@ -18,7 +18,7 @@ namespace MusicTycoon.ArtistOn
                 rank = r;
                 map = Layout(member.id,r);
                 foreach (var p in s.blocks) {
-                    if (p.owner != member.id || p.board != r || p == except || member.Skill(p.session) < p.grade) continue;
+                    if (p.owner != member.id || p.board != r || p == except || !CanEquip(member,p)) continue;
                     if (!Fits(p,p.turn,p.anchor)) continue;
                     Add(p,p.turn,p.anchor);
                 }
@@ -73,7 +73,13 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        static bool Eligible(Artist x,PuzzleBlock p) => p.owner<0 && !p.locked && p.grade<=x.Skill(p.session);
+        static int RequiredSkill(int grade) => Math.Min(grade,2);
+        static bool CanEquip(Artist member,PuzzleBlock block) =>
+            member.Rank>=block.grade || member.Skill(block.session)>=RequiredSkill(block.grade);
+        static bool Eligible(Artist x,PuzzleBlock p) => p.owner<0 && !p.locked && CanEquip(x,p);
+
+        static string EquipRequirement(PuzzleBlock block) => block.grade==0?"장착 제한 없음":
+            Sessions[block.session]+" "+Skills[RequiredSkill(block.grade)]+" 또는 종합 "+Grades[block.grade];
 
         // Both moving and removing are evaluated on a throwaway board. The real block
         // remains in its original slot (including after closing or rotating the app).
@@ -85,7 +91,7 @@ namespace MusicTycoon.ArtistOn
             if (remove) {
                 if (p.owner<0) return null;
             } else {
-                if (p.grade>x.Skill(p.session) || !g.Fits(p,turn,anchor)) return null;
+                if (!CanEquip(x,p) || !g.Fits(p,turn,anchor)) return null;
                 g.Add(p,turn,anchor);
             }
             g.Score(s.encore[x.id*4+rank]);
@@ -100,7 +106,7 @@ namespace MusicTycoon.ArtistOn
         }
         static bool Manual(PuzzleState s,Artist x,int r,PuzzleBlock p,int t,int anchor)
         {
-            if (r<0 || r>x.Rank || p.locked || p.grade>x.Skill(p.session) ||
+            if (r<0 || r>x.Rank || p.locked || !CanEquip(x,p) ||
                 (p.owner>=0 && (p.owner!=x.id || p.board!=r)) || !s.blocks.Contains(p)) return false;
             if (!new Grid(s,x,r,p).Fits(p,t,anchor)) return false;
             Put(s,x,r,p,t,anchor);
@@ -195,6 +201,40 @@ namespace MusicTycoon.ArtistOn
                 Starter(other);
                 Check(Base(other,other.artists[0])>500,"alternate starter");
             }
+            // C-potential artists must be able to finish four-star boards through either route.
+            var relaxed=new Agency();
+            var learner=new Artist{id=0,potential=0};
+            relaxed.artists.Add(learner);
+            Init(relaxed);
+            var relaxedState=relaxed.puzzle;
+            var oneStar=Issue(relaxedState,0,2,9,1);
+            var twoStar=Issue(relaxedState,1,2,9,1);
+            var threeStar=Issue(relaxedState,2,2,9,1);
+            var fourStar=Issue(relaxedState,3,2,9,1);
+            Check(CanEquip(learner,oneStar) && !CanEquip(learner,twoStar) &&
+                !CanEquip(learner,threeStar) && !CanEquip(learner,fourStar),"initial grade gates");
+            learner.xp[2]=120;
+            Check(CanEquip(learner,twoStar) && !CanEquip(learner,threeStar),"session Lv21");
+            learner.xp[2]=1040;
+            Check(CanEquip(learner,threeStar) && CanEquip(learner,fourStar) && learner.Skill(2)==2,
+                "session Lv61 allows four stars");
+            learner.xp[2]=0;
+            learner.xp[0]=460;
+            Check(CanEquip(learner,twoStar) && !CanEquip(learner,threeStar),"personal B alternative");
+            learner.xp[0]=1160;
+            Check(CanEquip(learner,threeStar) && !CanEquip(learner,fourStar),"personal A alternative");
+            learner.xp[0]=learner.Cap(0);
+            learner.xp[4]=learner.Cap(4);
+            Check(learner.Rank==3 && learner.Skill(0)==2 && learner.Skill(2)==0 &&
+                CanEquip(learner,fourStar),"C potential S rank bypass");
+            for(int y=0;y<5;y++)
+            {
+                var piece=Issue(relaxedState,3,y+1,9,1);
+                Check(Manual(relaxedState,learner,0,piece,0,Origin+y*Step),"four-star placement at personal S");
+            }
+            var completed=Stats(relaxed,learner).boards[0];
+            Check(completed.Complete && completed.minimum==3 && Math.Abs(completed.multiplier-.45)<1e-9,
+                "C potential full four-star bonus");
         }
     }
 }

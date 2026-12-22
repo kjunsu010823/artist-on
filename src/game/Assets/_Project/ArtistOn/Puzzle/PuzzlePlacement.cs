@@ -60,8 +60,9 @@ namespace MusicTycoon.ArtistOn
                 if(hasTarget)pieceBounds=RotationBounds(removing?selected.anchor:target);
                 // Keep the action and status area reserved even before selection.
                 // Selection, rotation and placement must never reframe the board.
-                const float legendHeight=32;
-                synergyLegend=Label(p,"같은 색 ×2   ·   특수 칸 ×2   ·   중첩 ×4",4,2,w-8,28,17,Theme.Ink,true,TextAnchor.MiddleCenter);
+                const float legendHeight=44;
+                Btn(p,zoneView?"블록 보기":"구역 보기",8,4,110,36,()=>{zoneView=!zoneView;Draw();},zoneView);
+                synergyLegend=Label(p,zoneView?"색상별 효과 구역   ·   특수 칸 ×2":"색상 일치 ×2  ·  특수 칸 ×2",126,4,w-134,36,17,Theme.Ink,true,TextAnchor.MiddleCenter);
                 float height=h-114-legendHeight;
                 const float framePadding=44;
                 unit=Mathf.Min((w-framePadding)/map.w,(height-framePadding)/map.h);
@@ -130,12 +131,10 @@ namespace MusicTycoon.ArtistOn
                 foreach(int offset in Shape(selected,selected.turn))
                 {
                     int slot=selected.anchor+offset;
-                    var zone=Ink[grid.map.zone[slot]];
                     int d=slot-Origin;
                     var cell=Box(originMask,"Source",Col(d)*unit,Row(d)*unit,unit,unit,Deep,2);
-                    Box(cell,"Zone",1,1,unit-2,unit-2,Color.Lerp(Card,zone,.24f),5);
-                    if(grid.map.weight[slot]==2)
-                        Label(cell,"×2",0,0,unit,unit,17,zone,true,TextAnchor.MiddleCenter);
+                    var baseTile=Box(cell,"Zone",1,1,unit-2,unit-2,ZoneColor(slot),5);
+                    SpecialMarker(baseTile,slot);
                 }
             }
             void MarkSelected()
@@ -143,9 +142,13 @@ namespace MusicTycoon.ArtistOn
                 originMask=Ui.Fill(Ui.Node(playfield,"Selected origin"));
                 foreach(int offset in Shape(selected,selected.turn))
                 {
-                    int d=selected.anchor-Origin+offset;
-                    var edge=Ui.Shape(originMask,"Selected",Shapes.Ring(5,3),removing?Theme.Coral:Color.white);
-                    Ui.Place(edge,Col(d)*unit+1,Row(d)*unit+1,unit-2,unit-2);
+                    int slot=selected.anchor+offset;
+                    int d=slot-Origin;
+                    var tile=Ui.Place(Ui.Node(originMask,"Selected"),Col(d)*unit+1,Row(d)*unit+1,unit-2,unit-2);
+                    int multiplier=grid.map.Multiplier(slot,selected.trait);
+                    bool special=grid.map.LuckBonus(slot,selected.trait) || multiplier==4;
+                    Color border=removing?Theme.Coral:special?SynergyGold:multiplier==2?Color.white:Theme.Muted;
+                    Edge(tile,border,5,special?3.5f:2);
                 }
             }
 

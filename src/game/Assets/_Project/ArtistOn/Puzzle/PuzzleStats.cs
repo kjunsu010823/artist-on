@@ -12,9 +12,7 @@ namespace MusicTycoon.ArtistOn
             RectTransform changes;
             float changesUntil;
             const float ChangeDuration=3.4f;
-            readonly Text[] totals=new Text[7];
             readonly System.Collections.Generic.List<(string label,double first,double last,string suffix,string delta)> diff=new();
-            bool settled;
 
             double Union(Grid g,int i) => 100*(g.bonus[i]-(i==Reward?g.completion:0));
             string PreviewIncome(out long change)
@@ -36,6 +34,7 @@ namespace MusicTycoon.ArtistOn
             void ClearChanges()
             {
                 if(changes)changes.gameObject.SetActive(false);
+                if(boardIdleControls!=null)boardIdleControls.gameObject.SetActive(true);
                 diff.Clear();
                 changesUntil=0;
             }
@@ -53,43 +52,35 @@ namespace MusicTycoon.ArtistOn
                 for(int i=0;i<5;i++)Add(i==2?"훈련비 절감":Effects[i],Union(before,i),Union(after,i),"%","%p");
                 Add("완성 보너스",100*before.completion,100*after.completion,"%p","%p");
                 changesUntil=Time.unscaledTime+ChangeDuration;
-                settled=false;
             }
 
             void DrawChanges(RectTransform board,float w,float h)
             {
                 if(diff.Count==0 || Time.unscaledTime>=changesUntil)return;
-                float width=Mathf.Min(500,w-24);
-                const float step=41;
-                float height=step*diff.Count+12;
-                changes=Box(board,"Confirmed changes",(w-width)/2,h-height-47,width,height,Theme.Hex(0x081929,.96f),16);
-                Edge(changes,Line,16);
+                // Stats have already been updated in the side panel. Keep
+                // only the changes in the footer so the board remains visible.
+                float width=w-16;
+                const float height=66;
+                changes=Box(board,"Confirmed changes",8,h-111,width,height,Card,12);
+                if(boardIdleControls!=null)boardIdleControls.gameObject.SetActive(false);
+                int columns=Mathf.Max(1,Mathf.CeilToInt(diff.Count/2f));
+                float cellWidth=width/columns;
+                float rowHeight=diff.Count==1?height:height/2;
                 for(int i=0;i<diff.Count;i++)
                 {
                     var row=diff[i];
-                    float y=6+i*step;
+                    float x=(i%columns)*cellWidth,y=(i/columns)*rowHeight;
                     bool positive=row.last>row.first;
                     var c=positive?Mint:Theme.Coral;
-                    Label(changes,row.label,14,y,width*.31f,step,19,Theme.Ink,true);
-                    totals[i]=Label(changes,row.last.ToString("#,0.##")+row.suffix,width*.32f,y,width*.32f,step,19,Theme.Ink,true,TextAnchor.MiddleRight);
-                    Label(changes,(positive?"▲  +":"▼  −")+row.delta,width*.65f,y,width*.35f-15,step,19,c,true,TextAnchor.MiddleRight);
+                    Label(changes,row.label,x+5,y,cellWidth*.45f-5,rowHeight,15,Theme.Ink,true);
+                    Label(changes,(positive?"▲ +":"▼ −")+row.delta,x+cellWidth*.45f,y,cellWidth*.55f-5,rowHeight,15,c,true,TextAnchor.MiddleRight);
                 }
-                if(Application.isPlaying) AnimateStats();
             }
             void AnimateStats()
             {
                 if(!changes || !changes.gameObject.activeSelf)return;
                 float remaining=changesUntil-Time.unscaledTime;
                 if(remaining<=0){ClearChanges();return;}
-                if(settled)return;
-                float t=Mathf.Clamp01((ChangeDuration-remaining)/.28f);
-                for(int i=0;i<diff.Count;i++)
-                {
-                    var row=diff[i];
-                    double value=row.last+(row.first-row.last)*(1-t)*(1-t);
-                    totals[i].text=value.ToString(row.suffix=="원"?"#,0":"#,0.##")+row.suffix;
-                }
-                settled=t>=1;
             }
 
             void Readout(RectTransform rail,float w,float h)
@@ -186,7 +177,7 @@ namespace MusicTycoon.ArtistOn
                 float w=Mathf.Min(width-36,824),h=638;
                 var p=Box(parent,"Board completion stats",(width-w)/2,(height-h)/2,w,h,Deep,22);
                 Edge(p,Line,22,2);
-                Label(p,"유니온 완성 보너스",24,12,w-162,52,27,Theme.Ink,true);
+                Label(p,"퍼즐 완성 보너스",24,12,w-162,52,27,Theme.Ink,true);
                 Btn(p,"닫기",w-115,13,94,48,()=>{dialog=Dialog.None;Draw();});
                 var stats=Box(p,"Base stats",20,76,w-40,164,Card,14);
                 Label(stats,Grades[rank]+"판  "+grid.map.name+"  ·  기본 효과",16,6,w-310,42,20,BoardColor(rank),true);

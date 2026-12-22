@@ -44,7 +44,9 @@ namespace MusicTycoon.ArtistOn
         internal static PuzzleBlock SeedSynergy(Agency a,int grade,bool complete)
         {
             var member=a.Find(0);
-            member.xp[member.Main]=51562;
+            member.potential=0; // Exercise the relaxed 4-star route at session Lv.61.
+            Array.Clear(member.xp,0,member.xp.Length);
+            member.xp[member.Main]=1040;
             var state=a.puzzle;
             state.blocks.Clear();
             state.revision++;
@@ -202,6 +204,12 @@ namespace MusicTycoon.ArtistOn
                         (pan.content.rect.width>pan.viewport.rect.width || pan.content.rect.height>pan.viewport.rect.height),"zoom");
                     pan.normalizedPosition=new Vector2(.3f,.9f);
                 }
+                if(label=="BoardGradeZones")
+                {
+                    TapSeat("구역 보기");
+                    Check(view.GetComponentsInChildren<RectTransform>().Any(t=>t.name=="Piece outline") &&
+                        !view.GetComponentsInChildren<RectTransform>().Any(t=>t.name=="Piece face"),"zone mode");
+                }
             }
             Check(original==JsonUtility.ToJson(a.puzzle),"read-only preview");
         }
@@ -210,7 +218,7 @@ namespace MusicTycoon.ArtistOn
             "PuzzleOverlap","PuzzleMoved","PuzzleFull","PuzzleChoice","PuzzleMix","PuzzleFit","PuzzleAlert",
             "MixSingle","MixPair","MixMany","MixFour","MixTail",
             "SynergySelect","SynergyPreview","SynergyC","SynergyB","SynergyA","SynergyS","SynergyUnion","SynergyReward",
-            "BoardGradeS","BoardGradeZoom"};
+            "SynergyZones","SynergyInspect","BoardGradeS","BoardGradeZoom","BoardGradeZones"};
 
         void PuzzleReview(string label)
         {
@@ -268,6 +276,27 @@ namespace MusicTycoon.ArtistOn
                 {
                     Check(Count("Glow")==1 && Count("Completion glint")==new[]{0,4,8,12}[grade]);
                     Check(Puzzles.BoardProgress(a,a.Find(0),0)==(25,25));
+                    var playfield=view.GetComponentsInChildren<RectTransform>().Single(t=>t.name=="Canvas");
+                    Check(!playfield.GetComponentsInChildren<Text>().Any(t=>t.text.StartsWith("★") || t.text=="×4"));
+                    var source=JsonUtility.ToJson(a.puzzle);
+                    if(label=="SynergyZones")
+                    {
+                        Vector2 position=playfield.anchoredPosition,size=playfield.sizeDelta;
+                        TapSeat("구역 보기");
+                        var zones=view.GetComponentsInChildren<RectTransform>().Single(t=>t.name=="Canvas");
+                        Check(zones.anchoredPosition==position && zones.sizeDelta==size && Count("Piece outline")>0 &&
+                            Count("Piece face")==0 && zones.GetComponentsInChildren<Text>().Count(t=>t.text=="×2")==4);
+                        Check(JsonUtility.ToJson(a.puzzle)==source);
+                    }
+                    if(label=="SynergyInspect")
+                    {
+                        var piece=view.GetComponentsInChildren<PuzzleGesture>().Single(t=>t.name=="Cell "+(Puzzles.OriginForReview+24));
+                        var pointer=new PointerEventData(null){eligibleForClick=true,pointerCurrentRaycast=new RaycastResult{gameObject=piece.gameObject}};
+                        piece.OnPointerDown(pointer);piece.OnPointerUp(pointer);piece.OnPointerClick(pointer);
+                        Check(view.GetComponentsInChildren<Text>().Any(t=>t.text.StartsWith("적용 중") && t.text.Contains("×4")) &&
+                            view.GetComponentsInChildren<RectTransform>().Any(t=>t.name=="Selected origin") &&
+                            JsonUtility.ToJson(a.puzzle)==source);
+                    }
                     if(label=="SynergyUnion"){TapSeat("효과 보기  ›");TapSeat("완성 보너스  ›");}
                     if(label=="SynergyReward")TapSeat("강화 선택");
                 }

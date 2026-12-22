@@ -135,8 +135,9 @@ namespace MusicTycoon.ArtistOn
         static bool TrySession(Artist x, out int session)
         {
             for (int i=0; i<6; i++) if (x.Skill(i) >= 3) { session = i; return true; }
+            for (int i=0; i<6; i++) if (x.Skill(i) >= RequiredSkill(3)) { session = i; return true; }
             session = 0;
-            return false;
+            return x.Rank==3;
         }
 
         internal static (int count,int capacity) Storage(Agency a) =>

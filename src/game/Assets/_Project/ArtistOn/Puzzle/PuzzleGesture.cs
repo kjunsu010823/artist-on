@@ -209,8 +209,8 @@ namespace MusicTycoon.ArtistOn
                     var cell=Box(group,"Ghost",Col(offset)*unit+1,Row(offset)*unit+1,unit-2,unit-2,
                         valid?Ink[selected.trait]:Theme.Hex(0xED6972),6);
                     Edge(cell,valid?Color.white:Theme.Hex(0xFFC7BF),6,2);
-                    MakeEffectBadge(cell,false);
-                    if(placed)SetEffectBadge(cell,anchor+offset,selected.trait,valid);
+                    MakeEffectBadge(cell);
+                    if(placed)SetGhostEffect(cell,anchor+offset,valid);
                     if(!placed)continue;
                     int slot=anchor+offset;
                     bool outside=(uint)slot>=Size || grid.map.weight[slot]==0;
@@ -282,7 +282,7 @@ namespace MusicTycoon.ArtistOn
                 foreach(Transform t in ghost)t.GetComponent<Image>().color=c;
                 GhostEffects(destination,turn,ok);
                 string synergy=ok?PlacementSynergy(destination,turn):"";
-                synergyLegend.text=synergy.Length>0?"배치 시   "+synergy:"같은 색 ×2   ·   특수 칸 ×2   ·   중첩 ×4";
+                synergyLegend.text=synergy.Length>0?"배치 시   "+synergy:"색상 일치 ×2  ·  특수 칸 ×2";
                 if(statusLabel)
                 {
                     statusLabel.color=ok?Mint:release?Gold:Theme.Coral;

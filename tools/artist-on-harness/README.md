@@ -45,10 +45,11 @@ Windows의 이 저장소 루트에서 실행한다. Unity 6000.6.11f1과 Android
 
 ## 외주 퍼즐 교체와 보관함 검사
 
-`./tools/artist-on-harness/Review.ps1 -PuzzleUX`는 메모리에서 세이지의 C판에 가로와 세로 1성 블록을 장착하고 공용 보관함에 2성 블록을 추가한다. 27개 장면을 다섯 크기에서 캡처한다. 결과는 `screens/states.csv`와 같은 폴더의 PNG 135장이다.
+`./tools/artist-on-harness/Review.ps1 -PuzzleUX`는 메모리에서 세이지의 C판에 가로와 세로 1성 블록을 장착하고 공용 보관함에 2성 블록을 추가한다. 30개 장면을 다섯 크기에서 캡처한다. 결과는 `screens/states.csv`와 같은 폴더의 PNG 150장이다.
 
 - `PuzzleMembers`, `PuzzleEligible`, `PuzzleHold`, `PuzzleExchange`, `PuzzleDone`에서 멤버와 판, 블록의 배지, 길게 누른 동안의 기존 성급, 교체 미리보기와 확정 후 회수 상태를 확인한다.
 - `SynergySelect`, `SynergyPreview`에서 같은 색 특수 칸 ×4와 장착 전 미리보기, `SynergyC/B/A/S`에서 최저 성급별 완성 아우라, `SynergyUnion`, `SynergyReward`에서 완성 보너스와 강화 선택을 확인한다.
+- `SynergyZones`, `SynergyInspect`, `BoardGradeZones`에서 배치된 블록의 구역 확인, 선택 시의 배수 요약 및 판 좌표 보존을 확인한다. 배치 시연용 윤하람은 잠재 C, 주력 세션 Lv.61로 설정하므로 완화된 장착 조건으로 4성 완성 보너스를 검증한다.
 - `PuzzleOverlap`, `PuzzleMoved`에서 선택한 블록이 완전히 겹쳐도 두 번째 칸을 잡고 즉시 빈자리로 옮길 수 있어야 한다. 이동을 확정하기 전까지 저장 상태가 같아야 한다.
 - `PuzzleFull`, `PuzzleChoice`, `PuzzleMix`, `PuzzleFit`, `PuzzleAlert`는 공용 보관함을 채운 뒤 홈과 알림함에서 선택창을 연다. 닫거나 화면을 이동해도 블록이 소모되지 않아야 한다.
 - `MixSingle`, `MixPair`, `MixFour`는 직접 조합, 두 성급이 나온 일괄 조합, 4성 재추첨 결과를 확인한다. `MixMany`와 `MixTail`은 129개를 43개로 조합한 목록의 처음과 끝이다. 표시 순서와 수량은 실제 지급한 블록과 일치해야 하고 스크롤해도 확인 버튼은 고정된다.

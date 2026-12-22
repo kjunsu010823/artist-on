@@ -28,7 +28,7 @@ namespace MusicTycoon.ArtistOn
             {
                 if(b.locked)return "잠금";
                 if(b.owner>=0)return null;
-                if(!Eligible(artist,b))return Sessions[b.session]+" "+Skills[b.grade]+" 필요";
+                if(!Eligible(artist,b))return EquipRequirement(b);
                 return FitsBoard(b)?null:"공간 부족";
             }
 
@@ -60,11 +60,9 @@ namespace MusicTycoon.ArtistOn
                 var p=blockCard=Box(inventory,"Block details",0,inventory.rect.height-height,w,height,Deep);
                 p.GetComponent<Image>().raycastTarget=true;
                 if (selected==null) {
-                    bool canRecall=equipped && State.blocks.Exists(item=>OnThisBoard(item) && !item.locked);
                     bool full=IsFull(agency);
                     float action=full?186:154;
-                    if(canRecall) Btn(p,"모두 해제",w-action-136,12,116,54,()=>{dialog=Dialog.RecallAll;Draw();});
-                    float available=w-action-(canRecall?160:44);
+                    float available=w-action-44;
                     timer=Label(p,Timer(),16,8,available,62,18,full?Gold:Theme.Muted);
                     if(full)Btn(p,"가득 참 · 조합하기",w-action-12,12,action,54,OpenMix,false,true,true);
                     else Btn(p,"보관함 · 조합",w-action-12,12,action,54,()=>OpenBag(null));
@@ -86,14 +84,15 @@ namespace MusicTycoon.ArtistOn
                 Edge(panel,Line,12);
                 Tile(panel,b,6,6,90,104,false);
                 float inner=w-266;
-                Label(panel,"블록 효과",106,5,inner*.60f,30,18,Theme.Ink,true);
-                Label(panel,Sessions[b.session],106+inner*.60f,5,inner*.40f,30,16,Sky,true,TextAnchor.MiddleRight);
-                Box(panel,"Rule",106,37,inner,1,Line,1);
-                Label(panel,"분당 보수",106,40,inner*.47f,32,17,Theme.Ink);
-                Label(panel,"+"+grid.BasePay(b).ToString("#,0.##")+"원",106+inner*.47f,40,inner*.53f,32,18,Mint,true,TextAnchor.MiddleRight);
-                Box(panel,"Union marker",106,84,10,12,Ink[b.trait],3);
-                Label(panel,b.trait==4?"운 · 특수 칸":Effects[b.trait]+" 색상 일치",122,74,inner-67,32,17,Theme.Ink);
-                Label(panel,b.trait==4?"+1%":"×2",106+inner-53,74,53,32,19,Ink[b.trait],true,TextAnchor.MiddleRight);
+                Label(panel,"블록 효과",106,2,inner*.60f,26,18,Theme.Ink,true);
+                Label(panel,Sessions[b.session],106+inner*.60f,2,inner*.40f,26,16,Sky,true,TextAnchor.MiddleRight);
+                Box(panel,"Rule",106,29,inner,1,Line,1);
+                Label(panel,"분당 보수",106,31,inner*.47f,27,17,Theme.Ink);
+                Label(panel,"+"+grid.BasePay(b).ToString("#,0.##")+"원",106+inner*.47f,31,inner*.53f,27,18,Mint,true,TextAnchor.MiddleRight);
+                Box(panel,"Effect marker",106,65,10,12,Ink[b.trait],3);
+                Label(panel,b.trait==4?"운 · 특수 칸":Effects[b.trait]+" 색상 일치",122,57,inner-67,27,17,Theme.Ink);
+                Label(panel,b.trait==4?"+1%":"×2",106+inner-53,57,53,27,18,Ink[b.trait],true,TextAnchor.MiddleRight);
+                Label(panel,EquipRequirement(b),106,86,inner,30,15,CanEquip(artist,b)?Mint:Theme.Muted,true);
             }
 
             // Sort a view-local list. The shared inventory keeps its original acquisition order.
@@ -188,7 +187,7 @@ namespace MusicTycoon.ArtistOn
                 var face=dim?Color.Lerp(Card,Deep,.65f):Card;
                 var tile=Box(p,"Block "+b.uid,x,y,w,h,active?Line:face,10);
                 if (active) Edge(tile,Mint,10);
-                float foot=reason==null?24:46;
+                float foot=reason==null?24:56;
                 float side=Mathf.Min(108,w-4,h-foot-6);
                 // 퍼즐 조각만 흐리게 표시한다. 성급, 비활성화 이유, 클릭 영역은 유지한다.
                 var tint=Ink[b.trait];
@@ -196,7 +195,7 @@ namespace MusicTycoon.ArtistOn
                 Mini(tile,b,b==selected?turn:b.turn,w*.5f,(h-foot)*.5f,side,side,tint);
                 Label(tile,Stars(b.grade),3,h-foot-2,w-6,23,17,Gold,true,TextAnchor.MiddleCenter);
                 if(reason!=null)
-                    Label(tile,reason,3,h-25,w-6,22,16,Theme.Muted,true,TextAnchor.MiddleCenter);
+                    Label(tile,reason,3,h-33,w-6,30,15,Theme.Muted,true,TextAnchor.MiddleCenter);
                 if (b.locked) Ui.Place(Ui.Icon(tile,"lock",16,Theme.Ink).rectTransform,w-19,4,16,16);
                 else if(b.heldForLayout) Label(tile,"회수",2,1,36,20,13,Sky,true,TextAnchor.MiddleCenter);
                 return tile;
@@ -288,7 +287,7 @@ namespace MusicTycoon.ArtistOn
                 Btn(p,"닫기",mw-115,15,94,49,()=>{dialog=Dialog.None;Message();});
                 string title=dialog switch {
                     Dialog.Mix=>"블록 조합",Dialog.Sell=>"블록 판매",
-                    Dialog.Encore=>"유니온 강화 선택",_=>"해금한 판 전체 효과"
+                    Dialog.Encore=>"능력치 강화 선택",_=>"해금한 판 전체 효과"
                 };
                 Label(p,title,24,12,392,56,27,Theme.Ink,true);
                 if(dialog==Dialog.Encore || dialog==Dialog.Effects)EffectsView(p);
@@ -390,7 +389,7 @@ namespace MusicTycoon.ArtistOn
                     Label(info,"블록을 누르면 능력치와 판매가가 표시돼요",14,0,w-64,92,18,Theme.Muted,false,TextAnchor.MiddleCenter);
                 else
                 {
-                    Label(info,Stars(inspected.grade)+"    "+Skills[inspected.grade]+" 이상",14,5,w-206,40,18,Gold,true);
+                    Label(info,Stars(inspected.grade)+"    "+EquipRequirement(inspected),14,5,w-206,40,18,Gold,true);
                     Label(info,"판매가 "+Price(inspected).ToString("N0")+"원",w-192,5,142,40,17,Theme.Muted,true,TextAnchor.MiddleRight);
                     Label(info,Details(inspected),14,44,w-64,39,20,Theme.Ink,true);
                 }

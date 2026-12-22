@@ -45,8 +45,9 @@ class SettingsController {
 
     private Settings read(long agencyId) {
         return jdbc.sql("""
-                        SELECT a.sfx_volume, a.bgm_volume, u.provider, s.title
+                        SELECT a.sfx_volume, a.bgm_volume, u.provider, COALESCE(s.title, t.title)
                         FROM agency a JOIN user_account u ON u.id = a.user_id LEFT JOIN song s ON s.id = a.current_bgm_song_id
+                        LEFT JOIN default_track t ON t.id = a.current_bgm_track_id
                         WHERE a.id = ?
                         """)
                 .param(agencyId)

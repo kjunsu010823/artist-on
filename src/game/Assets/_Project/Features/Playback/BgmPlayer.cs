@@ -46,11 +46,24 @@ namespace MusicTycoon.Features.Playback
             if (clip == null)
             {
                 Debug.LogWarning("BGM clip missing: Audio/" + fullMixKey);
-                return;
+                if (fullMixKey == DefaultTheme) return;
+                clip = Resources.Load<AudioClip>("Audio/" + DefaultTheme); // a chosen song not in this build: keep the theme
+                if (clip == null) return;
             }
             player.source.clip = clip;
             player.Apply();
             if (player.ducks == 0) player.source.Play();
+        }
+
+        private static readonly System.Collections.Generic.Dictionary<string, bool> shipped = new();
+
+        /// <summary>Whether this build carries the clip, e.g. a default lo-fi track whose file was added later.</summary>
+        public static bool Has(string fullMixKey)
+        {
+            if (string.IsNullOrEmpty(fullMixKey)) return false;
+            if (!shipped.TryGetValue(fullMixKey, out bool ok))
+                shipped[fullMixKey] = ok = Resources.Load<AudioClip>("Audio/" + fullMixKey) != null;
+            return ok;
         }
 
         /// <summary>Counted pause: every Duck(true) needs a Duck(false).</summary>

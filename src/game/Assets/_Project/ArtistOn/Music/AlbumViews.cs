@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using MusicTycoon.Core.UI.Kit;
 using MusicTycoon.Features.Playback;
 using UnityEngine;
@@ -309,10 +310,12 @@ namespace MusicTycoon.ArtistOn
             libraryClock.gameObject.name="Long clock";
             libraryProgress=Meter(controls,"재생 위치",134,62,ww-142,0,Seek);
             top+=102;
-            float rowH=Mathf.Min(108,(h-16-top)/7);
-            for (int i=0;i<=6;i++)
+            var listed=new List<int>();
+            foreach (int id in Order) if (Shipped(id)) listed.Add(id);
+            float rowH=Mathf.Min(108,(h-16-top)/listed.Count);
+            for (int i=0;i<listed.Count;i++)
             {
-                int id=i;
+                int id=listed[i];
                 bool playing=m.current==id, available=m.Available(id);
                 var item=Block(body,"Album "+id,start,top+i*rowH,ww,rowH-6,playing?Theme.Hex(0x1C3433):Theme.Surface,12);
                 float side=Mathf.Min(76,rowH-18), mid=(rowH-6)/2;

@@ -13,12 +13,24 @@ namespace MusicTycoon.ArtistOn
     // Keep this component on the app host, not on a temporary panel.
     public sealed partial class AlbumPlayer : MonoBehaviour
     {
-        static readonly string[] Titles = { "작업실의 오후", "첫눈에", "안녕 그대 안녕", "그대 눈에 눈이 와요", "얼어 죽어도 아이스", "Just Right", "불 꺼진 방" };
-        static readonly double[] Bpm = { 0,74.85,67.54,72,98,85.66,90 };
-        static readonly int[] Beat = { 0,160,720,0,1065,308,0 };
+        // 7..9는 기본 로파이 곡이다 (Audio/mix/lofi/1..3). 박자(MixTempo)는 음원이 들어오면 실제 값으로 바꾼다. 제목은 서버 default_track과 같아야 한다.
+        static readonly string[] Titles = { "작업실의 오후", "첫눈에", "안녕 그대 안녕", "그대 눈에 눈이 와요", "얼어 죽어도 아이스", "Just Right", "불 꺼진 방",
+            "새벽 연습실", "비 오는 창가", "퇴근길 버스" };
+        static readonly double[] Bpm = { 0,74.85,67.54,72,98,85.66,90, 0,0,0 };
+        static readonly int[] Beat = { 0,160,720,0,1065,308,0, 0,0,0 };
         // 정식 믹스와 짧은 미리듣기는 서로 다른 녹음이다. 대표곡 두 곡은 각각의 미리듣기 박자를 유지한다.
-        static readonly double[] MixTempo = { 95,74.85,67.54,65.73,98,85.66,103.01 };
-        static readonly int[] MixOriginMs = { 0,160,720,725,1065,308,455 };
+        static readonly double[] MixTempo = { 95,74.85,67.54,65.73,98,85.66,103.01, 80,80,80 };
+        static readonly int[] MixOriginMs = { 0,160,720,725,1065,308,455, 0,0,0 };
+        // 보관함과 재생 목록의 순서: 기본 음악 넷을 먼저, 그다음 해금곡 여섯.
+        static readonly int[] Order = { 0,7,8,9,1,2,3,4,5,6 };
+        static readonly Dictionary<int,bool> shipped = new();
+        // 로파이 곡은 빌드에 음원이 있을 때만 보인다. 파일을 넣기 전에 배포해도 빈 곡이 나오지 않는다.
+        internal static bool Shipped(int id)
+        {
+            if (!MusicState.Lofi(id)) return true;
+            if (!shipped.TryGetValue(id, out bool ok)) shipped[id] = ok = Resources.Load<AudioClip>(ClipKey(id)) != null;
+            return ok;
+        }
         static readonly string[] Genre = { "발라드", "R&B" };
         static readonly string[] Sessions = { "보컬", "피아노", "스트링", "드럼", "신스 패드", "베이스" };
         static readonly string[] Stem = { "vocal","piano","strings","drum","synth_pad","bass" };
@@ -26,9 +38,11 @@ namespace MusicTycoon.ArtistOn
         static int[] Points => Agency.PartPoints;
         static readonly string[] Art = { "Haram","Sage","Plum","Navy" };
         static string Key(int id) => (id<4?"ballad/":"rnb/") + ((id-1)%3+1);
-        static string ClipKey(int id) => id==0 ? "Audio/bgm_default_theme" : "Audio/mix/" + Key(id);
-        static string Subtitle(int id) => id==0 ? "ARTIST ON  ·  기본 음악" : Genre[(id-1)/3] + (id%3==0 ? "  ·  대표곡" : "  ·  Track 0"+((id-1)%3+1));
-        static Color Tint(int id) => id==0 ? Theme.Teal : id<4 ? Theme.Ballad : Theme.Rnb;
+        static string ClipKey(int id) => id==0 ? "Audio/bgm_default_theme"
+            : MusicState.Lofi(id) ? "Audio/mix/lofi/" + (id-MusicState.FirstLofi+1) : "Audio/mix/" + Key(id);
+        static string Subtitle(int id) => id==0 ? "ARTIST ON  ·  기본 음악" : MusicState.Lofi(id) ? "기본 음악  ·  로파이"
+            : Genre[(id-1)/3] + (id%3==0 ? "  ·  대표곡" : "  ·  Track 0"+((id-1)%3+1));
+        static Color Tint(int id) => id==0 || MusicState.Lofi(id) ? Theme.Teal : id<4 ? Theme.Ballad : Theme.Rnb;
         static long Now => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         Agency agency;
         MusicState m;
@@ -116,7 +130,8 @@ namespace MusicTycoon.ArtistOn
         {
             if (Titles.Length != MixTempo.Length || Titles.Length != MixOriginMs.Length)
                 throw new InvalidOperationException("Missing track grid");
-            for (int i=0; i<Titles.Length; ++i)
+            CheckLofi();
+            for (int i=0; i<MusicState.FirstLofi; ++i)
             {
                 var song = Resources.Load<AudioClip>(ClipKey(i));
                 if (song == null || song.frequency<=0 || MixTempo[i]<=0)
@@ -223,7 +238,7 @@ namespace MusicTycoon.ArtistOn
             m.current = id;
             if (play) m.paused = false;
             source.volume = m.volume;
-            source.loop = m.repeat==1 || (m.Count==0 && m.repeat==0);
+            source.loop = m.repeat==1 || (m.repeat==0 && Rotation().Count==0);
             played = false;
             if (source.clip != null && Listening) source.Play();
         }
@@ -267,13 +282,31 @@ namespace MusicTycoon.ArtistOn
             previous.Add(m.current);
         }
 
-        // Explicit skips override one-track repeat. The default theme remains selectable,
-        // but once any music is unlocked only the collected tracks auto-advance.
+        // Explicit skips override one-track repeat. The default theme remains selectable, but once the rotation has
+        // songs (unlocked tracks and the default lo-fi tracks in this build) only those auto-advance, in library order.
+        List<int> Rotation() => RotationOf(m, Shipped);
+
+        internal static List<int> RotationOf(MusicState state, Func<int,bool> shipped)
+        {
+            var list = new List<int>();
+            foreach (int id in Order) if (id != 0 && state.Available(id) && shipped(id)) list.Add(id);
+            return list;
+        }
+
+        /// <summary>Index of the next track in the rotation; from outside it (the default theme) it enters at either end.</summary>
+        internal static int StepIndex(List<int> rotation, int id, int dir)
+        {
+            int at = rotation.IndexOf(id);
+            if (at < 0) return dir > 0 ? 0 : rotation.Count-1;
+            return ((at + dir) % rotation.Count + rotation.Count) % rotation.Count;
+        }
+
         void Advance(int dir, bool automatic = false)
         {
             if (!automatic) StopPreview();
             int id = m.current;
-            if (m.shuffle && m.Count > 0)
+            var rotation = Rotation();
+            if (m.shuffle && rotation.Count > 0)
             {
                 if (dir < 0 && previous.Count > 0)
                 {
@@ -287,7 +320,7 @@ namespace MusicTycoon.ArtistOn
                     if (bag.Count == 0)
                     {
                         if (automatic && m.repeat==2 && previous.Count>0) { FinishQueue(); return; }
-                        for (int i=1;i<=6;i++) if (m.Available(i) && (i!=id || m.Count==1)) bag.Add(i);
+                        foreach (int i in rotation) if (i!=id || rotation.Count==1) bag.Add(i);
                         for (int i=bag.Count-1;i>0;i--)
                         {
                             int j = rng.Next(i+1);
@@ -299,15 +332,11 @@ namespace MusicTycoon.ArtistOn
                     bag.RemoveAt(bag.Count-1);
                 }
             }
-            else if (m.Count > 0)
+            else if (rotation.Count > 0)
             {
-                do
-                {
-                    id += dir;
-                    if (id>6) id = 1;
-                    if (id<1) id = 6;
-                } while (!m.Available(id));
-                if (automatic && m.repeat==2 && id<=m.current) { FinishQueue(); return; }
+                int at = rotation.IndexOf(id), next = StepIndex(rotation, id, dir);
+                if (automatic && m.repeat==2 && at >= 0 && next <= at) { FinishQueue(); return; }
+                id = rotation[next];
             }
             else if (automatic && m.repeat==2) { FinishQueue(); return; }
             Load(id);
@@ -333,7 +362,7 @@ namespace MusicTycoon.ArtistOn
         void Repeat()
         {
             m.repeat = (m.repeat+1)%3;
-            source.loop = m.repeat==1 || (m.Count==0 && m.repeat==0);
+            source.loop = m.repeat==1 || (m.repeat==0 && Rotation().Count==0);
             Changed();
         }
 
@@ -436,6 +465,28 @@ namespace MusicTycoon.ArtistOn
             videoError = false;
         }
 
+        // 로파이 곡은 음원이 들어온 뒤에만 박자 격자를 확인한다. 세기 곡선은 generate_song_dynamics.py로 추가한다.
+        internal static int CheckLofi()
+        {
+            if (Titles.Length != MusicState.FirstLofi + MusicState.LofiCount || Bpm.Length != Titles.Length || Beat.Length != Titles.Length)
+                throw new InvalidOperationException("Missing lofi slots");
+            int shippedCount = 0;
+            for (int i=MusicState.FirstLofi; i<Titles.Length; ++i)
+            {
+                var lofi = Resources.Load<AudioClip>(ClipKey(i));
+                // 허브 진열장은 서버의 fullMixKey(mix/lofi/N)로 같은 파일을 찾는다. 두 화면이 같은 곡을 보여야 한다.
+                if (BgmPlayer.Has("mix/lofi/" + (i-MusicState.FirstLofi+1)) != (lofi != null))
+                    throw new InvalidOperationException("Hub and album disagree on lofi " + i);
+                if (lofi == null) continue;
+                shippedCount++;
+                int start = (int)Math.Round(lofi.frequency * MixOriginMs[i] * .001);
+                if (lofi.frequency<=0 || MixTempo[i]<=0 || start + (int)Math.Round(lofi.frequency*240/MixTempo[i]) >= lofi.samples)
+                    throw new InvalidOperationException("Invalid lofi bar " + i);
+                if (!Shipped(i)) throw new InvalidOperationException("Lofi shipped cache " + i);
+            }
+            return shippedCount;
+        }
+
         public static void Smoke()
         {
 #if UNITY_EDITOR
@@ -443,7 +494,8 @@ namespace MusicTycoon.ArtistOn
 #endif
             var test = new MusicState();
             test.Validate();
-            if (test.Count != 0 || !test.Available(0) || MusicState.Qualifies(1,3,90,1100)
+            if (test.Count != 0 || !test.Available(0) || !test.Available(MusicState.FirstLofi+MusicState.LofiCount-1)
+                || test.Available(MusicState.FirstLofi+MusicState.LofiCount) || MusicState.Qualifies(1,3,90,1100)
                 || MusicState.Qualifies(1,4,65,900) || MusicState.Qualifies(2,4,78,899))
                 throw new InvalidOperationException("Album conditions");
             long t = 1800000000L;
@@ -466,6 +518,36 @@ namespace MusicTycoon.ArtistOn
             for (int i=0;i<=6;i++)
                 if (Resources.Load<AudioClip>(ClipKey(i))==null)
                     throw new InvalidOperationException("Missing audio " + ClipKey(i));
+            LofiSmoke();
+        }
+
+        // 기본 로파이 곡: 해금 없이 재생 목록·셔플·다음 곡에 들어가고, 앨범 수와 엔딩에는 들어가지 않는다.
+        static void LofiSmoke()
+        {
+            var fresh = new MusicState();
+            fresh.Validate();
+            Func<int,bool> all = _ => true, none = id => !MusicState.Lofi(id);
+            string Join(List<int> list) => string.Join(",", list);
+            if (Join(RotationOf(fresh, all)) != "7,8,9" || RotationOf(fresh, none).Count != 0)
+                throw new InvalidOperationException("Lofi rotation on a fresh save");
+            var rotation = RotationOf(fresh, all);
+            if (rotation[StepIndex(rotation, 0, 1)] != 7 || rotation[StepIndex(rotation, 0, -1)] != 9
+                || rotation[StepIndex(rotation, 9, 1)] != 7 || rotation[StepIndex(rotation, 7, -1)] != 9
+                || rotation[StepIndex(rotation, 8, 1)] != 9)
+                throw new InvalidOperationException("Lofi next/previous");
+            var one = new MusicState();
+            one.Validate();
+            one.Commit(0, 4, 92, MusicState.Index(92,3,3), 1800000000L);
+            if (Join(RotationOf(one, all)) != "7,8,9,1" || Join(RotationOf(one, none)) != "1")
+                throw new InvalidOperationException("Lofi rotation with an unlocked song");
+            if (one.Count != 1 || one.endingAt != 0) throw new InvalidOperationException("Lofi must stay outside the album count");
+            var saved = new MusicState { current = MusicState.FirstLofi + 1 };
+            saved.Validate();
+            var restored = JsonUtility.FromJson<MusicState>(JsonUtility.ToJson(saved));
+            restored.Validate();
+            if (restored.current != MusicState.FirstLofi + 1) throw new InvalidOperationException("Lofi choice survives a save");
+            int shipped = CheckLofi();
+            Debug.Log("LOFI PASS shipped=" + shipped + " rotation=" + Join(RotationOf(fresh, Shipped)));
         }
     }
 }

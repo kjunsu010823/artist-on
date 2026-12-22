@@ -4,9 +4,13 @@ using UnityEngine;
 namespace MusicTycoon.ArtistOn
 {
     // Track 0 is always available. Tracks 1..3 are ballads and 4..6 are R&B.
+    // Tracks 7..9 are the default lo-fi songs: free from the start, outside unlocks, the album count and the ending.
     [Serializable]
     public class MusicState
     {
+        internal const int FirstLofi = 7, LofiCount = 3;
+        internal static bool Lofi(int track) => track >= FirstLofi && track < FirstLofi + LofiCount;
+
         public long[] unlocked = new long[6], recent = new long[6];
         public long endingAt;
         public int current, releases, genre, repeat;
@@ -27,7 +31,7 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        public bool Available(int track) => track == 0 ||
+        public bool Available(int track) => track == 0 || Lofi(track) ||
             (track > 0 && track <= 6 && unlocked != null && unlocked.Length >= track && unlocked[track-1] > 0);
 
         public void Validate()

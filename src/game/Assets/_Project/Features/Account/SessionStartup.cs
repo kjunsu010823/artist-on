@@ -25,7 +25,7 @@ namespace MusicTycoon.Features.Account
             if (GameSession.HasAgency)
             {
                 yield return SongsApi.Get(showcase =>
-                    BgmPlayer.PlayMix(showcase.Find(showcase.currentBgmSongId)?.fullMixKey), _ => { });
+                    BgmPlayer.PlayMix(showcase.CurrentMixKey), _ => { });
                 yield return SummaryOverlay.ShowIfAny(since);
             }
             Destroy(gameObject);

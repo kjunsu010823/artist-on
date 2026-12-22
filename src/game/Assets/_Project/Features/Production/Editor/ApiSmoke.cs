@@ -162,6 +162,34 @@ namespace MusicTycoon.Features.Production.EditorTools
             SongsApi.Showcase showcase = null;
             yield return SongsApi.Get(s => showcase = s, Error);
             Check(showcase != null && showcase.totalCount == 6 && showcase.songs[0].title == "첫눈에", "showcase parsed");
+            if (failed) yield break;
+
+            // Default lo-fi tracks: free from the start, never part of the unlock count.
+            int unlockedBefore = showcase.unlockedCount;
+            Check(showcase.tracks?.Length == 3 && showcase.tracks[0].title == "새벽 연습실" && showcase.tracks[2].fullMixKey == "mix/lofi/3"
+                  && showcase.currentBgmTrackId == 0, "default tracks parsed");
+            if (failed) yield break;
+            long lofi = showcase.tracks[1].id;
+            SongsApi.Showcase chosen = null;
+            yield return SongsApi.SetBgmTrack(lofi, s => chosen = s, Error);
+            Check(chosen != null && chosen.currentBgmTrackId == lofi && chosen.currentBgmSongId == 0
+                  && chosen.CurrentMixKey == "mix/lofi/2" && chosen.CurrentTitle == "비 오는 창가"
+                  && chosen.unlockedCount == unlockedBefore && chosen.totalCount == 6, "default track becomes the BGM without unlocking");
+            SettingsApi.Values withTrack = null;
+            yield return SettingsApi.Get(v => withTrack = v, Error);
+            Check(withTrack?.currentBgmTitle == "비 오는 창가", "settings name the default track");
+            SongsApi.Showcase reread = null;
+            yield return SongsApi.Get(s => reread = s, Error);
+            Check(reread?.CurrentMixKey == "mix/lofi/2", "default track survives a reload");
+            ApiError refused = null;
+            yield return SongsApi.SetBgmTrack(999999, _ => { }, e => refused = e);
+            Check(refused?.code == "TRACK_NOT_FOUND" && reread != null, "unknown track refused");
+            // An older client sends only songId: it must still work and clear the track.
+            SongsApi.Showcase legacy = null;
+            yield return ApiClient.Put<SongsApi.Showcase>("api/v1/songs/bgm", new LegacyBgm { songId = 0 }, s => legacy = s, Error);
+            Check(legacy != null && legacy.currentBgmTrackId == 0 && legacy.currentBgmSongId == 0
+                  && legacy.CurrentMixKey == null && legacy.CurrentTitle == "", "songId-only request clears the BGM");
+            if (failed) yield break;
 
             SettingsApi.Values settings = null;
             yield return SettingsApi.Get(v => settings = v, Error);
@@ -185,6 +213,7 @@ namespace MusicTycoon.Features.Production.EditorTools
         }
 
         [Serializable] private sealed class DevBand { public long agencyId; public int artists; }
+        [Serializable] private sealed class LegacyBgm { public long songId; }
 
         private static void Error(ApiError e) => Fail($"API {e.status} {e.code}: {e.message}");
 

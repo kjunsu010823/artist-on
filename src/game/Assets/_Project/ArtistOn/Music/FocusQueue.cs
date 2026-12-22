@@ -26,7 +26,9 @@ namespace MusicTycoon.ArtistOn
             var shade = Block(focusQueue,"Dismiss",0,0,width,height,Theme.Hex(0x050A12,.48f),0);
             Hit(shade,()=>CloseFocusQueue());
 
-            int count = m.Count + 1;
+            var listed = new System.Collections.Generic.List<int>();
+            foreach (int id in Order) if (m.Available(id) && Shipped(id)) listed.Add(id);
+            int count = listed.Count;
             float row = Mathf.Min(94,(height-222)/count);
             float w = Mathf.Min(width-40,width>height ? 520 : 680);
             float h = 92 + count*row;
@@ -39,10 +41,8 @@ namespace MusicTycoon.ArtistOn
             queueTrack = m.current;
             queuePaused = m.paused;
             float y=76;
-            for (int i=0;i<Titles.Length;i++)
+            foreach (int id in listed)
             {
-                if (!m.Available(i)) continue;
-                int id=i;
                 bool selected=id==queueTrack;
                 float side=Mathf.Min(64,row-20), mid=(row-6)/2, label=side+28;
                 var item=Block(card,"Track "+id,14,y,w-28,row-6,selected?Theme.Hex(0x21403E):Theme.Raised);

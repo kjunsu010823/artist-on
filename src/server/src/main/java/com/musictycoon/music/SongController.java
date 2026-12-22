@@ -19,13 +19,19 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The showcase (SCR-025): every song with its unlock state, the hub BGM choice (FR-009) and the true ending (FR-010).
- * agency.current_bgm_song_id and true_ending_at are written only by Junsu's music and production code.
+ * agency.current_bgm_song_id, current_bgm_track_id and true_ending_at are written only by Junsu's music and production code.
  */
 @RestController
 @RequestMapping("/api/v1/songs")
 class SongController {
-    record Showcase(long currentBgmSongId, boolean trueEnding, Instant trueEndingAt, int unlockedCount, int totalCount,
-                    List<Song> songs) {}
+    /**
+     * {@code tracks} are the default lo-fi songs, free from the start. They sit outside {@code songs}, so the unlock
+     * count, the true ending and the per-genre hints ignore them. At most one of the two current ids is non-zero.
+     */
+    record Showcase(long currentBgmSongId, long currentBgmTrackId, boolean trueEnding, Instant trueEndingAt,
+                    int unlockedCount, int totalCount, List<Song> songs, List<Track> tracks) {}
+
+    record Track(long id, String title, String fullMixKey) {}
 
     /**
      * Locked songs keep their title hidden on the client; {@code next} marks the one the genre unlocks next, whose
@@ -35,8 +41,11 @@ class SongController {
                 boolean unlocked, boolean next, Instant unlockedAt, int requiredScore, long requiredRevenue,
                 String fullMixKey, String rewardVideoKey) {}
 
-    /** songId 0 turns the BGM back to the default. */
-    record BgmRequest(long songId) {}
+    /** A song or a default track (trackId); both 0 turn the BGM back to the default theme. */
+    record BgmRequest(Long songId, Long trackId) {
+        long song() { return songId == null ? 0 : songId; }
+        long track() { return trackId == null ? 0 : trackId; }
+    }
 
     private final JdbcClient jdbc;
     private final CurrentAgency currentAgency;
@@ -55,22 +64,33 @@ class SongController {
     @Transactional
     ResponseEntity<Showcase> bgm(@RequestBody BgmRequest body) {
         long agencyId = currentAgency.id();
-        if (body.songId() != 0) {
+        if (body.song() != 0 && body.track() != 0)
+            throw new ApiException(HttpStatus.BAD_REQUEST, "BGM_ONE", "곡과 기본 음악 중 하나만 고를 수 있습니다.");
+        if (body.song() != 0) {
             boolean unlocked = jdbc.sql("SELECT COUNT(*) FROM unlocked_song WHERE agency_id = ? AND song_id = ?")
-                    .params(agencyId, body.songId()).query(Long.class).single() > 0;
+                    .params(agencyId, body.song()).query(Long.class).single() > 0;
             if (!unlocked) throw new ApiException(HttpStatus.CONFLICT, "SONG_LOCKED", "해금한 곡만 BGM으로 쓸 수 있습니다.");
         }
-        jdbc.sql("UPDATE agency SET current_bgm_song_id = ? WHERE id = ?")
-                .params(body.songId() == 0 ? null : body.songId(), agencyId).update();
+        if (body.track() != 0) {
+            boolean known = jdbc.sql("SELECT COUNT(*) FROM default_track WHERE id = ?")
+                    .param(body.track()).query(Long.class).single() > 0;
+            if (!known) throw new ApiException(HttpStatus.NOT_FOUND, "TRACK_NOT_FOUND", "없는 기본 음악입니다.");
+        }
+        jdbc.sql("UPDATE agency SET current_bgm_song_id = ?, current_bgm_track_id = ? WHERE id = ?")
+                .params(body.song() == 0 ? null : body.song(), body.track() == 0 ? null : body.track(), agencyId)
+                .update();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(read(agencyId));
     }
 
     private Showcase read(long agencyId) {
-        record Head(Long bgm, Timestamp ending) {}
-        Head head = jdbc.sql("SELECT current_bgm_song_id, true_ending_at FROM agency WHERE id = ?")
+        record Head(Long bgm, Long track, Timestamp ending) {}
+        Head head = jdbc.sql("SELECT current_bgm_song_id, current_bgm_track_id, true_ending_at FROM agency WHERE id = ?")
                 .param(agencyId)
-                .query((rs, n) -> new Head(rs.getObject(1, Long.class), rs.getTimestamp(2)))
+                .query((rs, n) -> new Head(rs.getObject(1, Long.class), rs.getObject(2, Long.class), rs.getTimestamp(3)))
                 .single();
+        List<Track> tracks = jdbc.sql("SELECT id, title, full_mix_key FROM default_track ORDER BY sort_order, id")
+                .query((rs, n) -> new Track(rs.getLong(1), rs.getString(2), rs.getString(3)))
+                .list();
         List<Song> songs = jdbc.sql("""
                         SELECT s.id, g.id, g.name, s.title, s.unlock_order, s.is_flagship, u.unlocked_at,
                                s.full_mix_key, s.reward_video_key, s.required_score, s.required_revenue
@@ -94,7 +114,8 @@ class SongController {
                         null, s.requiredScore(), s.requiredRevenue(), null, null)
                 : s).toList();
         int unlocked = (int) songs.stream().filter(Song::unlocked).count();
-        return new Showcase(head.bgm() == null ? 0 : head.bgm(), head.ending() != null,
-                head.ending() == null ? null : head.ending().toInstant(), unlocked, songs.size(), songs);
+        return new Showcase(head.bgm() == null ? 0 : head.bgm(), head.track() == null ? 0 : head.track(),
+                head.ending() != null, head.ending() == null ? null : head.ending().toInstant(), unlocked, songs.size(),
+                songs, tracks);
     }
 }

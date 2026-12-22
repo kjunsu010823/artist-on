@@ -78,17 +78,18 @@ namespace MusicTycoon.Features.Hub
         {
             auction.gameObject.SetActive(visible);
             collection.gameObject.SetActive(visible);
-            bgm.gameObject.SetActive(visible && Songs?.currentBgmSongId > 0 && track.text.Length > 0);
+            bgm.gameObject.SetActive(visible && Songs != null && track.text.Length > 0);
         }
 
         internal void SetSongs(SongsApi.Showcase data)
         {
             Songs = data;
             count.text = $"{data.unlockedCount} / {data.totalCount}";
-            var song = data.currentBgmSongId > 0 ? data.Find(data.currentBgmSongId) : null;
-            bool found = song is { unlocked: true } && !string.IsNullOrWhiteSpace(song.fullMixKey);
-            track.text = found ? song.title : "";
-            BgmPlayer.PlayMix(found ? song.fullMixKey : null);
+            // A chosen song or default lo-fi track; default tracks don't count toward unlockedCount.
+            string key = data.CurrentMixKey;
+            bool found = !string.IsNullOrWhiteSpace(key);
+            track.text = found ? data.CurrentTitle : "";
+            BgmPlayer.PlayMix(found ? key : null);
             toggle.sprite = BgmPlayer.Paused ? play : pause;
         }
 

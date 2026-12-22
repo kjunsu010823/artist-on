@@ -23,7 +23,7 @@ namespace MusicTycoon.Features.Unlock
     {
         private KitPage page;
         private SongsApi.Showcase data;
-        private long chosen;
+        private long chosen, chosenTrack;
         private string notice, failure;
         private bool failed, saving;
         private int version;
@@ -53,9 +53,12 @@ namespace MusicTycoon.Features.Unlock
             StartCoroutine(SongsApi.Get(showcase =>
             {
                 if (mine != version) return;
+                bool first = data == null;
                 data = showcase;
                 if (data.Find(chosen) == null)
                     chosen = (data.Find(data.currentBgmSongId) ?? Songs.FirstOrDefault(s => s.next) ?? Songs.FirstOrDefault())?.id ?? 0;
+                if (first && chosenTrack == 0 && Tracks.Any(t => t.id == data.currentBgmTrackId)) chosenTrack = data.currentBgmTrackId;
+                if (Tracks.All(t => t.id != chosenTrack)) chosenTrack = 0;
                 Draw();
             }, error =>
             {
@@ -68,6 +71,10 @@ namespace MusicTycoon.Features.Unlock
         }
 
         private SongsApi.Song[] Songs => data?.songs ?? Array.Empty<SongsApi.Song>();
+
+        /// <summary>Default lo-fi tracks this build carries: a track appears once its file is added.</summary>
+        private IEnumerable<SongsApi.Track> Tracks =>
+            (data?.tracks ?? Array.Empty<SongsApi.Track>()).Where(t => BgmPlayer.Has(t.fullMixKey));
 
         // ---------- drawing ----------
 
@@ -85,19 +92,121 @@ namespace MusicTycoon.Features.Unlock
                 return;
             }
             var genres = Songs.GroupBy(s => s.genreId).ToArray();
+            var tracks = Tracks.ToList();
+            int shelves = genres.Length + (tracks.Count > 0 ? 1 : 0);
             var song = data.Find(chosen);
+            var track = tracks.FirstOrDefault(t => t.id == chosenTrack);
             float top = page.Top, bottom = page.Height - 20;
             if (page.Tall)
             {
-                float height = Mathf.Min(268, (bottom - top - 470) / Mathf.Max(1, genres.Length) - 12);
-                for (int i = 0; i < genres.Length; i++) Shelf(genres[i].ToList(), 20, top + i * (height + 12), page.Width - 40, height);
-                float y = top + genres.Length * (height + 12) + 4;
-                if (song != null) Detail(song, 20, y, page.Width - 40, Mathf.Min(520, bottom - y));
+                float height = Mathf.Min(268, (bottom - top - 470) / Mathf.Max(1, shelves) - 12);
+                if (tracks.Count > 0) TrackShelf(tracks, 20, top, page.Width - 40, height);
+                int first = shelves - genres.Length;
+                for (int i = 0; i < genres.Length; i++) Shelf(genres[i].ToList(), 20, top + (first + i) * (height + 12), page.Width - 40, height);
+                float y = top + shelves * (height + 12) + 4;
+                if (track != null) TrackDetail(track, 20, y, page.Width - 40, Mathf.Min(520, bottom - y));
+                else if (song != null) Detail(song, 20, y, page.Width - 40, Mathf.Min(520, bottom - y));
                 return;
             }
-            float w = Mathf.Min(640, (page.Width - 64) * .48f), h = (bottom - top) / Mathf.Max(1, genres.Length);
-            for (int i = 0; i < genres.Length; i++) Shelf(genres[i].ToList(), 20, top + i * h, w, h - 8);
-            if (song != null) Detail(song, 20 + w + 24, top, page.Width - 64 - w, bottom - top);
+            float w = Mathf.Min(640, (page.Width - 64) * .48f), h = (bottom - top) / Mathf.Max(1, shelves);
+            if (tracks.Count > 0) TrackShelf(tracks, 20, top, w, h - 8);
+            int offset = shelves - genres.Length;
+            for (int i = 0; i < genres.Length; i++) Shelf(genres[i].ToList(), 20, top + (offset + i) * h, w, h - 8);
+            if (track != null) TrackDetail(track, 20 + w + 24, top, page.Width - 64 - w, bottom - top);
+            else if (song != null) Detail(song, 20 + w + 24, top, page.Width - 64 - w, bottom - top);
+        }
+
+        // ---------- default lo-fi tracks: free from the start, outside the unlock count ----------
+
+        private void TrackShelf(IReadOnlyList<SongsApi.Track> tracks, float x, float y, float w, float h)
+        {
+            var body = page.Body;
+            Ui.Place(Ui.Shape(body, "Dot", Shapes.Circle, Theme.Teal, Image.Type.Simple), x + 2, y + 10, 14, 14);
+            var name = Ui.Line(body, "기본 음악", Theme.Body, Theme.Ink, x + 26, y, 200, 34, true);
+            Ui.Line(body, "해금 없이 들어요", Theme.Caption, Theme.Muted, x + 38 + name.preferredWidth, y, 200, 34);
+            float cell = w / Mathf.Max(3, tracks.Count), tile = Mathf.Min(cell - 44, h - 34 - 14 - 34 - 16);
+            for (int i = 0; i < tracks.Count; i++) TrackTile(tracks[i], x + i * cell, y + 44, cell, tile);
+            Ui.Place(Ui.Shape(body, "Shelf", Shapes.Fill(4), Theme.Hex(0x7A4B2A)), x, y + h - 12, w, 10);
+        }
+
+        private void TrackTile(SongsApi.Track track, float x, float y, float cell, float size)
+        {
+            bool on = track.id == chosenTrack;
+            var node = Ui.Place(Ui.Node(page.Body, "Track " + track.id), x, y, cell, size + 40);
+            Ui.Touch(node, () =>
+            {
+                chosenTrack = track.id;
+                notice = null;
+                Draw();
+            });
+            var tile = Ui.Place(Ui.Node(node, "Tile"), (cell - size) / 2, 0, size, size);
+            float disc = size * .88f;
+            Ui.Place(Ui.Record(tile, disc, Theme.Teal), size - disc + size * .18f, (size - disc) / 2, disc, disc);
+            Ui.Fill(Ui.Cover(tile, Theme.Teal));
+            if (TrackPlaying(track)) Bars(tile, 5, 10, size - 46, 48, 30);
+            if (on)
+            {
+                Ui.Fill(Ui.Shape(tile, "Chosen", Shapes.Ring(18, 4), Theme.Ink).rectTransform, -6, -6, -6, -6);
+                tile.pivot = new Vector2(.5f, .5f);
+                tile.anchoredPosition += new Vector2(size / 2, -size / 2);
+                tile.localScale = Vector3.one * 1.03f;
+            }
+            Ui.Shrink(Ui.Line(node, track.title, Theme.Caption, on ? Theme.Ink : Theme.Muted, 2, size + 8, cell - 4, 32, true, TextAnchor.MiddleCenter), 15);
+        }
+
+        private void TrackDetail(SongsApi.Track track, float x, float y, float w, float h)
+        {
+            var card = Ui.Place(Ui.Card(page.Body, "Detail"), x, y, w, h);
+            Ui.Place(Ui.Record(card, 116, Theme.Teal), 24, 20, 116, 116);
+            bool bgm = data.currentBgmTrackId == track.id;
+            var chip = bgm ? Ui.Chip(card, "지금 BGM", Theme.Teal, "volume") : Ui.Chip(card, "기본 음악", Theme.Teal);
+            Ui.Place(chip, 160, 16, chip.sizeDelta.x, 40);
+            Ui.Shrink(Ui.Line(card, track.title, Theme.Heading, Theme.Ink, 160, 60, w - 180, 44, true), 20);
+            Ui.Line(card, "로파이  ·  처음부터 들을 수 있어요", Theme.Caption, Theme.Muted, 160, 104, w - 180, 32);
+
+            float inner = w - 48, top = 152, gap = Mathf.Clamp((h - 466) / 3, 4, 28);
+            Bars(card, 32, 24, top, inner, 40).Playing = TrackPlaying(track);
+            top += 40 + gap;
+            var play = Ui.Button(card, bgm ? "정지" : "재생", ButtonKind.Sound, bgm ? "기본 테마로" : "재생", bgm ? "replay" : "play", null,
+                () => PlayTrack(bgm ? null : track));
+            play.interactable = !saving;
+            Ui.Place(play, 24, top, inner, 72);
+            top += 76;
+            string hint = notice ?? (bgm && AudioPrefs.Bgm <= 0 ? "음악 크기가 0이에요. 설정에서 키워 주세요"
+                : bgm ? "기획사에 있는 동안 계속 흘러요" : "재생하면 기획사 BGM이 돼요. 진엔딩 곡 수에는 들어가지 않아요");
+            Ui.Line(card, hint, Theme.Caption, notice != null ? Theme.Coral : Theme.Muted, 24, top, inner, 32);
+        }
+
+        private bool TrackPlaying(SongsApi.Track track) => data.currentBgmTrackId == track.id && AudioPrefs.Bgm > 0;
+
+        /// <summary>Like <see cref="Play"/>, for a default track; null goes back to the default theme.</summary>
+        private void PlayTrack(SongsApi.Track track)
+        {
+            if (saving) return;
+            saving = true;
+            notice = null;
+            long beforeSong = data.currentBgmSongId, beforeTrack = data.currentBgmTrackId;
+            int mine = version;
+            data.currentBgmSongId = 0;
+            data.currentBgmTrackId = track?.id ?? 0;
+            BgmPlayer.PlayMix(track?.fullMixKey);
+            Draw();
+            StartCoroutine(SongsApi.SetBgmTrack(track?.id ?? 0, showcase =>
+            {
+                if (mine != version) return;
+                saving = false;
+                data = showcase;
+                Draw();
+            }, error =>
+            {
+                if (mine != version) return;
+                saving = false;
+                data.currentBgmSongId = beforeSong;
+                data.currentBgmTrackId = beforeTrack;
+                BgmPlayer.PlayMix(data.CurrentMixKey);
+                notice = error.code == "NETWORK" ? "연결이 끊겨 바꾸지 못했어요. 다시 눌러 주세요" : error.message;
+                Draw();
+            }));
         }
 
         private void Shelf(IReadOnlyList<SongsApi.Song> songs, float x, float y, float w, float h)
@@ -114,11 +223,12 @@ namespace MusicTycoon.Features.Unlock
 
         private void Tile(SongsApi.Song song, float x, float y, float cell, float size, Color genre)
         {
-            bool on = song.id == chosen;
+            bool on = chosenTrack == 0 && song.id == chosen;
             var node = Ui.Place(Ui.Node(page.Body, "Song " + song.id), x, y, cell, size + 40);
             Ui.Touch(node, () =>
             {
                 chosen = song.id;
+                chosenTrack = 0;
                 notice = null;
                 Draw();
             });
@@ -270,9 +380,10 @@ namespace MusicTycoon.Features.Unlock
             if (saving) return;
             saving = true;
             notice = null;
-            long before = data.currentBgmSongId;
+            long before = data.currentBgmSongId, beforeTrack = data.currentBgmTrackId;
             int mine = version;
             data.currentBgmSongId = song?.id ?? 0;
+            data.currentBgmTrackId = 0;
             BgmPlayer.PlayMix(song?.fullMixKey);
             Draw();
             StartCoroutine(SongsApi.SetBgm(song?.id ?? 0, showcase =>
@@ -286,7 +397,8 @@ namespace MusicTycoon.Features.Unlock
                 if (mine != version) return;
                 saving = false;
                 data.currentBgmSongId = before;
-                BgmPlayer.PlayMix(data.Find(before)?.fullMixKey);
+                data.currentBgmTrackId = beforeTrack;
+                BgmPlayer.PlayMix(data.CurrentMixKey);
                 notice = error.code == "NETWORK" ? "연결이 끊겨 바꾸지 못했어요. 다시 눌러 주세요" : error.message;
                 Draw();
             }));

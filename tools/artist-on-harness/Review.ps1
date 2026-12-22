@@ -15,6 +15,7 @@ param(
     [switch]$Weekly,
     [switch]$PuzzleUX,
     [switch]$Motion,
+    [string]$AuctionRaceTrace,
     [ValidateSet("all","Recording","Workshop","Office","Lounge")][string]$RoomPixels
 )
 $ErrorActionPreference = 'Stop'
@@ -30,6 +31,7 @@ if (!$Editor) {
 }
 if (!$Editor -or !(Test-Path -LiteralPath $Editor -PathType Leaf)) { throw "Specify -Editor <path to Unity $version Unity.exe>" }
 if (Test-Path -LiteralPath "$game/Temp/UnityLockfile") { throw "Close this project's editor before starting an isolated review." }
+if ($AuctionRaceTrace) {$AuctionRaceTrace=(Resolve-Path -LiteralPath $AuctionRaceTrace).Path}
 if ($Baseline) { $Baseline = (Resolve-Path -LiteralPath $Baseline).Path }
 if (!$OutputRoot) { $OutputRoot = "$game/Library/ArtistOnReview" }
 $run = (New-Item -ItemType Directory -Path (Join-Path $OutputRoot (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))).FullName
@@ -49,10 +51,12 @@ $loungeShots = Join-Path $run 'pixels/Lounge/roster'
 $oldLounge = $env:ARTIST_ON_LOUNGE_PREVIEWS
 $oldPixels = $env:ARTIST_ROOM_PIXELS
 $oldPreviews = $env:ARTIST_ON_PREVIEWS
+$oldRaceTrace = $env:ARTIST_AUCTION_RACE_TRACE
 $unity = $null
 Push-Location -LiteralPath $game
 try {
     $env:ARTIST_ON_PREVIEWS = $shots
+    if ($AuctionRaceTrace) {$env:ARTIST_AUCTION_RACE_TRACE=$AuctionRaceTrace}
     $env:ARTIST_ROOM_PIXELS = $RoomPixels
     if ($checkLounge) { $env:ARTIST_ON_LOUNGE_PREVIEWS = $loungeShots }
     $launch = @('-batchmode', '-projectPath', ('"' + $game + '"'), '-buildTarget', 'Android', '-logFile', ('"' + $log + '"'))
@@ -72,6 +76,7 @@ try {
     if ($Facilities) { $launch += '-artistFacilities' }
     $unity = Start-Process -FilePath $Editor -WindowStyle Hidden -PassThru -WorkingDirectory $game -ArgumentList $launch
     $env:ARTIST_ON_PREVIEWS = $oldPreviews
+    $env:ARTIST_AUCTION_RACE_TRACE=$oldRaceTrace
     $env:ARTIST_ROOM_PIXELS = $oldPixels
     $env:ARTIST_ON_LOUNGE_PREVIEWS = $oldLounge
     $guard = "Application.isBatchMode && !Application.isPlaying && System.Diagnostics.Process.GetCurrentProcess().Id == $($unity.Id)"
@@ -92,7 +97,8 @@ try {
     $logicCode = "if (!($guard)) return -1; MusicTycoon.ArtistOn.Editor.ArtistOnChecks.Run(); return 1;"
     $logic = Invoke-ArtistOnBridge @('code','execute','--code',$logicCode,'--timeout','180000')
     if ($logic.returnValue -ne 1) { throw 'Logic check failed or wrong Unity instance.' }
-    $code = "if (!($guard)) return -1; return MusicTycoon.ArtistOn.ArtistOnApp.CaptureReview();"
+    $method = if ($AuctionRaceTrace) {"CaptureAuctionRace"} else {"CaptureReview"}
+    $code = "if (!($guard)) return -1; return MusicTycoon.ArtistOn.ArtistOnApp.$method();"
     $check = Invoke-ArtistOnBridge @('code','execute','--code',$code,'--timeout','180000')
     if ($check.returnValue -eq -1) { throw 'Wrong Unity instance, review skipped.' }
     if ($checkLounge) {
@@ -115,6 +121,16 @@ try {
     $errors | ConvertTo-Json -Depth 6 | Set-Content "$run/errors.json" -Encoding utf8
     if ($errors.logs.Count) { throw "Unity errors detected. Inspect $run/errors.json" }
     $pass = (Select-String -LiteralPath $log -SimpleMatch 'LOCAL_TEST PASS checks=' | Select-Object -Last 1).Line
+    if ($AuctionRaceTrace) {
+        $racePass=(Select-String -LiteralPath $log -SimpleMatch 'AUCTION RACE PASS' | Select-Object -Last 1).Line
+        $timeline=@(Import-Csv -LiteralPath "$shots/race/timeline.csv")
+        if (!$pass -or !$racePass -or $check.returnValue -ne 1 -or $timeline.Count -le 100) {throw "Incomplete auction replay. Inspect $log"}
+        foreach($row in $timeline) {
+            if (!(Test-Path -LiteralPath "$shots/race/$($row.image)" -PathType Leaf) -or [int]$row.ticks -le 0) {throw "Invalid replay frame"}
+        }
+        @($pass,$racePass,"Unity console errors: 0") | Tee-Object -FilePath "$run/summary.txt"
+        return
+    }
     $rows = @(Import-Csv -LiteralPath "$shots/states.csv")
     $expected = if ($Weekly) { 60 } elseif ($PuzzleUX) { 85 } elseif ($Income) { 75 } elseif ($Slots) { 80 } elseif ($Readability) { 337 } elseif ($Recovery) { 30 } elseif ($BandRewards) { 18 } elseif ($Facilities) { 42 } elseif ($Studio -or $Rooms) { 30 } else { 174 }
     if (!$pass -or $check.returnValue -ne $expected -or $rows.Count -ne $check.returnValue -or
@@ -133,6 +149,7 @@ try {
 }
 finally {
     $env:ARTIST_ON_PREVIEWS = $oldPreviews
+    $env:ARTIST_AUCTION_RACE_TRACE=$oldRaceTrace
     $env:ARTIST_ROOM_PIXELS = $oldPixels
     $env:ARTIST_ON_LOUNGE_PREVIEWS = $oldLounge
     try {

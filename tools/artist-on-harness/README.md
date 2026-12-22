@@ -8,6 +8,12 @@ Windows의 이 저장소 루트에서 실행한다. Unity 6000.6.11f1과 Android
 
 다른 설치 위치에서는 `-Editor 'C:/경로/Editor/Unity.exe'` 또는 환경 변수 `UNITY_EDITOR`를 사용한다. 기본 출력은 `src/game/Library/ArtistOnReview/<시각>`이다. `Library`를 정리해도 남길 결과는 `-OutputRoot`로 외부 경로를 지정한다.
 
+## 5개 기획사 실시간 경매 재현
+
+- 서버 통합 테스트 `com.musictycoon.auction.AuctionTest.randomFiveAgencyAuctionReplay`는 독립 MySQL 테스트 DB에서 5개 게스트 기획사를 만들고 각각 1000만 원을 예치한다. 고정 시드 20261222로 다음 입찰자와 1~19초 대기 시간을 선택하며 실제 API 호가만 제출한다.
+- 환경변수 `ARTIST_AUCTION_RACE_TRACE`에 저장할 JSON 파일 절대 경로를 설정하고 해당 테스트를 실행한다. 이 기록에는 합성 기획사명, 호가, 대기 시간 및 관찰 기획사의 서버 응답만 들어간다.
+- `./tools/artist-on-harness/Review.ps1 -AuctionRaceTrace <trace.json> -OutputRoot <출력 경로>`는 실제 Unity 경매 UI로 응답을 재생한다. `screens/race/timeline.csv`에는 PNG별 16fps 유지 프레임 수, `auction.pcm`에는 24kHz 모노 16비트 효과음이 들어 있다. 서버 대기 구간만 압축하여 첫 후보의 마지막 20초 및 낙찰을 보여준다.
+
 ## 방 메뉴와 경매 가독성 검사
 
 `./tools/artist-on-harness/Review.ps1 -Readability`는 Unity 에디터의 실제 화면 코드에 메모리 내 시연 데이터를 넣는다. 기존 저장을 불러오거나 서버에 접속하지 않는다. 로컬 기획사와 모의 경매는 5개 화면 크기에서 29개 상태를, 온라인 경매는 6개 크기에서 20개 상태를 각각 그린다. 라이브 영입 경매는 6개 크기에서 20개 상태를 추가로 그린다. 총 337장이며 `screens/states.csv`에서 파일명을 찾을 수 있다. 1412×652와 652×1412는 온라인판 CanvasScaler를 고려한 긴 화면 크기다. 실기기 캡처와 구분한다.

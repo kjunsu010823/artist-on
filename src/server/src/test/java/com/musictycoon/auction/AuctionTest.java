@@ -770,6 +770,92 @@ class AuctionTest extends IntegrationTest {
         assertThat(done.get("lots").valueStream().map(l->l.get("status").asString())).containsOnly("UNSOLD");
     }
 
+    @Test
+    void randomFiveAgencyAuctionReplay() throws Exception {
+        scheduleBeforeOpening(9);
+        var players=java.util.stream.IntStream.range(0,5).mapToObj(i->started(10_000_000)).toList();
+        String[] names={"내 기획사","루나 엔터","모노 레코드","바이브 뮤직","아틀라스"};
+        for(int i=0;i<players.size();i++)
+            jdbc.sql("UPDATE agency SET name=? WHERE id=?").params(names[i],players.get(i).agencyId()).update();
+        clock.advance(Duration.ofSeconds(301));
+        var viewer=players.getFirst();
+        long round=id(board(viewer));
+        for(Player player:players) {
+            ok(post(ROOT+"/budget",player.token(),"{\"roundId\":"+round+",\"amount\":10000000}"));
+            ok(post(ROOT+"/presence",player.token(),"{}"));
+        }
+        var trace=JSON.createObjectNode();
+        trace.put("seed",20261222);
+        trace.put("ceiling",10_000_000);
+        var namesJson=trace.putArray("participants");
+        for(String name:names)namesJson.add(name);
+        trace.set("initial",board(viewer));
+        var events=trace.putArray("bids");
+        var random=new java.util.Random(20261222);
+        var participated=new java.util.HashSet<Integer>();
+        int leader=-1,firstWinner=-1;
+        long finalPrice=0;
+        for(int candidate=0;candidate<2;candidate++) {
+            int bids=0;
+            for(;;) {
+                var active=board(viewer);
+                long amount=lot(active,candidate).get("minimumBid").asLong();
+                if(candidate==0 && amount>10_000_000 || candidate==1 && bids==6)break;
+                int delay=1+random.nextInt(19);
+                clock.advance(Duration.ofSeconds(delay));
+                for(Player p:players)ok(post(ROOT+"/presence",p.token(),"{}"));
+                var before=board(viewer);
+                assertThat(before.get("remainingSeconds").asInt()).isEqualTo(20-delay);
+                assertThat(before.get("participantCount").asInt()).isEqualTo(5);
+                int next;
+                do { next=random.nextInt(players.size()); }
+                while(next==leader || next==firstWinner);
+                var bidder=players.get(next);
+                var quote=board(bidder);
+                assertThat(lot(quote,candidate).get("minimumBid").asLong()).isEqualTo(amount);
+                ok(bid(bidder,quote,candidate,amount));
+                var after=board(viewer);
+                assertThat(after.get("remainingSeconds").asInt()).isEqualTo(20);
+                assertThat(lot(after,candidate).get("currentPrice").asLong()).isEqualTo(amount);
+                var event=events.addObject();
+                event.put("candidate",candidate);
+                event.put("bidder",names[next]);
+                event.put("amount",amount);
+                event.put("delaySeconds",delay);
+                event.set("before",before);
+                event.set("after",after);
+                participated.add(next);
+                leader=next;
+                finalPrice=amount;
+                bids++;
+            }
+            clock.advance(Duration.ofSeconds(20));
+            // Reactivate all viewers so the captured second-candidate transition shows the full room.
+            for(Player p:players)ok(post(ROOT+"/presence",p.token(),"{}"));
+            var settled=board(viewer);
+            assertThat(lot(settled,candidate).get("status").asString()).isEqualTo("SOLD");
+            assertThat(lot(settled,candidate).get("winnerName").asString()).isEqualTo(names[leader]);
+            if(candidate==0) {
+                assertThat(bids).isEqualTo(46);
+                assertThat(finalPrice).isEqualTo(9_630_000);
+                assertThat(participated).hasSize(5);
+                firstWinner=leader;
+                trace.put("firstWinningPrice",finalPrice);
+                trace.put("firstWinner",names[leader]);
+                trace.set("intermission",settled);
+                leader=-1;
+            } else {
+                assertThat(leader).isNotEqualTo(firstWinner);
+                trace.put("secondWinner",names[leader]);
+                trace.put("secondWinningPrice",finalPrice);
+                trace.set("result",settled);
+            }
+        }
+        var file=System.getenv("ARTIST_AUCTION_RACE_TRACE");
+        if(file!=null && !file.isBlank())
+            java.nio.file.Files.writeString(java.nio.file.Path.of(file),trace.toString());
+    }
+
     // Tests share a database and a monotonic server clock. Retire previous rounds before creating each new guest.
     private void beforeOpening(int hour) {
         scheduleBeforeOpening(hour);

@@ -94,6 +94,7 @@ namespace MusicTycoon.ArtistOn
 
         void ReviewExchange(string label)
         {
+            if(label=="HallRace"){PrepareAuctionRace();return;}
             Go(Page.Exchange);
             rehearsal=true;
             hall=Hall.Lobby;

@@ -110,7 +110,7 @@ namespace MusicTycoon.ArtistOn
         public static readonly string[] Staff = {"매니저","스카우터","트레이너","프로듀서"};
         public string title = "아티스트 온";
         public long money = 150000, clock, revision, earned, spent, debt, principal;
-        public int format = 1, rank, seed = 20261219, idleDelay = 90, lesson, studioTicks;
+        public int format = 1, rank, seed = 20261219, idleDelay = 180, lesson, studioTicks;
         public int growthCurveVersion;
         public bool guided = true, noSleep;
         public int[] staff = {-1,-1,-1,-1}, rooms = {1,0,0,0,0};

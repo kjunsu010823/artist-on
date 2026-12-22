@@ -212,7 +212,7 @@ namespace MusicTycoon.ArtistOn
                 else DrawRewards();
             }
             if(toast&&t>=toastUntil)ClearToast();
-            if(Input.touchCount>0||Input.GetMouseButton(0)||Input.anyKeyDown)touched=t;
+            if(Input.touchCount>0||Input.GetMouseButton(0)||Input.anyKeyDown||Input.mouseScrollDelta!=Vector2.zero)touched=t;
             if(page==Page.Idle)RefreshFocusBudget(t);
             if(page==Page.Live)ShowFrame(player.ShowPosition);
             if(Input.GetKeyDown(KeyCode.Escape))

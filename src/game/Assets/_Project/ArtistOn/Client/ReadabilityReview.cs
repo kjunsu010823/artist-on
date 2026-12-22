@@ -291,8 +291,14 @@ namespace MusicTycoon.ArtistOn
             }
             else if(label=="Options")
             {
-                Tap("30초");Tap("화면 켜 두기");
-                if(a.idleDelay!=30 || !a.noSleep) throw new InvalidOperationException("Focus options");
+                Tap("끔");
+                if(a.idleDelay!=0)throw new InvalidOperationException("Automatic focus disabled");
+                Tap("1분");
+                if(a.idleDelay!=60)throw new InvalidOperationException("Automatic focus one minute");
+                Tap("10분");
+                if(a.idleDelay!=600)throw new InvalidOperationException("Automatic focus ten minutes");
+                Tap("3분");Tap("화면 켜 두기");
+                if(a.idleDelay!=180 || !a.noSleep) throw new InvalidOperationException("Focus options");
             }
             else return;
             if(balance!=a.money)throw new InvalidOperationException("Unexpected spend in "+label);

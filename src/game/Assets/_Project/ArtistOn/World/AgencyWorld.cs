@@ -811,11 +811,10 @@ namespace MusicTycoon.ArtistOn
                 extent=Mathf.Max((show.IsBand?10.5f:5.94f)/aspect,4.26f+.10f*sway);
                 aim=new Vector2(origin.x+.08f*sway,origin.y+1.53f);
             }
-            nextFrame = now + (StageView && playing ? 0 : idle ? .125f : moving ? 0f : .04f);
-            if (show==null && assigned[2]>0 && (focus==2 || focus<0) && !moving)
-                nextFrame=now+.032f;
-            if(recording.Active>=0 && (focus==3 || focus<0) && !moving)
-                nextFrame=now+.032f;
+            bool activeInstrument=!moving &&
+                (show==null && assigned[2]>0 && (focus==2 || focus<0) ||
+                 recording.Active>=0 && (focus==3 || focus<0));
+            nextFrame=now+FocusBudget.RenderDelay(idle,StageView && playing,activeInstrument);
             if(raising)RaiseRoof(now);
             ApplyCamera(aim,extent);
             sky.SetVector(FrameId, new Vector4(aim.x, aim.y, lens.aspect * extent, extent));

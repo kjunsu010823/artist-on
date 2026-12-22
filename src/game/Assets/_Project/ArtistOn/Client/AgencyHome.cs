@@ -258,8 +258,10 @@ namespace MusicTycoon.ArtistOn
             }
 
             var focusSettings=Group("집중 모드",96,2);
-            Txt(focusSettings,"자동 전환",23,Theme.Ink,22,step/2-34,x-34,36,true);
-            Txt(focusSettings,"사옥에서 조작이 없을 때",18,Theme.Muted,22,step/2,x-34,32);
+            Txt(focusSettings,"자동 집중 전환",23,Theme.Ink,22,step/2-34,x-34,36,true);
+            string DelayLabel(int seconds)=>seconds==0?"끔":seconds%60==0?$"{seconds/60}분":
+                seconds<60?$"{seconds}초":$"{seconds/60}분 {seconds%60}초";
+            Txt(focusSettings,"사옥 미조작 · "+DelayLabel(a.idleDelay),18,Theme.Muted,22,step/2,x-34,32);
             Txt(focusSettings,"화면 자동 잠금",23,Theme.Ink,22,step,x-34,step,true);
             void Choice(int row,int index,int count,string label,bool selected,Action choose)
             {
@@ -271,11 +273,11 @@ namespace MusicTycoon.ArtistOn
                     option.GetComponentInChildren<Text>().color=Theme.TealInk;
                 }
             }
-            int[] delays={0,30,90,180};
+            int[] delays={0,60,180,300,600};
             for(int i=0;i<delays.Length;i++)
             {
                 int seconds=delays[i];
-                Choice(0,i,delays.Length,seconds==0?"끔":seconds+"초",a.idleDelay==seconds,()=>{
+                Choice(0,i,delays.Length,DelayLabel(seconds),a.idleDelay==seconds,()=>{
                     a.idleDelay=seconds;Done();
                 });
             }

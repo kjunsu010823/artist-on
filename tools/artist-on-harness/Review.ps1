@@ -15,6 +15,7 @@ param(
     [switch]$Weekly,
     [switch]$MailUX,
     [switch]$StorageUX,
+    [switch]$ScoutUX,
     [switch]$PuzzleUX,
     [switch]$Motion,
     [string]$AuctionRaceTrace,
@@ -71,6 +72,7 @@ try {
     if ($Weekly) { $launch += "-artistWeekly" }
     if ($MailUX) { $launch += "-artistMailUX" }
     if ($StorageUX) { $launch += "-artistStorageUX" }
+    if ($ScoutUX) { $launch += "-artistScoutUX" }
     if ($Income) { $launch += "-artistIncome" }
     if ($Slots) { $launch += "-artistSlots" }
     if ($Readability) { $launch += "-artistReadability" }
@@ -136,7 +138,7 @@ try {
         return
     }
     $rows = @(Import-Csv -LiteralPath "$shots/states.csv")
-    $expected = if ($StorageUX) { 27 } elseif ($MailUX) { 15 } elseif ($Weekly) { 80 } elseif ($PuzzleUX) { 85 } elseif ($Income) { 75 } elseif ($Slots) { 80 } elseif ($Readability) { 337 } elseif ($Recovery) { 30 } elseif ($BandRewards) { 18 } elseif ($Facilities) { 42 } elseif ($Studio -or $Rooms) { 30 } else { 174 }
+    $expected = if ($ScoutUX) { 42 } elseif ($StorageUX) { 27 } elseif ($MailUX) { 15 } elseif ($Weekly) { 80 } elseif ($PuzzleUX) { 85 } elseif ($Income) { 75 } elseif ($Slots) { 80 } elseif ($Readability) { 337 } elseif ($Recovery) { 30 } elseif ($BandRewards) { 18 } elseif ($Facilities) { 42 } elseif ($Studio -or $Rooms) { 30 } else { 174 }
     if (!$pass -or $check.returnValue -ne $expected -or $rows.Count -ne $check.returnValue -or
         @($rows.image | Sort-Object -Unique).Count -ne $rows.Count) { throw "Incomplete checks or captures. Inspect $log" }
     foreach ($row in $rows) {
@@ -147,6 +149,10 @@ try {
     if ($Weekly) {
         $summary = @($pass, "Captures: $($rows.Count) | Unity console errors: 0")
         $summary += (Select-String -LiteralPath $log -Pattern '^(WEEKLY .* PASS|STUDIO (PLAYS|LISTENING) PASS)').Line
+    }
+    if ($ScoutUX) {
+        $summary = @($pass, "Captures: $($rows.Count) | Unity console errors: 0")
+        $summary += (Select-String -LiteralPath $log -Pattern '^SCOUT UI PASS').Line
     }
     if ($checkLounge) { $summary += 'LOUNGE ROSTER PASS masks=16 permutations=2 vinyl_round_trips=20 captures=72' }
     $summary | Tee-Object -FilePath "$run/summary.txt"
@@ -173,7 +179,13 @@ finally {
     } finally { Pop-Location }
 }
 if ($unity.ExitCode -ne 0) { throw "Batch editor exited with $($unity.ExitCode). Inspect $log" }
-if ($Motion) {
+if ($Motion -and $ScoutUX) {
+    $raw = "$shots/ScoutSleeves1280.rgb"
+    if ((Get-Item -LiteralPath $raw).Length -ne (1280*720*3*8*24)) { throw "Incomplete scout frames" }
+    & $ffmpeg -nostdin -v error -n -f rawvideo -pix_fmt rgb24 -video_size 1280x720 -framerate 24 -i $raw -vf vflip -c:v libx264 -preset veryfast -crf 16 -pix_fmt yuv420p -movflags +faststart "$run/Scout.mp4"
+    if ($LASTEXITCODE -ne 0) { throw "Could not encode Scout.mp4" }
+}
+elseif ($Motion) {
     $audio = "$game/Assets/_Project/Audio/Resources/Audio"
     $clips = @('Practice','AltBand','Focus','FocusOffice','FocusBand','FocusAlt','FocusRecording','FocusLounge','CityRain','CitySnow','CityCycle','FocusIntro','FocusLift','FocusEnd','FocusTired','FocusBond','FocusDuet','FocusHaram','FocusSage','FocusPlum','FocusNavy','FocusBallad','FocusRnb','TakeDuet','TakeLetter','TakeLive')
     if ($Rooms) { $clips = 'Booth','Mix','Midi','Sofa','Vinyl','Takes','Arrange','Break','Rotation','Transfer' }

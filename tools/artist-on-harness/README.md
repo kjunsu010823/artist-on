@@ -35,6 +35,13 @@ Windows의 이 저장소 루트에서 실행한다. Unity 6000.6.11f1과 Android
 - `SeatChange`, `Work`, `Practice`, `Lounge`에서는 취소와 교체 확정, 예약이나 업무 변경 후 재조회, 체력 갱신 중 버튼 유지, 퍼즐에서 돌아오기 등을 확인한다. 검사 결과는 `unity.log`의 `SEAT PICK PASS`, `RECORDING SEATS PASS`, `STAFF CARDS PASS`, `LIVE SEATS PASS`에서 찾는다.
 - 슬롯 위치는 실행 중에만 유지한다. 저장 파일에는 기존 업무와 예약 상태가 남는다. 테스트는 에디터의 메모리 안에서 진행하며 실기기 터치나 네트워크를 측정하지 않는다.
 
+## 아티스트 영입 연출 검사
+
+`./tools/artist-on-harness/Review.ps1 -ScoutUX -Motion`은 Unity 배치 에디터에서 영입 후보를 메모리에 구성하고 화면 크기 6종에서 7개 장면씩 캡처한다. `-Motion`을 붙이면 1280×720, 24fps, 8초 분량의 `Scout.mp4`도 만든다. 실기기 저장이나 서버 재화를 사용하지 않는다.
+
+- `ScoutSleeves`, `ScoutRims`, `ScoutRise`에서는 마지막 카드가 도착한 뒤 1초 간격으로 최초 잠재 등급과 실제 승급만 공개하는지 확인한다. B → A와 A → S는 비교를 위한 고정 후보이며 실제 당첨률과 무관하다.
+- `ScoutTurn`, `ScoutResults`, `ScoutRegular`, `ScoutOwned`에서 순서 선택, 뒤집는 중 화면 전환, 공개 건너뛰기, 경매 정산, 일반·고급 계약과 취소, 낮거나 같은 잠재의 재계약 차단, 재진입 시 중복 차감 방지를 확인한다. 각 크기의 `SCOUT UI PASS`는 `summary.txt`에서 확인한다.
+
 ## 외주 퍼즐 교체와 보관함 검사
 
 `./tools/artist-on-harness/Review.ps1 -PuzzleUX`는 메모리에서 세이지의 C판에 가로와 세로 1성 블록을 장착하고 공용 보관함에 2성 블록을 추가한다. 17개 장면을 다섯 크기에서 캡처한다. 결과는 `screens/states.csv`와 같은 폴더의 PNG 85장이다.

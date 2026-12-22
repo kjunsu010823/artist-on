@@ -315,6 +315,8 @@ namespace MusicTycoon.ArtistOn
                 Check(Manual(trial,x,3,candidate,0,finalAnchor) && a.Luck==candidate.grade+1,"trial candidate grade");
                 Check(Recall(a,candidate) && a.Luck==0,"trial reset");
             }
+            SeedLuckTrial(a,x,500);
+            Check(Storage(a)==(500,1000) && BoardProgress(a,x,3)==(98,100),"large storage trial");
         }
 #endif
 
@@ -349,7 +351,7 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        internal static void SeedLuckTrial(Agency a,Artist x)
+        internal static void SeedLuckTrial(Agency a,Artist x,int stockCount=4)
         {
             SeedLuckBoard(a,x,3);
             var state=a.puzzle;
@@ -357,6 +359,13 @@ namespace MusicTycoon.ArtistOn
             if(!Recall(a,waiting))throw new InvalidOperationException("S completion trial recall");
             for(int grade=0;grade<3;grade++)
                 Issue(state,grade,waiting.session,waiting.shape,waiting.trait);
+            if(stockCount<=4)return;
+            state.storageUpgrades=StorageSlots.Length;
+            state.autoMix=-1;
+            state.supplyProgress=0;
+            int additional=Math.Min(stockCount,Capacity(a))-Stock(state);
+            for(int i=0;i<additional;i++)
+                Issue(state,i%4,(i/7)%6,(i/4)%ShapesOf.Length,(i/3)%4);
         }
 #endif
     }

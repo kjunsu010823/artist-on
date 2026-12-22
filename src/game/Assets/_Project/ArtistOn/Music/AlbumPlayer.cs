@@ -58,6 +58,7 @@ namespace MusicTycoon.ArtistOn
         Vector2 panelSize;
         float refreshAt;
         bool artworkOpen, ending, recording, appPaused, ducked, played;
+        bool pendingReceiptShown;
         int releaseId;
         string feedback;
         bool fresh;
@@ -204,7 +205,11 @@ namespace MusicTycoon.ArtistOn
                 if (Previewing) StopPreview();
                 if (video != null || videoImage != null) { CloseMovie(); Resume(); }
             }
-            else if (panel.rect.size != panelSize) Draw();
+            else
+            {
+                if (panel.rect.size != panelSize) Draw();
+                TickAlbumRating();
+            }
             if (video != null && (videoError || (!video.isPrepared && Time.unscaledTime-videoStart > 6)))
             {
                 CloseMovie();
@@ -221,8 +226,13 @@ namespace MusicTycoon.ArtistOn
             {
                 refreshAt = Time.unscaledTime+.2f;
                 UpdateProgress();
-                if(panel!=null && !artworkOpen && Receipt())return;
-                if (panel != null && recording && !artworkOpen && pickSlot < 0) UpdateStudio();
+                // Settlement runs independently of the album panel. Only a
+                // deliberate album entry or result button can start the reveal.
+                if(panel!=null && panel.gameObject.activeInHierarchy && !artworkOpen)
+                {
+                    if(pendingReceiptShown!=(agency.receiptTrack>0))Draw();
+                    if(recording && pickSlot<0)UpdateStudio();
+                }
             }
         }
 

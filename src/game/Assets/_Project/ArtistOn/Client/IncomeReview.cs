@@ -3,6 +3,7 @@ using System;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using static MusicTycoon.ArtistOn.Agency;
 
 namespace MusicTycoon.ArtistOn
 {
@@ -13,6 +14,91 @@ namespace MusicTycoon.ArtistOn
             "EarnWarning","EarnBook","EarnMove","EarnBreak","EarnStop",
             "EarnLedger","EarnLow","EarnDebt","EarnLarge","EarnPractice"
         };
+
+        void SeedRegularRecordingReview(string label)
+        {
+            a.studioTicks=0;
+            foreach(var x in a.artists)
+            {
+                x.energy=120;
+                x.rest=x.job=0;
+                x.joinNextRecording=false;
+                x.potential=3;
+                Array.Clear(x.xp,0,x.xp.Length);
+                if(x.id==0)x.xp[4]=Artist.SessionSteps[2];
+                if(x.id==1)x.xp[1]=Artist.SessionSteps[1];
+                if(x.id==2)x.xp[3]=Artist.SessionSteps[3];
+            }
+            if(label!="HQRegularRecordingEmpty")a.Find(0).job=3;
+            if(label is "HQRegularRecordingTeam" or "HQRegularRecordingSwap")a.Find(1).job=3;
+            if(label=="HQRegularRecordingTeam")a.Find(2).job=3;
+            if(label=="HQRegularRecordingBooked")
+            {
+                a.studioTicks=6;
+                a.Find(1).joinNextRecording=true;
+            }
+        }
+
+        void ReviewRegularRecording(string label)
+        {
+            void Require(bool ok,string message)
+            {
+                if(!ok)throw new InvalidOperationException(label+": "+message);
+            }
+            OnRoomTapped(3);
+            Canvas.ForceUpdateCanvases();
+            world.RenderFrame(12);
+            var before=a.Income();
+            float expected=label switch
+            {
+                "HQRegularRecordingEmpty"=>0,
+                "HQRegularRecordingTeam"=>256f/3,
+                "HQRegularRecordingSwap"=>78,
+                _=>84
+            };
+            Require(Mathf.Abs(before.recordingQuality-expected)<.001f,"actual team average");
+            string expectedText=before.members==0?"—":expected.ToString("0.#")+" / 100";
+            var score=seatPanel.body.Find("Recording quality summary/Team quality/Rating score").GetComponent<Text>();
+            Require(score.text==expectedText,"team gauge value");
+            if(before.members>0)
+            {
+                var card=seatPanel.body.Find("Room slot "+SeatOf(a.Find(0)));
+                Require(card.GetComponentsInChildren<Text>().Any(t=>t.text==Sessions[4]) &&
+                    card.Find("Session score").GetComponent<Text>().text=="숙련 21점","highest session, including non-main");
+            }
+            if(label is "HQRegularRecordingPick" or "HQRegularRecordingSwap" or "HQRegularRecordingBooked")
+            {
+                bool booked=label=="HQRegularRecordingBooked";
+                Artist previous=label=="HQRegularRecordingSwap"?a.Find(0):booked?a.Find(1):null;
+                int slot=SeatOf(previous);
+                TapSeat("Room slot "+slot);
+                Artist chosen=label=="HQRegularRecordingSwap"?a.Find(2):a.Find(1);
+                if(!booked)TapSeat("Candidate "+chosen.id);
+                var after=booked?before:a.Income(chosen,3,previous);
+                float previewExpected=label=="HQRegularRecordingSwap"?86:booked?84:78;
+                Require(Mathf.Abs(after.recordingQuality-previewExpected)<.001f,"projected average");
+                string preview=expected==previewExpected?expected.ToString("0.#")+"/100":
+                    expected.ToString("0.#")+"→"+previewExpected.ToString("0.#")+"점";
+                Require(seatPanel.body.Find("Team quality preview/Rating score").GetComponent<Text>().text==preview,"preview gauge");
+                Require(seatPanel.body.GetComponentsInChildren<Text>().Any(t=>t.name=="Rate change" &&
+                    t.text.Contains(SignedRate(after.Net-before.Net)+"/분")),"actual income delta");
+                Require(Mathf.Abs(a.Income().recordingQuality-before.recordingQuality)<.001f,"selection mutated the actual team");
+            }
+            Debug.Log($"REGULAR RECORDING PASS {label} {w}x{h} quality={before.recordingQuality:F2}");
+        }
+
+        void CheckRegularRecordingControl(string label)
+        {
+            if(label is not ("HQRegularRecordingPick" or "HQRegularRecordingSwap" or "HQRegularRecordingBooked"))return;
+            bool swap=label=="HQRegularRecordingSwap", booked=label=="HQRegularRecordingBooked";
+            TapSeat("Apply seat");
+            var member=a.Find(swap?2:1);
+            float expected=swap?86:booked?84:78;
+            if(seatPanel.pos>=0 || Mathf.Abs(a.Income().recordingQuality-expected)>.001f ||
+                (booked?member.joinNextRecording || member.Room==3 || a.studioTicks!=6:member.Room!=3) ||
+                (swap && a.Find(0).Room!=0))
+                throw new InvalidOperationException("Recording preview did not match confirmed assignment "+label);
+        }
 
         void IncomeMenu(string label)
         {

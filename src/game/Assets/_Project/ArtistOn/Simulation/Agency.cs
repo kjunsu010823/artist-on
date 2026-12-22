@@ -274,15 +274,24 @@ namespace MusicTycoon.ArtistOn
             }
             return count==0 ? 0 : (long)RecordingFee(sum,count);
         }
+        // 정기 녹음의 수익은 각 멤버의 최고 숙련도에 따라 결정된다.
+        // 같은 등급이면 주 세션을 우선해 배치 화면의 표기를 안정적으로 유지한다.
+        internal static int RegularRecordingPart(Artist member)
+        {
+            int best=Math.Clamp(member.Main,0,Sessions.Length-1);
+            for(int session=0;session<Sessions.Length;session++)
+                if(member.Skill(session)>member.Skill(best))best=session;
+            return best;
+        }
+
         long Margin(List<Artist> team,int[] lineup=null)
         {
             bool formal=lineup!=null;
             double gross=0,baseSum=0;
             foreach(var a in team)
             {
-                int part=0;
-                if(formal)part=a.Skill(Parts[music.genre][Array.IndexOf(lineup,a.id)]);
-                else for(int j=0;j<6;j++)part=Math.Max(part,a.Skill(j));
+                int session=formal?Parts[music.genre][Array.IndexOf(lineup,a.id)]:RegularRecordingPart(a);
+                int part=a.Skill(session);
                 baseSum+=Cut(a);
                 gross+=10*SessionPay[part]*Cut(a)*(1+Bonus(a,3)+ProducerPercent(staff[3])/100d);
             }

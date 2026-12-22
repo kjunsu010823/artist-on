@@ -33,7 +33,8 @@ namespace MusicTycoon.ArtistOn
             return text.Length>0?text:"현재 순수익은 그대로예요.";
         }
 
-        Action IncomeBand(RectTransform parent,float top,float width,Artist member,int next,Artist outgoing,bool cancelQueue)
+        Action IncomeBand(RectTransform parent,float top,float width,Artist member,int next,Artist outgoing,bool cancelQueue,
+            bool regularRecording=false)
         {
             var panel=Plate(parent,"Income preview",0,top,width,77,Theme.Hex(0x0E1421),13);
             bool compact=width<460;
@@ -47,10 +48,14 @@ namespace MusicTycoon.ArtistOn
                 var before=a.Income();
                 var after=cancelQueue?before:a.Income(member,next,outgoing);
                 string rates=SignedRate(before.Net)+" → "+SignedRate(after.Net);
-                flow.text=compact?"분당 순수익":"분당 순수익   "+rates;
-                delta.text=RateChange(before.Net,after.Net);
+                flow.text=regularRecording?"녹음/분  "+SignedRate(before.Studio)+" → "+SignedRate(after.Studio):
+                    compact?"분당 순수익":"분당 순수익   "+rates;
+                delta.text=(regularRecording?"전체 ":"")+RateChange(before.Net,after.Net);
                 delta.color=RateColor(after.Net-before.Net);
-                detail.text=compact?rates:cancelQueue?"예약을 취소해도 지금 하는 일은 유지돼요.":Difference(before,after);
+                detail.text=regularRecording?
+                    cancelQueue?"예약 취소 · 현재 팀 유지":"회당 순수익  "+SignedRate(before.recording)+" → "+SignedRate(after.recording)+"  ·  전체/분 "+rates:
+                    compact?rates:cancelQueue?"예약을 취소해도 지금 하는 일은 유지돼요.":Difference(before,after);
+                if(regularRecording)detail.name="Recording return preview";
             };
         }
 

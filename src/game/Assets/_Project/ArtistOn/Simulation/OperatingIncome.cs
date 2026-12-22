@@ -9,6 +9,7 @@ namespace MusicTycoon.ArtistOn
         {
             internal long work,tuition,recording,fee,salaries,rent,upkeep;
             internal int members;
+            internal float recordingQuality;
             internal double Studio,Fixed;
             internal double Net=>work-tuition+Studio-Fixed;
         }
@@ -56,6 +57,9 @@ namespace MusicTycoon.ArtistOn
             if(band!=null && !Producing)
             {
                 r.members=band.Count;
+                int points=0;
+                foreach(var x in band)points+=PartPoints[x.Skill(RegularRecordingPart(x))];
+                r.recordingQuality=100f*points/(band.Count*PartPoints[PartPoints.Length-1]);
                 r.fee=StudioCost(band);
                 r.recording=Margin(band);
                 r.Studio=r.recording*2d/Cycle;

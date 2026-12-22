@@ -13,9 +13,36 @@ namespace MusicTycoon.ArtistOn
             "TakeLetter" or "LetterHaram" => 0, "LetterSage" => 1,
             "LetterPlum" => 2, "LetterNavy" => 3, _ => -1
         };
-        static bool BandShot(string label) => label is "BandOffer" or "BandResult" or "BandStage" or "BandReceipt" or "BandRnb" or "BandReplay";
+        static bool ReleaseRatingShot(string label)=>label is "BandRatingUp" or "BandRatingDown" or "BandPending" or "BandReveal";
+        static bool BandShot(string label) => ReleaseRatingShot(label) || label is "BandOffer" or "BandResult" or "BandStage" or "BandReceipt" or "BandRnb" or "BandReplay";
         static bool Story(string label) => BandShot(label) || LetterLead(label)>=0 || label is
             "TakeDuet" or "TakeLive" or "LineupPairs" or "PairConfirm" or "PairRecord" or "FanStage" or "FanReceipt";
+
+        public static int CaptureReleaseRating(string path,int width,int height)
+        {
+            if(!Application.isBatchMode || Application.isPlaying)throw new InvalidOperationException("Use a dedicated review editor");
+            System.IO.Directory.CreateDirectory(path);
+            int count=0;
+            foreach(string label in new[]{"BandRatingUp","BandRatingDown","BandPending","BandReveal","BandResult"})
+            {
+                var root=new GameObject("Review "+label,typeof(RectTransform),typeof(Canvas),typeof(GraphicRaycaster));
+                var app=root.AddComponent<ArtistOnApp>();
+                app.enabled=false;
+                try
+                {
+                    app.ReviewPage(width,height,label,System.IO.Path.Combine(path,$"{label}-{width}x{height}.png"));
+                    count++;
+                }
+                finally
+                {
+                    root.SetActive(false);
+                    var stage=GameObject.Find("ARTIST ON • Diorama");
+                    if(stage)stage.SetActive(false);
+                }
+            }
+            Debug.Log($"RELEASE RATING PASS {width}x{height} captures={count}");
+            return count;
+        }
 
         void StorySeed(string label)
         {
@@ -76,15 +103,49 @@ namespace MusicTycoon.ArtistOn
             Canvas.ForceUpdateCanvases();
             if(BandShot(label))
             {
+                if(label is "BandRatingUp" or "BandRatingDown")
+                {
+                    int score=a.QuoteRelease(a.music.lineup.Take(4).ToArray(),Now).score;
+                    TapStory("배정 초기화");
+                    player.ReviewRatingChange(score,0);
+                    TapStory("멤버 자동 배정");
+                    player.ReviewRatingChange(0,score);
+                    if(label=="BandRatingDown")
+                    {
+                        TapStory("Session 0");
+                        TapStory("Artist 1");
+                        int swapped=a.QuoteRelease(a.music.lineup.Take(4).ToArray(),Now).score;
+                        if(swapped>=score)throw new InvalidOperationException("Expected lower session rating");
+                        player.ReviewRatingChange(score,swapped);
+                    }
+                    return;
+                }
                 TapStory("발매 진행");
                 if(label=="BandOffer")return;
                 TapStory("제작 및 발매");
+                if(label is "BandPending" or "BandReveal")
+                {
+                    a.clock=a.recoveryClock=a.productionStart;
+                    a.Advance(a.clock+30L*a.Cycle);
+                    player.ReviewUnattendedReceipt();
+                    if(label=="BandReveal")
+                    {
+                        TapStory("발매 결과 열기");
+                        player.ReviewReleaseReveal(.8f);
+                    }
+                    return;
+                }
                 FinishReviewRecord();
                 long cash=a.money;
                 var invitation=a.NextShow;
                 if(a.published!=1 || a.music.Count!=(label=="BandReplay"?2:1) || invitation==null || !invitation.IsBand)
                     throw new InvalidOperationException("Full session release summary");
-                if(label is "BandResult" or "BandReplay")return;
+                if(label is "BandResult" or "BandReplay")
+                {
+                    TapStory("결과 바로 보기");
+                    player.ReviewReleaseReveal(2);
+                    return;
+                }
                 TapStory("공연 시작");
                 if(page!=Page.Live || !player.CheckShowChannels(invitation) || invitation.Count!=4)
                     throw new InvalidOperationException("Band concert channels");

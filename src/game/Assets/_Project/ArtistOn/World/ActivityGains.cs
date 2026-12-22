@@ -48,7 +48,88 @@ namespace MusicTycoon.ArtistOn
             shadow.effectDistance=new Vector2(0,-1.8f);
         }
 
-        readonly Meter[] meters=new Meter[5];
+        sealed class RecordingMeter
+        {
+            internal readonly RectTransform root;
+            readonly Image track, ink, shine;
+            readonly Text caption;
+            readonly Color activeColor=Theme.Hex(0x6FD5FC);
+
+            internal RecordingMeter(Transform parent)
+            {
+                root=Ui.Node(parent,"Activity bar 4");
+                var pill=Shapes.Fill(4);
+                track=Ui.Shape(root,"Track",pill,Theme.Hex(0x42394F,.94f));
+                ink=Ui.Shape(track.transform,"Fill",pill,activeColor);
+                Ui.Fill(ink.rectTransform);
+                shine=Ui.Shape(track.transform,"Completion shine",pill,Color.clear);
+                caption=Ui.Label(root,"",18,Theme.Hex(0xE8F7FF),true,TextAnchor.MiddleLeft);
+                caption.horizontalOverflow=HorizontalWrapMode.Overflow;
+                Shade(caption);
+            }
+
+            internal bool Draw(Rect area, Rect room, float top, bool detailed, float progress,
+                bool waiting, float completionAge, StaffMarker producer)
+            {
+                bool complete=completionAge>=0 && completionAge<1.65f;
+                float left=Mathf.Max(4,room.xMin*area.width+6);
+                float right=Mathf.Min(area.width-4,room.xMax*area.width-6);
+                float available=right-left;
+                if(available<44 || top+22>Mathf.Min(area.height,(1-room.yMin)*area.height))return false;
+
+                int percent=Mathf.FloorToInt(Mathf.Clamp01(progress)*100);
+                string status=complete?"녹음 완료":waiting?
+                    (detailed?$"회복 중  {percent}%":"회복 중"):detailed?$"{percent}%":"";
+                if(caption.text!=status)caption.text=status;
+                float labelWidth=status.Length==0?0:Mathf.Ceil(caption.preferredWidth)+8;
+                if(available-labelWidth<44)labelWidth=0;
+                float barWidth=Mathf.Min(Mathf.Clamp(room.width*area.width*.32f,68,detailed?220:175),
+                    available-labelWidth);
+                float width=barWidth+labelWidth;
+                float x=Mathf.Clamp(room.center.x*area.width-barWidth*.5f,left,right-width);
+                float barHeight=detailed?10:8;
+                const float rowHeight=22;
+                // On compact portraits the producer's name can reach into the header.
+                if(producer!=null)
+                {
+                    float end=producer.BeforeLabel(new Rect(x,top,width,rowHeight));
+                    if(end<x+width)
+                    {
+                        float space=end-left;
+                        if(space<44)return false;
+                        if(space-labelWidth<44)labelWidth=0;
+                        barWidth=Mathf.Min(barWidth,space-labelWidth);
+                        width=barWidth+labelWidth;
+                        x=Mathf.Min(x,end-width);
+                    }
+                }
+                caption.gameObject.SetActive(labelWidth>0);
+                Ui.Place(root,Mathf.Round(x),Mathf.Round(top),width,rowHeight);
+                Ui.Place(track.rectTransform,0,(rowHeight-barHeight)*.5f,barWidth,barHeight);
+                Ui.Place(caption.rectTransform,barWidth+6,0,labelWidth,rowHeight);
+
+                float fraction=complete?1:Mathf.Clamp01(progress);
+                ink.rectTransform.anchorMax=new Vector2(fraction,1);
+                ink.enabled=fraction>.001f;
+                float pulse=complete?Mathf.Sin(Mathf.Clamp01(completionAge/.65f)*Mathf.PI):0;
+                ink.color=complete?Color.Lerp(activeColor,Theme.Hex(0xFFF6D6),pulse):
+                    waiting?Theme.Amber:activeColor;
+                caption.color=complete?Theme.Hex(0xFFF2CC):waiting?Theme.Amber:Theme.Hex(0xE8F7FF);
+                // Sweep across the full meter once at settlement, then return to the next cycle.
+                shine.enabled=complete && completionAge<.75f;
+                if(shine.enabled)
+                {
+                    float sweep=Mathf.Clamp01(completionAge/.75f);
+                    float gleam=Mathf.Min(22,barWidth*.25f);
+                    Ui.Place(shine.rectTransform,(barWidth-gleam)*sweep,0,gleam,barHeight);
+                    shine.color=new Color(1,1,1,.65f*Mathf.Sin(sweep*Mathf.PI));
+                }
+                return true;
+            }
+        }
+
+        readonly Meter[] meters=new Meter[4];
+        RecordingMeter recordingMeter;
         float recordedAt=-10;
         bool Head(int id,int room,Rect area,out Vector2 point)
         {
@@ -73,6 +154,7 @@ namespace MusicTycoon.ArtistOn
         void DrawMeters(Rect area,float now)
         {
             int shown=0;
+            bool recordingShown=false;
             if(agency!=null && !agency.Touring && show==null && !DraggingArtist &&
                 (idle || roomView || Interactive && ArtistTapped!=null))
             {
@@ -114,17 +196,22 @@ namespace MusicTycoon.ArtistOn
                     m.Set(p.x,Mathf.Max(room==2?30:9,p.y-5),w,value,color,age>=0 && age<2?0:level);
                     shown|=1<<id;
                 }
-                if(recordingNow && (focus<0 || focus==3) && TryRoomRect(3,out var studio))
+                float completionAge=now-recordedAt;
+                bool completed=completionAge>=0 && completionAge<1.65f;
+                if((recordingNow || agency.Producing || completed) && (focus<0 || focus==3) &&
+                    TryRoomRect(3,out var studio))
                 {
-                    bool done=now-recordedAt<1.65f;
-                    float width=RainVisible?142:Mathf.Clamp(studio.width*area.width*.32f,80,175);
-                    float cx=RainVisible?area.width*.5f:studio.center.x*area.width;
-                    float y=RainVisible?36:(1-studio.yMax+studio.height*.27f)*area.height;
-                    var m=meters[4]??=new Meter(image.rectTransform,4);
                     bool waiting=agency.WaitingForRest;
-                    m.Set(cx,y,width,done?1:Mathf.Clamp01((agency.studioTicks+(waiting?0:tick))/agency.Cycle),
-                        waiting?Theme.Amber:Theme.Hex(0x6FD5FC),done?-1:0,done?"녹음 완료":waiting?"회복 중":null);
-                    shown|=16;
+                    // The room header sits on the front slab. Keep the meter out of the booth and NPC nameplate.
+                    // If the player pans past the ceiling, keep it within the visible room and below the home HUD.
+                    if(RainVisible)studio=new Rect(0,0,1,1);
+                    // Centre the row on the slab boundary, over the beam itself.
+                    float top=RainVisible?14:Mathf.Max(4,(1-studio.yMax)*area.height-11);
+                    if(HomeCamera)top=Mathf.Max(top,homeTop);
+                    recordingMeter??=new RecordingMeter(image.rectTransform);
+                    recordingShown=recordingMeter.Draw(area,studio,top,IsZoomed || RainVisible,
+                        (agency.studioTicks+(waiting?0:tick))/agency.Cycle,waiting,completionAge,
+                        RainVisible?null:staffMarkers[3]);
                 }
             }
             for(int i=0;i<meters.Length;i++)if(meters[i]!=null)
@@ -132,6 +219,8 @@ namespace MusicTycoon.ArtistOn
                 bool active=(shown&(1<<i))!=0;
                 if(meters[i].root.gameObject.activeSelf!=active)meters[i].root.gameObject.SetActive(active);
             }
+            if(recordingMeter!=null && recordingMeter.root.gameObject.activeSelf!=recordingShown)
+                recordingMeter.root.gameObject.SetActive(recordingShown);
         }
 
         sealed class Gain

@@ -56,6 +56,7 @@ module "database" {
   client_security_group_ids = [module.compute.security_group_id, module.ai_node.security_group_id]
   ssm_prefix                = local.ssm_prefix
   deletion_protection       = var.db_deletion_protection
+  backup_retention_days     = var.db_backup_retention_days
 }
 
 module "ci" {
@@ -85,6 +86,7 @@ module "guardrails" {
   alert_email          = var.alert_email
   alert_topic_arn      = module.observability.topic_arn
   db_identifier        = module.database.identifier
+  anomaly_monitor_arn  = var.anomaly_monitor_arn
 }
 
 # ---- configuration the node turns into deploy/.env (names under app/ are the .env keys, deploy.sh write_env) ----

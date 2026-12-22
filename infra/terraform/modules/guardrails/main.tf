@@ -28,6 +28,11 @@ variable "estimated_charges_usd" {
 }
 variable "alert_email" { type = string }
 variable "alert_topic_arn" { type = string }
+variable "anomaly_monitor_arn" {
+  description = "Use this existing SERVICE monitor (new accounts get Default-Services-Monitor; only one is allowed). Empty: create one."
+  type        = string
+  default     = ""
+}
 variable "db_identifier" { type = string }
 
 data "aws_caller_identity" "current" {}
@@ -86,6 +91,7 @@ resource "aws_budgets_budget" "monthly" {
 }
 
 resource "aws_ce_anomaly_monitor" "services" {
+  count             = var.anomaly_monitor_arn == "" ? 1 : 0
   name              = "${var.name}-services"
   monitor_type      = "DIMENSIONAL"
   monitor_dimension = "SERVICE"
@@ -95,7 +101,7 @@ resource "aws_ce_anomaly_subscription" "mail" {
   count            = var.alert_email == "" ? 0 : 1
   name             = "${var.name}-anomalies"
   frequency        = "DAILY"
-  monitor_arn_list = [aws_ce_anomaly_monitor.services.arn]
+  monitor_arn_list = [var.anomaly_monitor_arn != "" ? var.anomaly_monitor_arn : aws_ce_anomaly_monitor.services[0].arn]
   subscriber {
     type    = "EMAIL"
     address = var.alert_email

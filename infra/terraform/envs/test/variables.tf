@@ -71,3 +71,15 @@ variable "permissions_boundary_arn" {
   type        = string
   default     = null
 }
+
+variable "db_backup_retention_days" {
+  description = "RDS automatic backup days. 7 by design (ADR-004); the AWS Free plan refuses more than 1."
+  type        = number
+  default     = 7
+}
+
+variable "anomaly_monitor_arn" {
+  description = "Existing Cost Explorer SERVICE monitor to reuse (aws ce get-anomaly-monitors). Empty: create one."
+  type        = string
+  default     = ""
+}

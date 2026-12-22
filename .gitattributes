@@ -7,3 +7,7 @@ src/game/Assets/**/*.ogg filter=lfs diff=lfs merge=lfs -text
 src/game/Assets/**/*.mp3 filter=lfs diff=lfs merge=lfs -text
 src/game/Assets/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
 src/game/Assets/**/*.ttf filter=lfs diff=lfs merge=lfs -text
+# Shipped to Linux nodes as-is (ci/deploy.sh tars the working tree): always LF, even with core.autocrlf=true.
+deploy/** text eol=lf
+ci/** text eol=lf
+*.sh text eol=lf

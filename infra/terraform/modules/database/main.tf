@@ -11,6 +11,11 @@ variable "instance_class" {
   default = "db.t4g.micro"
 }
 variable "ssm_prefix" { type = string }
+variable "backup_retention_days" {
+  description = "7 = PITR week (ADR-004). AWS Free plan accounts accept at most 1."
+  type        = number
+  default     = 7
+}
 variable "deletion_protection" {
   type    = bool
   default = true
@@ -24,9 +29,10 @@ resource "aws_security_group" "db" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "mysql" {
-  for_each                     = toset(var.client_security_group_ids)
+  # count, not for_each: the ids are unknown until the client groups exist (first apply), the list length is not.
+  count                        = length(var.client_security_group_ids)
   security_group_id            = aws_security_group.db.id
-  referenced_security_group_id = each.value
+  referenced_security_group_id = var.client_security_group_ids[count.index]
   ip_protocol                  = "tcp"
   from_port                    = 3306
   to_port                      = 3306
@@ -81,7 +87,7 @@ resource "aws_db_instance" "this" {
   parameter_group_name         = aws_db_parameter_group.this.name
   publicly_accessible          = false
   multi_az                     = false
-  backup_retention_period      = 7
+  backup_retention_period      = var.backup_retention_days
   backup_window                = "18:00-18:30" # 03:00 KST
   maintenance_window           = "sun:19:00-sun:19:30"
   auto_minor_version_upgrade   = true

@@ -119,6 +119,11 @@ data "aws_iam_policy_document" "app" {
       values   = ["musictycoon"]
     }
   }
+  statement {
+    sid       = "ReadTheElasticIp" # user_data reads the address for DuckDNS; Describe* has no resource-level scope
+    actions   = ["ec2:DescribeAddresses"]
+    resources = ["*"]
+  }
 }
 
 resource "aws_iam_role_policy" "app" {
@@ -136,8 +141,14 @@ resource "aws_launch_template" "app" {
   name                   = "${var.name}-app"
   image_id               = data.aws_ssm_parameter.al2023_arm64.value
   instance_type          = var.instance_types[0]
-  vpc_security_group_ids = [aws_security_group.edge.id]
   update_default_version = true
+  # A temporary public address at boot: without it the node cannot reach the EC2 API to take the Elastic IP
+  # (no NAT, no EC2 endpoint). Associating the EIP releases it, so the steady-state cost is unchanged.
+  network_interfaces {
+    associate_public_ip_address = true
+    security_groups             = [aws_security_group.edge.id]
+    delete_on_termination       = true
+  }
   iam_instance_profile { arn = aws_iam_instance_profile.app.arn }
   credit_specification { cpu_credits = "unlimited" }
   metadata_options {

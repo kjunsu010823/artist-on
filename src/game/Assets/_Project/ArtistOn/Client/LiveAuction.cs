@@ -101,7 +101,12 @@ namespace MusicTycoon.ArtistOn
 
         void TickExchange()
         {
-            if(loginOpen || budgetModal)return;
+            if(loginOpen)return;
+            if(budgetModal)
+            {
+                if(marketSession!=GameSession.Version)CloseBudget();
+                else {RefreshBudget();return;}
+            }
             if(marketSession!=GameSession.Version)
             {
                 LeaveExchange();

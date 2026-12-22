@@ -318,24 +318,54 @@ namespace MusicTycoon.Features.Auction
             if (Now - receivedAt >= Math.Min(interval, Math.Max(1, board.remainingSeconds))) Refresh();
         }
 
+        private long budgetDraftRound;
+        private int budgetDraftPosition=10000;
+
         private void DrawBudgetEntry(Vector2 size)
         {
             float width=Mathf.Min(size.x-40,550);
             var overlay=Ui.Fill(Ui.Shape(page,"Budget shade",null,Theme.Alpha(Theme.Bg,.95f),Image.Type.Simple).rectTransform);
             overlay.GetComponent<Image>().raycastTarget=true;
-            var panel=Ui.Place(Ui.Card(overlay,"Auction budget"),(size.x-width)/2,(size.y-320)/2,width,320);
-            Ui.Line(panel,"경매 예산 확정",28,Theme.Ink,20,14,width-40,54,true,TextAnchor.MiddleCenter);
-            Ui.Line(panel,$"보유 {board.walletBalance:N0}원",26,Theme.Amber,20,76,width-40,46,true,TextAnchor.MiddleCenter);
-            Ui.Line(panel,"회차 종료까지 예산을 묶고 남은 골드는 반환해요.",20,Theme.Muted,20,130,width-40,54,false,TextAnchor.MiddleCenter);
+            var panel=Ui.Place(Ui.Card(overlay,"Auction budget"),(size.x-width)/2,(size.y-470)/2,width,470);
+            Ui.Line(panel,"경매 예산 확정",28,Theme.Ink,20,14,width-40,48,true,TextAnchor.MiddleCenter);
+            long balance=board.walletBalance;
+            if(budgetDraftRound!=board.roundId)
+            {
+                budgetDraftRound=board.roundId;
+                budgetDraftPosition=10000;
+            }
+            Ui.Line(panel,$"보유 {balance:N0}원",26,Theme.Amber,20,71,width-40,46,true,TextAnchor.MiddleCenter);
+            var amountText=Ui.Line(panel,"",34,Theme.Amber,20,121,width-40,54,true,TextAnchor.MiddleCenter);
+            var reserveText=Ui.Line(panel,"",20,Theme.Teal,20,320,width-40,32,true,TextAnchor.MiddleCenter);
+            Ui.Line(panel,"회차 종료까지 예산을 묶고 남은 골드는 반환해요.",20,Theme.Muted,20,355,width-40,42,false,TextAnchor.MiddleCenter);
+            long amount=0;
+            Button enter=null;
+            Slider slider=null;
+            slider=Ui.Slider(panel,"Budget slider",0,position=>Set(position));
+            slider.maxValue=10000;
+            slider.fillRect.GetComponent<Image>().color=Theme.Amber;
+            Ui.Place(slider,20,188,width-40,60);
             float cell=(width-52)/2;
             var half=Ui.Button(panel,"Half budget",ButtonKind.Secondary,"절반",null,null,
-                ()=>JoinBudget(board.walletBalance/2),cell,72);
-            Ui.Place(half,20,210,cell,72);
-            var all=Ui.Button(panel,"Full budget",ButtonKind.Primary,"전액",null,null,
-                ()=>JoinBudget(board.walletBalance),cell,72);
-            Ui.Place(all,32+cell,210,cell,72);
-            half.interactable=board.walletBalance>=2;
-            all.interactable=board.walletBalance>0;
+                ()=>Set(5000),cell,56);
+            Ui.Place(half,20,254,cell,56);
+            var all=Ui.Button(panel,"Full budget",ButtonKind.Secondary,"전액",null,null,
+                ()=>Set(10000),cell,56);
+            Ui.Place(all,32+cell,254,cell,56);
+            enter=Ui.Button(panel,"Join budget",ButtonKind.Primary,"경매 참여",null,null,
+                ()=>JoinBudget(amount),width-40,60);
+            Ui.Place(enter,20,401,width-40,60);
+            Set(budgetDraftPosition);
+
+            void Set(int position)
+            {
+                budgetDraftPosition=position;
+                if(slider!=null)slider.SetValueWithoutNotify(position);
+                amount=(long)Math.Round(balance*(position/10000m),MidpointRounding.AwayFromZero);
+                amountText.text=$"경매 예산 {amount:N0}원";
+                reserveText.text=$"운영 여유금 {balance-amount:N0}원";
+                if(enter!=null)enter.interactable=amount>0;
+            }
         }
 
         private void JoinBudget(long amount)

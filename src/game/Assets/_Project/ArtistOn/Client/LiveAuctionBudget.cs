@@ -22,7 +22,12 @@ namespace MusicTycoon.ArtistOn
         bool budgetModal, enterAfterBudget, budgetReading;
         float budgetNextRead;
         RectTransform budgetOverlay;
-        long enteredBudget;
+        long enteredBudget, budgetBalance;
+        float nextBudgetRefresh;
+        const int BudgetSliderSteps=10_000;
+        Slider budgetSlider;
+        Button budgetJoin;
+        Text budgetHoldings,budgetAmount,budgetPercent,budgetReserve,budgetRate,budgetWarning,budgetDuration;
         bool OwnBudget => a.liveBudgetRound>0 && GameSession.IsLoggedIn &&
             a.liveBudgetOwner==Owner(GameSession.Server,GameSession.UserId);
 
@@ -55,29 +60,110 @@ namespace MusicTycoon.ArtistOn
                 else DestroyImmediate(budgetOverlay.gameObject);
             }
             budgetOverlay=null;
+            budgetSlider=null;
+            budgetJoin=null;
         }
 
         void DrawBudget(long balance)
         {
             CloseBudget();
+            budgetBalance=Math.Max(0,balance);
             budgetModal=true;
+            nextBudgetRefresh=0;
             budgetOverlay=Plate(view,"Budget confirmation",0,0,w,h,Theme.Hex(0x050812,.90f),0);
             budgetOverlay.GetComponent<Image>().raycastTarget=true;
             float width=Mathf.Min(600,w-36),x=(w-width)/2;
-            var card=Plate(budgetOverlay,"Budget",x,(h-510)/2,width,510,Theme.Surface,20);
-            Txt(card,"경매 예산 확정",30,Theme.Ink,16,12,width-32,54,true,true);
-            Txt(card,"현재 보유 골드",22,Theme.Muted,20,78,width-40,40,false,true);
-            Txt(card,$"{balance:N0}원",36,AuctionGold,20,120,width-40,48,true,true);
-            Txt(card,"경매에 사용할 골드",22,Theme.Muted,20,177,width-40,38,true,true);
-            Txt(card,$"{enteredBudget:N0}원",36,AuctionGold,92,216,width-184,54,true,true);
-            Btn(card,"−",18,216,68,54,enteredBudget>0?()=>{enteredBudget=Math.Max(0,enteredBudget-50_000);DrawBudget(balance);}:null);
-            Btn(card,"+",width-86,216,68,54,enteredBudget<balance?()=>{enteredBudget=Math.Min(balance,enteredBudget+50_000);DrawBudget(balance);}:null);
-            Btn(card,"절반",20,278,(width-52)/2,55,()=>{enteredBudget=balance/2;DrawBudget(balance);});
-            Btn(card,"전액",26+(width-52)/2,278,(width-52)/2,55,()=>{enteredBudget=balance;DrawBudget(balance);});
-            Txt(card,$"운영 여유금 {balance-enteredBudget:N0}원",19,Mint,14,339,width-28,26,true,true);
-            Txt(card,"경매 종료까지 예산을 묶어요. 새 수익은 기획사에 남아요.",18,Theme.Muted,14,371,width-28,44,false,true);
-            Btn(card,"취소",20,426,(width-52)/2,66,CloseBudget);
-            Btn(card,"경매 참여",26+(width-52)/2,426,(width-52)/2,66,enteredBudget>0?()=>StartBudget(enteredBudget):null,1);
+            const float height=610;
+            var card=Plate(budgetOverlay,"Budget",x,(h-height)/2,width,height,Theme.Surface,20);
+            Txt(card,"경매 예산 확정",30,Theme.Ink,16,12,width-32,49,true,true);
+            Txt(card,"현재 보유 골드",21,Theme.Muted,20,65,width-40,32,false,true);
+            budgetHoldings=Txt(card,"",36,AuctionGold,20,99,width-40,49,true,true);
+            Txt(card,"경매에 사용할 골드",21,Theme.Muted,20,154,width-40,33,true,true);
+            budgetAmount=Txt(card,"",38,AuctionGold,20,187,width-40,54,true,true);
+            budgetSlider=Ui.Slider(card,"Budget slider",0,position=>{
+                long amount=(long)Math.Round(budgetBalance*(position/(decimal)BudgetSliderSteps),MidpointRounding.AwayFromZero);
+                SetBudgetAmount(amount,false);
+            });
+            budgetSlider.maxValue=BudgetSliderSteps;
+            budgetSlider.fillRect.GetComponent<Image>().color=AuctionGold;
+            budgetSlider.handleRect.GetComponent<Image>().color=Theme.Hex(0xFFE6AB);
+            Ui.Place(budgetSlider,20,244,width-40,62);
+            Txt(card,"0%",17,Theme.Muted,24,302,92,25);
+            budgetPercent=Txt(card,"",18,AuctionGold,116,302,width-232,25,true,true);
+            Txt(card,"100%",17,Theme.Muted,width-112,302,88,25).alignment=TextAnchor.MiddleRight;
+            Btn(card,"절반",20,336,(width-52)/2,56,()=>SetBudgetAmount(budgetBalance/2));
+            Btn(card,"전액",26+(width-52)/2,336,(width-52)/2,56,()=>SetBudgetAmount(budgetBalance));
+            budgetReserve=Txt(card,"",20,Mint,20,401,width-40,31,true,true);
+            budgetRate=Txt(card,"",20,Theme.Muted,20,432,width-40,30,true,true);
+            var note=Plate(card,"Budget guidance",16,469,width-32,58,Theme.Hex(0x1B2330),10);
+            budgetWarning=Txt(note,"",18,Theme.Muted,10,1,width-52,31,false,true);
+            budgetDuration=Txt(note,"",18,Theme.Muted,10,30,width-52,26,false,true);
+            Btn(card,"취소",20,539,(width-52)/2,62,CloseBudget);
+            budgetJoin=Btn(card,"경매 참여",26+(width-52)/2,539,(width-52)/2,62,()=>StartBudget(enteredBudget),1);
+            SetBudgetAmount(enteredBudget);
+        }
+
+        void SetBudgetAmount(long amount,bool updateSlider=true)
+        {
+            enteredBudget=Math.Max(0,Math.Min(amount,budgetBalance));
+            if(updateSlider && budgetSlider!=null)
+            {
+                float position=budgetBalance==0?0:(float)(enteredBudget*(decimal)BudgetSliderSteps/budgetBalance);
+                budgetSlider.SetValueWithoutNotify(Mathf.Round(position));
+            }
+            RefreshBudgetLabels();
+        }
+
+        void RefreshBudget()
+        {
+            if(budgetSlider==null || budgetOverlay==null)return;
+            float now=Time.realtimeSinceStartup;
+            if(now<nextBudgetRefresh)return;
+            nextBudgetRefresh=now+.5f;
+            long balance=Math.Max(0,market.studioBudgetEnabled?a.money:market.walletBalance);
+            if(balance!=budgetBalance)
+            {
+                bool all=budgetBalance>0 && enteredBudget==budgetBalance;
+                budgetBalance=balance;
+                SetBudgetAmount(all?balance:enteredBudget);
+            }
+            else RefreshBudgetLabels();
+        }
+
+        void RefreshBudgetLabels()
+        {
+            long reserve=budgetBalance-enteredBudget;
+            budgetHoldings.text=$"{budgetBalance:N0}원";
+            budgetAmount.text=$"{enteredBudget:N0}원";
+            double percent=budgetBalance==0?0:enteredBudget*100d/budgetBalance;
+            budgetPercent.text=$"{percent:0.##}%";
+            budgetSlider.interactable=budgetBalance>0;
+            budgetJoin.interactable=enteredBudget>0;
+            budgetJoin.GetComponent<Image>().color=enteredBudget>0?Theme.Amber:Theme.Track;
+            budgetJoin.GetComponentInChildren<Text>().color=enteredBudget>0?Theme.AmberInk:Theme.Disabled;
+            budgetReserve.text=$"운영 여유금 {reserve:N0}원";
+            bool linked=market.studioBudgetEnabled;
+            var rate=linked?a.Income():default;
+            budgetRate.text=linked?"예상 순수익 "+SignedRate(rate.Net)+"/분":"온라인 지갑의 골드를 사용해요.";
+            budgetRate.color=linked?RateColor(rate.Net):Theme.Muted;
+            if(linked && rate.Net<0)
+            {
+                budgetWarning.text=rate.tuition>0?"적자 운영 중 · 경매 전 훈련을 중단해 주세요.":"적자 운영 중 · 운영비를 남기거나 수익 업무를 배정해 주세요.";
+                budgetWarning.color=Theme.Coral;
+                double minutes=reserve/(-rate.Net);
+                budgetDuration.text=reserve==0?"운영 여유금이 없어 경매 중 지출이 막힐 수 있어요.":
+                    minutes<1?"예상 여유금 소진까지 1분 미만":$"예상 여유금 소진까지 {Math.Floor(minutes):N0}분";
+                budgetDuration.color=Theme.Coral;
+                budgetReserve.color=reserve==0?Theme.Coral:Mint;
+            }
+            else
+            {
+                budgetWarning.text="경매 종료까지 선택한 예산이 묶여요.";
+                budgetWarning.color=Theme.Muted;
+                budgetDuration.text="새 수익은 기획사에 쌓여요.";
+                budgetDuration.color=Theme.Muted;
+                budgetReserve.color=Mint;
+            }
         }
 
         void StartBudget(long amount)

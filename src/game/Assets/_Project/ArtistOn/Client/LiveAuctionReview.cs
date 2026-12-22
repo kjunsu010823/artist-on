@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 using static MusicTycoon.Features.Auction.AuctionApi;
 
 namespace MusicTycoon.ArtistOn
@@ -63,10 +64,19 @@ namespace MusicTycoon.ArtistOn
             if(label=="HallIntro"){hall=Hall.Intro;Strike(.32f);return;}
             ReceiveMarket(MarketSample(label!="HallWait",0));
             if(label=="HallOpen" || label=="HallWait")return;
-            if(label=="HallBudget")
+            if(label=="HallBudget" || label=="HallBudgetDeficit")
             {
+                foreach(var artist in a.artists)
+                {
+                    artist.rest=0;
+                    artist.energy=100;
+                    artist.job=label=="HallBudgetDeficit"?2:1;
+                    if(label=="HallBudgetDeficit")artist.xp=new double[6];
+                }
                 var fixture=MarketSample(true,0);
                 fixture.budgetRequired=true;
+                fixture.studioBudgetEnabled=true;
+                a.money=3_200_000;
                 fixture.walletBalance=3_200_000;
                 fixture.currency=0;
                 ReceiveMarket(fixture);
@@ -74,7 +84,42 @@ namespace MusicTycoon.ArtistOn
                 if(!budgetModal || enteredBudget!=3_200_000)throw new Exception("Budget confirmation");
                 TapSeat("절반");
                 if(enteredBudget!=1_600_000)throw new Exception("Budget choice");
+                Canvas.ForceUpdateCanvases();
+                var track=(RectTransform)budgetSlider.handleRect.parent;
+                Vector2 ScreenPoint(float fraction)=>RectTransformUtility.WorldToScreenPoint(canvas.worldCamera,
+                    track.TransformPoint(new Vector3(Mathf.Lerp(track.rect.xMin,track.rect.xMax,fraction),track.rect.center.y)));
+                var pointer=new PointerEventData(EventSystem.current)
+                {
+                    button=PointerEventData.InputButton.Left,
+                    pointerPressRaycast=new RaycastResult{module=canvas.GetComponent<GraphicRaycaster>()},
+                    position=ScreenPoint(.375f)
+                };
+                budgetSlider.OnDrag(pointer);
+                if(Math.Abs(enteredBudget-1_200_000)>640 || Math.Abs(budgetSlider.value-3750)>2)
+                    throw new Exception("Budget drag gesture "+enteredBudget);
+                budgetSlider.value=3750;
+                if(enteredBudget!=1_200_000 || budgetReserve.text!="운영 여유금 2,000,000원")
+                    throw new Exception("Budget slider");
+                budgetSlider.value=0;
+                if(enteredBudget!=0 || budgetJoin.interactable)throw new Exception("Zero budget");
                 TapSeat("전액");
+                if(enteredBudget!=3_200_000 || !budgetJoin.interactable)
+                    throw new Exception("Full budget");
+                if(label=="HallBudgetDeficit")
+                {
+                    if(a.Income().Net>=0 || a.Income().tuition<=0 || !budgetWarning.text.Contains("훈련을 중단") ||
+                        !budgetDuration.text.Contains("운영 여유금이 없어"))
+                        throw new Exception("Training deficit warning");
+                    budgetSlider.value=8750;
+                    if(enteredBudget!=2_800_000 || !budgetDuration.text.Contains("예상 여유금 소진"))
+                        throw new Exception("Reserve duration");
+                    TapSeat("전액");
+                }
+                else
+                {
+                    if(a.Income().Net<0 || budgetWarning.text.Contains("훈련을 중단"))throw new Exception("False deficit");
+                    budgetSlider.value=6250;
+                }
                 return;
             }
             if(label=="HallMail")

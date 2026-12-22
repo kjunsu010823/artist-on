@@ -310,7 +310,7 @@ namespace MusicTycoon.ArtistOn
                 Check(Find<Button>("배치 확정").interactable && lines[0].anchor==Origin && saves==3,
                     "selected equipped list tile moves immediately without saving");
                 Click("취소");
-                Click("보관함 2");
+                Click("보관함 전체 2");
                 var noSpace=Issue(state,2,x.Main,9,0);
                 PreviewFull(a,x);
                 root.GetComponentInChildren<PuzzlePanel>().refresh();
@@ -399,6 +399,36 @@ namespace MusicTycoon.ArtistOn
                 Click("전체 보기");
                 Click("배치 확정");
                 Check(saves==6 && stock.anchor==center && BoardProgress(a,x,3)==(2,100),"same destination after zoom");
+                if(width==1460 && height==720)
+                {
+                    // At the storage cap, expose every item even when the
+                    // active board is full and some pieces are locked.
+                    state.blocks.RemoveAll(b=>b.owner<0);
+                    PreviewFull(a,x);
+                    a.rank=3;
+                    a.rooms[0]=3;
+                    state.storageUpgrades=StorageSlots.Length;
+                    for(int i=0;i<MaxStorageCapacity;i++)
+                    {
+                        var piece=Issue(state,i%4,i%6,i%ShapesOf.Length,i%5);
+                        piece.locked=i%7==0;
+                    }
+                    Check(Stock(state)==Capacity(a) && Capacity(a)==1000,"full storage fixture");
+                    Click("C 판");
+                    Check(VisibleButton("보관함 전체 1000"),"entire stock count");
+                    var allIds=new System.Collections.Generic.List<string>();
+                    for(int pageIndex=0;pageIndex<10;pageIndex++)
+                    {
+                        allIds.AddRange(InventoryIds());
+                        var next=Find<Button>("다음");
+                        if(!next.interactable)break;
+                        Click("다음");
+                    }
+                    Check(allIds.Count==1000 && allIds.SequenceEqual(StoredIds()) &&
+                        saves==6,"all 1000 blocks reachable with no placement or lock filtering");
+                    Click("S 판");
+                    Check(InventoryIds().SequenceEqual(StoredIds().Take(120)),"board tabs reopen the first stock page");
+                }
                 Debug.Log($"PUZZLE DRAG PASS size={width}x{height} overlap=full,partial rotation=ok swap=tap,drag,cancel,commit zoom=S");
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }

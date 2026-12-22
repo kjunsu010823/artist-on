@@ -233,7 +233,7 @@ namespace MusicTycoon.ArtistOn
                 for (int i=0;i<4;i++) {
                     int r=i;
                     Btn(page,Grades[r]+(r>oldRank?" 잠김":" 판"),w-8-(4-i)*tab,10,tab-6,52,
-                        ()=>{rank=r; inventoryScroll=null; equipped=false; zoomed=false; Select(null);},r==rank,
+                        ()=>{rank=r; inventoryScroll=null; inventoryPage=0; equipped=false; zoomed=false; Select(null);},r==rank,
                         accent:r>oldRank?Theme.Muted:BoardColor(r));
                     if(HasUpgrade(agency,artist,r))
                     {

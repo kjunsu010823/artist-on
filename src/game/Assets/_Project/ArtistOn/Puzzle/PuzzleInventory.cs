@@ -43,7 +43,7 @@ namespace MusicTycoon.ArtistOn
                 var visible=equipped?on:bag;
                 float half=(w-26)*.5f;
                 void Filter(bool onlyOn) { equipped=onlyOn; inventoryScroll=null; inventoryPage=0; Select(null); }
-                Btn(p,"보관함 "+bag.Count,10,10,half,46,()=>Filter(false),!equipped);
+                Btn(p,"보관함 전체 "+bag.Count,10,10,half,46,()=>Filter(false),!equipped);
                 if(equipped && bag.Exists(CanReplace))UpgradeBadge(p,half-10,5,24);
                 Btn(p,"장착 "+on.Count,16+half,10,half,46,()=>Filter(true),equipped);
                 float footer=selected!=null?142:78;
@@ -115,6 +115,8 @@ namespace MusicTycoon.ArtistOn
                     if(order==0)order=a.shape.CompareTo(b.shape);
                     return order==0?a.uid.CompareTo(b.uid):order;
                 });
+                int[] stockCounts=new int[4];
+                foreach(var block in blocks)stockCounts[Group(block)]++;
                 int total=blocks.Count,pages=(total+BlocksPerPage-1)/BlocksPerPage;
                 int current=Mathf.Clamp(manual?bagPage:inventoryPage,0,pages-1);
                 if(manual)bagPage=current;else inventoryPage=current;
@@ -156,8 +158,11 @@ namespace MusicTycoon.ArtistOn
                     int count=counts[group];
                     if(count==0)continue;
                     Label(list,manual?(group+2)+"칸":(4-group)+"★",2,top,52,header,18,manual?Sky:Gold,true);
-                    Box(list,"Group rule",49,top+header/2,inner-114,2,Line,1);
-                    Label(list,count+"개",inner-61,top,59,header,16,Theme.Muted,true,TextAnchor.MiddleRight);
+                    bool partialGroup=count<stockCounts[group];
+                    float countWidth=partialGroup?108:60;
+                    Box(list,"Group rule",49,top+header/2,inner-55-countWidth,2,Line,1);
+                    Label(list,partialGroup?$"{count}/{stockCounts[group]}개":count+"개",
+                        inner-countWidth,top,countWidth-2,header,16,Theme.Muted,true,TextAnchor.MiddleRight);
                     top+=header;
                     for(int i=0;i<count;i++)
                     {

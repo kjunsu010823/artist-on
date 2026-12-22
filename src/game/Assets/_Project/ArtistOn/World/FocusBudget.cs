@@ -8,6 +8,8 @@ namespace MusicTycoon.ArtistOn
         const float Gentle=60f, Deep=180f;
         internal static int Rate(bool stage,float elapsed) =>
             !stage ? 12 : elapsed< Gentle ? 30 : elapsed<Deep ? 20 : 15;
+        internal static float RenderDelay(bool focused,bool stagePlaying,bool activeInstrument) =>
+            !focused ? 0 : activeInstrument ? .032f : stagePlaying ? 0 : .125f;
         internal static float Age(float normal)
         {
 #if ARTIST_ON_STAGE
@@ -26,6 +28,10 @@ namespace MusicTycoon.ArtistOn
             if (Rate(true,0)!=30 || Rate(true,59.99f)!=30 || Rate(true,60)!=20 ||
                 Rate(true,179.99f)!=20 || Rate(true,180)!=15 || Rate(false,1)!=12)
                 throw new System.InvalidOperationException("Idle tier boundaries");
+            if(RenderDelay(false,false,false)!=0 || RenderDelay(false,true,true)!=0 ||
+               RenderDelay(true,false,false)!=.125f || RenderDelay(true,true,false)!=0 ||
+               RenderDelay(true,true,true)!=.032f)
+                throw new System.InvalidOperationException("Render throttling must be limited to focus mode");
             int work=0;
             for (int second=0;second<3600;second++)work+=Rate(true,second);
             var full = new Vector2Int(1440,720);

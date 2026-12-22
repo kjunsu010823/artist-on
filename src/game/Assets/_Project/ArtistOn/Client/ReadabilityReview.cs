@@ -11,7 +11,7 @@ namespace MusicTycoon.ArtistOn
     {
         static readonly string[] ReadabilityShots = {
             "Home", "Office", "Work", "Practice", "Recording", "Lounge", "Rookie", "Manage",
-            "Choose", "Warning", "Booked", "StartWork", "Release", "People", "Build",
+            "Choose", "Warning", "Booked", "StartWork", "Release", "People", "PeopleTraining", "PeopleAssign", "Artists", "ScoutStaff", "Build",
             "Staff", "Finance", "Profile", "Alerts", "Options", "Scout", "Offers", "Local",
             "Locked", "Held", "OnlineOpen", "OnlineLeading", "OnlineBid", "OnlineRaise",
             "OnlinePoor", "OnlineLarge", "OnlineRevised", "OnlineClosed", "OnlinePreview",
@@ -64,7 +64,15 @@ namespace MusicTycoon.ArtistOn
                     if(label=="SeatChange")TapSeat("Room slot 0");
                     else if(label!="Single" && label!="FullTeam")TapSeat("Room slot "+SeatOf(null));
                     break;
-                case "People": Go(Page.People); break;
+                case "People": case "PeopleTraining": case "PeopleAssign":
+                    OpenMember(a.Find(3),Page.Home);
+                    if(label!="People")SelectMemberTab(label=="PeopleTraining"?1:2);
+                    break;
+                case "Artists": Go(Page.Artists); break;
+                case "ScoutStaff":
+                    a.staff[1]=1;
+                    ShowStaffInfo(1);
+                    break;
                 case "Build": Construction(); break;
                 case "Staff": Go(Page.Office); break;
                 case "Finance": Go(Page.Money); break;
@@ -210,6 +218,45 @@ namespace MusicTycoon.ArtistOn
                 var control=view.GetComponentsInChildren<Button>().Single(t=>t.name==key && t.interactable);
                 control.onClick.Invoke();
             }
+            if(label=="Artists")
+            {
+                if(roster.cards.Count!=a.artists.Count)throw new InvalidOperationException("Roster members");
+                Tap("Artist filter 4");
+                if(roster.cards.Count!=1 || rosterArtist!=3)throw new InvalidOperationException("Roster status filter");
+                Tap("Roster detail");
+                if(page!=Page.People || details.member!=a.Find(3) || memberTab!=0)
+                    throw new InvalidOperationException("Roster detail origin");
+                details.tabs[1].onClick.Invoke();
+                int oldJob=details.member.Room;
+                details.lines[0].face.GetComponent<Button>().onClick.Invoke();
+                if(details.member.session!=0 || details.member.Room!=oldJob)throw new InvalidOperationException("Training selection");
+                details.tabs[2].onClick.Invoke();
+                details.jobs[0].onClick.Invoke();
+                if(details.member.Room!=oldJob || details.selectedJob!=0)throw new InvalidOperationException("Assignment preview");
+                CloseMember();
+                if(page!=Page.Artists || rosterFilter!=4 || rosterArtist!=3)throw new InvalidOperationException("Roster return");
+                Tap("Roster recruit");
+                if(page!=Page.Scout || scoutOrigin!=Page.Artists)throw new InvalidOperationException("Roster recruit entry");
+                Tap("돌아가기");
+                if(page!=Page.Artists || rosterFilter!=4)throw new InvalidOperationException("Recruit return");
+                Tap("Artist filter -1");
+                Tap("Roster auction");
+                if(page!=Page.Exchange || exchangeOrigin!=Page.Artists)throw new InvalidOperationException("Roster marketplace");
+                ExchangeBack();
+                if(page!=Page.Artists)throw new InvalidOperationException("Roster marketplace return");
+                Debug.Log($"ARTIST ROSTER PASS width={w}");
+                return;
+            }
+            if(label=="ScoutStaff")
+            {
+                if(!StaffInfoOpen)throw new InvalidOperationException("Scout staff info");
+                staffInfo.GetComponentsInChildren<Button>().Single(b=>b.name=="Scout recruitment").onClick.Invoke();
+                if(page!=Page.Scout || StaffInfoOpen)throw new InvalidOperationException("Scout NPC recruitment");
+                Tap("돌아가기");
+                if(page!=Page.Home)throw new InvalidOperationException("Scout NPC return");
+                Debug.Log($"SCOUT NPC PASS width={w}");
+                return;
+            }
             if(label is "Single" or "FullTeam" or "Booked" or "Recording")
             {
                 for(int i=0;i<4;i++)
@@ -291,8 +338,14 @@ namespace MusicTycoon.ArtistOn
             }
             else if(label=="Options")
             {
-                Tap("30초");Tap("화면 켜 두기");
-                if(a.idleDelay!=30 || !a.noSleep) throw new InvalidOperationException("Focus options");
+                Tap("끔");
+                if(a.idleDelay!=0)throw new InvalidOperationException("Automatic focus disabled");
+                Tap("1분");
+                if(a.idleDelay!=60)throw new InvalidOperationException("Automatic focus one minute");
+                Tap("10분");
+                if(a.idleDelay!=600)throw new InvalidOperationException("Automatic focus ten minutes");
+                Tap("3분");Tap("화면 켜 두기");
+                if(a.idleDelay!=180 || !a.noSleep) throw new InvalidOperationException("Focus options");
             }
             else return;
             if(balance!=a.money)throw new InvalidOperationException("Unexpected spend in "+label);

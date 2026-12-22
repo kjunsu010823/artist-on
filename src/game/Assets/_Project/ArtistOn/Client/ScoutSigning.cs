@@ -141,7 +141,7 @@ namespace MusicTycoon.ArtistOn
                 Tag(s.previous,"BEFORE",Theme.Ink);
                 Tag(s.hero,"AFTER",tint);
             }
-            Btn(view,"확인",cx-156,top+height+42,312,72,()=>Go(Page.Home),1);
+            Btn(view,"확인",cx-156,top+height+42,312,72,()=>Go(scoutOrigin),1);
             s.Tick(0);
         }
     }

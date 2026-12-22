@@ -138,6 +138,7 @@ namespace MusicTycoon.ArtistOn
                 if(root.gameObject.activeSelf && label.Overlaps(box))root.gameObject.SetActive(false);
             }
             internal float Avoid(Rect box)=>root.gameObject.activeInHierarchy && label.Overlaps(box)?label.yMin-box.height-3:box.y;
+            internal float BeforeLabel(Rect box)=>root.gameObject.activeInHierarchy && label.Overlaps(box)?label.xMin-4:box.xMax;
             internal float Distance(Vector2 p)=>figure.Contains(p)?(figure.center-p).sqrMagnitude:float.PositiveInfinity;
         }
     }

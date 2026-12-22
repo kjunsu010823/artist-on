@@ -113,6 +113,78 @@ namespace MusicTycoon.ArtistOn
                 if(Bounds(labels[i]).Overlaps(Bounds(labels[j])))throw new Exception("Overlapping gains");
         }
 
+        void SeedRecordingMeter(string label)
+        {
+            SeedGrowth("HQGrowthBars");
+            if(label.StartsWith("HQRecordingMeterDone",StringComparison.Ordinal))a.staff[0]=-1;
+        }
+
+        void ReviewRecordingMeter(string label)
+        {
+            const string path="Agency view/Activity bar 4";
+            bool done=label.StartsWith("HQRecordingMeterDone",StringComparison.Ordinal);
+            bool zoom=label is "HQRecordingMeterZoom" or "HQRecordingMeterDone";
+            a.recoveryClock=a.clock+19;
+            if(zoom)OnWorldRoomTapped(3);
+            Canvas.ForceUpdateCanvases();
+            world.RenderFrame(12);
+            float progress=(a.studioTicks+19f/30)/a.Cycle;
+            if(done)
+            {
+                a.recoveryClock=a.clock;
+                a.studioTicks=a.Cycle-1;
+                a.Accrue(a.clock+30,false,out _,liveGains);
+                if(!liveGains.recorded || a.artists.Any(x=>x.Room==3))
+                    throw new Exception("Recording completion must survive artists leaving the room");
+                world.ShowGains(liveGains,12);
+                world.Refresh();
+                world.RenderFrame(12.35f);
+                progress=1;
+            }
+            Canvas.ForceUpdateCanvases();
+            var meter=scene.Find(path) as RectTransform;
+            if(!meter || !meter.gameObject.activeInHierarchy || !world.TryRoomRect(3,out var room))
+                throw new Exception("Missing recording meter");
+            var bar=meter.Find("Track") as RectTransform;
+            var fill=bar.Find("Fill") as RectTransform;
+            var labelText=meter.GetComponentInChildren<Text>(true);
+            float top=-meter.anchoredPosition.y;
+            float roomTop=(1-room.yMax)*h;
+            if(top<roomTop-12 || top>roomTop+Mathf.Max(12,room.height*h*.15f) ||
+                meter.anchoredPosition.x<Mathf.Max(0,room.xMin*w) ||
+                meter.anchoredPosition.x+meter.rect.width>Mathf.Min(w,room.xMax*w)+1)
+                throw new Exception("Recording meter outside the room header");
+            var producer=scene.Find("Agency view/Staff markers/Staff tag 3") as RectTransform;
+            if(producer && producer.gameObject.activeInHierarchy)
+            {
+                var meterBounds=new Rect(meter.anchoredPosition.x,top,meter.rect.width,meter.rect.height);
+                var tagBounds=new Rect(producer.anchoredPosition.x,-producer.anchoredPosition.y,producer.rect.width,producer.rect.height);
+                if(meterBounds.Overlaps(tagBounds))throw new Exception("Recording meter overlaps producer");
+            }
+            if(Mathf.Abs(fill.anchorMax.x-progress)>.001f ||
+                labelText.gameObject.activeInHierarchy!=(zoom || done) ||
+                ((zoom || done) && labelText.text!=(done?"녹음 완료":Mathf.FloorToInt(progress*100)+"%")) ||
+                bar.Find("Completion shine").GetComponent<Image>().enabled!=done)
+                throw new Exception("Recording progress or completion state");
+            if(!zoom && !done)
+            {
+                var work=scene.Find("Agency view/Activity bar 0/Track/Fill") as RectTransform;
+                if(!work || !work.gameObject.activeInHierarchy || Mathf.Abs(work.anchorMax.x-19f/30)>.001f)
+                    throw new Exception("Work timer regression");
+            }
+            Debug.Log($"RECORDING METER PASS {label} {w}x{h} top={top:F1} roomTop={roomTop:F1} progress={progress:F3}");
+        }
+
+        void CheckRecordingMeter(string label)
+        {
+            if(label.StartsWith("HQRecordingMeterDone",StringComparison.Ordinal))
+            {
+                world.RenderFrame(14);
+                if(scene.Find("Agency view/Activity bar 4").gameObject.activeInHierarchy)
+                    throw new Exception("Stale recording completion");
+            }
+        }
+
         void CheckGrowth(string label)
         {
             if(RewardsOpen)

@@ -61,6 +61,7 @@ namespace MusicTycoon.ArtistOn
             if(label=="HQEmpty")a.staff=new[]{0,-1,0,0};
             if(label=="HQOffice")foreach(var x in a.artists){x.job=0;x.rest=0;}
             if(label.StartsWith("HQGrowth",StringComparison.Ordinal))SeedGrowth(label);
+            if(label.StartsWith("HQRecordingMeter",StringComparison.Ordinal))SeedRecordingMeter(label);
             if(label.StartsWith("HQLounge",StringComparison.Ordinal))
             {
                 a.studioTicks=0;
@@ -106,6 +107,7 @@ namespace MusicTycoon.ArtistOn
                 return;
             }
             if(label.StartsWith("HQGrowth",StringComparison.Ordinal)){ReviewGrowth(label);return;}
+            if(label.StartsWith("HQRecordingMeter",StringComparison.Ordinal)){ReviewRecordingMeter(label);return;}
             if(label=="HQManager")
             {
                 Ai.ArtistOnAiPanel.Preview(view);
@@ -362,6 +364,7 @@ namespace MusicTycoon.ArtistOn
                 return;
             }
             if(label.StartsWith("HQGrowth",StringComparison.Ordinal)){CheckGrowth(label);return;}
+            if(label.StartsWith("HQRecordingMeter",StringComparison.Ordinal)){CheckRecordingMeter(label);return;}
             if(label is "HQHome" or "HQHigh" or "HQLevel1")
             {
                 for(int i=0;i<4;i++)

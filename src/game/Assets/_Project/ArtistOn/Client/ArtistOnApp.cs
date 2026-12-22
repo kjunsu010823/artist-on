@@ -285,7 +285,7 @@ namespace MusicTycoon.ArtistOn
         {
             if(Guiding && p!=Page.Home)return;
             if(page==Page.Exchange && p!=page)LeaveExchange();
-            if(page==Page.Mail && p!=page)auctionInbox=false;
+            if(page==Page.Mail && p!=page){auctionInbox=false;mailPage=0;}
             if(p==Page.Exchange && page!=p)BeginExchange();
             if(page==Page.Weekly && p!=Page.Weekly)LeaveWeekly();
             world.CancelTouches();

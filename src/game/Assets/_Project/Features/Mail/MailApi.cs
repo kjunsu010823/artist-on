@@ -55,5 +55,8 @@ namespace MusicTycoon.Features.Mail
 
         public static IEnumerator ClaimAll(Action<Board> done, Action<ApiError> fail) =>
             ApiClient.Post(Path + "/claim-all", new ClaimRequest(), done, fail);
+
+        public static IEnumerator ArchiveClaimed(Action<Board> done, Action<ApiError> fail) =>
+            ApiClient.Post(Path + "/archive-claimed", new ClaimRequest(), done, fail);
     }
 }

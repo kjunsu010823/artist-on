@@ -30,7 +30,7 @@ namespace MusicTycoon.ArtistOn
             for(;n>0;n>>=1)total+=n&1;
             return total;
         }
-        int UnreadLetters=>CountBits(LetterMask&~a.openedLetters);
+        int UnreadLetters=>CountBits(LetterMask&~a.openedLetters&~a.deletedLetters)+a.PendingPuzzleMail;
         int UnreadAlerts=>(a.NextShow!=null?1:0)+(a.HasMoment?1:0)+CountBits(AlertMask&~a.seenAlerts)+
             (!string.IsNullOrEmpty(a.settlement)&&a.settlement!=a.seenSettlement?1:0);
 
@@ -47,7 +47,7 @@ namespace MusicTycoon.ArtistOn
             if(!rehearsal && ConnectedMarket)FetchAuctionLetters();
         }
 
-        void FetchAuctionLetters(long claim=0)
+        void FetchAuctionLetters(long claim=0,bool all=false,bool remove=false)
         {
             if(mailBusy || !ConnectedMarket)return;
             mailBusy=true;
@@ -57,98 +57,48 @@ namespace MusicTycoon.ArtistOn
                 mailBusy=false;
                 if(GameSession.Version!=version)return;
                 auctionLetters=reply;
-                if(page==Page.Mail && auctionInbox)Go(Page.Mail);
+                if(page==Page.Mail && auctionInbox)
+                {
+                    Go(Page.Mail);
+                    if(remove)Notify("수령 완료 우편을 삭제했어요.");
+                    else if(all||claim>0)Notify($"우편 {reply.claimedCount}건 수령 완료");
+                }
             };
             Action<ApiError> fail=error=>{
                 mailBusy=false;
+                if(GameSession.Version!=version)return;
                 auctionMailError=error?.message??"우편함을 다시 확인해 주세요.";
                 if(page==Page.Mail && auctionInbox)Go(Page.Mail);
             };
-            StartCoroutine(claim==0?MailApi.Get(done,fail):MailApi.Claim(claim,done,fail));
-        }
-
-        void DrawAuctionInbox()
-        {
-            Header("경매 우편함");
-            Btn(view,"일반 우편",20,88,160,56,()=>{auctionInbox=false;Go(Page.Mail);});
-            Btn(view,"새로고침",w-170,88,150,56,mailBusy?null:()=>FetchAuctionLetters());
-            if(auctionLetters?.mails==null)
-            {
-                Txt(view,auctionMailError??"경매 우편 확인 중",24,Theme.Muted,20,h/2-40,w-40,80,false,true);
-                return;
-            }
-            var letters=auctionLetters.mails.Where(m=>m.type=="AUCTION_WON" || m.type=="AUCTION_REFUND").ToArray();
-            if(letters.Length==0)Txt(view,"받을 경매 우편이 없어요.",24,Theme.Muted,20,h/2-40,w-40,80,false,true);
-            float width=Mathf.Min(900,w-40);
-            float left=(w-width)/2;
-            const float row=104;
-            var holder=Ui.Place(Ui.Node(view,"Auction mail list"),left,160,width,h-180);
-            var content=MemberScroll(null,holder,0,width,h-180,Mathf.Max(h-180,letters.Length*row));
-            for(int i=0;i<letters.Length;i++)
-            {
-                var mail=letters[i];
-                var tile=Plate(content,"Auction mail",0,i*row,width-10,row-8,Theme.Surface);
-                string resource=mail.title.EndsWith("반박",StringComparison.Ordinal)?"banbak":
-                    mail.title.EndsWith("강다온",StringComparison.Ordinal)?"daon":null;
-                if(resource!=null) {
-                    var avatar=Ui.Place(Ui.Node(tile,"Artist portrait"),8,8,80,80).gameObject.AddComponent<Picture>();
-                    avatar.Texture=Resources.Load<Texture2D>("Portraits/"+resource);
-                    avatar.FocusY=.78f;
-                    avatar.Radius=9;
-                    avatar.raycastTarget=false;
-                }
-                else Ui.Icon(tile,"gavel",36,AuctionGold,28,29);
-                Txt(tile,mail.title,22,AuctionGold,100,10,width-264,34,true);
-                string value=mail.type=="AUCTION_WON"?"아티스트 영입 · 기한 없음":$"{mail.currencyAmount:N0}원 반환";
-                Txt(tile,value,18,Theme.Muted,100,48,width-264,34);
-                Btn(tile,mail.claimed?"수령 완료":"받기",width-146,15,126,66,
-                    mail.claimed || mailBusy?null:()=>FetchAuctionLetters(mail.mailId),1);
-            }
-            if(auctionMailError!=null)Notify(auctionMailError);
+            if(page==Page.Mail && auctionInbox)Go(Page.Mail);
+            StartCoroutine(remove?MailApi.ArchiveClaimed(done,fail):all?MailApi.ClaimAll(done,fail):
+                claim==0?MailApi.Get(done,fail):MailApi.Claim(claim,done,fail));
         }
 
         void Inbox(bool alerts)
         {
-            if(!alerts && auctionInbox){DrawAuctionInbox();return;}
-            Header(alerts?"알림":"우편함");
+            if(!alerts){if(auctionInbox)DrawAuctionInbox();else DrawLocalInbox();return;}
+            Header("알림");
             wallet.gameObject.SetActive(false);
-            if(alerts)
-                Btn(view,"우편함",w-184,12,164,62,()=>Go(Page.Mail),2);
-            else
-            {
-                Btn(view,$"알림 {UnreadAlerts}",w-184,12,164,62,()=>Go(Page.Alerts),2);
-                if(ConnectedMarket)
-                    Btn(view,"경매 우편",w-356,12,164,62,OpenAuctionMail,2);
-            }
+            Btn(view,"우편함",w-184,12,164,62,()=>Go(Page.Mail),2);
             var rows=new List<(string title,string note,Action open)>();
-            var old=alerts?a.seenAlerts:a.openedLetters;
-            int current=alerts?AlertMask:LetterMask;
+            var old=a.seenAlerts;
+            int current=AlertMask;
             void Item(int mask,string title,string msg,Action click)
             {
                 if((current&mask)!=0)rows.Add((((old&mask)==0?"●  ":"")+title,msg,click));
             }
-            if(alerts)
-            {
-                if(a.HasMoment)rows.Add(("●  "+a.MomentLead.name+"의 이야기",MomentTitles[a.MomentLead.id],()=>Go(Page.Moment)));
-                if(a.NextShow!=null)rows.Add(("●  공연 초대  ·  "+a.invitations.Count+"건",a.NextShow.PairName+"   /   "+AlbumPlayer.TitleOf(a.NextShow.track),BeginShow));
-                if(!string.IsNullOrEmpty(a.settlement))rows.Add(("경매 종료",a.settlement,()=>Go(Page.Auction)));
-                Item(4,"기획사 승급","상위 랭크 멤버가 있어요. 승급 조건을 확인하세요.",()=>Go(Page.Profile));
-                Item(32,"퍼즐 보관함이 가득 찼어요","블록을 배치하거나 조합해 빈칸을 만드세요.",StorageChoice);
-                Item(8,"외주 도착","공용 보관함에 블록 "+a.puzzle.blocks.Count(b=>b.owner<0)+"개가 있어요.",()=>Go(Page.PuzzleRoster));
-                Item(2,"회복 중",string.Join(", ",a.artists.Where(x=>x.rest>0).Select(x=>x.name))+" · 휴게실을 확인하세요.",()=>OpenRoom(4));
-                Item(16,"배정 대기","사옥에서 멤버를 누르면 업무를 정할 수 있어요.",()=>{focus=0;Go(Page.Home);});
-                Item(1,"네 명이 모였어요","녹음실에서 네 파트를 채워 새 음원 해금에 도전해 보세요.",()=>Go(Page.Studio));
-                a.seenAlerts=current;
-                a.seenSettlement=a.settlement;
-            }
-            else
-            {
-                Item(8,"전곡 수집 축하 편지","여섯 장을 다 모았어요. 오늘의 재생 목록을 골라 볼까요?",()=>Go(Page.Music));
-                Item(4,"녹음실에서 보낸 편지","해금한 음원을 음악 보관함에 넣어 두었어요.",()=>Go(Page.Music));
-                Item(2,"매니저의 첫 보고","외주는 제가 가져올게요. 퍼즐에 놓을 자리를 골라 주세요.",()=>Go(Page.PuzzleRoster));
-                Item(1,a.title+"에 오신 걸 환영해요","시설별 설명은 설정에서 다시 볼 수 있어요.",()=>Go(Page.Options));
-                a.openedLetters=current;
-            }
+            if(a.HasMoment)rows.Add(("●  "+a.MomentLead.name+"의 이야기",MomentTitles[a.MomentLead.id],()=>Go(Page.Moment)));
+            if(a.NextShow!=null)rows.Add(("●  공연 초대  ·  "+a.invitations.Count+"건",a.NextShow.PairName+"   /   "+AlbumPlayer.TitleOf(a.NextShow.track),BeginShow));
+            if(!string.IsNullOrEmpty(a.settlement))rows.Add(("경매 종료",a.settlement,()=>Go(Page.Auction)));
+            Item(4,"기획사 승급","상위 랭크 멤버가 있어요. 승급 조건을 확인하세요.",()=>Go(Page.Profile));
+            Item(32,"퍼즐 보관함이 가득 찼어요","블록을 배치하거나 조합해 빈칸을 만드세요.",StorageChoice);
+            Item(8,"외주 도착","공용 보관함에 블록 "+a.puzzle.blocks.Count(b=>b.owner<0)+"개가 있어요.",()=>Go(Page.PuzzleRoster));
+            Item(2,"회복 중",string.Join(", ",a.artists.Where(x=>x.rest>0).Select(x=>x.name))+" · 휴게실을 확인하세요.",()=>OpenRoom(4));
+            Item(16,"배정 대기","사옥에서 멤버를 누르면 업무를 정할 수 있어요.",()=>{focus=0;Go(Page.Home);});
+            Item(1,"네 명이 모였어요","녹음실에서 네 파트를 채워 새 음원 해금에 도전해 보세요.",()=>Go(Page.Studio));
+            a.seenAlerts=current;
+            a.seenSettlement=a.settlement;
             Save();
             if(rows.Count==0)Txt(view,"새 소식이 없어요.",24,Theme.Muted,24,h/2-40,w-48,80,false,true);
             float gap=Math.Min(136,(h-118)/Math.Max(1,rows.Count));
@@ -156,8 +106,8 @@ namespace MusicTycoon.ArtistOn
             {
                 var row=rows[i];
                 var b=Btn(view,"",22,96+i*gap,w-44,gap-9,row.open);
-                if(alerts && i==0 && a.HasMoment)b.name="멤버 이야기";
-                if(alerts && a.NextShow!=null && i==(a.HasMoment?1:0))b.name="예약 공연";
+                if(i==0 && a.HasMoment)b.name="멤버 이야기";
+                if(a.NextShow!=null && i==(a.HasMoment?1:0))b.name="예약 공연";
                 if(row.open==(Action)StorageChoice)b.name="Storage alert";
                 Txt(b.transform,row.title,22,Mint,21,4,w-142,(gap-12)/2,true);
                 Txt(b.transform,row.note,20,Theme.Ink,21,(gap-12)/2,w-142,(gap-12)/2);

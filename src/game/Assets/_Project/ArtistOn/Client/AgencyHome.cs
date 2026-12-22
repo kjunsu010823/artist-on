@@ -153,8 +153,8 @@ namespace MusicTycoon.ArtistOn
                         if(rect.anchoredPosition.x<0 || rect.rect.width<=0 || rect.rect.height<=0)
                             throw new InvalidOperationException("Invalid shortcut bounds: "+button.name);
                     }
-                    foreach(var (shortcut,target) in new[]{"아티스트 영입","외주 퍼즐","경매장","건설 모드"}.Zip(
-                        new[]{Page.Scout,Page.PuzzleRoster,Page.Exchange,Page.Build},(name,destination)=>(name,destination)))
+                    foreach(var (shortcut,target) in new[]{"아티스트","외주 퍼즐","경매장","건설 모드"}.Zip(
+                        new[]{Page.Artists,Page.PuzzleRoster,Page.Exchange,Page.Build},(name,destination)=>(name,destination)))
                     {
                         app.view.Find("Shortcuts/"+shortcut).GetComponent<Button>().onClick.Invoke();
                         if(app.page!=target)throw new InvalidOperationException("Home shortcut: "+shortcut);

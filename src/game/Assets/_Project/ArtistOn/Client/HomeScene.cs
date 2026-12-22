@@ -65,9 +65,7 @@ namespace MusicTycoon.ArtistOn
         void OnArtistTapped(int id)
         {
             if(!CanExplore || page!=Page.Home || a.Find(id)==null)return;
-            artist=id;
-            focus=a.Find(id).Room;
-            Go(Page.People);
+            OpenMember(a.Find(id),Page.Home);
         }
         void OnRoomTapped(int id)
         {

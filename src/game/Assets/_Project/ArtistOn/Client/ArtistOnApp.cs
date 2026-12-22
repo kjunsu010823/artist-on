@@ -12,7 +12,7 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp : MonoBehaviour
     {
-        enum Page { Title, Home, Build, People, Office, Scout, Auction, PuzzleRoster, Puzzle, Mail, Alerts, Profile, Studio, Music, Money, Options, Idle, Room, Moment, Live, Receipt, Weekly, Exchange, ScoutSigned }
+        enum Page { Title, Home, Build, People, Office, Scout, Auction, PuzzleRoster, Puzzle, Mail, Alerts, Profile, Studio, Music, Money, Options, Idle, Room, Moment, Live, Receipt, Weekly, Exchange, ScoutSigned, Artists }
         Agency a;
         AgencyStore store;
         AgencyWorld world;
@@ -26,6 +26,7 @@ namespace MusicTycoon.ArtistOn
         Page page;
         Page puzzleOrigin = Page.PuzzleRoster;
         Page auctionOrigin = Page.Home;
+        Page scoutOrigin = Page.Home;
         Text wallet,clockLabel;
         InputField nameField;
         string draftName;
@@ -168,7 +169,7 @@ namespace MusicTycoon.ArtistOn
             if(page==Page.People)People();
             else if(page==Page.Room || page==Page.Office)refreshRoom?.Invoke();
             else if(page==Page.Mail && !auctionInbox)RefreshMailboxStock();
-            else if(page==Page.PuzzleRoster || page==Page.Money || page==Page.Auction || page==Page.Profile || page==Page.Moment)Go(page);
+            else if(page==Page.Artists || page==Page.PuzzleRoster || page==Page.Money || page==Page.Auction || page==Page.Profile || page==Page.Moment)Go(page);
         }
         void Save() => TrySave();
         bool TrySave()
@@ -237,8 +238,10 @@ namespace MusicTycoon.ArtistOn
                     return;
                 }
                 if(page==Page.Room && CancelSeatSelection())return;
+                if(page==Page.People){CloseMember();return;}
                 if(page==Page.Home && world.IsZoomed){FitBuilding();return;}
                 if(page==Page.Auction)Go(auctionOrigin);
+                else if(page==Page.Scout || page==Page.ScoutSigned)Go(scoutOrigin);
                 else if(page==Page.Moment)Go(Page.Alerts);
                 else if(page==Page.Idle)Go(Page.Home);
                 else if(page!=Page.Home&&page!=Page.Title)Go(Page.Home);
@@ -288,6 +291,9 @@ namespace MusicTycoon.ArtistOn
         void Go(Page p)
         {
             if(Guiding && p!=Page.Home)return;
+            if(p==Page.Scout && page is not (Page.Scout or Page.Exchange or Page.Auction or Page.ScoutSigned))
+                scoutOrigin=page==Page.Artists || StaffInfoOpen && (page is Page.Room or Page.Office) ? page : Page.Home;
+            if(page==Page.Artists)LeaveArtistRoster();
             if(page==Page.Exchange && p!=page)LeaveExchange();
             if(page==Page.Scout && p!=page)scoutDraw=null;
             if(page==Page.ScoutSigned && p!=page)scoutSigning=null;
@@ -357,6 +363,7 @@ namespace MusicTycoon.ArtistOn
                 case Page.Exchange: DrawExchange();break;
                 case Page.Auction: Auction();break;
                 case Page.People: People();break;
+                case Page.Artists: Artists();break;
                 case Page.Room: RoomControls();break;
                 case Page.PuzzleRoster: PuzzleRoster();break;
                 case Page.Puzzle:

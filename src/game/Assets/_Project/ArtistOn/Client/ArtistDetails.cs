@@ -28,14 +28,22 @@ namespace MusicTycoon.ArtistOn
             internal RectTransform root;
             internal Vector2 screen;
             internal Artist member;
-            internal Text name, grade, energy, score, lesson, tip;
-            internal RectTransform stamina;
+            internal Picture portrait;
+            internal Image portraitFrame;
+            internal Text name, grade, energy, score, lesson, tip, status, statusDetail, main, training, trainingXp;
+            internal RectTransform stamina, trainingBar;
+            internal readonly RectTransform[] panes=new RectTransform[3];
+            internal readonly Button[] tabs=new Button[3];
             internal readonly SessionLine[] lines=new SessionLine[6];
             internal readonly Button[] jobs=new Button[5];
-            internal Button follow, intensive, puzzle;
+            internal Button follow, intensive, puzzle, assign;
+            internal int selectedJob;
         }
         MemberSheet details;
         int warmStage;
+        int memberTab;
+        Page memberOrigin=Page.Home;
+        static readonly string[] DetailTabs={"개요","훈련","배치"};
 
         void DetailLayout(out float width,out float height,out Vector2 cameraArea)
         {
@@ -75,9 +83,26 @@ namespace MusicTycoon.ArtistOn
             Ui.Place(scene,0,0,cameraArea.x,cameraArea.y);
             world.Focus(focus,false);
             EnsureMemberSheet(width,height,cameraArea);
+            if(details.member!=x)details.selectedJob=x.Room;
             details.member=x;
+            SelectMemberTab(memberTab);
             BindMember();
             details.root.gameObject.SetActive(true);
+        }
+
+        void OpenMember(Artist member,Page origin)
+        {
+            memberOrigin=origin;
+            memberTab=0;
+            artist=member.id;
+            focus=member.Room;
+            Go(Page.People);
+        }
+
+        void CloseMember()
+        {
+            focus=-1;
+            Go(memberOrigin);
         }
 
         void EnsureMemberSheet(float width,float height,Vector2 cameraArea)
@@ -95,67 +120,128 @@ namespace MusicTycoon.ArtistOn
             d.root.gameObject.SetActive(false);
             var sheet=Plate(d.root,"Artist details",w-width,h-height,width,height,Theme.Hex(0x151B2B),0);
             var peek=Ui.Place(Ui.Node(d.root,"Dismiss detail"),0,0,cameraArea.x,cameraArea.y);
-            void Close(){focus=-1;Go(Page.Home);}
-            Ui.Touch(peek,Close);
-            var close=Btn(sheet,"",width-82,10,64,64,Close);
+            Ui.Touch(peek,CloseMember);
+            var close=Btn(sheet,"",width-76,12,58,58,CloseMember);
             Ui.Icon(close.transform,"close",28,Theme.Ink,18,18);
-            d.name=Txt(sheet,"",31,Theme.Ink,22,7,154,53,true);
-            d.grade=Txt(sheet,"",20,Lilac,180,11,width-270,45,true);
-            d.energy=Txt(sheet,"",19,Mint,23,60,width*.48f,35,true);
-            d.score=Txt(sheet,"",19,Theme.Muted,width*.51f,60,width*.49f-86,35,false,true);
-            d.stamina=(RectTransform)Ui.Place(Ui.Bar(sheet,1,Mint,8),22,102,width-44,8).GetChild(0);
-            float row=Math.Min(88,(height-354)/6);
+            const float pad=20, gap=8, bodyTop=210;
+            float inner=width-2*pad, bodyHeight=height-bodyTop-pad;
+            var frame=Plate(sheet,"Potential frame",pad,16,88,90,Theme.LineStrong,12);
+            d.portraitFrame=frame.GetComponent<Image>();
+            var portrait=Ui.Place(Ui.Portrait(frame,Portraits.Find(Names[0]),9),3,3,82,84);
+            d.portrait=portrait.GetComponentInChildren<Picture>();
+            d.name=Txt(sheet,"",32,Theme.Ink,122,13,width-210,43,true);
+            d.grade=Txt(sheet,"",21,Lilac,122,56,width-144,30,true);
+            d.score=Txt(sheet,"",19,Theme.Muted,122,88,width-144,29);
+            d.energy=Txt(sheet,"",20,Mint,pad,122,inner,29,true);
+            d.stamina=(RectTransform)Ui.Place(Ui.Bar(sheet,1,Mint,8),pad,153,inner,8).GetChild(0);
+            float tabWidth=(inner-2*gap)/3;
+            for(int i=0;i<3;i++)
+            {
+                int tab=i;
+                d.tabs[i]=Btn(sheet,DetailTabs[i],pad+i*(tabWidth+gap),172,tabWidth,47,()=>SelectMemberTab(tab));
+                d.panes[i]=Ui.Place(Ui.Node(sheet,"Artist "+DetailTabs[i]),pad,bodyTop+17,inner,bodyHeight-17);
+            }
+
+            var overview=d.panes[0];
+            float contentHeight=bodyHeight-17;
+            float actionY=contentHeight-60;
+            float boxHeight=Mathf.Min(138,(actionY-12)/2);
+            var status=Plate(overview,"Current activity",0,0,inner,boxHeight,Theme.Raised,14);
+            d.status=Txt(status,"",25,Theme.Ink,15,7,inner-30,42,true);
+            d.statusDetail=Txt(status,"",20,Mint,15,51,inner-30,34,true);
+            d.main=Txt(status,"",19,Theme.Muted,15,85,inner-30,Mathf.Max(25,boxHeight-87));
+            var session=Plate(overview,"Training summary",0,boxHeight+9,inner,boxHeight,Theme.Raised,14);
+            Txt(session,"현재 훈련 세션",20,Theme.Muted,15,4,inner-30,31,true);
+            d.training=Txt(session,"",24,Theme.Ink,15,35,inner-30,36,true);
+            d.trainingXp=Txt(session,"",19,Lilac,15,71,inner-30,28);
+            d.trainingBar=(RectTransform)Ui.Place(Ui.Bar(session,0,Lilac,7),15,boxHeight-13,inner-30,7).GetChild(0);
+            float half=(inner-gap)/2;
+            Btn(overview,"업무 변경",0,actionY,half,60,()=>SelectMemberTab(2),1);
+            d.puzzle=Btn(overview,"외주 퍼즐",half+gap,actionY,half,60,()=>OpenMemberPuzzle(d.member),3);
+
+            var trainingPane=d.panes[1];
+            bool compact=contentHeight<475;
+            int cols=compact?2:1, rows=6/cols;
+            float cell=(inner-(cols-1)*gap)/cols;
+            float row=(contentHeight-106-(rows-1)*gap)/rows;
             for(int i=0;i<6;i++)
             {
                 int s=i;
-                var button=Btn(sheet,"",18,125+i*row,width-36,row-5,()=>{
+                var button=Btn(trainingPane,"",i%cols*(cell+gap),i/cols*(row+gap),cell,row,()=>{
                     d.member.session=s;
                     ChangeSession();
                 });
                 var t=button.transform;
-                float len=width-332;
-                var track=Ui.Place(Ui.Bar(t,1,Lilac,8),276,row*.66f,len,8);
+                float trackX=compact?12:cell*.49f,trackWidth=cell-trackX-13;
+                var track=Ui.Place(Ui.Bar(t,1,Lilac,7),trackX,row-13,trackWidth,7);
+                float titleX=compact?40:46;
                 d.lines[i]=new SessionLine{
-                    face=button.image, icon=Ui.Icon(t,SessionIcons[i],26,Mint,13,(row-31)/2),
-                    title=Txt(t,"",20,Mint,46,0,116,row-5,true),
-                    level=Txt(t,"",19,Mint,163,0,109,row-5,true),
-                    xp=Txt(t,"",18,Mint,276,0,len,row*.63f,true,true),
+                    face=button.image, icon=Ui.Icon(t,SessionIcons[i],23,Mint,11,10),
+                    title=Txt(t,"",20,Mint,titleX,0,compact?cell-titleX-10:cell*.23f,compact?33:row,true),
+                    level=Txt(t,"",18,Mint,compact?12:cell*.25f,compact?32:0,compact?cell*.45f:cell*.24f,compact?25:row,true),
+                    xp=Txt(t,"",18,Mint,compact?cell*.46f:trackX,compact?32:0,compact?cell*.54f-12:trackWidth,compact?25:row-14,true,true),
                     fill=track.GetChild(0).GetComponent<Image>()
                 };
             }
-            float y=128+row*6;
-            d.lesson=Txt(sheet,"",19,Theme.Ink,22,y,width-44,38,true);
-            d.follow=Btn(sheet,"",20,y+44,width*.36f-22,59,()=>{d.member.follow=!d.member.follow;ChangeSession();});
-            d.intensive=Btn(sheet,"",width*.36f+5,y+44,width*.26f-10,59,()=>{
+            float y=contentHeight-101;
+            d.lesson=Txt(trainingPane,"",19,Theme.Ink,2,y,inner-4,39,true);
+            d.follow=Btn(trainingPane,"",0,contentHeight-55,half,55,()=>{d.member.follow=!d.member.follow;ChangeSession();});
+            d.intensive=Btn(trainingPane,"",half+gap,contentHeight-55,half,55,()=>{
                 if(!a.Intensive)return;
                 d.member.intensive=!d.member.intensive;
                 ChangeSession();
             });
-            d.puzzle=Btn(sheet,"",width*.62f+3,y+44,width*.38f-22,59,()=>{
-                if(a.rooms[1]==0){Construction(1);return;}
-                artist=d.member.id;Go(Page.Puzzle);
-            },3);
-            d.tip=Txt(sheet,"",18,Theme.Muted,22,y+106,width-46,43);
+
+            var assignment=d.panes[2];
+            float jobRow=(contentHeight-102-4*gap)/5;
             for(int i=0;i<5;i++)
             {
                 int job=i;
-                d.jobs[i]=Btn(sheet,Jobs[i],18+i*(width-30)/5,y+150,(width-30)/5-6,61,()=>{
-                    var x=d.member;
-                    if(job>0 && a.rooms[job]==0){Construction(job);return;}
-                    if(job==x.Room)return;
-                    if(job==1 && a.Work(x)<=0){artist=x.id;Go(Page.Puzzle);Notify("퍼즐에 외주 조각을 먼저 배치하세요.");return;}
-                    WithRecordingWarning(x,job,()=>{
-                        double before=a.Income().Net;
-                        if(!a.Assign(x,job)){Notify(job==4?"이미 회복했거나 쉬고 있어요.":"연습 가능한 세션을 확인하세요.");return;}
-                        focus=x.Room;
-                        bool saved=TrySave();
-                        world.Refresh();
-                        Go(Page.Home);
-                        if(saved)TransferNotice(x,before);
-                        else Notify("저장에 실패했어요. 기기의 여유 공간을 확인해 주세요.",8);
-                    });
+                d.jobs[i]=Btn(assignment,Jobs[i],0,i*(jobRow+gap),inner,jobRow,()=>{
+                    d.selectedJob=job;
+                    BindAssignment(d);
                 });
             }
+            d.tip=Txt(assignment,"",18,Theme.Muted,2,contentHeight-98,inner-4,37);
+            d.assign=Btn(assignment,"배치하기",0,contentHeight-55,inner,55,()=>AssignMember(d),1);
+        }
+
+        void SelectMemberTab(int tab)
+        {
+            memberTab=tab;
+            var d=details;
+            if(d==null)return;
+            for(int i=0;i<3;i++)
+            {
+                SetOption(d.tabs[i],DetailTabs[i],i==tab,true);
+                d.panes[i].gameObject.SetActive(i==tab);
+            }
+        }
+
+        void OpenMemberPuzzle(Artist member)
+        {
+            if(a.rooms[1]==0){Construction(1);return;}
+            artist=member.id;Go(Page.Puzzle);
+        }
+
+        void AssignMember(MemberSheet d)
+        {
+            var x=d.member;
+            int job=d.selectedJob;
+            if(x==null || job==x.Room)return;
+            if(job>0 && a.rooms[job]==0){Construction(job);return;}
+            if(job==1 && a.Work(x)<=0){OpenMemberPuzzle(x);Notify("퍼즐에 외주 조각을 먼저 배치하세요.");return;}
+            WithRecordingWarning(x,job,()=>{
+                if(page!=Page.People || details?.member!=x)return;
+                double before=a.Income().Net;
+                if(!a.Assign(x,job)){Notify(job==4?"이미 회복했거나 쉬고 있어요.":"연습 가능한 세션을 확인하세요.");return;}
+                focus=x.Room;
+                bool saved=TrySave();
+                world.Refresh();
+                Go(memberOrigin);
+                if(saved)TransferNotice(x,before);
+                else Notify("저장에 실패했어요. 기기의 여유 공간을 확인해 주세요.",8);
+            });
         }
 
         void ChangeSession()
@@ -177,8 +263,13 @@ namespace MusicTycoon.ArtistOn
             var x=d.member;
             int energy=a.CurrentEnergy(x);
             string action=x.rest>0?"회복 "+RemainingTime(a.RestSecondsLeft(x)):Jobs[x.job];
-            d.energy.text=$"{action}    체력 {energy}/120";
+            d.energy.text=$"체력 {energy}/120    ·    {action}";
             d.stamina.anchorMax=new Vector2(energy/120f,1);
+            d.status.text=Rooms[x.Room]+"  ·  "+Jobs[x.Room];
+            d.statusDetail.text=x.rest>0?"완전 회복까지  "+RemainingTime(a.RestSecondsLeft(x)):
+                x.Room==1?"예상 외주 보수  "+Cash(a.Work(x))+"원/분":
+                x.Room==2?"30초마다 +"+a.LessonXp(x).ToString("0.##")+" EXP":
+                x.Room==3?"정기 녹음 중":"업무 배정을 기다리고 있어요.";
         }
 
         void BindMember()
@@ -187,9 +278,14 @@ namespace MusicTycoon.ArtistOn
             var d=details;
             var x=d.member;
             d.name.text=x.name;
-            d.grade.text=$"Lv.{x.Level}  {Grades[x.Rank]}  ·  잠재 {Grades[x.potential]}";
+            d.grade.text=$"Lv.{x.Level}  ·  종합 {Grades[x.Rank]}  ·  잠재 {Grades[x.potential]}";
+            var art=Portraits.Find(x.name);
+            if(d.portrait.Texture!=art){d.portrait.Texture=art;d.portrait.SetAllDirty();}
+            d.portraitFrame.color=Puzzles.BoardColor(x.potential);
             BindStamina(d);
-            d.score.text="종합 "+x.Score.ToString("N0")+"   ·   "+Rooms[x.Room];
+            d.score.text="종합 점수 "+x.Score.ToString("N0");
+            d.main.text="주력 세션  "+Sessions[x.Main]+"  Lv."+x.SessionLevel(x.Main);
+            d.training.text=Sessions[x.session]+"  ·  Lv."+x.SessionLevel(x.session)+" "+Skills[x.Skill(x.session)];
             for(int i=0;i<6;i++)
             {
                 var line=d.lines[i];
@@ -205,26 +301,49 @@ namespace MusicTycoon.ArtistOn
                 line.fill.color=selected?Mint:Lilac;
                 float fraction=limit?1:Mathf.InverseLerp(start,end,(float)x.xp[i]);
                 line.fill.rectTransform.anchorMax=new Vector2(fraction,1);
+                if(selected)
+                {
+                    d.trainingXp.text=line.xp.text;
+                    d.trainingBar.anchorMax=new Vector2(fraction,1);
+                }
             }
             d.lesson.text=$"{Sessions[x.session]} 연습    +{a.LessonXp(x):0.##} EXP    ·    {Cash(a.LessonCost(x))}원 / 30초";
             SetOption(d.follow,x.follow?"자동 전환 켜짐":"자동 전환 꺼짐",x.follow,true);
             d.intensive.interactable=a.Intensive;
             SetOption(d.intensive,!a.Intensive?"집중 훈련 잠김":x.intensive?"집중 2배":"일반 1배",x.intensive);
             d.puzzle.GetComponentInChildren<Text>(true).text="퍼즐  +"+Cash(a.Work(x))+"/분";
-            d.tip.text=x.rest>0?"다른 업무를 누르면 휴식이 끝나요.   ·   분당 순수익 변화":"업무별 분당 순수익 변화   ·   현재 "+SignedRate(a.Income().Net)+"/분";
+            BindAssignment(d);
+        }
+
+        void BindAssignment(MemberSheet d)
+        {
+            var x=d.member;
             var current=a.Income();
             for(int i=0;i<5;i++)
             {
                 bool same=x.Room==i;
-                string label=i==3?"녹음":Jobs[i];
+                string label=Rooms[i]+"  ·  "+Jobs[i];
+                if(same)label+="     현재 배치";
+                else if(i>0 && a.rooms[i]==0)label+="     미건설";
                 if(!same && a.rooms[i]>0)
                 {
                     bool possible=i==4?x.energy<120:i==0 || x.energy>0 && (i!=1 || a.Work(x)>0) && (i!=2 || HasLesson(x));
-                    if(possible)label+="\n"+SignedRate(a.Income(x,i).Net-current.Net);
+                    if(possible)label+="     "+SignedRate(a.Income(x,i).Net-current.Net)+"/분";
                 }
-                SetOption(d.jobs[i],label,same);
+                SetOption(d.jobs[i],label,d.selectedJob==i,true);
                 d.jobs[i].GetComponentInChildren<Text>().fontSize=19;
             }
+            int job=d.selectedJob;
+            bool currentJob=job==x.Room;
+            string blocked=currentJob?null:DropBlock(x.id,job);
+            bool construction=job>0 && a.rooms[job]==0;
+            bool needsPuzzle=job==1 && a.rooms[1]>0 && a.Work(x)<=0;
+            d.tip.text=currentJob?"현재 배치 중  ·  순수익 "+SignedRate(current.Net)+"/분":
+                blocked??"선택 후 예상 순수익 "+SignedRate(a.Income(x,job).Net)+"/분";
+            d.assign.interactable=!currentJob && (blocked==null || construction || needsPuzzle);
+            d.assign.GetComponentInChildren<Text>().text=currentJob?"현재 배치 중":construction?"시설 건설":needsPuzzle?"외주 퍼즐 설정":"배치하기";
+            d.assign.image.color=d.assign.interactable?Theme.Amber:Theme.Track;
+            d.assign.GetComponentInChildren<Text>().color=d.assign.interactable?Theme.AmberInk:Theme.Disabled;
         }
 
         void PuzzleRoster()

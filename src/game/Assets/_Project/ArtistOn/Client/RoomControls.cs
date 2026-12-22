@@ -112,6 +112,7 @@ namespace MusicTycoon.ArtistOn
                 if(details.member.energy==1)BindMember();
                 else BindStamina(details);
             }
+            else if(page==Page.Artists)RefreshArtistRoster();
         }
 
         void UpdateRoomTimer()

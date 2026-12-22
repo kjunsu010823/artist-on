@@ -82,7 +82,8 @@ namespace MusicTycoon.ArtistOn
             touched=Time.unscaledTime;
             int grade=a.staff[id];
             bool hired=grade>=0,full=grade==Grades.Length-1;
-            const float height=644,pad=24;
+            const float pad=24;
+            float height=id==1?708:644;
             float width=Mathf.Min(w-40,752),inner=width-2*pad;
             staffInfo=Ui.Fill(Ui.Node(safe,"Staff info"));
             Plate(staffInfo,"Dim",0,0,w,h,Theme.Hex(0x050812,.76f),0);
@@ -149,6 +150,12 @@ namespace MusicTycoon.ArtistOn
             }:null,1);
             action.name="Upgrade staff "+id;
             UiMotion.Attach(action);
+            if(id==1)
+            {
+                var recruit=Btn(panel,"아티스트 영입   ›",pad,635,inner,54,()=>Go(Page.Scout),2);
+                recruit.name="Scout recruitment";
+                UiMotion.Attach(recruit);
+            }
         }
     }
 }

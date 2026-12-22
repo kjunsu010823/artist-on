@@ -18,7 +18,7 @@ namespace MusicTycoon.ArtistOn
 
         void Scout()
         {
-            Header("아티스트 영입   ·   "+a.artists.Count+"명");
+            Header("아티스트 영입   ·   "+a.artists.Count+"명",scoutOrigin);
             if(a.offers.Count>0){ScoutOffers();return;}
             const string lead="이력서 5장 중 한 명과 계약해요";
             const string hint="영입 실패 또는 포기 시 탐색비 50%를 돌려받아요.";

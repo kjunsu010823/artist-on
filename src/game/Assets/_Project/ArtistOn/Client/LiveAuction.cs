@@ -44,7 +44,7 @@ namespace MusicTycoon.ArtistOn
 
         void BeginExchange()
         {
-            exchangeOrigin=page==Page.Scout ? Page.Scout : Page.Home;
+            exchangeOrigin=page==Page.Scout || page==Page.Artists ? page : Page.Home;
             marketSession=GameSession.Version;
             hall=Hall.Intro;
             struck=false;

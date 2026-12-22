@@ -94,7 +94,7 @@ namespace MusicTycoon.ArtistOn
             bool eligible = artists.Count > 0 && !Touring;
             RewardLedger report = eligible && (running || returning) ? rewards : null;
             live?.Clear();
-            int steps = Advance(now, report, returning || !eligible || rewards.pending ? null : live,returning);
+            int steps = Advance(now, report, returning || !eligible || rewards.pending ? null : live);
             long before = money;
             settled = eligible && Settle(now);
             if (report != null)

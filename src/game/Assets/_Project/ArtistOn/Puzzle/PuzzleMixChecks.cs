@@ -18,15 +18,41 @@ namespace MusicTycoon.ArtistOn
             var economy=new Agency{guided=false,money=9999};
             Init(economy);
             Check(!ExpandStorage(economy,0) && economy.money==9999,"insufficient funds");
-            economy.money=200000000;
-            for(int step=0;step<10;step++)
+            economy.money=300000000;
+            int[] limits={150,370,690,1000}; // office Lv.1 at each agency rank
+            for(int step=0;step<11;step++)
             {
-                economy.rank=step<1?0:step<3?1:step<6?2:3;
+                economy.rank=step<2?0:step<5?1:step<8?2:3;
                 Check(ExpandStorage(economy,step) && !ExpandStorage(economy,step),"single purchase");
-                if(step==0 || step==2 || step==5)Check(!ExpandStorage(economy,step+1),"agency gate");
+                if(step==1 || step==4 || step==7)
+                {
+                    Check(Capacity(economy)==limits[economy.rank],"rank storage capacity");
+                    Check(!ExpandStorage(economy,step+1),"agency gate");
+                }
             }
             economy.rooms[0]=3;
-            Check(economy.spent==157310000 && Capacity(economy)==330 && !ExpandStorage(economy,10),"storage ceiling");
+            Check(economy.spent==277310000 && Capacity(economy)==1000 &&
+                StorageCapacity(economy,1)==1000 && !ExpandStorage(economy,11),"storage ceiling");
+            var legacy=new Agency{rank=3,guided=false,money=119999999};
+            legacy.puzzle.storageUpgrades=10;
+            Check(Capacity(legacy)==910 && !ExpandStorage(legacy,10) && legacy.puzzle.storageUpgrades==10,
+                "legacy purchased steps are credited and final cost is enforced");
+            legacy.money=120000000;
+            Check(ExpandStorage(legacy,10) && Capacity(legacy)==1000 && legacy.money==0,"legacy final expansion");
+            var maximum=new Agency{rank=3,guided=false};
+            maximum.rooms[0]=maximum.rooms[1]=3;
+            maximum.staff[0]=3;
+            maximum.puzzle.storageUpgrades=11;
+            Advance(maximum,86400);
+            Check(IsFull(maximum) && Stock(maximum.puzzle)==1000,"maximum storage receives up to 1000");
+            int nextId=maximum.puzzle.nextId;
+            Advance(maximum,86400);
+            Check(maximum.puzzle.nextId==nextId && maximum.PendingPuzzleMail==0,"full storage generates no additional draws");
+            Check(Sell(maximum,maximum.puzzle.blocks[0]),"maximum storage frees a slot");
+            Advance(maximum,24);
+            Check(Stock(maximum.puzzle)==999,"maximum storage resumes on regular production interval");
+            Advance(maximum,1);
+            Check(Stock(maximum.puzzle)==1000 && maximum.puzzle.nextId==nextId+1,"maximum storage refills one slot");
             for(int grade=0;grade<4;grade++)
             for(int level=1;level<=3;level++)
             {
@@ -48,7 +74,7 @@ namespace MusicTycoon.ArtistOn
             economy.puzzle.blocks.Clear();
             economy=JsonUtility.FromJson<Agency>(JsonUtility.ToJson(economy));
             Init(economy);
-            Check(Capacity(economy)==330 && MixChance(economy,2)==100,"persist upgrades and pity");
+            Check(Capacity(economy)==1000 && MixChance(economy,2)==100,"persist upgrades and pity");
             for(int n=0;n<3;n++)Issue(economy.puzzle,2,0,0,0);
             economy.puzzle.autoMix=2;
             AutoCombine(economy);

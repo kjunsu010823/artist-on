@@ -14,6 +14,8 @@ namespace MusicTycoon.ArtistOn
             enum Dialog { None, Bag, Mix, MixResult, Sell, Effects, Encore, Manager, CompletionInfo, RecallAll, Expand }
             Dialog dialog;
             ScrollRect inventoryScroll, bagScroll;
+            const int BlocksPerPage=120;
+            int inventoryPage,bagPage;
             RectTransform modal, blockCard;
             int bagGrades=15;
             readonly List<PuzzleBlock> picked=new List<PuzzleBlock>(3);
@@ -40,7 +42,7 @@ namespace MusicTycoon.ArtistOn
                 }
                 var visible=equipped?on:bag;
                 float half=(w-26)*.5f;
-                void Filter(bool onlyOn) { equipped=onlyOn; inventoryScroll=null; Select(null); }
+                void Filter(bool onlyOn) { equipped=onlyOn; inventoryScroll=null; inventoryPage=0; Select(null); }
                 Btn(p,"보관함 "+bag.Count,10,10,half,46,()=>Filter(false),!equipped);
                 if(equipped && bag.Exists(CanReplace))UpgradeBadge(p,half-10,5,24);
                 Btn(p,"장착 "+on.Count,16+half,10,half,46,()=>Filter(true),equipped);
@@ -114,6 +116,27 @@ namespace MusicTycoon.ArtistOn
                     if(order==0)order=a.shape.CompareTo(b.shape);
                     return order==0?a.uid.CompareTo(b.uid):order;
                 });
+                int total=blocks.Count,pages=(total+BlocksPerPage-1)/BlocksPerPage;
+                int current=Mathf.Clamp(manual?bagPage:inventoryPage,0,pages-1);
+                if(manual)bagPage=current;else inventoryPage=current;
+                if(pages>1)
+                {
+                    void TurnPage(int next)
+                    {
+                        if(manual){bagPage=next;bagScroll=null;}
+                        else{inventoryPage=next;inventoryScroll=null;}
+                        Message();
+                    }
+                    int first=current*BlocksPerPage;
+                    int shown=Math.Min(BlocksPerPage,total-first);
+                    Btn(parent,"이전",x,y,66,42,()=>TurnPage(current-1),false,current>0);
+                    Label(parent,$"{first+1:N0}-{first+shown:N0} / {total:N0}    ·    {current+1}/{pages}",
+                        x+69,y,w-138,42,18,Theme.Ink,true,TextAnchor.MiddleCenter);
+                    Btn(parent,"다음",x+w-66,y,66,42,()=>TurnPage(current+1),false,current+1<pages);
+                    blocks=blocks.GetRange(first,shown);
+                    y+=48;
+                    h-=48;
+                }
                 int[] counts=new int[4];
                 foreach(var block in blocks)counts[Group(block)]++;
                 const float gap=8,header=36;
@@ -192,7 +215,7 @@ namespace MusicTycoon.ArtistOn
 
             void OpenBag(PuzzleBlock first)
             {
-                bagScroll=null; bagGrades=15;
+                bagScroll=null; bagPage=0; bagGrades=15;
                 picked.Clear(); inspected=first;
                 if(first!=null)picked.Add(first);
                 Pick(null); dialog=Dialog.Bag; Draw();
@@ -200,7 +223,7 @@ namespace MusicTycoon.ArtistOn
 
             Dialog returnDialog;
             long quotedBalance;
-            void OpenExpansion()
+            public void OpenExpansion()
             {
                 returnDialog=dialog;
                 dialog=Dialog.Expand;
@@ -210,22 +233,26 @@ namespace MusicTycoon.ArtistOn
             void ExpansionView(RectTransform shade,float w,float h)
             {
                 float width=Mathf.Min(600,w-36);
-                var p=Box(shade,"Expand storage",(w-width)/2,(h-388)/2,width,388,Deep,20);
+                const float height=424;
+                var p=Box(shade,"Expand storage",(w-width)/2,(h-height)/2,width,height,Deep,20);
                 Edge(p,Line,20);
                 quotedBalance=agency.money;
                 int step=State.storageUpgrades, price=StorageCost(agency), cap=Capacity(agency);
+                int next=StorageCapacityAt(agency,Office(agency),step+1);
                 int required=RequiredStorageRank(agency);
                 bool max=price==0, unlocked=required<=agency.rank;
                 Label(p,"공용 창고 확장",24,16,width-48,50,27,Theme.Ink,true);
-                Label(p,max?$"최대 {cap}칸":$"{cap}칸  →  {cap+SlotPack}칸   ·   영구 확장",24,76,width-48,52,25,Mint,true);
-                Label(p,max?"모든 확장을 구매했어요.":$"확장 비용   {price:N0}원     ·     보유   {agency.money:N0}원",24,140,width-48,44,21,Theme.Ink);
+                Label(p,max?$"최대 {cap:N0}칸":$"{cap:N0}칸  →  {next:N0}칸   ·   +{next-cap:N0}칸",24,70,width-48,48,25,Mint,true);
+                Ui.Place(Ui.Bar(p,cap/(float)MaxStorageCapacity,Mint),24,124,width-48,10);
+                Label(p,$"최대 {MaxStorageCapacity:N0}칸  ·  {step} / {StorageCosts.Length}단계",24,142,width-48,36,18,Theme.Muted);
+                Label(p,max?"모든 확장을 구매했어요.":$"확장 비용   {price:N0}원",24,184,width-48,39,22,Theme.Ink,true);
+                Label(p,$"보유 재화   {agency.money:N0}원",24,224,width-48,38,20,Theme.Ink);
                 string status=max?"최대 단계":!unlocked?$"기획사 {Grades[required]} 등급부터 구매 가능":
                     agency.money<price?$"잔액이 {price-agency.money:N0}원 부족해요.":$"구매 후 잔액   {agency.money-price:N0}원";
-                Label(p,status,24,196,width-48,42,21,Gold,true);
-                Label(p,$"구매한 슬롯  +{step*SlotPack}칸   ·   {step} / {StorageCosts.Length}단계",24,248,width-48,36,18,Theme.Muted);
+                Label(p,status,24,272,width-48,42,21,Gold,true);
                 float half=(width-60)/2;
-                Btn(p,"취소",24,302,half,62,()=>{dialog=returnDialog;Message();});
-                Btn(p,"확장하기",36+half,302,half,62,()=>{
+                Btn(p,"취소",24,338,half,62,()=>{dialog=returnDialog;Message();});
+                Btn(p,"확장하기",36+half,338,half,62,()=>{
                     if(dialog!=Dialog.Expand)return;
                     bool bought=ExpandStorage(agency,step);
                     dialog=returnDialog;
@@ -312,7 +339,7 @@ namespace MusicTycoon.ArtistOn
                 Label(deck,"블록  "+blocks.Count+"개",18,8,184,42,21,Theme.Ink,true);
                 timer=Label(deck,Timer(),207,8,listW-226,42,18,IsFull(agency)?Gold:Theme.Muted,true,TextAnchor.MiddleRight);
                 StarChecklist(deck,16,55,listW-32,53,bagGrades,15,mask=>{
-                    bagGrades=mask; bagScroll=null;
+                    bagGrades=mask; bagScroll=null; bagPage=0;
                     picked.RemoveAll(b=>(mask&(1<<b.grade))==0);
                     if(inspected!=null && (mask&(1<<inspected.grade))==0)inspected=null;
                     Message();

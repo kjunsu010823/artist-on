@@ -161,7 +161,17 @@ namespace MusicTycoon.ArtistOn.Editor
             bag.Remove(bag.First(b=>b.owner<0));
             mailAgency.Accrue(Epoch+360,true,out _);
             Require(Puzzles.IsFull(mailAgency) && mailAgency.rewards.pieces.Count==2 &&
-                mailAgency.rewards.mailedBlocks==3 && mailAgency.PendingPuzzleMail==3,"offline partial storage and mail overflow");
+                mailAgency.rewards.mailedBlocks==0 && mailAgency.PendingPuzzleMail==0 &&
+                mailAgency.puzzle.nextId==next+2,"offline supply stops at capacity without issuing excess");
+            next=mailAgency.puzzle.nextId;
+            mailAgency.Accrue(Epoch+720,true,out _);
+            Require(mailAgency.puzzle.nextId==next && mailAgency.PendingPuzzleMail==0 &&
+                mailAgency.puzzle.supplyProgress==0,"no supply debt or new mail while offline and full");
+            // Previously issued rewards still belong to the player after changing the supply rule.
+            for(int i=0;i<3;i++)
+                mailAgency.puzzleMail.Add(new PuzzleMail{block=new PuzzleBlock{uid=mailAgency.puzzle.nextId++,
+                    grade=i,shape=i,session=i,trait=i},receivedAt=Epoch+360});
+            mailAgency.rewards.mailedBlocks=3;
             Require(mailAgency.ClaimPuzzleMail()==0 && mailAgency.DeleteReadMail(15)==0 &&
                 mailAgency.PendingPuzzleMail==3,"full capacity and unclaimed attachments protected");
             var firstMail=mailAgency.puzzleMail[0].block;
@@ -181,7 +191,7 @@ namespace MusicTycoon.ArtistOn.Editor
                 var mailStore=new AgencyStore(path);
                 mailStore.Write(mailAgency);
                 var copy=mailStore.Load();
-                copy.Accrue(Epoch+360,true,out _);
+                copy.Accrue(Epoch+720,true,out _);
                 Require(copy.PendingPuzzleMail==1 && copy.rewards.mailedBlocks==3 && copy.deletedLetters==1 &&
                     copy.puzzle.nextId==mailAgency.puzzle.nextId,"mail and receipt survive save reload without duplicate supply");
                 copy.AcknowledgeRewards();

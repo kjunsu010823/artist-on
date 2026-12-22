@@ -284,8 +284,20 @@ namespace MusicTycoon.ArtistOn
             a.puzzle.blocks[0].grade=0;
             a.puzzle.revision++;
             Check(a.Luck==1,"mixed grades use minimum");
+            SeedLuckTrial(a,x);
+            var trial=a.puzzle;
+            Check(BoardProgress(a,x,3)==(98,100) && a.Luck==0 && Stock(trial)==4,"manual device trial");
+            int finalAnchor=Origin+11*Step+6;
+            foreach(var candidate in trial.blocks)
+            {
+                if(candidate.owner>=0)continue;
+                Check(Manual(trial,x,3,candidate,0,finalAnchor) && a.Luck==candidate.grade+1,"trial candidate grade");
+                Check(Recall(a,candidate) && a.Luck==0,"trial reset");
+            }
         }
+#endif
 
+#if UNITY_EDITOR || (ARTIST_ON_STAGE && UNITY_ANDROID)
         internal static void SeedLuckBoard(Agency a,Artist x,int grade)
         {
             Init(a);
@@ -314,6 +326,16 @@ namespace MusicTycoon.ArtistOn
                     }
                 }
             }
+        }
+
+        internal static void SeedLuckTrial(Agency a,Artist x)
+        {
+            SeedLuckBoard(a,x,3);
+            var state=a.puzzle;
+            var waiting=state.blocks[state.blocks.Count-1];
+            if(!Recall(a,waiting))throw new InvalidOperationException("S completion trial recall");
+            for(int grade=0;grade<3;grade++)
+                Issue(state,grade,waiting.session,waiting.shape,waiting.trait);
         }
 #endif
     }

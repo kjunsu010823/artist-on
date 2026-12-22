@@ -60,6 +60,8 @@ namespace MusicTycoon.ArtistOn
             else if(readability)pages=ReadabilityShots;
             bool weekly=Environment.GetCommandLineArgs().Contains("-artistWeekly");
             if(weekly){readability=true;pages=WeeklyShots;}
+            bool mailUx=Environment.GetCommandLineArgs().Contains("-artistMailUX");
+            if(mailUx)pages=MailShots;
             if(Environment.GetCommandLineArgs().Contains("-artistHomeShortcuts"))pages=new[]{"Home","Manage","Return","HQMenu"};
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             if(readability)sizes=sizes.Concat(new[] {
@@ -90,6 +92,7 @@ namespace MusicTycoon.ArtistOn
                 index.WriteLine($"{name},{size.x},{size.y},{app.page},{buttons},{labels},{app.a.rewards.focus},{app.RewardsOpen}");
                 app.VerifyReviewAction(label);
                 if(weekly)app.CheckWeekly(label);
+                else if(mailUx)app.CheckMail(label);
                 else if(income)app.CheckIncomeView(label);
                 else if(readability && !puzzleUx)app.CheckMenuInteraction(label);
                 // Each app owns a stage outside its canvas. Isolate the next frame, then exit the editor.
@@ -461,6 +464,7 @@ namespace MusicTycoon.ArtistOn
                     }
                 }
                 ReviewMenu(label);
+                if(MailShots.Contains(label))MailPreview(label);
                 switch(label)
                 {
                     default: if(WeeklyShots.Contains(label))WeeklyPreview(label);break;
@@ -497,6 +501,7 @@ namespace MusicTycoon.ArtistOn
                 if(label=="HallIntro" && width==1280)CaptureExchange(file,cam,target,tex);
                 if(label=="HallRace")CaptureRace(file,cam,target,tex);
                 if(WeeklyShots.Contains(label) && page==Page.Weekly)ReviewType(file,label,view);
+                else if(MailShots.Contains(label) && page==Page.Mail)ReviewType(file,label,view);
                 else if(PuzzleShots.Contains(label) && label.StartsWith("Mix",StringComparison.Ordinal))
                     ReviewType(file,label,view.GetComponentsInChildren<RectTransform>().Single(r=>r.name=="Mix result"));
                 else if(label.StartsWith("HQGrowth",StringComparison.Ordinal) || label.StartsWith("HQLounge",StringComparison.Ordinal) ||

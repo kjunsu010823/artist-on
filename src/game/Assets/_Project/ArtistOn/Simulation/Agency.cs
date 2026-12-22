@@ -130,7 +130,7 @@ namespace MusicTycoon.ArtistOn
             return (int)((x*(ulong)max)>>32);
         }
 
-        partial void Supply(int seconds);
+        partial void Supply(int seconds, RewardLedger overflow, long at);
         partial void Effect(Artist a, int key, ref double value);
         partial void FirstBlocks();
         public double Bonus(Artist a,int key)
@@ -328,7 +328,7 @@ namespace MusicTycoon.ArtistOn
         }
         [NonSerialized] List<Artist> group;
         public int Advance(long now) => Advance(now,null);
-        int Advance(long now, RewardLedger report, TickGains live=null)
+        int Advance(long now, RewardLedger report, TickGains live=null,bool returning=false)
         {
             restCompleted=false;
             if(clock==0){clock=recoveryClock=now;return 0;}
@@ -342,7 +342,7 @@ namespace MusicTycoon.ArtistOn
                 int first=puzzle?.nextId??1;
                 if(report!=null && report.firstBlockId==0)report.firstBlockId=first;
                 report?.Stock(puzzle,-1);
-                for(int i=0;i<steps;i++) Tick(report,i==0 ? 30-consumed : 30,live:live,at:clock+30L*(i+1));
+                for(int i=0;i<steps;i++) Tick(report,i==0 ? 30-consumed : 30,live:live,at:clock+30L*(i+1),overflow:returning?report:null);
                 report?.Stock(puzzle,1);
                 report?.RecordPieces(puzzle,first);
             }
@@ -353,10 +353,10 @@ namespace MusicTycoon.ArtistOn
             recoveryClock=now;
             return steps;
         }
-        string Tick(RewardLedger report,int restSeconds,bool forecast=false,TickGains live=null,long at=0)
+        string Tick(RewardLedger report,int restSeconds,bool forecast=false,TickGains live=null,long at=0,RewardLedger overflow=null)
         {
             // Inventory drops do not change the equipped puzzle or the cash flow.
-            if(!forecast)Supply(30);
+            if(!forecast)Supply(30,overflow,at);
             string missedPayment=null;
             group??=new List<Artist>(4);
             group.Clear();

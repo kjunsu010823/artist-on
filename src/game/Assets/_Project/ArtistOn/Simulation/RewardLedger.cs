@@ -14,7 +14,7 @@ namespace MusicTycoon.ArtistOn
         public double[] xp = new double[4];
         public int[] startLevel=new int[4];
         public long[] workByArtist = new long[4], studioByArtist = new long[4];
-        public int firstBlockId;
+        public int firstBlockId, mailedBlocks;
         public List<PuzzleBlock> pieces=new();
         public int[] blocks = new int[4];
         public long Gross => work + studio;
@@ -49,6 +49,7 @@ namespace MusicTycoon.ArtistOn
         internal void RestoreProgress()
         {
             RestoreRecovery();
+            RestorePuzzleMail();
             // Original saves tracked only the first and last stop of the tour.
             if (!Founding && guided && artists.Count > 0)
             {
@@ -93,7 +94,7 @@ namespace MusicTycoon.ArtistOn
             bool eligible = artists.Count > 0 && !Touring;
             RewardLedger report = eligible && (running || returning) ? rewards : null;
             live?.Clear();
-            int steps = Advance(now, report, returning || !eligible || rewards.pending ? null : live);
+            int steps = Advance(now, report, returning || !eligible || rewards.pending ? null : live,returning);
             long before = money;
             settled = eligible && Settle(now);
             if (report != null)

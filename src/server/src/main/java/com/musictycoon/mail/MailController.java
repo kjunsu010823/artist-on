@@ -40,6 +40,13 @@ class MailController {
         return view(agency, claims.claimAll(agency));
     }
 
+    @PostMapping("/archive-claimed")
+    ResponseEntity<JdbcMailbox.Board> archiveClaimed() {
+        long agency = current.id();
+        mailbox.archiveClaimed(agency);
+        return view(agency, 0);
+    }
+
     private ResponseEntity<JdbcMailbox.Board> view(long agency, int claimedCount) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(mailbox.board(agency, claimedCount));
     }

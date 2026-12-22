@@ -102,15 +102,18 @@ namespace MusicTycoon.ArtistOn
             return a.puzzle.sMixFailures>=3 ? 100 : 50;
         }
 
-        static PuzzleBlock Issue(PuzzleState s, int g, int session, int shape, int trait)
+        static PuzzleBlock Issue(PuzzleState s, int g, int session, int shape, int trait,bool stored=true)
         {
             var p = new PuzzleBlock {uid = s.nextId++, grade = g, session = session, shape = shape, trait = trait};
-            s.blocks.Add(p);
-            s.revision++;
+            if(stored)
+            {
+                s.blocks.Add(p);
+                s.revision++;
+            }
             return p;
         }
         static int DrawGrade(int rank,int roll) => rank>=1 && roll>=80 ? 1 : 0;
-        static PuzzleBlock Draw(Agency a, int grade)
+        static PuzzleBlock Draw(Agency a, int grade,bool stored=true)
         {
             int shape = DrawShape(a);
             int session = a.Roll(6);
@@ -119,7 +122,7 @@ namespace MusicTycoon.ArtistOn
                 foreach (var x in a.artists)
                     if (TrySession(x,out var best)) { session = best; break; }
             }
-            return Issue(a.puzzle,grade,session,shape,a.Roll(5));
+            return Issue(a.puzzle,grade,session,shape,a.Roll(5),stored);
         }
 
         static bool TrySession(Artist x, out int session)
@@ -153,9 +156,8 @@ namespace MusicTycoon.ArtistOn
             s.starter = true;
         }
 
-        // Capacity gates new offers only. Returning pieces can put the bag over
-        // its limit; never discard them or queue missed draws while it is full.
-        public static void Advance(Agency a, int seconds)
+        // Live supply pauses at capacity. Offline supply preserves excess draws in mail.
+        public static void Advance(Agency a, int seconds,RewardLedger overflow=null,long at=0)
         {
             if (seconds <= 0 || Manager(a) < 0) return;
             Init(a);
@@ -163,18 +165,30 @@ namespace MusicTycoon.ArtistOn
             // 초마다 시간당 생산량을 더해 3,600 단위마다 한 개를 지급한다.
             const int period=3600;
             int cap=Capacity(a), stock=Stock(s);
-            if (stock >= cap && s.autoMix < 0) return;
+            if (stock >= cap && s.autoMix < 0 && overflow==null) return;
             long available = s.supplyProgress + (long)seconds*SupplyRate(a);
             while (available >= period)
             {
                 available -= period;
+                bool combinedBeforeDraw=overflow!=null && stock>=cap && s.autoMix>=0;
+                if(combinedBeforeDraw)
+                {
+                    AutoCombine(a);
+                    stock=Stock(s);
+                }
                 if (stock < cap) Draw(a,DrawGrade(Manager(a),a.Roll(100)));
-                if (s.autoMix>=0) AutoCombine(a);
+                else if(overflow!=null)
+                {
+                    var block=Draw(a,DrawGrade(Manager(a),a.Roll(100)),false);
+                    a.MailPuzzle(block,at);
+                    overflow.mailedBlocks++;
+                }
+                if (s.autoMix>=0 && !combinedBeforeDraw) AutoCombine(a);
                 int next = Stock(s);
-                if (next >= cap && s.autoMix < 0) { s.supplyProgress = 0; return; }
+                if (overflow==null && next >= cap && s.autoMix < 0) { s.supplyProgress = 0; return; }
                 // Auto mixing still runs on its regular tick. If no batch freed
                 // space, the same inventory cannot change on later offline ticks.
-                if (next >= cap && next == stock) { available %= period; break; }
+                if (overflow==null && next >= cap && next == stock) { available %= period; break; }
                 stock = next;
             }
             s.supplyProgress = (int)available;

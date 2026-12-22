@@ -146,6 +146,57 @@ namespace MusicTycoon.ArtistOn.Editor
             auction.Accrue(auction.due, true, out bool settled);
             Require(settled && auction.rewards.pending && auction.rewards.refund == Agency.StartingBid &&
                 auction.rewards.Net == auction.money, "exact auction refund even without a full tick");
+
+            var mailAgency=new Agency{clock=Epoch,recoveryClock=Epoch,guided=false};
+            mailAgency.StartAgency(0);
+            mailAgency.staff[0]=0;
+            mailAgency.rooms[0]=mailAgency.rooms[1]=1;
+            Puzzles.Advance(mailAgency,3600);
+            var bag=mailAgency.puzzle.blocks;
+            Require(Puzzles.IsFull(mailAgency),"mail fixture storage full");
+            int next=mailAgency.puzzle.nextId;
+            mailAgency.Accrue(Epoch+60,false,out _);
+            Require(mailAgency.PendingPuzzleMail==0 && mailAgency.puzzle.nextId==next,"live full supply remains paused");
+            bag.Remove(bag.First(b=>b.owner<0));
+            bag.Remove(bag.First(b=>b.owner<0));
+            mailAgency.Accrue(Epoch+360,true,out _);
+            Require(Puzzles.IsFull(mailAgency) && mailAgency.rewards.pieces.Count==2 &&
+                mailAgency.rewards.mailedBlocks==3 && mailAgency.PendingPuzzleMail==3,"offline partial storage and mail overflow");
+            Require(mailAgency.ClaimPuzzleMail()==0 && mailAgency.DeleteReadMail(15)==0 &&
+                mailAgency.PendingPuzzleMail==3,"full capacity and unclaimed attachments protected");
+            var firstMail=mailAgency.puzzleMail[0].block;
+            bag.Remove(bag.First(b=>b.owner<0));
+            Require(mailAgency.ClaimPuzzleMail(firstMail.uid)==1 && mailAgency.ClaimPuzzleMail(firstMail.uid)==0 &&
+                bag.Any(b=>b.uid==firstMail.uid && b.shape==firstMail.shape && b.trait==firstMail.trait),
+                "individual claim preserves identity and cannot repeat");
+            bag.Remove(bag.First(b=>b.owner<0));
+            Require(mailAgency.ClaimPuzzleMail()==1 && mailAgency.PendingPuzzleMail==1 && Puzzles.IsFull(mailAgency),
+                "bulk claim fills available slots only");
+            mailAgency.openedLetters=1;
+            Require(mailAgency.DeleteReadMail(3)==3 && mailAgency.deletedLetters==1 && mailAgency.puzzleMail.Count==1,
+                "delete read ordinary and claimed attachment mail only");
+            path=Path.Combine(Path.GetTempPath(),"ArtistMail-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                var mailStore=new AgencyStore(path);
+                mailStore.Write(mailAgency);
+                var copy=mailStore.Load();
+                copy.Accrue(Epoch+360,true,out _);
+                Require(copy.PendingPuzzleMail==1 && copy.rewards.mailedBlocks==3 && copy.deletedLetters==1 &&
+                    copy.puzzle.nextId==mailAgency.puzzle.nextId,"mail and receipt survive save reload without duplicate supply");
+                copy.AcknowledgeRewards();
+                var final=copy.puzzleMail[0].block;
+                copy.puzzle.blocks.Remove(copy.puzzle.blocks.First(b=>b.owner<0));
+                Require(copy.ClaimPuzzleMail()==1 && copy.PendingPuzzleMail==0 &&
+                    copy.puzzle.blocks.Count(b=>b.uid==final.uid)==1,"claim remaining offline mail after freeing a slot");
+                Require(copy.DeleteReadMail(3)==1 && copy.puzzleMail.Count==0,"claimed attachment can be deleted");
+            }
+            finally
+            {
+                foreach(string file in new[]{"studio-0.json","studio-1.json","studio-0.json.tmp","studio-1.json.tmp"})
+                    File.Delete(Path.Combine(path,file));
+                if(Directory.Exists(path) && !Directory.EnumerateFileSystemEntries(path).Any())Directory.Delete(path);
+            }
             return count;
         }
     }

@@ -130,7 +130,7 @@ class JdbcMailbox implements MailService, MailQuery {
     }
 
     private List<Message> messages(long agencyId, Instant now, boolean claimed) {
-        String order = claimed ? " AND m.claimed_at IS NOT NULL ORDER BY m.claimed_at DESC, m.id DESC LIMIT 30"
+        String order = claimed ? " AND m.claimed_at IS NOT NULL AND m.archived_at IS NULL ORDER BY m.claimed_at DESC, m.id DESC LIMIT 30"
                 : " AND m.claimed_at IS NULL ORDER BY m.created_at DESC, m.id DESC";
         return jdbc.sql(MESSAGES + sourceFilter + order).params(agencyId, Timestamp.from(now)).query((r, n) -> {
             Timestamp deadline = r.getTimestamp("deadline");
@@ -149,5 +149,12 @@ class JdbcMailbox implements MailService, MailQuery {
                     deadline == null ? "" : dates.format(deadline.toInstant()),
                     deadline == null ? -1 : deadline.toInstant().getEpochSecond() - now.getEpochSecond(), claimed, rankingTitle);
         }).list();
+    }
+
+    // Retain claimed rows for source deduplication and transaction history.
+    @Transactional
+    public void archiveClaimed(long agencyId) {
+        jdbc.sql("UPDATE mail m SET archived_at = ? WHERE m.agency_id = ? AND m.claimed_at IS NOT NULL AND m.archived_at IS NULL" + sourceFilter)
+                .params(Timestamp.from(clock.now()), agencyId).update();
     }
 }

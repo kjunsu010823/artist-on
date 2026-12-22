@@ -98,9 +98,19 @@ namespace MusicTycoon.ArtistOn
             if(inventory)RewardInventory(panel,inner,height-94,r);
             else if(details)RewardBreakdown(panel,inner,height-94,r);
             else RewardOverview(panel,inner,height-94,r);
-            float split=(inner-14)*.42f;
+            bool mail=r.mailedBlocks>0;
+            float split=mail?(inner-28)*.30f:(inner-14)*.42f;
             Btn(panel,details||inventory?"요약으로":"자세히 보기",0,height-82,split,62,()=>DrawRewards(!details&&!inventory)).name="Toggle reward detail";
-            Btn(panel,"확인   ·   자동 정산 완료",split+14,height-82,inner-split-14,62,()=>{
+            float confirm=split+14;
+            if(mail)
+            {
+                Btn(panel,"우편함  "+r.mailedBlocks,confirm,height-82,split,62,()=>{
+                    rewardDetails=rewardPieces=false;
+                    if(DismissRewards())Go(Page.Mail);
+                },2);
+                confirm+=split+14;
+            }
+            Btn(panel,mail?"확인":"확인   ·   자동 정산 완료",confirm,height-82,inner-confirm,62,()=>{
                 rewardDetails=rewardPieces=false;DismissRewards();
             },1).name="Acknowledge rewards";
         }
@@ -127,7 +137,8 @@ namespace MusicTycoon.ArtistOn
             bool mixed=r.blocks.Any(n=>n<0)||r.blocks.Sum()!=pieces.Count;
             var tip=r.firstBlockId<0?"보유 수량 변화":pieces.Count>0?
                 (mixed?"자동 조합 후  ·  ":"")+pieces.Count+"개  전체 보기  ›":r.ticks==0?"첫 정산은 30초 후예요.":"새로 보관한 조각이 없어요.";
-            Txt(panel,tip,19,pieces.Count>0?Mint:Theme.Muted,185,header,width-185,40,true).alignment=TextAnchor.MiddleRight;
+            if(r.mailedBlocks>0)tip=$"보관함 {pieces.Count:N0}개  ·  우편 {r.mailedBlocks:N0}개";
+            Txt(panel,tip,19,pieces.Count>0||r.mailedBlocks>0?Mint:Theme.Muted,185,header,width-185,40,true).alignment=TextAnchor.MiddleRight;
             float slot=(width-30)/4;
             for(int i=0;i<4;i++)
             {
@@ -152,7 +163,9 @@ namespace MusicTycoon.ArtistOn
             const int step=142;
             var blocks=r.pieces.OrderByDescending(b=>b.grade).ThenBy(b=>b.session).ToArray();
             int rows=(blocks.Length+columns-1)/columns;
-            Txt(panel,"보관함에 추가된 조각  ·  "+blocks.Length+"개",21,Mint,0,66,width,40,true);
+            string delivery=$"보관함에 추가된 조각  ·  {blocks.Length}개";
+            if(r.mailedBlocks>0)delivery+=$"    우편 보관 {r.mailedBlocks}개";
+            Txt(panel,delivery,21,Mint,0,66,width,40,true);
             var grid=MemberScroll(null,panel,116,width,bottom-124,rows*step-10);
             float cell=(width-14-(columns-1)*10)/columns;
             for(int i=0;i<blocks.Length;i++)

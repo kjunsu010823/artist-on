@@ -26,6 +26,27 @@ class MailboxTest extends IntegrationTest {
     @Autowired MailService mail;
 
     @Test
+    void archiveOnlyClaimedMailWithoutAllowingRewardReplay() {
+        Player p = newPlayer(100);
+        Player other = newPlayer(0);
+        mail.send(p.agencyId(), REWARD, 30, "archive_reward", p.agencyId());
+        long claimedId = inbox(p).get("mails").get(0).get("mailId").asLong();
+        ok(claim(p, claimedId));
+        mail.send(p.agencyId(), REWARD, 50, "pending_reward", p.agencyId());
+        ok(post(ROOT + "/archive-claimed", other.token(), "{}"));
+        assertThat(inbox(p).get("mails").size()).isEqualTo(2);
+        JsonNode board = ok(post(ROOT + "/archive-claimed", p.token(), "{}"));
+        assertThat(board.get("mails").size()).isOne();
+        assertThat(board.get("unclaimedCount").asInt()).isOne();
+        assertThat(board.get("mails").get(0).get("claimed").asBoolean()).isFalse();
+        mail.send(p.agencyId(), REWARD, 30, "archive_reward", p.agencyId());
+        assertThat(claim(p, claimedId).code()).isEqualTo("MAIL_CLAIMED");
+        assertThat(ok(post(ALL, p.token(), "{}")).get("claimedCount").asInt()).isOne();
+        assertThat(balance(p.agencyId())).isEqualTo(180);
+        assertThat(ok(post(ROOT + "/archive-claimed", p.token(), "{}")).get("mails").size()).isZero();
+    }
+
+    @Test
     void onlyAnActiveAgencyCanSeeOrCollectItsOwnMail() {
         Player owner = newPlayer(300);
         Player other = newPlayer(0);

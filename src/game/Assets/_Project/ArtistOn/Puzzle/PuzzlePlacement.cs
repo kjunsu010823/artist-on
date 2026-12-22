@@ -9,7 +9,7 @@ namespace MusicTycoon.ArtistOn
     {
         sealed partial class Panel
         {
-            RectTransform tray,originMask;
+            RectTransform tray,originMask,boardViewport;
             Text statusLabel;
             Rect pieceBounds;
             bool zoomed;
@@ -55,40 +55,35 @@ namespace MusicTycoon.ArtistOn
 
             void FrameBoard(RectTransform p,float w,float h,Map map)
             {
-                var range=new Rect(0,0,map.w,map.h);
                 bool hasTarget=Editable && (removing || target!=NoSlot);
-                if(hasTarget)
-                {
-                    pieceBounds=RotationBounds(removing?selected.anchor:target);
-                    // Reserve every orientation once. Repeated turns never move
-                    // the playfield or the controls, even on a cutout or edge.
-                    range=Rect.MinMaxRect(Mathf.Min(0,pieceBounds.xMin),Mathf.Min(0,pieceBounds.yMin),
-                        Mathf.Max(map.w,pieceBounds.xMax),Mathf.Max(map.h,pieceBounds.yMax));
-                }
-                float height=h-(Editable?114:44);
-                unit=Mathf.Min((w-32)/range.width,(height-32)/range.height);
+                if(hasTarget)pieceBounds=RotationBounds(removing?selected.anchor:target);
+                // Keep the action and status area reserved even before selection.
+                // Selection, rotation and placement must never reframe the board.
+                float height=h-114;
+                unit=Mathf.Min((w-32)/map.w,(height-32)/map.h);
+                boardViewport=Box(p,"Board viewport",0,0,w,height,zoomed?Deep:Color.clear,13);
+                boardViewport.GetComponent<Image>().raycastTarget=true;
+                boardViewport.gameObject.AddComponent<RectMask2D>();
+                p=boardViewport;
                 boardPan=null;
                 if(zoomed)
                 {
                     // 확대 후 밀어서 지도를 이동할 수 있으며 길게 누르면 기존 퍼즐 드래그 흐름이 실행된다.
                     unit=Mathf.Max(unit*1.6f,57/page.localScale.x);
-                    var mask=Box(p,"Board viewport",0,0,w,height,Deep,13);
-                    mask.GetComponent<Image>().raycastTarget=true;
-                    mask.gameObject.AddComponent<RectMask2D>();
-                    boardPan=mask.gameObject.AddComponent<ScrollRect>();
-                    boardPan.viewport=mask;
+                    boardPan=boardViewport.gameObject.AddComponent<ScrollRect>();
+                    boardPan.viewport=boardViewport;
                     boardPan.inertia=false;
                     boardPan.movementType=ScrollRect.MovementType.Clamped;
                     boardPan.scrollSensitivity=52;
-                    float fullW=Mathf.Max(w,range.width*unit+32),fullH=Mathf.Max(height,range.height*unit+32);
-                    float panX=16+(boardCenter.x-range.xMin)*unit-w/2;
-                    float panY=16+(boardCenter.y-range.yMin)*unit-height/2;
-                    p=Ui.Place(Ui.Node(mask,"Zoom surface"),-Mathf.Clamp(panX,0,fullW-w),-Mathf.Clamp(panY,0,fullH-height),fullW,fullH);
+                    float fullW=Mathf.Max(w,map.w*unit+32),fullH=Mathf.Max(height,map.h*unit+32);
+                    float panX=(fullW-map.w*unit)*.5f+boardCenter.x*unit-w/2;
+                    float panY=(fullH-map.h*unit)*.5f+boardCenter.y*unit-height/2;
+                    p=Ui.Place(Ui.Node(boardViewport,"Zoom surface"),-Mathf.Clamp(panX,0,fullW-w),-Mathf.Clamp(panY,0,fullH-height),fullW,fullH);
                     boardPan.content=p;
                     w=fullW;height=fullH;
                 }
-                float x=(w-range.width*unit)/2-range.xMin*unit;
-                float y=(height-range.height*unit)/2-range.yMin*unit;
+                float x=(w-map.w*unit)/2;
+                float y=(height-map.h*unit)/2;
                 playfield=Ui.Place(Ui.Node(p,"Canvas"),x,y,map.w*unit,map.h*unit);
                 if(hasTarget)pieceBounds=new Rect(x+pieceBounds.x*unit,y+pieceBounds.y*unit,
                     pieceBounds.width*unit,pieceBounds.height*unit);
@@ -101,7 +96,7 @@ namespace MusicTycoon.ArtistOn
                 float size=56,step=64,width=step*buttons+6;
                 float cx=onGrid?pieceBounds.center.x:w/2;
                 float x=Mathf.Clamp(cx-width/2,6,w-width-6);
-                float y=onGrid?Mathf.Min(pieceBounds.yMax+5,h-111):h-111;
+                float y=onGrid?Mathf.Clamp(pieceBounds.yMax+5,5,h-111):h-111;
                 tray=Box(p,"Block actions",x,y,width,66,Theme.Hex(0x0B1324,.93f),30);
                 Edge(tray,Theme.Hex(0x3B5367),30,1.5f);
                 int index=0;

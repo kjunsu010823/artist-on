@@ -18,6 +18,7 @@ namespace MusicTycoon.ArtistOn
         internal Action<PointerEventData,bool> end;
         internal ScrollRect list;
         PointerEventData press;
+        internal bool HasPointer=>press!=null;
         bool scrolling,held,moved;
         float pressedAt,slop;
 
@@ -143,6 +144,8 @@ namespace MusicTycoon.ArtistOn
                     UpdateBlockCard();
                     ClearChanges();
                     snap=null;
+                    dragOverlaps.Clear();
+                    MarkDisplaced(dragOverlaps);
                     ShowTargets();
                     if(statusLabel!=null)
                     {
@@ -209,6 +212,8 @@ namespace MusicTycoon.ArtistOn
                     var cell=Box(group,"Ghost",Col(offset)*unit+1,Row(offset)*unit+1,unit-2,unit-2,
                         valid?Ink[selected.trait]:Theme.Hex(0xED6972),6);
                     Edge(cell,valid?Color.white:Theme.Hex(0xFFC7BF),6,2);
+                    MakeEffectBadge(cell);
+                    if(placed)SetGhostEffect(cell,anchor+offset,valid);
                     if(!placed)continue;
                     int slot=anchor+offset;
                     bool outside=(uint)slot>=Size || grid.map.weight[slot]==0;
@@ -263,7 +268,12 @@ namespace MusicTycoon.ArtistOn
                 }
                 if(snap!=null)
                 {
+                    vacant.CollectOverlaps(selected,snap.turn,snap.anchor,dragOverlaps);
+                    MarkDisplaced(dragOverlaps);
                     ghost.anchoredPosition=BoardAnchorOnPage(snap.anchor);
+                    GhostEffects(snap.anchor,snap.turn,true);
+                    string replacementSynergy=PlacementSynergy(snap.anchor,snap.turn);
+                    synergyLegend.text=replacementSynergy.Length>0?"교체 후   "+replacementSynergy:"블록 교체";
                     if(statusLabel!=null)
                     {
                         statusLabel.color=Gold;
@@ -272,13 +282,20 @@ namespace MusicTycoon.ArtistOn
                     return;
                 }
                 target=destination;removing=release;
-                bool ok=inside && vacant.Fits(selected,turn,target);
+                dragOverlaps.Clear();
+                bool ok=inside && vacant.CollectOverlaps(selected,turn,target,dragOverlaps);
+                MarkDisplaced(dragOverlaps);
                 Color c=ok?Ink[selected.trait]:release?Gold:Theme.Hex(0xED6972);
                 foreach(Transform t in ghost)t.GetComponent<Image>().color=c;
+                GhostEffects(destination,turn,ok);
+                string synergy=ok?PlacementSynergy(destination,turn):"";
+                synergyLegend.text=synergy.Length>0?"배치 시   "+synergy:"색상 일치 ×2  ·  특수 칸 ×2";
                 if(statusLabel)
                 {
-                    statusLabel.color=ok?Mint:release?Gold:Theme.Coral;
-                    statusLabel.text=release?"보관함으로 회수":ok?"손을 떼고 위치를 확정하세요":bag?"배치 취소":"놓을 수 없는 위치예요";
+                    statusLabel.color=dragOverlaps.Count>0?Gold:ok?Mint:release?Gold:Theme.Coral;
+                    statusLabel.text=release?"보관함으로 회수":ok?(dragOverlaps.Count>0?
+                        "겹치는 블록 "+dragOverlaps.Count+"개를 회수합니다. 손을 떼고 확인하세요.":"손을 떼고 위치를 확정하세요"):
+                        bag?"배치 취소":"잠긴 블록이나 판 밖에는 놓을 수 없어요";
                 }
             }
         }

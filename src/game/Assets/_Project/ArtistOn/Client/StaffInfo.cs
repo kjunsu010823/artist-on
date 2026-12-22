@@ -55,7 +55,7 @@ namespace MusicTycoon.ArtistOn
             {
                 0 when grade==0=>$"업무 자동 복귀   ·   {SupplyRateText(grade)} · 1성",
                 0=>$"업무 자동 복귀   ·   {SupplyRateText(grade)} · 1~2성",
-                1=>$"실제 상승 확률 {a.ScoutPromotionChance*100:0.#####}%   ·   기획실 Lv.{a.rooms[0]}   ·   운 {a.Luck}",
+                1=>$"실제 상승 확률 {a.ScoutPromotionChance*100:0.#####}%   ·   기획실 Lv.{a.rooms[0]}   ·   운 {a.Luck} (×{a.LuckMultiplier:0.####})",
                 2=>StaffBenefit(id,grade)+"   ·   "+(a.Intensive?$"집중 훈련 {a.artists.FindAll(x=>x.intensive).Count}명":"일반 훈련"),
                 _=>StaffBenefit(id,grade)
             };

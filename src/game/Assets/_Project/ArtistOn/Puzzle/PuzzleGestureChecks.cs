@@ -27,7 +27,7 @@ namespace MusicTycoon.ArtistOn
             // AABBB / ACDDB / CCDDE / FFGGE / FFGGE
             Piece(0,0,1,0,1);
             Piece(2,0,20,0,0);
-            Piece(1,1,1,2,4);
+            Piece(1,1,1,2,1);
             Piece(2,1,4,0,2);
             Piece(4,2,2,1,1);
             Piece(0,3,4,0,2);
@@ -138,7 +138,7 @@ namespace MusicTycoon.ArtistOn
                 string Readout()=>string.Join("|",Find<RectTransform>("Stats").GetComponentsInChildren<Text>().Select(t=>t.text));
                 string baseline=Readout();
                 bool VisibleButton(string name)=>root.GetComponentsInChildren<Button>().Any(b=>b.name==name);
-                Check(!VisibleButton("강화 선택") && !VisibleButton("모두 해제"),"inapplicable actions are hidden");
+                Check(!VisibleButton("강화 선택") && VisibleButton("모두 해제"),"board recall is discoverable");
                 Click("효과 보기  ›");
                 Check(Find<RectTransform>("Payout") && !Find<RectTransform>("Dialog")
                     .GetComponentsInChildren<Text>().Any(t=>t.text=="+0%"),"details show only active effects");
@@ -219,11 +219,11 @@ namespace MusicTycoon.ArtistOn
                 int occupied=resident.anchor;
                 Drag(inventoryBlock,"Cell "+occupied);
                 var overlap=Find<RectTransform>("Placement preview").GetComponentsInChildren<PuzzleGesture>();
-                Check(!Find<Button>("배치 확정").interactable && overlap.Length==2 &&
+                Check(Find<Button>("1개 회수 · 교체 확정").interactable && overlap.Length==2 &&
                     overlap.All(t=>t.dragImmediately && t.GetComponent<Image>().raycastTarget) && saves==0,
-                    "full overlap keeps both cells of selected piece draggable without enabling confirmation");
+                    "full overlap keeps both cells draggable and requests replacement confirmation");
                 Drag("Ghost","Cell "+occupied,quick:true,gripCell:1);
-                Check(!Find<Button>("배치 확정").interactable && block.owner<0 && resident.anchor==occupied && saves==0,
+                Check(Find<Button>("1개 회수 · 교체 확정").interactable && block.owner<0 && resident.anchor==occupied && saves==0,
                     "partial overlap remains provisional");
                 Drag("Ghost","Cell "+(Origin+1),quick:true,gripCell:1);
                 Check(Find<Button>("배치 확정").interactable && Bounds("Placement preview").position==Vector2.zero &&
@@ -242,7 +242,7 @@ namespace MusicTycoon.ArtistOn
                 TapBlock(OriginCell);
                 Click("회전");
                 Drag("Ghost","Cell "+occupied,quick:true);
-                Check(!Find<Button>("배치 확정").interactable && saves==1,"rotated equipped piece fully overlaps resident");
+                Check(Find<Button>("1개 회수 · 교체 확정").interactable && saves==1,"rotated equipped piece can replace a resident");
                 Drag("Ghost","Cell "+(Origin+2*Step+1),quick:true,gripCell:1);
                 Check(Find<Button>("배치 확정").interactable &&
                     root.GetComponentsInChildren<Image>().Where(t=>t.name=="Ghost").Select(t=>t.rectTransform.anchoredPosition.y).Distinct().Count()==1,
@@ -277,7 +277,7 @@ namespace MusicTycoon.ArtistOn
                 Click("보관함 · 조합");
                 Check(TryBack(frame) && !TryBack(frame),"modal back");
 
-                // Grade order differs from both size order and acquisition order.
+                // Cell-size groups have grade order within each section.
                 state.blocks.Clear();
                 x.xp[x.Main]=51562;
                 var locked=Issue(state,0,x.Main,1,0);
@@ -288,11 +288,11 @@ namespace MusicTycoon.ArtistOn
                 var lines=new[]{0,6,2,9}.Select((shape,g)=>Issue(state,g,x.Main,shape,0)).ToArray();
                 string[] InventoryIds()=>Find<ScrollRect>("Inventory blocks").content
                     .GetComponentsInChildren<PuzzleGesture>().Select(item=>item.name).ToArray();
-                var byStars=lines.Reverse().Select(b=>"Block "+b.uid).ToArray();
+                var bySize=lines.OrderBy(Count).ThenByDescending(b=>b.grade).Select(b=>"Block "+b.uid).ToArray();
                 root.GetComponentInChildren<PuzzlePanel>().refresh();
-                string[] StoredIds()=>state.blocks.Where(b=>b.owner<0).OrderByDescending(b=>b.grade)
+                string[] StoredIds()=>state.blocks.Where(b=>b.owner<0).OrderBy(Count).ThenByDescending(b=>b.grade)
                     .ThenBy(b=>b.shape).ThenBy(b=>b.uid).Select(b=>"Block "+b.uid).ToArray();
-                Check(InventoryIds().SequenceEqual(StoredIds()) && InventoryIds().Length==6,"all stored pieces, highest stars first");
+                Check(InventoryIds().SequenceEqual(StoredIds()) && InventoryIds().Length==6,"all stored pieces grouped by size and grade");
                 float Opacity(PuzzleBlock b)=>Find<PuzzleGesture>("Block "+b.uid).transform.Find("Square").GetComponent<Image>().color.a;
                 Check(Opacity(locked)<Opacity(lines[0]) && Opacity(untrained)<Opacity(lines[3]),"only restricted shapes are dim");
                 TapBlock("Block "+untrained.uid);
@@ -303,21 +303,26 @@ namespace MusicTycoon.ArtistOn
                     Check(Manual(state,x,0,lines[g],0,Origin+g*Step),"equip line "+g);
                 root.GetComponentInChildren<PuzzlePanel>().refresh();
                 Click("장착 4");
-                Check(InventoryIds().SequenceEqual(byStars),"only this board, highest stars first");
+                Check(InventoryIds().SequenceEqual(bySize),"only this board, grouped by size");
                 var equippedTile="Block "+lines[0].uid;
                 TapBlock(equippedTile);
                 Drag(equippedTile,"Cell "+(Origin+4*Step),quick:true);
                 Check(Find<Button>("배치 확정").interactable && lines[0].anchor==Origin && saves==3,
                     "selected equipped list tile moves immediately without saving");
                 Click("취소");
-                Click("보관함 2");
+                Click("보관함 전체 2");
                 var noSpace=Issue(state,2,x.Main,9,0);
                 PreviewFull(a,x);
                 root.GetComponentInChildren<PuzzlePanel>().refresh();
                 Check(InventoryIds().SequenceEqual(StoredIds()) && InventoryIds().Length==3,"full board keeps bag visible");
-                Check(Opacity(noSpace)<1,"no-space block is dim");
-                TapBlock("Block "+noSpace.uid);
-                Check(!VisibleButton("배치 확정") && VisibleButton("조합") && TryBack(frame),"non-fitting block remains inspectable");
+                Check(Opacity(noSpace)==1,"full-board block remains available");
+                Drag("Block "+noSpace.uid,OriginCell);
+                Check(Find<Button>("2개 회수 · 교체 확정").interactable &&
+                    Find<RectTransform>("Displaced pieces").GetComponentsInChildren<Image>().Length>4 &&
+                    root.GetComponentsInChildren<Text>().Any(t=>t.text.Contains("겹치는 블록 2개를 보관함으로 회수하고 배치할까요?")) &&
+                    BoardProgress(a,x,0)==(25,25) && saves==3,"full board permits multi-piece replacement");
+                Click("취소");
+                Check(BoardProgress(a,x,0)==(25,25) && noSpace.owner<0 && saves==3,"cancel all conflicts");
                 Click("보관함 · 조합");
                 var ingredients=Find<ScrollRect>("Bag blocks").content.GetComponentsInChildren<Button>()
                     .Select(b=>b.name).OrderBy(name=>name);
@@ -399,6 +404,53 @@ namespace MusicTycoon.ArtistOn
                 Click("전체 보기");
                 Click("배치 확정");
                 Check(saves==6 && stock.anchor==center && BoardProgress(a,x,3)==(2,100),"same destination after zoom");
+                if(width==1460 && height==720)
+                {
+                    // At the storage cap, expose every item even when the
+                    // active board is full and some pieces are locked.
+                    state.blocks.RemoveAll(b=>b.owner<0);
+                    PreviewFull(a,x);
+                    a.rank=3;
+                    a.rooms[0]=3;
+                    state.storageUpgrades=StorageSlots.Length;
+                    for(int i=0;i<MaxStorageCapacity;i++)
+                    {
+                        var piece=Issue(state,i%4,i%6,i%ShapesOf.Length,(i/7)%4);
+                        piece.locked=i%7==0;
+                    }
+                    Check(Stock(state)==Capacity(a) && Capacity(a)==1000,"full storage fixture");
+                    Click("C 판");
+                    Check(VisibleButton("보관함 전체 1000"),"entire stock count");
+                    var allIds=new System.Collections.Generic.HashSet<string>();
+                    var catalogue=Find<ScrollRect>("Inventory blocks");
+                    float bottom=catalogue.content.rect.height-catalogue.viewport.rect.height;
+                    float step=catalogue.viewport.rect.height*.68f;
+                    void ScrollAt(float position)
+                    {
+                        catalogue.content.anchoredPosition=new Vector2(0,position);
+                        catalogue.onValueChanged.Invoke(new Vector2(0,1-position/bottom));
+                        Check(InventoryIds().Length<=120,"bounded visible cards");
+                        allIds.UnionWith(InventoryIds());
+                    }
+                    for(float y=0;y<bottom;y+=step)ScrollAt(y);
+                    ScrollAt(bottom);
+                    Check(allIds.SetEquals(StoredIds()) && allIds.Count==1000 &&
+                        saves==6,"all 1000 blocks reachable with no placement or lock filtering");
+                    Click("성급 전체");Click("4★");
+                    Click("크기 전체");Click("4칸");
+                    Click("효과 전체");Click("경험치");
+                    string[] filtered=state.blocks.Where(b=>b.owner<0 && b.grade==3 && Count(b)==4 && b.trait==1)
+                        .OrderBy(b=>b.shape).ThenBy(b=>b.uid).Select(b=>"Block "+b.uid).ToArray();
+                    Check(filtered.Length>0 && InventoryIds().SequenceEqual(filtered) &&
+                        root.GetComponentsInChildren<Text>().Any(t=>t.text==$"검색 결과 {filtered.Length:N0} / 1,000개"),
+                        "combined grade, size and effect filters");
+                    Check(InventoryIds().All(id=>state.blocks.Any(b=>id=="Block "+b.uid && b.owner<0)) && saves==6,
+                        "filters preserve stock and include locked results");
+                    Click("초기화");
+                    Click("S 판");
+                    Check(InventoryIds().Length<120 && InventoryIds().SequenceEqual(StoredIds().Take(InventoryIds().Length)),
+                        "board tabs open the top of the continuous list");
+                }
                 Debug.Log($"PUZZLE DRAG PASS size={width}x{height} overlap=full,partial rotation=ok swap=tap,drag,cancel,commit zoom=S");
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }

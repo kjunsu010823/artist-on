@@ -42,6 +42,40 @@ namespace MusicTycoon.ArtistOn
                 return true;
             }
             string growth=intent.Call<string>("getStringExtra","studioGrowth");
+            if(intent.Call<bool>("getBooleanExtra","studioLuck",false))
+            {
+                int stock=Mathf.Clamp(intent.Call<int>("getIntExtra","studioStock",4),4,1000);
+                a.title="S 퍼즐 운 테스트";
+                a.rank=3;
+                a.rooms[0]=3;
+                a.staff=new[]{stock>4?3:-1,3,3,3};
+                a.money=2_500_000_000;
+                a.idleDelay=0;
+                a.clock=a.recoveryClock=Now;
+                var member=a.Find(0);
+                Puzzles.SeedLuckTrial(a,member,stock);
+                artist=member.id;
+                Go(Page.Puzzle);
+                view.GetComponentsInChildren<Button>().Single(b=>b.name=="S 판").onClick.Invoke();
+                Notify(stock>4?$"임시 테스트 · 보관함 {stock}/1,000개":"임시 테스트 · 마지막 2칸을 원하는 성급으로 채워 보세요.",5);
+                Debug.Log("STUDIO PUZZLE LUCK READY");
+                return true;
+            }
+            if(intent.Call<bool>("getBooleanExtra","studioSynergy",false))
+            {
+                a.title="퍼즐 시너지 테스트";
+                a.rank=3;
+                a.staff=new[]{-1,3,3,3};
+                a.idleDelay=0;
+                a.clock=a.recoveryClock=Now;
+                int grade=Mathf.Clamp(intent.Call<int>("getIntExtra","synergyGrade",3),0,3);
+                Puzzles.SeedSynergy(a,grade,false);
+                artist=0;
+                Go(Page.Puzzle);
+                Notify("임시 테스트 · 두 번째 줄을 채우면 완성",5);
+                Debug.Log("STUDIO PUZZLE SYNERGY READY");
+                return true;
+            }
             if(growth is "boards" or "live")
             {
                 a.idleDelay=0;

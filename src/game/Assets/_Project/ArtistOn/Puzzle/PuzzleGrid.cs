@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace MusicTycoon.ArtistOn
 {
@@ -13,12 +14,14 @@ namespace MusicTycoon.ArtistOn
             internal readonly double[] bonus = new double[5];
             internal bool Complete => occupied == map.cells.Length;
 
-            internal Grid(PuzzleState s, Artist member, int r, PuzzleBlock except = null)
+            internal Grid(PuzzleState s, Artist member, int r, PuzzleBlock except = null,
+                List<PuzzleBlock> displaced = null)
             {
                 rank = r;
                 map = Layout(member.id,r);
                 foreach (var p in s.blocks) {
-                    if (p.owner != member.id || p.board != r || p == except || member.Skill(p.session) < p.grade) continue;
+                    if (p.owner != member.id || p.board != r || p == except ||
+                        (displaced!=null && displaced.Contains(p)) || !CanEquip(member,p)) continue;
                     if (!Fits(p,p.turn,p.anchor)) continue;
                     Add(p,p.turn,p.anchor);
                 }
@@ -35,17 +38,18 @@ namespace MusicTycoon.ArtistOn
             }
             internal double completion;
             internal static double CompletionRate(int grade) => .15 + .10*grade;
+            internal static int CompletionLuck(int rank,int grade) => rank==3?grade+1:0;
             internal void Score(int encore)
             {
                 Array.Clear(bonus,0,bonus.Length);
                 foreach(int i in map.cells) {
                     var p = filled[i];
                     if (p == null) continue;
-                    int j = map.zone[i], w = map.weight[i];
-                    bonus[j] += (p.trait == j ? 2 : 1) * w;
-                    if (p.trait == 4 && w == 2) bonus[4] += .01;
+                    int j = map.zone[i];
+                    bonus[j] += map.Multiplier(i,p.trait);
                 }
                 multiplier = Complete ? CompletionRate(minimum) : 0;
+                bonus[4] = Complete ? CompletionLuck(rank,minimum)*.01 : 0;
                 for(int j=0;j<4;j++)
                     bonus[j] *= (rank == 0 ? 2 : 1) * (j<2 ? .04 : .02) /
                         map.max[j];
@@ -62,6 +66,24 @@ namespace MusicTycoon.ArtistOn
                 }
                 return true;
             }
+
+            // Collect whole pieces touched by the candidate. Locked pieces and
+            // cells outside the board invalidate the entire replacement.
+            internal bool CollectOverlaps(PuzzleBlock p,int turn,int anchor,List<PuzzleBlock> overlaps)
+            {
+                overlaps.Clear();
+                if((uint)turn>=4 || (uint)anchor>=Size)return false;
+                foreach(int offset in Shape(p,turn))
+                {
+                    int cell=anchor+offset;
+                    if((uint)cell>=Size || map.weight[cell]==0){overlaps.Clear();return false;}
+                    var resident=filled[cell];
+                    if(resident==null || resident==p)continue;
+                    if(resident.locked){overlaps.Clear();return false;}
+                    if(!overlaps.Contains(resident))overlaps.Add(resident);
+                }
+                return true;
+            }
             // Check placement availability without filtering stored blocks.
             internal bool HasSpace(PuzzleBlock p)
             {
@@ -73,7 +95,13 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
-        static bool Eligible(Artist x,PuzzleBlock p) => p.owner<0 && !p.locked && p.grade<=x.Skill(p.session);
+        static int RequiredSkill(int grade) => Math.Min(grade,2);
+        static bool CanEquip(Artist member,PuzzleBlock block) =>
+            member.Rank>=block.grade || member.Skill(block.session)>=RequiredSkill(block.grade);
+        static bool Eligible(Artist x,PuzzleBlock p) => p.owner<0 && !p.locked && CanEquip(x,p);
+
+        static string EquipRequirement(PuzzleBlock block) => block.grade==0?"장착 제한 없음":
+            Sessions[block.session]+" "+Skills[RequiredSkill(block.grade)]+" 또는 종합 "+Grades[block.grade];
 
         // Both moving and removing are evaluated on a throwaway board. The real block
         // remains in its original slot (including after closing or rotating the app).
@@ -85,7 +113,7 @@ namespace MusicTycoon.ArtistOn
             if (remove) {
                 if (p.owner<0) return null;
             } else {
-                if (p.grade>x.Skill(p.session) || !g.Fits(p,turn,anchor)) return null;
+                if (!CanEquip(x,p) || !g.Fits(p,turn,anchor)) return null;
                 g.Add(p,turn,anchor);
             }
             g.Score(s.encore[x.id*4+rank]);
@@ -100,7 +128,7 @@ namespace MusicTycoon.ArtistOn
         }
         static bool Manual(PuzzleState s,Artist x,int r,PuzzleBlock p,int t,int anchor)
         {
-            if (r<0 || r>x.Rank || p.locked || p.grade>x.Skill(p.session) ||
+            if (r<0 || r>x.Rank || p.locked || !CanEquip(x,p) ||
                 (p.owner>=0 && (p.owner!=x.id || p.board!=r)) || !s.blocks.Contains(p)) return false;
             if (!new Grid(s,x,r,p).Fits(p,t,anchor)) return false;
             Put(s,x,r,p,t,anchor);
@@ -195,6 +223,150 @@ namespace MusicTycoon.ArtistOn
                 Starter(other);
                 Check(Base(other,other.artists[0])>500,"alternate starter");
             }
+            // C-potential artists must be able to finish four-star boards through either route.
+            var relaxed=new Agency();
+            var learner=new Artist{id=0,potential=0};
+            relaxed.artists.Add(learner);
+            Init(relaxed);
+            var relaxedState=relaxed.puzzle;
+            var oneStar=Issue(relaxedState,0,2,9,1);
+            var twoStar=Issue(relaxedState,1,2,9,1);
+            var threeStar=Issue(relaxedState,2,2,9,1);
+            var fourStar=Issue(relaxedState,3,2,9,1);
+            Check(CanEquip(learner,oneStar) && !CanEquip(learner,twoStar) &&
+                !CanEquip(learner,threeStar) && !CanEquip(learner,fourStar),"initial grade gates");
+            learner.xp[2]=120;
+            Check(CanEquip(learner,twoStar) && !CanEquip(learner,threeStar),"session Lv21");
+            learner.xp[2]=1040;
+            Check(CanEquip(learner,threeStar) && CanEquip(learner,fourStar) && learner.Skill(2)==2,
+                "session Lv61 allows four stars");
+            learner.xp[2]=0;
+            learner.xp[0]=460;
+            Check(CanEquip(learner,twoStar) && !CanEquip(learner,threeStar),"personal B alternative");
+            learner.xp[0]=1160;
+            Check(CanEquip(learner,threeStar) && !CanEquip(learner,fourStar),"personal A alternative");
+            learner.xp[0]=learner.Cap(0);
+            learner.xp[4]=learner.Cap(4);
+            Check(learner.Rank==3 && learner.Skill(0)==2 && learner.Skill(2)==0 &&
+                CanEquip(learner,fourStar),"C potential S rank bypass");
+            for(int y=0;y<5;y++)
+            {
+                var piece=Issue(relaxedState,3,y+1,9,1);
+                Check(Manual(relaxedState,learner,0,piece,0,Origin+y*Step),"four-star placement at personal S");
+            }
+            var completed=Stats(relaxed,learner).boards[0];
+            Check(completed.Complete && completed.minimum==3 && Math.Abs(completed.multiplier-.45)<1e-9,
+                "C potential full four-star bonus");
+            Check(relaxed.Luck==0,"C board grants no luck");
+#if UNITY_EDITOR
+            VerifyCompletionLuck();
+#endif
         }
+
+#if UNITY_EDITOR
+        static void VerifyCompletionLuck()
+        {
+            void Check(bool ok,string error)
+            {
+                if(!ok)throw new InvalidOperationException("Puzzle luck: "+error);
+            }
+            var a=new Agency{rank=3,staff=new[]{3,3,3,3},rooms=new[]{3,3,3,3,3}};
+            var x=new Artist{id=0,potential=0};
+            a.artists.Add(x);
+            var legacy=new PuzzleBlock{uid=9,trait=4,owner=0,board=0,shape=0,grade=2,turn=1,anchor=Origin,locked=true};
+            a.puzzle=new PuzzleState();
+            a.puzzle.blocks.Add(legacy);
+            a.puzzleMail.Add(new PuzzleMail{block=new PuzzleBlock{uid=10,trait=4,shape=2,grade=3}});
+            a.rewards.pieces.Add(new PuzzleBlock{uid=9,trait=4});
+            Init(a);
+            Check(legacy.trait==1 && legacy.uid==9 && legacy.owner==0 && legacy.board==0 && legacy.turn==1 &&
+                legacy.anchor==Origin && legacy.grade==2 && legacy.shape==0 && legacy.locked &&
+                a.puzzleMail[0].block.trait==2 && a.rewards.pieces[0].trait==1,"legacy inventory, mail and receipt");
+            for(int i=0;i<64;i++)Check(Draw(a,i%4).trait<4,"standard effect supply");
+            for(int grade=0;grade<4;grade++)
+            {
+                SeedLuckBoard(a,x,grade);
+                var s=a.puzzle;
+                var completed=Stats(a,x).boards[3];
+                Check(completed.Complete && completed.occupied==100 && a.Luck==grade+1,"S completion grade "+grade);
+                Check(Math.Abs(a.SChance-.001*(1+(grade+1)/64d))<1e-10 &&
+                    Math.Abs(a.ScoutPromotionChance-.01*(1+(grade+1)/64d))<1e-10,"scout multiplier");
+                var piece=s.blocks[0];
+                int anchor=piece.anchor;
+                Check(Preview(s,x,3,piece,0,anchor,true).bonus[4]==0 && a.Luck==grade+1,"preview removes luck only provisionally");
+                Check(Recall(a,piece) && a.Luck==0,"incomplete S board");
+                Check(Manual(s,x,3,piece,0,anchor) && a.Luck==grade+1,"restore completed board");
+                s.encore[3]=2;s.revision++;
+                Check(a.Luck==grade+1,"luck independent of chosen completion stat");
+                a.misses=99;
+                Check(a.SChance==1,"preserve guaranteed scouting");
+                a.misses=0;
+            }
+            a.puzzle.blocks[0].grade=0;
+            a.puzzle.revision++;
+            Check(a.Luck==1,"mixed grades use minimum");
+            SeedLuckTrial(a,x);
+            var trial=a.puzzle;
+            Check(BoardProgress(a,x,3)==(98,100) && a.Luck==0 && Stock(trial)==4,"manual device trial");
+            int finalAnchor=Origin+11*Step+6;
+            foreach(var candidate in trial.blocks)
+            {
+                if(candidate.owner>=0)continue;
+                Check(Manual(trial,x,3,candidate,0,finalAnchor) && a.Luck==candidate.grade+1,"trial candidate grade");
+                Check(Recall(a,candidate) && a.Luck==0,"trial reset");
+            }
+            SeedLuckTrial(a,x,500);
+            Check(Storage(a)==(500,1000) && BoardProgress(a,x,3)==(98,100),"large storage trial");
+        }
+#endif
+
+#if UNITY_EDITOR || (ARTIST_ON_STAGE && UNITY_ANDROID)
+        internal static void SeedLuckBoard(Agency a,Artist x,int grade)
+        {
+            Init(a);
+            x.xp[0]=x.Cap(0);
+            x.xp[4]=x.Cap(4);
+            var s=a.puzzle;
+            s.blocks.Clear();
+            s.revision++;
+            var map=Layout(x.id,3);
+            // LP board horizontal runs can be tiled by dominoes and triominoes.
+            for(int y=0;y<map.h;y++)
+            {
+                int end=0;
+                while(end<map.w)
+                {
+                    int start=end;
+                    if(map.weight[Origin+y*Step+start]==0){end++;continue;}
+                    while(end<map.w && map.weight[Origin+y*Step+end]>0)end++;
+                    for(int col=start;col<end;)
+                    {
+                        int count=(end-col)%2==1?3:2;
+                        var block=Issue(s,grade,x.Main,count==3?2:0,(col+y)%4);
+                        if(!Manual(s,x,3,block,0,Origin+y*Step+col))
+                            throw new InvalidOperationException("S completion fixture placement");
+                        col+=count;
+                    }
+                }
+            }
+        }
+
+        internal static void SeedLuckTrial(Agency a,Artist x,int stockCount=4)
+        {
+            SeedLuckBoard(a,x,3);
+            var state=a.puzzle;
+            var waiting=state.blocks[state.blocks.Count-1];
+            if(!Recall(a,waiting))throw new InvalidOperationException("S completion trial recall");
+            for(int grade=0;grade<3;grade++)
+                Issue(state,grade,waiting.session,waiting.shape,waiting.trait);
+            if(stockCount<=4)return;
+            state.storageUpgrades=StorageSlots.Length;
+            state.autoMix=-1;
+            state.supplyProgress=0;
+            int additional=Math.Min(stockCount,Capacity(a))-Stock(state);
+            for(int i=0;i<additional;i++)
+                Issue(state,i%4,(i/7)%6,(i/4)%ShapesOf.Length,(i/3)%4);
+        }
+#endif
     }
 }

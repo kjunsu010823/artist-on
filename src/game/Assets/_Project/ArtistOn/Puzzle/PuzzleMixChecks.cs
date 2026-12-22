@@ -281,9 +281,7 @@ namespace MusicTycoon.ArtistOn
                     Check(game.puzzle.autoMix==-1,"automatic draft only");
                     Click("자동 조합 설정 저장");
                     Check(saves==2 && game.puzzle.autoMix==1 && game.puzzle.autoExcluded==(1<<27),"save settings");
-                    Click("전체");
-                    Check(!Modal().GetComponentsInChildren<Button>().Any(b=>b.name.StartsWith("Block ")),"clear manual filter");
-                    Click("1★");
+                    Click("성급 전체");Click("1★");
                     var singles=Modal().GetComponentsInChildren<Button>().Where(b=>b.name.StartsWith("Block ")).ToArray();
                     Check(singles.Length>=3 && singles.All(b=>game.puzzle.blocks.Any(t=>t.grade==0 && b.name=="Block "+t.uid)),"manual star match");
                     var names=singles.Select(b=>b.name).Take(3).ToArray();

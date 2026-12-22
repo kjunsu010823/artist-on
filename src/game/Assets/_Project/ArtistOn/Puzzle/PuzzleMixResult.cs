@@ -26,7 +26,7 @@ namespace MusicTycoon.ArtistOn
                 picked.Clear();
                 inspected=output.Count==1?output[0]:null;
                 resultScroll=bagScroll=null;
-                bagGrades=15;
+                bagFilter.Reset();
                 dialog=Dialog.MixResult;
                 resultStarted=Time.unscaledTime;
                 Sfx.Play("unlock");

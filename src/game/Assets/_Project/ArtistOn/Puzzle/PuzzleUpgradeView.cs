@@ -1,4 +1,5 @@
 using MusicTycoon.Core.UI.Kit;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -18,8 +19,9 @@ namespace MusicTycoon.ArtistOn
 
         sealed partial class Panel
         {
-            PuzzleBlock exchange,snap;
-            RectTransform guide;
+            readonly List<PuzzleBlock> exchange=new(),dragOverlaps=new(),markedDisplaced=new();
+            PuzzleBlock snap;
+            RectTransform guide,exchangeMarks;
             bool CanReplace(PuzzleBlock piece)
             {
                 if(piece==null || piece.owner>=0 || piece.grade==0)return false;
@@ -28,16 +30,16 @@ namespace MusicTycoon.ArtistOn
                 return false;
             }
 
-            string GuideHint => "★"+(selected.grade+1)+" 블록   ·   금색 자리를 누르거나 끌어 놓아 교체하세요";
+            string GuideHint => "금색 자리는 승급 교체 · 원하는 위치로 끌어 놓을 수도 있어요";
 
             // 클릭 영역이 없는 표시만 겹쳐 그린다. 손가락을 움직이지 않고 오래 누를 때는 기존 제스처 컴포넌트를 유지한다.
             void ShowTargets()
             {
+                ShowSynergyTargets();
                 Dispose(guide);
                 guide=null;
                 if(!CanReplace(selected))return;
                 guide=Ui.Fill(Ui.Node(playfield,"Upgrade targets"));
-                var shadow=Theme.Hex(0x081629,.54f);
                 foreach(int slot in grid.map.cells)
                 {
                     var old=grid.filled[slot];
@@ -45,7 +47,6 @@ namespace MusicTycoon.ArtistOn
                     float x=Col(d)*unit,y=Row(d)*unit;
                     if(!UpgradeFits(grid,artist,selected,old,out _))
                     {
-                        Box(guide,"Dim",x,y,unit,unit,shadow,4);
                         continue;
                     }
                     float line=Mathf.Clamp(unit*.07f,2,4);
@@ -61,14 +62,41 @@ namespace MusicTycoon.ArtistOn
                 }
             }
 
+            void MarkDisplaced(List<PuzzleBlock> pieces)
+            {
+                bool same=pieces.Count==markedDisplaced.Count;
+                for(int i=0;same && i<pieces.Count;i++)same=pieces[i]==markedDisplaced[i];
+                if(same)return;
+                markedDisplaced.Clear();
+                markedDisplaced.AddRange(pieces);
+                Dispose(exchangeMarks);
+                exchangeMarks=null;
+                if(pieces.Count==0)return;
+                exchangeMarks=Ui.Fill(Ui.Node(playfield,"Displaced pieces"));
+                foreach(int slot in grid.map.cells)
+                {
+                    var resident=grid.filled[slot];
+                    if(resident==null || !pieces.Contains(resident))continue;
+                    int d=slot-Origin;
+                    var mark=Box(exchangeMarks,"Displaced cell",Col(d)*unit+1,Row(d)*unit+1,unit-2,unit-2,
+                        Theme.Hex(0x102233,.62f),5);
+                    Edge(mark,Gold,5,2);
+                }
+            }
+
             void ConfirmExchange(RectTransform p,float w,float h)
             {
-                const float width=324;
+                float width=Mathf.Min(444,w-12);
                 float x=(w-width)*.5f;
                 float y=h-111;
                 tray=Box(p,"Block actions",x,y,width,66,Theme.Hex(0x0B1324,.96f),17);
-                Btn(tray,"취소",6,6,85,54,()=>Select(null));
-                Btn(tray,"★"+(exchange.grade+1)+" → ★"+(selected.grade+1)+"   교체 확정",98,6,width-104,54,Commit,false,true,true);
+                Label(tray,"겹치는 블록 "+exchange.Count+"개를 보관함으로 회수하고 배치할까요?",8,0,width-16,28,17,Gold,true,TextAnchor.MiddleCenter);
+                Btn(tray,"취소",6,30,64,32,()=>Select(null));
+                Btn(tray,"회전",76,30,64,32,ChangeTurn);
+                bool upgrade=exchange.Count==1 && UpgradeAt(grid,artist,selected,turn,target)==exchange[0];
+                string label=upgrade?"★"+(exchange[0].grade+1)+" → ★"+(selected.grade+1)+"   교체 확정":
+                    exchange.Count+"개 회수 · 교체 확정";
+                Btn(tray,label,146,30,width-152,32,Commit,false,true,true);
             }
         }
     }

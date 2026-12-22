@@ -14,7 +14,7 @@ namespace MusicTycoon.ArtistOn
             state.blocks.RemoveAll(b=>b.owner<0);
             state.autoMix=-1;
             state.supplyProgress=0;
-            for(int i=0;i<count;i++)Issue(state,i%4,i%6,i%16,i%5);
+            for(int i=0;i<count;i++)Issue(state,i%4,i%6,i%16,(i/7)%4);
         }
     }
 
@@ -72,11 +72,18 @@ namespace MusicTycoon.ArtistOn
                 int shown()=>view.GetComponentsInChildren<ScrollRect>().Single(s=>s.name=="Inventory blocks").content
                     .GetComponentsInChildren<RectTransform>().Count(r=>r.name.StartsWith("Block ",StringComparison.Ordinal) &&
                         int.TryParse(r.name.Substring(6),out _));
-                Require(Puzzles.Storage(a)==(1000,1000) && shown()==120,"1000 slots with bounded rendering");
-                for(int page=0;page<8;page++)TapSeat("다음");
-                Require(shown()==40 && view.GetComponentsInChildren<Button>().Any(b=>b.name=="다음"&&!b.interactable),"last inventory page");
-                TapSeat("이전");
-                Require(shown()==120,"previous page");
+                Require(Puzzles.Storage(a)==(1000,1000) && shown()>0 && shown()<120,"1000 slots with bounded rendering");
+                var catalogue=view.GetComponentsInChildren<ScrollRect>().Single(s=>s.name=="Inventory blocks");
+                float bottom=catalogue.content.rect.height-catalogue.viewport.rect.height;
+                catalogue.content.anchoredPosition=new Vector2(0,bottom);
+                catalogue.onValueChanged.Invoke(Vector2.zero);
+                Require(shown()>0 && shown()<120 && catalogue.content.anchoredPosition.y>=bottom-1,
+                    "last size group remains reachable by scrolling");
+                TapSeat("성급 전체");TapSeat("4★");
+                TapSeat("크기 전체");TapSeat("4칸");
+                TapSeat("효과 전체");TapSeat("경험치");
+                Require(view.GetComponentsInChildren<Text>().Any(t=>t.text.StartsWith("검색 결과 ",StringComparison.Ordinal)),
+                    "combined filter result count");
             }
             else
             {

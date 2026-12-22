@@ -12,9 +12,7 @@ namespace MusicTycoon.ArtistOn
             RectTransform changes;
             float changesUntil;
             const float ChangeDuration=3.4f;
-            readonly Text[] totals=new Text[7];
             readonly System.Collections.Generic.List<(string label,double first,double last,string suffix,string delta)> diff=new();
-            bool settled;
 
             double Union(Grid g,int i) => 100*(g.bonus[i]-(i==Reward?g.completion:0));
             string PreviewIncome(out long change)
@@ -29,13 +27,14 @@ namespace MusicTycoon.ArtistOn
                 }
                 long current=agency.Work(artist), next=agency.WorkRate(pay>0?pay+500:0,bonus);
                 change=next-current;
-                return (removing?"회수 후":exchange!=null?"교체 후":"배치 후")+" 분당 보수   "+current.ToString("N0")+" → "+
+                return (removing?"회수 후":exchange.Count>0?"교체 후":"배치 후")+" 분당 보수   "+current.ToString("N0")+" → "+
                     next.ToString("N0")+"원   ("+(next-current).ToString("+#,0;-#,0;변동 없음")+")";
             }
 
             void ClearChanges()
             {
                 if(changes)changes.gameObject.SetActive(false);
+                if(boardIdleControls!=null)boardIdleControls.gameObject.SetActive(true);
                 diff.Clear();
                 changesUntil=0;
             }
@@ -50,53 +49,47 @@ namespace MusicTycoon.ArtistOn
                     diff.Add((label,first,last,suffix,Math.Abs(d).ToString("#,0.##")+unit));
                 }
                 Add("외주 / 분",oldPay,newPay,"원","원");
-                for(int i=0;i<5;i++)Add(i==2?"훈련비 절감":Effects[i],Union(before,i),Union(after,i),"%","%p");
+                for(int i=0;i<4;i++)Add(i==2?"훈련비 절감":Effects[i],Union(before,i),Union(after,i),"%","%p");
+                Add("운",100*before.bonus[4],100*after.bonus[4],"","");
                 Add("완성 보너스",100*before.completion,100*after.completion,"%p","%p");
                 changesUntil=Time.unscaledTime+ChangeDuration;
-                settled=false;
             }
 
             void DrawChanges(RectTransform board,float w,float h)
             {
                 if(diff.Count==0 || Time.unscaledTime>=changesUntil)return;
-                float width=Mathf.Min(500,w-24);
-                const float step=41;
-                float height=step*diff.Count+12;
-                changes=Box(board,"Confirmed changes",(w-width)/2,h-height-47,width,height,Theme.Hex(0x081929,.96f),16);
-                Edge(changes,Line,16);
+                // Stats have already been updated in the side panel. Keep
+                // only the changes in the footer so the board remains visible.
+                float width=w-16;
+                const float height=66;
+                changes=Box(board,"Confirmed changes",8,h-111,width,height,Card,12);
+                if(boardIdleControls!=null)boardIdleControls.gameObject.SetActive(false);
+                int columns=Mathf.Max(1,Mathf.CeilToInt(diff.Count/2f));
+                float cellWidth=width/columns;
+                float rowHeight=diff.Count==1?height:height/2;
                 for(int i=0;i<diff.Count;i++)
                 {
                     var row=diff[i];
-                    float y=6+i*step;
+                    float x=(i%columns)*cellWidth,y=(i/columns)*rowHeight;
                     bool positive=row.last>row.first;
                     var c=positive?Mint:Theme.Coral;
-                    Label(changes,row.label,14,y,width*.31f,step,19,Theme.Ink,true);
-                    totals[i]=Label(changes,row.last.ToString("#,0.##")+row.suffix,width*.32f,y,width*.32f,step,19,Theme.Ink,true,TextAnchor.MiddleRight);
-                    Label(changes,(positive?"▲  +":"▼  −")+row.delta,width*.65f,y,width*.35f-15,step,19,c,true,TextAnchor.MiddleRight);
+                    Label(changes,row.label,x+5,y,cellWidth*.45f-5,rowHeight,15,Theme.Ink,true);
+                    Label(changes,(positive?"▲ +":"▼ −")+row.delta,x+cellWidth*.45f,y,cellWidth*.55f-5,rowHeight,15,c,true,TextAnchor.MiddleRight);
                 }
-                if(Application.isPlaying) AnimateStats();
             }
             void AnimateStats()
             {
                 if(!changes || !changes.gameObject.activeSelf)return;
                 float remaining=changesUntil-Time.unscaledTime;
                 if(remaining<=0){ClearChanges();return;}
-                if(settled)return;
-                float t=Mathf.Clamp01((ChangeDuration-remaining)/.28f);
-                for(int i=0;i<diff.Count;i++)
-                {
-                    var row=diff[i];
-                    double value=row.last+(row.first-row.last)*(1-t)*(1-t);
-                    totals[i].text=value.ToString(row.suffix=="원"?"#,0":"#,0.##")+row.suffix;
-                }
-                settled=t>=1;
             }
 
             void Readout(RectTransform rail,float w,float h)
             {
                 // 왼쪽 영역에는 확정된 현재 퍼즐만 집계한다. 총 보수는 별도로 계산하며 배치 전 미리보기를 유지한다.
-                float line=Mathf.Clamp((h-388)/6,36,51);
-                float buttons=134+6*line;
+                int statCount=rank==3?6:5;
+                float line=Mathf.Clamp((h-388)/statCount,36,51);
+                float buttons=134+statCount*line;
                 var p=Ui.Place(Ui.Node(rail,"Stats"),0,0,w,buttons);
                 var color=BoardColor(rank);
                 Label(p,Grades[rank]+"   "+grid.map.name,14,8,w-28,39,23,color,true);
@@ -105,13 +98,13 @@ namespace MusicTycoon.ArtistOn
                 var meter=Ui.Place(Ui.Bar(p,0,color,8),14,81,w-28,8);
                 ((RectTransform)meter.GetChild(0)).anchorMax=new Vector2((float)grid.occupied/total,1);
                 Label(p,"이 판의 효과",14,98,w-28,32,19,Theme.Muted,true);
-                for(int i=0;i<6;i++)
+                for(int i=0;i<statCount;i++)
                 {
                     float y=130+i*line;
                     string name=i==0?"기본액":i==3?"훈련비 절감":Effects[i-1];
                     double value=i==0?grid.pay:grid.bonus[i-1]*100;
-                    string amount=value==0?"–":"+"+value.ToString("#,0.##")+(i==0?"원":"%");
-                    var tint=i==0?Theme.Ink:Ink[i-1];
+                    string amount=value==0?"–":"+"+value.ToString("#,0.##")+(i==0?"원":i==5?"":"%");
+                    var tint=i==0?Theme.Ink:StatInk(i-1);
                     Box(p,"Key",14,y+(line-14)/2,6,14,tint,3);
                     Label(p,name,27,y,96,line,18,Theme.Ink);
                     float split=i==0?89:123;
@@ -186,19 +179,19 @@ namespace MusicTycoon.ArtistOn
                 float w=Mathf.Min(width-36,824),h=638;
                 var p=Box(parent,"Board completion stats",(width-w)/2,(height-h)/2,w,h,Deep,22);
                 Edge(p,Line,22,2);
-                Label(p,"퍼즐판 완성 능력치",24,12,w-162,52,27,Theme.Ink,true);
+                Label(p,"퍼즐 완성 보너스",24,12,w-162,52,27,Theme.Ink,true);
                 Btn(p,"닫기",w-115,13,94,48,()=>{dialog=Dialog.None;Draw();});
                 var stats=Box(p,"Base stats",20,76,w-40,164,Card,14);
-                Label(stats,grid.map.name+"   ·   기본 능력치",16,6,w-310,42,20,Sky,true);
+                Label(stats,Grades[rank]+"판  "+grid.map.name+"  ·  기본 효과",16,6,w-310,42,20,BoardColor(rank),true);
                 Label(stats,grid.occupied+" / "+grid.map.cells.Length+"칸",w-270,6,212,42,19,Mint,true,TextAnchor.MiddleRight);
                 Box(stats,"Rule",16,50,w-72,1,Line,1);
                 float col=(w-72)/3;
-                for(int i=0;i<6;i++)
+                for(int i=0;i<(rank==3?6:5);i++)
                 {
                     float x=16+(i%3)*col,y=57+(i/3)*48;
                     string name=i==0?"분당 보수":i==3?"훈련비 절감":Effects[i-1];
-                    string amount=i==0?grid.pay.ToString("#,0.##")+"원":Union(grid,i-1).ToString("0.##")+"%";
-                    Box(stats,"Key",x,y+15,6,14,i==0?Color.white:Ink[i-1],3);
+                    string amount=i==0?grid.pay.ToString("#,0.##")+"원":Union(grid,i-1).ToString("0.##")+(i==5?"":"%");
+                    Box(stats,"Key",x,y+15,6,14,i==0?Color.white:StatInk(i-1),3);
                     Label(stats,name,x+12,y,col*.51f-12,44,17,Theme.Ink);
                     Label(stats,amount,x+col*.51f,y,col*.49f-14,44,19,Theme.Ink,true,TextAnchor.MiddleRight);
                 }
@@ -210,11 +203,14 @@ namespace MusicTycoon.ArtistOn
                     int g=i;
                     bool active=grid.Complete && grid.minimum==g;
                     bool chosen=previewGrade==g;
+                    var tint=Radiance[g];
                     var row=Box(p,"Tier "+(g+1),20,299+66*g,left,58,chosen?Theme.Hex(0x204654):Card,12);
-                    if(chosen)Edge(row,Mint,12,2);
-                    Label(row,Stars(g),14,0,left*.39f,58,22,Gold,true);
-                    Label(row,"+"+Grid.CompletionRate(g).ToString("0%"),left*.44f,0,left*.27f,58,20,chosen?Mint:Theme.Ink,true,TextAnchor.MiddleCenter);
-                    if(active)Label(row,"적용 중",left*.71f,0,left*.29f-10,58,16,Mint,true,TextAnchor.MiddleRight);
+                    if(chosen || active)Edge(row,tint,12,chosen?2.5f:1.5f);
+                    Label(row,Stars(g),14,0,left*.39f,58,22,tint,true);
+                    string tier="+"+Grid.CompletionRate(g).ToString("0%");
+                    Label(row,tier,left*.44f,0,left*.27f,rank==3?30:58,20,tint,true,TextAnchor.MiddleCenter);
+                    if(rank==3)Label(row,"운 +"+Grid.CompletionLuck(rank,g),left*.40f,29,left*.35f,27,17,Gold,true,TextAnchor.MiddleCenter);
+                    if(active)Label(row,"적용 중",left*.73f,0,left*.27f-10,58,16,Mint,true,TextAnchor.MiddleRight);
                     BagClick(row,()=>{previewGrade=g;Draw();});
                 }
                 var effect=Box(p,"Tier effect",36+left,299,right,256,Theme.Hex(0x102F40),14);
@@ -227,13 +223,16 @@ namespace MusicTycoon.ArtistOn
                     Label(effect,label,18,y,right*.51f-18,46,19,Theme.Ink);
                     Label(effect,value,right*.51f,y,right*.49f-18,46,21,tint,true,TextAnchor.MiddleRight);
                 }
-                Label(effect,stat+" 유니온 강화",18,8,right-36,48,22,Gold,true);
+                Edge(effect,Radiance[previewGrade],14,2);
+                Label(effect,stat+"  ·  "+Stars(previewGrade),18,8,right-36,48,22,Radiance[previewGrade],true);
                 LineValue("기본 효과",raw.ToString("0.##")+"%",63,Theme.Ink);
                 LineValue("추가 효과","+"+(raw*rate).ToString("0.##")+"%p",110,Mint);
                 Box(effect,"Rule",18,168,right-36,1,Line,1);
                 LineValue("강화 후",(raw*(1+rate)).ToString("0.##")+"%",184,Gold);
-                Label(p,"모든 칸을 채우면 가장 낮은 별에 맞춰 선택한 구역이 강화돼요.",20,566,w-40,30,18,Theme.Ink,true,TextAnchor.MiddleCenter);
-                Label(p,"현재 배치 기준이에요. 성급을 눌러도 실제 보상은 바뀌지 않아요.",20,596,w-40,29,17,Theme.Muted,false,TextAnchor.MiddleCenter);
+                string progress=grid.Complete?"모든 칸 완성  ·  왼쪽 성급은 강화 효과를 미리 볼 수 있어요.":
+                    "완성까지 "+(grid.map.cells.Length-grid.occupied)+"칸  ·  최저 성급 기준으로 보너스를 받아요.";
+                Label(p,progress,20,566,w-40,30,18,Theme.Ink,true,TextAnchor.MiddleCenter);
+                Label(p,rank==3?"S판이 완성되면 최저 성급만큼 운을 자동 획득해요.":"미리보기는 실제 강화 선택에 영향을 주지 않아요.",20,596,w-40,29,17,Theme.Muted,false,TextAnchor.MiddleCenter);
             }
 
         }

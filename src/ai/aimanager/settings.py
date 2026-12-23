@@ -9,7 +9,10 @@ from pathlib import Path
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+_HERE = Path(__file__).resolve()
+# In a checkout this file is src/ai/aimanager/settings.py. The image copies the package to /app/aimanager, which has
+# no repo above it; there the paths that hang off REPO_ROOT come from the environment (CORPUS_DIR) instead.
+REPO_ROOT = _HERE.parents[3] if len(_HERE.parents) > 3 else _HERE.parents[-1]
 
 
 class Settings(BaseSettings):

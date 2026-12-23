@@ -87,8 +87,12 @@ data "aws_iam_policy_document" "ai" {
     resources = ["*"]
   }
   statement {
-    actions   = ["ssm:GetParameter", "ssm:GetParametersByPath"]
-    resources = ["arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter${var.ssm_prefix}/ai/*"]
+    actions = ["ssm:GetParameter", "ssm:GetParametersByPath"]
+    # GetParametersByPath is checked against the path itself (.../ai), not the names under it.
+    resources = [
+      "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter${var.ssm_prefix}/ai",
+      "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter${var.ssm_prefix}/ai/*",
+    ]
   }
 }
 

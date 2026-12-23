@@ -35,7 +35,7 @@ Shader "ARTIST ON/Rain facilities"
             sampler2D _MainTex, _Band, _Beat, _Decor, _Steps;
             sampler2D _Deck0, _Deck1, _Deck2;
             float4 _LoungeSeats;
-            float4 _View, _Clock, _Cast, _Staff, _Blink, _Gesture;
+            float4 _View, _Clock, _Cast, _Staff, _Blink, _Gesture, _PaperFrame;
             float4 _DeskFocus, _DeskScan, _DeskBreath;
             float4 _Walk0, _Walk1, _Walk2, _Walk3;
             #include "RainCommon.cginc"
@@ -57,9 +57,7 @@ Shader "ARTIST ON/Rain facilities"
 
             half4 frag(FacilityVertex i) : SV_Target
             {
-                float height=max(847.,canvas.x/_View.x);
-                float2 size=float2(height*_View.x,height);
-                float2 p=(float2(i.uv.x,1.-i.uv.y)-.5)*size+canvas*.5;
+                float2 p=(float2(i.uv.x,1.-i.uv.y)-.5)*_PaperFrame.zw+_PaperFrame.xy;
                 if(any(p<0.) || any(p>canvas))
                 {
                     half3 wash=tex2Dlod(_MainTex,float4(i.uv,0.,6.)).rgb;

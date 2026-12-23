@@ -131,16 +131,18 @@ namespace MusicTycoon.ArtistOn
         readonly Meter[] meters=new Meter[4];
         RecordingMeter recordingMeter;
         float recordedAt=-10;
+        PaintedRoomFrame PaintedFrame=>focus==2?rain.Frame:facility.Frame;
+        internal float FocusHeader { get; set; }
+
         bool Head(int id,int room,Rect area,out Vector2 point)
         {
             point=default;
             if(focus>=0 && focus!=room)return false;
             if(RainVisible)
             {
-                float scale=Mathf.Min(area.width/1672f,area.height/941f);
                 var anchor=room==1?DeskHead[id]:StudyHead[id];
-                point=area.size*.5f+(anchor-new Vector2(836,470.5f))*scale;
-                return true;
+                point=PaintedFrame.Project(anchor,area);
+                return point.x>=0 && point.x<=area.width && point.y>=0 && point.y<=area.height;
             }
             foreach(var actor in people)if(actor.OnStage && actor.ArtistId==id && actor.Room==room)
             {
@@ -165,7 +167,7 @@ namespace MusicTycoon.ArtistOn
                     int id=x.id,room=x.Room;
                     if(room==3){recordingNow=true;continue;}
                     if(room is not (1 or 2) || (uint)id>=4 || !Head(id,room,area,out var p))continue;
-                    float w=RainVisible?Mathf.Min(86,area.width*.105f):
+                    float w=RainVisible?Mathf.Clamp(PaintedFrame.Bounds.width*area.width*.105f,28,86):
                         TryRoomRect(room,out var rect)?Mathf.Clamp(rect.width*area.width*.115f,28,86):48;
                     if(room==1 && agency.Work(x)<=0)continue;
                     float value=tick;
@@ -204,9 +206,10 @@ namespace MusicTycoon.ArtistOn
                     bool waiting=agency.WaitingForRest;
                     // The room header sits on the front slab. Keep the meter out of the booth and NPC nameplate.
                     // If the player pans past the ceiling, keep it within the visible room and below the home HUD.
-                    if(RainVisible)studio=new Rect(0,0,1,1);
+                    if(RainVisible)studio=PaintedFrame.Bounds;
                     // Centre the row on the slab boundary, over the beam itself.
-                    float top=RainVisible?14:Mathf.Max(4,(1-studio.yMax)*area.height-11);
+                    float top=RainVisible?Mathf.Max(FocusHeader,(1-studio.yMax)*area.height+14):
+                        Mathf.Max(4,(1-studio.yMax)*area.height-11);
                     if(HomeCamera)top=Mathf.Max(top,homeTop);
                     recordingMeter??=new RecordingMeter(image.rectTransform);
                     recordingShown=recordingMeter.Draw(area,studio,top,IsZoomed || RainVisible,
@@ -230,11 +233,11 @@ namespace MusicTycoon.ArtistOn
             internal CanvasGroup opacity;
             internal int room;
             internal float width;
-            internal bool side,up,swapped;
+            internal bool up,swapped;
             internal Vector3? last;
-            internal int oldLevel;
+            internal int oldLevel,newLevel;
             internal float before,delay;
-            internal string upgrade;
+            internal string amount;
             internal RectTransform coin,note,star;
             internal Rect bounds;
         }
@@ -296,15 +299,10 @@ namespace MusicTycoon.ArtistOn
                 g.coin.gameObject.SetActive(!practice);
                 g.note.gameObject.SetActive(practice);
                 g.star.gameObject.SetActive(false);
-                var area=image.rectTransform.rect;
-                g.side=RainVisible && area.width-area.height*(1672f/941f)>=300;
-                bool small=!RainVisible && focus<0 && area.width<1000;
-                g.label.fontSize=small?18:20;
-                g.label.text=practice?"+"+live.xp[i].ToString("0.##")+(small?"":" EXP"):"+"+live.work[i].ToString("N0")+(small?"":"원");
-                if(g.side)g.label.text=agency.Find(i).name+"\n"+g.label.text;
-                g.upgrade=g.up?(g.side?member.name+"\n":"")+"Lv."+member.Level+(small?"":" UP"):"";
+                g.amount="+"+(practice?live.xp[i].ToString("0.##"):live.work[i].ToString("N0"));
+                g.newLevel=member.Level;
                 g.label.color=practice?Theme.Hex(0xEBD9FF):Theme.Hex(0xFFE389);
-                g.width=Mathf.Max(g.up?(small?83:110):72,g.label.preferredWidth+25);
+                g.width=0;
             }
         }
 
@@ -327,41 +325,32 @@ namespace MusicTycoon.ArtistOn
                 if(g.up && t>=.52f && !g.swapped)
                 {
                     g.swapped=true;
-                    g.label.text=g.upgrade;
                     g.label.color=Theme.Hex(0xFFF194);
                     g.note.gameObject.SetActive(false);
                     g.star.gameObject.SetActive(true);
                 }
                 float rise=Mathf.SmoothStep(0,18,t*.65f);
                 float opacity=Mathf.Clamp01(t*10)*Mathf.Clamp01((2-age)*2.4f);
-                Vector2 p;
-                float width=g.width;
-                float height=g.side?56:30;
-                if(RainVisible)
+                // 회전 후에도 현재 렌더링된 인물의 머리 좌표와 화면 너비에서 레이아웃을 다시 계산한다.
+                if(!Head(id,g.room,area,out var p))
                 {
-                    var anchor=g.room==1?DeskHead[id]:StudyHead[id];
-                    float scale=Mathf.Min(area.width/1672f,area.height/941f);
-                    p=area.size*.5f+(anchor-new Vector2(836,470.5f))*scale;
-                    if(g.side)
-                    {
-                        float margin=(area.width-1672*scale)*.5f;
-                        p.x=id<2?margin*.5f:area.width-margin*.5f;
-                        p.y=area.height*.5f+(id is 0 or 2?3:64);
-                    }
-                    else if(scale<.39f)
-                    {
-                        int order=id<2?1-id:id;
-                        float step=Mathf.Min(151,(area.width-8)*.25f);
-                        p.x=area.width/2+(order-1.5f)*step;
-                    }
-                }
-                else if(!Head(id,g.room,area,out p))
-                {
-                    if(!g.last.HasValue)continue;
+                    if(RainVisible || !g.last.HasValue)continue;
                     Vector3 v=lens.WorldToViewportPoint(g.last.Value);
                     if(v.z<=0 || v.x<0 || v.x>1 || v.y<0 || v.y>1)continue;
                     p=new Vector2(v.x*area.width,(1-v.y)*area.height);
                 }
+                bool small=!RainVisible && focus<0 && area.width<1000;
+                int fontSize=small?18:20;
+                string copy=g.swapped?"Lv."+g.newLevel+(small?"":" UP"):
+                    g.amount+(small?"":g.room==1?"원":" EXP");
+                if(g.width==0 || g.label.text!=copy || g.label.fontSize!=fontSize)
+                {
+                    g.label.fontSize=fontSize;
+                    g.label.text=copy;
+                    g.width=Mathf.Max(g.up?(small?83:110):72,g.label.preferredWidth+25);
+                }
+                float width=g.width;
+                float height=30;
                 Rect roomRect=default;
                 bool building=!RainVisible && focus<0 && TryRoomRect(g.room,out roomRect);
                 float left=building?Mathf.Max(2,roomRect.xMin*area.width+4):2;
@@ -372,7 +361,7 @@ namespace MusicTycoon.ArtistOn
                     height=24;
                     rise*=.45f;
                 }
-                if(!g.side)p.y-=building?7:11;
+                p.y-=building?7:11;
                 Rect box=new(Mathf.Clamp(p.x-width/2,2,area.width-width-2),Mathf.Max(2,p.y-height-6),width,height);
                 if(building && right-left>=width)box.x=Mathf.Clamp(box.x,left,right-width);
                 // 떠오를 경로까지 비워 두어 상승 도중 명찰 위로 뛰어오르지 않도록 한다.
@@ -381,7 +370,7 @@ namespace MusicTycoon.ArtistOn
                     Rect path=new(box.x,box.y-22,width,height+22);
                     box.y=tag.Avoid(path)+22;
                 }
-                box.y=Mathf.Max(ceiling,box.y-(g.side?rise*.3f:rise));
+                box.y=Mathf.Max(ceiling,box.y-rise);
                 // Keep neighbours on the same floor. Prefer a horizontal nudge over stacking.
                 if(building)
                 {
@@ -422,7 +411,7 @@ namespace MusicTycoon.ArtistOn
                 var icon=g.swapped?g.star:g.room==1?g.coin:g.note;
                 float bounce=Mathf.Sin(Mathf.Clamp01((g.swapped?t-.52f:t)*3)*Mathf.PI);
                 float size=18+4*bounce;
-                Ui.Place(icon,1,(height-size)*.5f+(g.side?12:0),size,size);
+                Ui.Place(icon,1,(height-size)*.5f,size,size);
                 g.label.rectTransform.localScale=Vector3.one*(1+.065f*bounce);
                 g.opacity.alpha=opacity;
             }
@@ -433,5 +422,50 @@ namespace MusicTycoon.ArtistOn
                 if(g!=null && g.node.gameObject.activeSelf!=active)g.node.gameObject.SetActive(active);
             }
         }
+
+#if UNITY_EDITOR
+        internal void CheckFocusOverlays(int room)
+        {
+            Rect area=image.rectTransform.rect;
+            if(renderedSize!=area.size || Mathf.Abs(lens.aspect-area.width/area.height)>.001f ||
+                RainVisible!=(room>=0))
+                throw new System.InvalidOperationException("Focus frame did not update after resize");
+            foreach(var member in agency.artists)
+            {
+                int id=member.id,job=member.Room;
+                if((room>=0 && room!=job) || (job!=1 && job!=2) || (job==1 && agency.Work(member)<=0))continue;
+                Vector2 head;
+                if(RainVisible)
+                {
+                    // Independently project the crop used by the original artwork.
+                    float aspect=(float)surface.width/surface.height;
+                    float span=Mathf.Max(room==2?696:847,1672/aspect);
+                    float offset=room==2?24*Mathf.Clamp01((804-span)/108):0;
+                    Vector2 anchor=room==1?DeskHead[id]:StudyHead[id];
+                    head=new Vector2(area.width*(.5f+(anchor.x-836)/(span*aspect)),
+                        area.height*(.5f+(anchor.y-470.5f-offset)/span));
+                }
+                else if(!Head(id,job,area,out head))
+                    throw new System.InvalidOperationException("Missing 3D character anchor "+id);
+                var meter=meters[id]?.root;
+                var gain=gains[id];
+                if(!meter || !meter.gameObject.activeInHierarchy ||
+                    Mathf.Abs(meter.anchoredPosition.x+meter.rect.width*.5f-head.x)>1 ||
+                    !gain.node.gameObject.activeInHierarchy || Mathf.Abs(gain.bounds.center.x-head.x)>gain.width*.5f+2 ||
+                    gain.bounds.yMin<0 || gain.bounds.yMax>area.height)
+                    throw new System.InvalidOperationException("Focus gain or meter anchor "+id+" room "+room);
+            }
+            if(room is -1 or 3)
+            {
+                var meter=recordingMeter?.root;
+                if(!meter || !meter.gameObject.activeInHierarchy)
+                    throw new System.InvalidOperationException("Missing recording meter on rotation");
+                if(RainVisible && Mathf.Abs(-meter.anchoredPosition.y-Mathf.Max(FocusHeader,
+                    (1-PaintedFrame.Bounds.yMax)*area.height+14))>1)
+                    throw new System.InvalidOperationException("Recording meter outside artwork");
+            }
+            Debug.Log($"FOCUS ROTATION PASS room={room} frame={area.width:F0}x{area.height:F0} art={RainVisible}");
+        }
+#endif
     }
 }

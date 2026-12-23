@@ -23,6 +23,7 @@ namespace MusicTycoon.ArtistOn
         static readonly int VoiceId = Shader.PropertyToID("_Voice");
         static readonly int PoseId = Shader.PropertyToID("_HaramPose");
         bool ensembleLoaded;
+        internal PaintedRoomFrame Frame { get; private set; }
         Vector4 seats, ready;
         readonly Vector4[] walkers = new Vector4[4];
 
@@ -144,6 +145,8 @@ namespace MusicTycoon.ArtistOn
                 paint.SetTexture(DecorId,decor);
             }
             paint.SetVector(ViewId, new Vector4((float)target.width / target.height, now, level, mode));
+            Frame=new PaintedRoomFrame(target,mode==0?696:804,mode==0);
+            Frame.Apply(paint);
             var previous = RenderTexture.active;
             try { Graphics.Blit(vacant, target, paint, 0); }
             finally { RenderTexture.active = previous; }

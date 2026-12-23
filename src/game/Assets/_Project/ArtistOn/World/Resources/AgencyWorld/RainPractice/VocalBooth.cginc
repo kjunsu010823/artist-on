@@ -1,6 +1,6 @@
 sampler2D _MainTex, _StudioPlayers, _StudioViolin;
 float4 _Vocal;
-float4 _View, _Clock, _Engineer;
+float4 _View, _Clock, _Engineer, _PaperFrame;
 float _TakeAmount;
 static const float2 paper=float2(1672.,941.);
 
@@ -278,9 +278,7 @@ half3 recordingArtist(float2 p,half3 base)
 
 half4 boothFragment(BoothVertex i):SV_Target
 {
-    float height=max(paper.y,paper.x/_View.x);
-    float2 size=float2(_View.x*height,height);
-    float2 p=(float2(i.uv.x,1.-i.uv.y)-.5)*size+paper*.5;
+    float2 p=(float2(i.uv.x,1.-i.uv.y)-.5)*_PaperFrame.zw+_PaperFrame.xy;
     float2 uv=boothUV(p);
     float2 dx=ddx(uv), dy=ddy(uv);
     if(any(p<0.) || any(p>paper))

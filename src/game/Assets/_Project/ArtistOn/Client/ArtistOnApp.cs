@@ -322,7 +322,7 @@ namespace MusicTycoon.ArtistOn
             // Music keeps playing while the focus controls belong to a single page.
             player.HideFocusBar();
             RewardTransition(p);
-            world.ClearGains();
+            if(page!=Page.Idle || p!=Page.Idle)world.ClearGains();
             highlights=null;
             if(nameField)draftName=nameField.text;
             if(p!=Page.People)DetachArtistDetails();

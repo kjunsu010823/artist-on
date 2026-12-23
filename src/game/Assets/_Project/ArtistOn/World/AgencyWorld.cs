@@ -62,6 +62,7 @@ namespace MusicTycoon.ArtistOn
         static readonly ProfilerMarker PlaceRooms = new("ArtistOn.World.PlaceRooms");
         static readonly ProfilerMarker RenderWorld = new("ArtistOn.World.Render");
         Vector2 centre, planned, buildingCentre, buildingSize;
+        Vector2 renderedSize;
         float height, plannedHeight, fit, nextFrame, lastFrame, frameTime;
         int focus = -1, follow = -1;
         bool idle, dirty, suspended, manual, interactive;
@@ -724,6 +725,8 @@ namespace MusicTycoon.ArtistOn
             var rect = image.rectTransform.rect;
             if (rect.width < 2 || rect.height < 2) return;
             if (!stage.gameObject.activeSelf) { stage.gameObject.SetActive(true); dirty = true; nextFrame = 0; }
+            bool resized=renderedSize!=rect.size;
+            if(resized)dirty=true;
             if (!dirty && now < nextFrame)
             {
                 // Keep gauges smooth while the building view reuses its last frame.
@@ -736,6 +739,11 @@ namespace MusicTycoon.ArtistOn
             float aspect = rect.width / rect.height;
             EnsureSurface(aspect);
             if (dirty || Mathf.Abs(lens.aspect - aspect) > .001f) Arrange(aspect);
+            if(resized && idle)
+            {
+                centre=planned;
+                height=plannedHeight;
+            }
 
             // Fixed frontal projection. Only the framing changes, so touch
             // targets remain stable even while performers animate.
@@ -839,6 +847,7 @@ namespace MusicTycoon.ArtistOn
             UpdateLoungeGauges(rect);
             UpdateStaffMarkers(rect);
             DrawGains(rect,now);
+            renderedSize=rect.size;
             image.enabled = true;
 #if ARTIST_ON_STAGE
             if (StageProbe.Active) StageProbe.Rendered(songBeat, strength, lens.orthographicSize * 2f, focus, idle);

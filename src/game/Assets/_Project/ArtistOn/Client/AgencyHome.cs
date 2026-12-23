@@ -86,6 +86,7 @@ namespace MusicTycoon.ArtistOn
             focusHead.blocksRaycasts=focusPlayer.blocksRaycasts=!quiet;
             focusHead.interactable=focusPlayer.interactable=!quiet;
             Ui.Place(scene,0,0,w,quiet?h:h-100);
+            world.FocusHeader=quiet?0:108;
             world.Refresh();
         }
 

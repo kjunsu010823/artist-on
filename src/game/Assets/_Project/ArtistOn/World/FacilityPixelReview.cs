@@ -45,6 +45,7 @@ namespace MusicTycoon.ArtistOn
                     try
                     {
                         test.SetVector(View,new Vector4((float)width/height,15.9f,1,room));
+                        new PaintedRoomFrame(target,847).Apply(test);
                         test.SetVector(Cast,cast);
                         test.SetVector(Staff,Vector4.zero);
                         for(int i=-1;i<8;i++)

@@ -68,7 +68,7 @@ namespace MusicTycoon.ArtistOn
             if(scoutUx)pages=ScoutShots;
             if(Environment.GetCommandLineArgs().Contains("-artistHomeShortcuts"))pages=new[]{"Home","Manage","Return","HQMenu"};
             bool foundingUx=Environment.GetCommandLineArgs().Contains("-artistFoundingUX");
-            if(foundingUx)pages=new[]{"FoundingStart","FoundingRoom","FoundingAssign","FoundingPuzzle","FoundingPractice",
+            if(foundingUx)pages=new[]{"FoundingName","FoundingStart","FoundingRoom","FoundingAssign","FoundingPuzzle","FoundingPractice",
                 "FoundingRest","FoundingLineup","FoundingRelease","FoundingComplete","FoundingHome","ReleaseBlocked","ReleaseReady","FoundingAI"};
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             if(foundingUx)sizes=new[]{new Vector2Int(1280,720),new Vector2Int(720,1280)};
@@ -222,6 +222,16 @@ namespace MusicTycoon.ArtistOn
 
         void VerifyReviewAction(string label)
         {
+            if(label=="FoundingName")
+            {
+                string submitted=a.title;
+                ProgressFounding(true);
+                Canvas.ForceUpdateCanvases();
+                if(a.Founding || a.title!=submitted ||
+                   !view.GetComponentsInChildren<Text>().Any(t=>t.name=="Agency name" && t.text==submitted))
+                    throw new InvalidOperationException("The office HUD must retain the submitted name");
+                Debug.Log("FOUNDING HOME NAME PASS "+submitted);
+            }
             if(label=="LetterNavy")
             {
                 // Simulate one practice settlement just before a stale offer is tapped.
@@ -405,7 +415,33 @@ namespace MusicTycoon.ArtistOn
                 a.music.volume = AudioPrefs.Bgm;
                 player.Init(a, null);
                 world.Playback=player;
-                Go(Page.Home);
+                Go(label=="FoundingName"?Page.Title:Page.Home);
+                if(label=="FoundingName")
+                {
+                    if(!nameField || nameField.text!="")throw new InvalidOperationException("Initial name must be empty");
+                    string directory=Path.Combine(Path.GetTempPath(),"ArtistOnName-"+Guid.NewGuid().ToString("N"));
+                    store=new AgencyStore(directory);
+                    loaded=true;
+                    try
+                    {
+                        nameField.text="달빛뮤직 스튜디오";
+                        view.GetComponentsInChildren<Button>().First(b=>b.name=="첫 사옥으로   ›").onClick.Invoke();
+                        var restored=store.Load();
+                        if(!a.Founding || !a.titleConfirmed || a.title!="달빛뮤직 스튜디오" ||
+                           restored.title!=a.title || !restored.titleConfirmed)
+                            throw new InvalidOperationException("Submitted name was not saved");
+                        if(!view.GetComponentsInChildren<Text>().Any(t=>t.text==a.title))
+                            throw new InvalidOperationException("Founding HUD missing submitted agency name");
+                        Debug.Log("FOUNDING NAME UI PASS submitted="+a.title+" saved="+restored.title);
+                    }
+                    finally
+                    {
+                        loaded=false;
+                        foreach(string slot in new[]{"studio-0.json","studio-1.json","studio-0.json.tmp","studio-1.json.tmp"})
+                            File.Delete(Path.Combine(directory,slot));
+                        if(Directory.Exists(directory) && !Directory.EnumerateFileSystemEntries(directory).Any())Directory.Delete(directory);
+                    }
+                }
                 if(label is "ReleaseBlocked" or "ReleaseReady")
                 {
                     a.artists.ForEach(member=>{member.rest=0;member.energy=120;member.job=0;});
@@ -650,6 +686,12 @@ namespace MusicTycoon.ArtistOn
 #endif
         void SeedReview(string label)
         {
+            if(label=="FoundingName")
+            {
+                a=new Agency{clock=Now};
+                draftName="";
+                return;
+            }
             if(label.StartsWith("Founding",StringComparison.Ordinal))
             {
                 a=new Agency{clock=Now,title="라이트웨이브 스튜디오"};

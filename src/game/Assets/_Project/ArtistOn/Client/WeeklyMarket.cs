@@ -229,7 +229,7 @@ namespace MusicTycoon.ArtistOn
                 Btn(card,configured?"로그인":"돌아가기",width/2-134,136,268,82,()=>{
                     if(!configured){WeeklyBack();return;}
                     loginOpen=true;
-                    LoginOverlay.OpenForStudio(()=>{loginOpen=false;if(this!=null && page==Page.Weekly)ReloadWeekly();});
+                    LoginOverlay.OpenForStudio(()=>{loginOpen=false;if(this!=null && page==Page.Weekly)ReloadWeekly();},AdoptInitialLoginName);
                 },1);
                 return;
             }

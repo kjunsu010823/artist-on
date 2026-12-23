@@ -42,15 +42,18 @@ namespace MusicTycoon.Features.Account
         public static void Open() => Open(continueSession: false);
 
         System.Action studioReturn;
-        internal static void OpenForStudio(System.Action onReturn) => Open(false, onReturn);
+        System.Action<string> studioAgencyCreated;
+        internal static void OpenForStudio(System.Action onReturn,System.Action<string> onAgencyCreated=null) =>
+            Open(false,onReturn,onAgencyCreated);
 
-        private static void Open(bool continueSession, System.Action onReturn = null)
+        private static void Open(bool continueSession, System.Action onReturn = null,System.Action<string> onAgencyCreated=null)
         {
             if (open != null) return;
             var root = ScreenKit.OverlayCanvas("Login", Order);
             PlayTracker.Cover("Login", root.gameObject);
             open = root.gameObject.AddComponent<LoginOverlay>();
             open.studioReturn = onReturn;
+            open.studioAgencyCreated=onAgencyCreated;
             open.Begin(continueSession);
         }
 
@@ -350,7 +353,8 @@ namespace MusicTycoon.Features.Account
             busy = true;
             failure = null;
             ShowName();
-            StartCoroutine(AgencyApi.Create(typedName.Trim(), _ => AgencyReady(), NameFailed));
+            string submitted=typedName.Trim();
+            StartCoroutine(AgencyApi.Create(submitted,created=>AgencyReady(created?.name??submitted),NameFailed));
         }
 
         private void NameFailed(ApiError error)
@@ -380,10 +384,11 @@ namespace MusicTycoon.Features.Account
             Show(Step.Choices);
         }
 
-        private void AgencyReady()
+        private void AgencyReady(string createdName=null)
         {
             busy = false;
             GameSession.MarkAgencyCreated();
+            if(!string.IsNullOrWhiteSpace(createdName))studioAgencyCreated?.Invoke(createdName);
             if (studioReturn == null) SessionStartup.Run(GameSession.PreviousLoginAt);
             var hud = FindAnyObjectByType<HubHudSync>();
             if (hud != null) hud.RefreshSoon();

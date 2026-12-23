@@ -108,7 +108,27 @@ namespace MusicTycoon.ArtistOn
         public static readonly string[] Skills = {"입문","실무","숙련","전문"};
         public static readonly string[] Rooms = {"기획실","작업실","연습실","녹음실","휴게실"};
         public static readonly string[] Staff = {"매니저","스카우터","트레이너","프로듀서"};
-        public string title = "아티스트 온";
+        internal const string DefaultTitle="아티스트 온";
+        public string title=DefaultTitle;
+        public bool titleConfirmed;
+        internal bool HasConfirmedTitle=>titleConfirmed ||
+            (!string.IsNullOrWhiteSpace(title) && title!=DefaultTitle);
+
+        internal static string ValidTitle(string value)
+        {
+            string name=value?.Trim();
+            return name!=null && name.Length>=2 && name.Length<=12?name:null;
+        }
+
+        // Older saves may contain only the placeholder. Accept an authenticated name once.
+        internal bool RecoverInitialTitle(string value)
+        {
+            string name=ValidTitle(value);
+            if(HasConfirmedTitle || name==null)return false;
+            title=name;
+            titleConfirmed=true;
+            return true;
+        }
         public long money = 150000, clock, revision, earned, spent, debt, principal;
         public int format = 1, rank, seed = 20261219, idleDelay = 180, lesson, studioTicks;
         public int growthCurveVersion;

@@ -17,16 +17,26 @@ namespace MusicTycoon.ArtistOn
         internal int FoundingHire => founderStep switch {0=>0,3=>1,6=>2,11=>3,_=>-1};
         static readonly int[] DebutLineup={0,1,3,2};
 
-        internal void BeginFounding(long now)
+        internal bool BeginFounding(long now)
         {
             if(founderAgency || !guided || lesson!=0 || artists.Count!=0 || published!=0 || rank!=0 ||
-               staff.Any(g=>g>=0) || rooms[0]!=1 || rooms.Skip(1).Any(r=>r!=0))return;
+               staff.Any(g=>g>=0) || rooms[0]!=1 || rooms.Skip(1).Any(r=>r!=0))return false;
             Puzzles.Init(this);
             music??=new MusicState();
             music.Validate();
             founderAgency=true;
             founderStep=0;
             clock=Math.Max(now,clock);
+            return true;
+        }
+
+        internal bool BeginNamedFounding(long now,string value)
+        {
+            string name=ValidTitle(value);
+            if(name==null || !BeginFounding(now))return false;
+            title=name;
+            titleConfirmed=true;
+            return true;
         }
 
         internal void PrepareFoundingRoom()

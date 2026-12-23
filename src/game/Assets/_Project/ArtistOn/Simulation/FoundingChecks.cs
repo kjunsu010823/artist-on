@@ -42,6 +42,27 @@ namespace MusicTycoon.ArtistOn
                     "salary grant "+from);
             }
 
+            var named=new Agency();
+            Check(!named.BeginNamedFounding(Epoch," ") && !named.BeginNamedFounding(Epoch,"가"),"reject empty or short name");
+            Check(!named.BeginNamedFounding(Epoch,new string('가',13)),"reject overlong name");
+            Check(named.BeginNamedFounding(Epoch,"  달빛뮤직  ") && named.title=="달빛뮤직" && named.titleConfirmed,
+                "founding uses submitted name");
+            named=Restore(named);
+            Check(named.title=="달빛뮤직" && named.titleConfirmed && named.Founding,
+                "name survives save and resume");
+            Check(!named.BeginNamedFounding(Epoch,"다른 이름") && !named.RecoverInitialTitle("다른 이름"),
+                "confirmed agency name never changes");
+            var oldName=new Agency();
+            Check(oldName.RecoverInitialTitle("별빛기획") && oldName.title=="별빛기획" &&
+                Restore(oldName).titleConfirmed,"login name repairs placeholder once");
+            Check(!oldName.RecoverInitialTitle("다른 이름"),"subsequent login cannot replace founding name");
+            var legacyName=new Agency {title="기존 기획사"};
+            Check(!legacyName.RecoverInitialTitle("다른 이름") && legacyName.title=="기존 기획사",
+                "preserve legacy custom name");
+            var defaultNamed=new Agency();
+            Check(defaultNamed.BeginNamedFounding(Epoch,Agency.DefaultTitle) &&
+                !defaultNamed.RecoverInitialTitle("다른 이름"),"explicit default name is also permanent");
+
             int[] staffAt={1,4,7,12}, memberAt={2,5,8,10}, roomAt={0,6,3,11,9};
             var a=new Agency();
             a.BeginFounding(Epoch);

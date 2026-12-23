@@ -101,7 +101,7 @@ namespace MusicTycoon.ArtistOn
             world.Init(scene,a);
             player=gameObject.AddComponent<AlbumPlayer>();
             world.Playback=player;
-            draftName=a.title;
+            draftName=a.HasConfirmedTitle?a.title:"";
             if(a.Founding || a.artists.Count>0)
             {
                 artist=a.artists.Count>0?a.artists[0].id:0;
@@ -448,22 +448,26 @@ namespace MusicTycoon.ArtistOn
                 Ui.Place(pic,(w-art.width*scale)/2,(h-art.height*scale)/2,art.width*scale,art.height*scale);
             }
             Plate(view,"Shade",0,0,w,h,new Color(.03f,.045f,.1f,.35f),0);
-            var glass=Plate(view,"Welcome",36,h-354,Math.Min(608,w-72),312,Theme.Hex(0x101827,.94f),24);
+            var glass=Plate(view,"Welcome",36,Wide?24:Mathf.Min(h-354,h*.14f),Math.Min(608,w-72),312,Theme.Hex(0x101827,.94f),24);
             Txt(glass,"ARTIST  ON",45,Theme.Ink,28,10,420,70,true);
             Txt(glass,"나의 작은 기획사   /   기기에 저장되는 싱글 플레이",21,Mint,30,74,glass.rect.width-60,42);
             float width=glass.rect.width-56;
             var box=Plate(glass,"Agency name",28,124,width,66,Theme.Raised);
             Txt(box,"기획사 이름",20,Mint,16,0,135,66,true);
             var field=Plate(box,"Agency",146,5,width-152,56,Theme.Track);
-            var text=Txt(field,draftName,23,Theme.Ink,15,0,width-182,56);
+            var hint=Txt(field,"기획사명을 입력하세요",21,Theme.Muted,15,0,width-182,56);
+            var text=Txt(field,"",23,Theme.Ink,15,0,width-182,56);
             var face=field.GetComponent<Image>();face.raycastTarget=true;
             nameField=field.gameObject.AddComponent<InputField>();nameField.targetGraphic=face;
-            nameField.textComponent=text;nameField.characterLimit=12;nameField.text=draftName;
+            nameField.textComponent=text;nameField.placeholder=hint;nameField.characterLimit=12;
+            nameField.lineType=InputField.LineType.SingleLine;nameField.shouldHideMobileInput=true;nameField.text=draftName??"";
             nameField.onValueChanged.AddListener(value=>draftName=value);
             Btn(glass,"첫 사옥으로   ›",28,211,width,75,()=>{
-                var title=nameField.text.Trim();
-                if(title.Length<2){Notify("기획사 이름은 두 글자 이상으로 지어 주세요.");return;}
-                if(!SaveFounding(()=>{a.title=title;a.BeginFounding(Now);}) || !a.Founding)return;
+                string title=Agency.ValidTitle(nameField.text);
+                if(title==null){Notify("기획사 이름을 2~12글자로 입력해 주세요.");return;}
+                if(!SaveFounding(()=>{
+                    if(!a.BeginNamedFounding(Now,title))throw new InvalidOperationException("기획사 생성 상태를 확인해 주세요.");
+                }) || !a.Founding)return;
                 artist=0;
                 player.Init(a,Save);
                 Go(Page.Home);

@@ -316,7 +316,7 @@ namespace MusicTycoon.ArtistOn
                 if(!ConnectedMarket && configured)
                     Btn(box,"로그인",width/2-150,324,300,74,()=>{
                         loginOpen=true;
-                        LoginOverlay.OpenForStudio(()=>{loginOpen=false;if(this && page==Page.Exchange)TickExchange();});
+                        LoginOverlay.OpenForStudio(()=>{loginOpen=false;if(this && page==Page.Exchange)TickExchange();},AdoptInitialLoginName);
                     },1);
             }
             else

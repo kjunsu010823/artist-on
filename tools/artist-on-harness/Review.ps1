@@ -140,7 +140,7 @@ try {
         return
     }
     $rows = @(Import-Csv -LiteralPath "$shots/states.csv")
-    $expected = if ($FoundingUX) { 26 } elseif ($ScoutUX) { 54 } elseif ($StorageUX) { 27 } elseif ($MailUX) { 15 } elseif ($Weekly) { 80 } elseif ($PuzzleUX) { 185 } elseif ($Income) { 75 } elseif ($Slots) { 80 } elseif ($Readability) { 357 } elseif ($Recovery) { 30 } elseif ($BandRewards) { 18 } elseif ($Facilities) { 42 } elseif ($Studio -or $Rooms) { 30 } else { 174 }
+    $expected = if ($FoundingUX) { 28 } elseif ($ScoutUX) { 54 } elseif ($StorageUX) { 27 } elseif ($MailUX) { 15 } elseif ($Weekly) { 80 } elseif ($PuzzleUX) { 185 } elseif ($Income) { 75 } elseif ($Slots) { 80 } elseif ($Readability) { 357 } elseif ($Recovery) { 30 } elseif ($BandRewards) { 18 } elseif ($Facilities) { 42 } elseif ($Studio -or $Rooms) { 30 } else { 174 }
     if (!$pass -or $check.returnValue -ne $expected -or $rows.Count -ne $check.returnValue -or
         @($rows.image | Sort-Object -Unique).Count -ne $rows.Count) { throw "Incomplete checks or captures. Inspect $log" }
     foreach ($row in $rows) {
@@ -148,6 +148,10 @@ try {
     }
     $pending = @($rows | Where-Object { $_.image -like 'FocusMusic*' -and $_.rewardsPending -eq 'True' }).Count
     $summary = @($pass, "Captures: $($rows.Count) | Unity console errors: 0", "Opening library from focus triggered settlement: $pending/3")
+    if ($FoundingUX) {
+        $summary = @($pass, "Captures: $($rows.Count) | Unity console errors: 0")
+        $summary += (Select-String -LiteralPath $log -Pattern '^FOUNDING (NAME UI|HOME NAME) PASS').Line
+    }
     if ($Weekly) {
         $summary = @($pass, "Captures: $($rows.Count) | Unity console errors: 0")
         $summary += (Select-String -LiteralPath $log -Pattern '^(WEEKLY .* PASS|STUDIO (PLAYS|LISTENING) PASS)').Line

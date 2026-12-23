@@ -24,6 +24,8 @@ namespace MusicTycoon.ArtistOn
         }
 
         bool syncing,restoreGuest;
+        float nextNameCheck;
+        [Serializable] sealed class LinkedAgencyName { public string agencyName; }
         float nextSync;
         int declinedVersion=-1;
         string syncIssue;
@@ -100,6 +102,41 @@ namespace MusicTycoon.ArtistOn
             return syncIssue??"전송 대기";
         }
 
+        // The local name entered at founding always wins. Only recover an old unnamed record
+        // from a newly created account or the account that owns this save.
+        void AdoptInitialLoginName(string name)
+        {
+            if(!this || !loaded || !GameSession.IsLoggedIn || !GameSession.HasAgency ||
+               Bound && !CanSync)return;
+            string previousTitle=a.title;
+            bool previousConfirmed=a.titleConfirmed;
+            if(!a.RecoverInitialTitle(name))return;
+            if(!TrySave())
+            {
+                a.title=previousTitle;
+                a.titleConfirmed=previousConfirmed;
+                return;
+            }
+            draftName=a.title;
+            RefreshHud();
+            if(page==Page.Profile)Go(Page.Profile);
+        }
+
+        IEnumerator ReadLinkedAgencyName()
+        {
+            syncing=true;
+            try
+            {
+                int version=GameSession.Version;
+                Uri server=GameSession.Server;
+                LinkedAgencyName result=null;
+                yield return ApiClient.Get<LinkedAgencyName>("api/v1/hub/hud",data=>result=data,_=>{});
+                if(version==GameSession.Version && server==GameSession.Server && CanSync && result!=null)
+                    AdoptInitialLoginName(result.agencyName);
+            }
+            finally{syncing=false;}
+        }
+
         void CheckPlays(float t)
         {
 #if ARTIST_ON_STAGE
@@ -107,11 +144,20 @@ namespace MusicTycoon.ArtistOn
 #endif
             if(t<nextSync || syncing || loginOpen || weeklyBusy || !Bound)return;
             nextSync=t+1;
-            if(!a.PendingPlays && (a.UnsentSeconds<=0 || t<sendListeningAt))return;
-            if(CanSync)StartCoroutine(SendPlays());
-            else if(restoreGuest && !GameSession.IsLoggedIn && !GameSession.RemembersGoogle &&
-                    !string.IsNullOrEmpty(GameSession.StoredGuestKey) && page!=Page.Weekly &&
-                    a.studioGuestServer==Owner(GameSession.Server,0))
+            bool pending=a.PendingPlays || a.UnsentSeconds>0 && t>=sendListeningAt;
+            if(CanSync)
+            {
+                if(!a.HasConfirmedTitle && t>=nextNameCheck)
+                {
+                    nextNameCheck=t+60;
+                    StartCoroutine(ReadLinkedAgencyName());
+                }
+                else if(pending)StartCoroutine(SendPlays());
+                return;
+            }
+            if((pending || !a.HasConfirmedTitle) && restoreGuest && !GameSession.IsLoggedIn &&
+               !GameSession.RemembersGoogle && !string.IsNullOrEmpty(GameSession.StoredGuestKey) &&
+               page!=Page.Weekly && a.studioGuestServer==Owner(GameSession.Server,0))
                 StartCoroutine(ResumeGuest());
         }
 

@@ -66,7 +66,8 @@ namespace MusicTycoon.ArtistOn
                 Require(card.GetComponentsInChildren<Text>().Any(t=>t.text==Sessions[4]) &&
                     card.Find("Session score").GetComponent<Text>().text=="숙련 21점","highest session, including non-main");
             }
-            if(label is "HQRegularRecordingPick" or "HQRegularRecordingSwap" or "HQRegularRecordingBooked")
+            if(label is "HQRegularRecordingPick" or "HQRegularRecordingSwap" or "HQRegularRecordingBooked" or
+                "HQRegularRecordingWarning" or "HQRegularRecordingApplied")
             {
                 bool booked=label=="HQRegularRecordingBooked";
                 Artist previous=label=="HQRegularRecordingSwap"?a.Find(0):booked?a.Find(1):null;
@@ -83,21 +84,83 @@ namespace MusicTycoon.ArtistOn
                 Require(seatPanel.body.GetComponentsInChildren<Text>().Any(t=>t.name=="Rate change" &&
                     t.text.Contains(SignedRate(after.Net-before.Net)+"/분")),"actual income delta");
                 Require(Mathf.Abs(a.Income().recordingQuality-before.recordingQuality)<.001f,"selection mutated the actual team");
+                if(label is "HQRegularRecordingWarning" or "HQRegularRecordingApplied")
+                {
+                    TapSeat("Apply seat");
+                    Require(recordingWarning && a.studioTicks==0,"fresh recording warning");
+                    if(label=="HQRegularRecordingApplied")
+                    {
+                        TapSeat("초기화하고 변경");
+                        Require(a.Find(1).Room==3 && a.Income().recordingQuality==78,"new team");
+                        VerifyRecordingIncomeAfterChange();
+                    }
+                }
             }
             Debug.Log($"REGULAR RECORDING PASS {label} {w}x{h} quality={before.recordingQuality:F2}");
         }
 
         void CheckRegularRecordingControl(string label)
         {
+            if(label=="HQRegularRecordingApplied")
+            {
+                // Returning to headquarters must keep the current expected income in its wallet.
+                TapSeat("Close room");
+                Canvas.ForceUpdateCanvases();
+                var hudRate=view.GetComponentsInChildren<Text>().Single(t=>t.name=="Net per minute");
+                if(!hudRate.gameObject.activeInHierarchy || !hudRate.text.Contains(SignedRate(a.Income().Net)+"/분") ||
+                    hudRate.preferredWidth>hudRate.rectTransform.rect.width+1)
+                    throw new InvalidOperationException("Headquarters income is missing or clipped");
+                return;
+            }
             if(label is not ("HQRegularRecordingPick" or "HQRegularRecordingSwap" or "HQRegularRecordingBooked"))return;
             bool swap=label=="HQRegularRecordingSwap", booked=label=="HQRegularRecordingBooked";
             TapSeat("Apply seat");
+            if(!booked)
+            {
+                if(!recordingWarning || a.studioTicks!=0)
+                    throw new InvalidOperationException("Missing warning as recording begins");
+                if(!swap)
+                {
+                    TapSeat("다음 녹음에 합류 예약");
+                    if(!a.Find(1).joinNextRecording || a.Find(1).Room==3 || a.studioTicks!=0)
+                        throw new InvalidOperationException("Cannot reserve at the start of a recording");
+                    TapSeat("Room slot "+SeatOf(a.Find(1)));
+                    TapSeat("Apply seat");
+                    TapSeat("Room slot "+SeatOf(null));
+                    TapSeat("Candidate 1");
+                    TapSeat("Apply seat");
+                }
+                TapSeat("초기화하고 변경");
+            }
             var member=a.Find(swap?2:1);
             float expected=swap?86:booked?84:78;
             if(seatPanel.pos>=0 || Mathf.Abs(a.Income().recordingQuality-expected)>.001f ||
                 (booked?member.joinNextRecording || member.Room==3 || a.studioTicks!=6:member.Room!=3) ||
                 (swap && a.Find(0).Room!=0))
                 throw new InvalidOperationException("Recording preview did not match confirmed assignment "+label);
+            VerifyRecordingIncomeAfterChange();
+        }
+
+        void VerifyRecordingIncomeAfterChange()
+        {
+            var rate=view.GetComponentsInChildren<Text>().Single(t=>t.name=="Net per minute");
+            var revenue=seatPanel.body.Find("Recording quality summary/Recording return").GetComponent<Text>();
+            if(!rate.gameObject.activeInHierarchy || !rate.text.Contains(SignedRate(a.Income().Net)+"/분") ||
+                !revenue.gameObject.activeInHierarchy || !revenue.text.Contains(SignedRate(a.Income().recording)))
+                throw new InvalidOperationException("Recording income disappeared after assignment");
+            if(toast)
+            {
+                Rect Bounds(RectTransform node)
+                {
+                    var corners=new Vector3[4];
+                    node.GetWorldCorners(corners);
+                    return Rect.MinMaxRect(corners[0].x,corners[0].y,corners[2].x,corners[2].y);
+                }
+                if(Bounds(toast).Overlaps(Bounds(rate.rectTransform)) ||
+                    Bounds(toast).Overlaps(Bounds(revenue.rectTransform)))
+                    throw new InvalidOperationException("Assignment notice covers expected recording income");
+            }
+            Debug.Log($"RECORDING INCOME PASS {w}x{h} expected={a.Income().Net:F2} noticeOutside={seatPanel.noticeOutside}");
         }
 
         void IncomeMenu(string label)

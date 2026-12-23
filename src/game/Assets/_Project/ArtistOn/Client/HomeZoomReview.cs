@@ -89,7 +89,11 @@ namespace MusicTycoon.ArtistOn
                 a.studioTicks=0;
                 if(label=="HQDragHigh")a.rank=3;
                 if(label=="HQDragBlocked")a.Find(2).energy=120;
-                if(label=="HQDragWarning"){a.Find(1).job=3;a.studioTicks=6;}
+                if(label is "HQDragWarning" or "HQDragWarningFresh")
+                {
+                    a.Find(1).job=3;
+                    a.studioTicks=label=="HQDragWarningFresh"?0:6;
+                }
             }
         }
 

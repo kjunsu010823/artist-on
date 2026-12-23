@@ -42,7 +42,7 @@ namespace MusicTycoon.ArtistOn
             Txt(sheet,Rooms[roomId],32,Theme.Ink,pad,8,110,62,true);
             Txt(sheet,"Lv."+a.rooms[roomId],22,Mint,135,9,80,62,true);
             wallet=Txt(sheet,Cash(a.money)+" 원",22,Theme.AmberTop,width-337,3,234,38,true);
-            var rate=Txt(sheet,"",19,Theme.Muted,width-353,39,250,32,true);
+            var rate=Txt(sheet,"",19,Theme.Muted,215,39,width-318,32,true);
             rate.alignment=TextAnchor.MiddleRight;
             rate.name="Net per minute";
             wallet.alignment=TextAnchor.MiddleRight;
@@ -185,7 +185,10 @@ namespace MusicTycoon.ArtistOn
                 Notify(x.rest>0?"체력이 1 이상이면 바로 이동할 수 있어요.":"휴게실에서 체력을 회복해 주세요.");
                 return;
             }
-            if(a.studioTicks<=0 || (x.Room!=3 && next!=3) || (next==4 && (x.rest>0 || x.energy>=120)))
+            bool joining=next==3 && x.Room!=3 && a.RegularRecordingActive;
+            bool queued=a.artists.Any(member=>member.joinNextRecording);
+            bool resetsBooking=queued && x.Room==3 && next!=3;
+            if((a.studioTicks<=0 && !joining && !resetsBooking) || (x.Room!=3 && next!=3) || (next==4 && (x.rest>0 || x.energy>=120)))
             {
                 perform();
                 return;
@@ -195,21 +198,21 @@ namespace MusicTycoon.ArtistOn
             recordingWarning=Plate(view,"Recording warning",0,0,w,h,Theme.Hex(0x050812,.81f),0);
             recordingWarning.GetComponent<Image>().raycastTarget=true;
             float width=Mathf.Min(w-44,640);
-            bool canBook=outgoing==null && next==3 && x.Room!=3 && x.rest==0 && !x.joinNextRecording;
+            bool canBook=joining && outgoing==null && x.rest==0 && !x.joinNextRecording;
             float height=canBook?486:344;
             var card=Plate(recordingWarning,"Recording change",(w-width)/2,(h-height)/2,width,height,Theme.Surface,22);
             int ticks=a.studioTicks;
             long completed=a.contracts;
             Txt(card,canBook?x.name+"  ·  언제 합류할까요?":"팀의 정기 녹음이 초기화돼요",28,Theme.Ink,24,17,width-48,46,true);
-            Txt(card,$"지금 변경하면 팀 진행률  {100*ticks/a.Cycle}%  →  0%",22,Theme.Amber,24,75,width-48,43,true);
+            Txt(card,ticks==0?"현재 진행률 0%  ·  변경하면 새 편성으로 시작해요.":
+                $"지금 변경하면 팀 진행률  {100*ticks/a.Cycle}%  →  0%",22,Theme.Amber,24,75,width-48,43,true);
             var from=a.Income();
             var to=a.Income(x,next,outgoing);
             Txt(card,"즉시 이동   "+SignedRate(from.Net)+" → "+SignedRate(to.Net)+"/분    "+RateChange(from.Net,to.Net),
                 20,RateColor(to.Net-from.Net),24,116,width-48,39,true).name="Immediate income";
             bool QuoteChanged()=>a.studioTicks!=ticks || from.Net!=a.Income().Net || to.Net!=a.Income(x,next,outgoing).Net;
             string action=next==0?"업무 중지":Jobs[next]+" 시작";
-            bool booked=a.artists.Any(member=>member.joinNextRecording);
-            string reset=booked?"팀의 다음 녹음 예약도 취소돼요.":"";
+            string reset=queued?"팀의 다음 녹음 예약도 취소돼요.":"";
             if(canBook)
             {
                 var later=a.AfterBooking(x);
@@ -227,9 +230,14 @@ namespace MusicTycoon.ArtistOn
                     else if(page==Page.People)OpenRoom(3);
                     if(saved)TransferNotice(x,a.Income().Net,"다음 녹음 예약");
                 },2);
-                if(booked)Txt(card,"지금 초기화하면 "+reset,18,Theme.Amber,24,343,width-48,36);
+                if(queued)Txt(card,"지금 초기화하면 "+reset,18,Theme.Amber,24,343,width-48,36);
             }
-            else Txt(card,x.name+"  ·  "+action+"\n"+reset,20,Theme.Ink,24,158,width-48,74);
+            else
+            {
+                string note=joining?(outgoing!=null?"빈 녹음 슬롯을 선택하면 합류 예약을 할 수 있어요.":
+                    "휴식이 끝난 후 다음 녹음에 합류 예약할 수 있어요."):reset;
+                Txt(card,x.name+"  ·  "+action+"\n"+note,20,Theme.Ink,24,158,width-48,74);
+            }
             float side=(width-60)/2;
             Btn(card,"취소",24,height-97,side,70,()=>{DismissRecordingWarning();if(page==Page.Room && !review)refreshRoom();},canBook?0:2);
             Btn(card,"초기화하고 변경",36+side,height-97,side,70,()=>{

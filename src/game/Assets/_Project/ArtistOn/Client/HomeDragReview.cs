@@ -113,8 +113,12 @@ namespace MusicTycoon.ArtistOn
                     return;
                 }
                 case "HQDragWarning":
+                case "HQDragWarningFresh":
                     Release(Grab(2,3));
-                    Require(recordingWarning && a.Find(2).Room==2 && a.studioTicks==6 && !CanExplore,"recording protection");
+                    Require(recordingWarning && a.Find(2).Room==2 &&
+                        a.studioTicks==(label=="HQDragWarningFresh"?0:6) && !CanExplore &&
+                        recordingWarning.GetComponentsInChildren<Button>().Any(b=>b.name=="다음 녹음에 합류 예약" && b.interactable),
+                        "recording protection");
                     return;
                 case "HQDragHover":
                 case "HQDragHigh":

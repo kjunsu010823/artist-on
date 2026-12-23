@@ -92,6 +92,13 @@ namespace MusicTycoon.ArtistOn
             float width=inRoom?seatPanel.host.rect.width:Mathf.Min(w-44,544);
             float left=inRoom?w-width-22:(w-width)/2;
             float y=inRoom?seatPanel.noticeY:Theme.Hud+12;
+            if(inRoom && seatPanel.noticeOutside)
+            {
+                DetailLayout(out _,out _,out var area);
+                width=Mathf.Min(area.x-24,544);
+                left=(area.x-width)*.5f;
+                y=Mathf.Max(4,area.y-70);
+            }
             toast=Plate(safe,"Transfer notice",left,y,width,60,Theme.Hex(0x233044),14);
             float half=width*.5f;
             Txt(toast,member.name+"  ·  "+message,20,Theme.Ink,14,0,half-18,60,true);

@@ -112,7 +112,8 @@ namespace MusicTycoon.ArtistOn
                 bool cancel=room<0 || room==dragSource;
                 string blocked=cancel?null:dropZones[room].blocked;
                 bool warning=!cancel && (a.Find(dragged).joinNextRecording ||
-                    a.studioTicks>0 && (room==3 || dragSource==3));
+                    (room==3 && (a.RegularRecordingActive || a.Producing)) ||
+                    dragSource==3 && (a.studioTicks>0 || a.artists.Exists(x=>x.joinNextRecording)));
                 Color color=cancel?Theme.AmberTop:blocked!=null?Theme.Coral:warning?Theme.AmberTop:Mint;
                 dragHint.text=waitForAim?"옮길 방으로 끌기":cancel?"놓으면 취소":blocked??(Rooms[room]+(warning?" · 변경 확인":"에 놓기"));
                 dragHint.color=dragRim.color=dragPin.color=color;

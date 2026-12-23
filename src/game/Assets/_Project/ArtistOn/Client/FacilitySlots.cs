@@ -27,6 +27,7 @@ namespace MusicTycoon.ArtistOn
             public string key;
             public Action updateValues;
             public float noticeY;
+            public bool noticeOutside;
             public RectTransform scrollContent;
             public float scrollY;
             public bool openPicker, revealChoice;
@@ -215,6 +216,7 @@ namespace MusicTycoon.ArtistOn
             float cw=(width-36)/4, ch=Math.Min(cw+(roomId==4?122:60),height-220);
             float y=Math.Max(52,(height-92-ch)*.40f);
             seatPanel.noticeY=h-height+y+ch+(height-92-y-ch-60)*.5f;
+            seatPanel.noticeOutside=false;
             Txt(parent,roomId==4?"휴식 멤버":"참여 멤버",22,Theme.Ink,0,y-48,width-155,40,true);
             if(a.artists.Count<Capacity)
                 Btn(parent,"영입하기",width-138,Math.Max(0,y-62),138,54,()=>Go(Page.Scout),2);
@@ -267,6 +269,7 @@ namespace MusicTycoon.ArtistOn
                 };
                 if(height-82-(top+70)>=60)
                     seatPanel.noticeY=h-height+top+70+(height-82-top-70-60)*.5f;
+                else seatPanel.noticeOutside=true;
             }
             RoomShortcut(parent,width,height,0);
             if(roomId==4)UiMotion.Reveal(parent);

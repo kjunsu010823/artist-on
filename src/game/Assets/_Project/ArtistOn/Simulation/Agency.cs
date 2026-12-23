@@ -212,9 +212,11 @@ namespace MusicTycoon.ArtistOn
             if(!Spend(Permit))return "승급 비용이 부족해요.";
             rank++; return "";
         }
+        internal bool RegularRecordingActive=>!Producing && artists.Exists(member=>member.Room==3);
+
         public bool BookRecording(Artist member)
         {
-            if(Producing || studioTicks<=0 || member.job==3 || member.rest>0 || member.energy<=0 ||
+            if(!RegularRecordingActive || member.job==3 || member.rest>0 || member.energy<=0 ||
                member.joinNextRecording || !artists.Contains(member))return false;
             member.joinNextRecording=true;
             return true;

@@ -297,7 +297,7 @@ namespace MusicTycoon.ArtistOn
             Tool(2,"이 기기에 저장","지금 저장",()=>{if(TrySave())Notify("이 기기에 저장했어요.");});
             Txt(view,"앱을 닫아도 운영은 이어져요. 복귀할 때 최대 30일분을 정산해요.",19,Theme.Muted,left+4,y+58+3*step,width-8,42);
         }
-        void Confirm(string text,Action yes)
+        void Confirm(string text,Action yes,string acceptLabel="확인")
         {
             if(review)return;
             var shade=Plate(view,"Review",0,0,w,h,Theme.Hex(0x020510,.78f),0);
@@ -313,7 +313,7 @@ namespace MusicTycoon.ArtistOn
                 if(Application.isPlaying)Destroy(shade.gameObject);else DestroyImmediate(shade.gameObject);
             }
             Btn(card,"취소",18,140,width/2-25,76,Close);
-            Btn(card,"확인",width/2+7,140,width/2-25,76,()=>{Close();yes();},1);
+            Btn(card,acceptLabel,width/2+7,140,width/2-25,76,()=>{Close();yes();},1);
         }
     }
 }

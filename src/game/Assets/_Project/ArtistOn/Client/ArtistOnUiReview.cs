@@ -69,7 +69,7 @@ namespace MusicTycoon.ArtistOn
             if(Environment.GetCommandLineArgs().Contains("-artistHomeShortcuts"))pages=new[]{"Home","Manage","Return","HQMenu"};
             bool foundingUx=Environment.GetCommandLineArgs().Contains("-artistFoundingUX");
             if(foundingUx)pages=new[]{"FoundingName","FoundingStart","FoundingRoom","FoundingAssign","FoundingPuzzle","FoundingPractice",
-                "FoundingRest","FoundingLineup","FoundingRelease","FoundingComplete","FoundingHome","ReleaseBlocked","ReleaseReady","FoundingAI"};
+                "FoundingRest","FoundingLineup","FoundingRelease","FoundingComplete","FoundingHome","ReleaseBlocked","ReleaseReady","FoundingAI","WorkShortcutPrompt","WorkShortcutBoard"};
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
             if(foundingUx)sizes=new[]{new Vector2Int(1280,720),new Vector2Int(720,1280)};
             if(scoutUx)sizes=sizes.Concat(new[]{new Vector2Int(820,720),new Vector2Int(1280,720),new Vector2Int(720,720)}).ToArray();
@@ -222,6 +222,64 @@ namespace MusicTycoon.ArtistOn
 
         void VerifyReviewAction(string label)
         {
+            if(label=="WorkShortcutPrompt")
+            {
+                var sage=a.Find(1);
+                TapSeat("취소");
+                if(page!=Page.Home || review || sage.Room!=2)throw new InvalidOperationException("Work setup cancel changed assignment");
+                DropArtist(1,1);
+                TapSeat("퍼즐 바로가기");
+                Go(puzzleOrigin);
+                if(page!=Page.Home || sage.Room!=2 || a.Work(sage)!=0)
+                    throw new InvalidOperationException("Leaving the empty puzzle must preserve original job");
+                sage.energy=0;
+                DropArtist(1,1);
+                if(review || page!=Page.Home)throw new InvalidOperationException("Exhausted artist should require rest first");
+                Debug.Log("WORK SHORTCUT CANCEL PASS");
+            }
+            if(label is "WorkShortcutBoard" or "FoundingPuzzle")
+            {
+                var member=a.Find(label=="FoundingPuzzle"?0:1);
+                var sourceRoom=member.Room;
+                long before=a.money;
+                var block=a.puzzle.blocks.First(b=>b.owner<0 && b.shape==0);
+                Canvas.ForceUpdateCanvases();
+                var source=view.GetComponentsInChildren<PuzzleGesture>().Single(g=>g.name=="Block "+block.uid);
+                int anchor=label=="FoundingPuzzle"?Puzzles.OriginForReview:Puzzles.SageTopRight-1;
+                var target=view.GetComponentsInChildren<RectTransform>().Single(t=>t.name=="Cell "+anchor);
+                Vector2 Point(RectTransform rect)=>RectTransformUtility.WorldToScreenPoint(canvas.worldCamera,rect.TransformPoint(rect.rect.center));
+                var ray=new UnityEngine.EventSystems.RaycastResult{gameObject=source.gameObject,module=GetComponent<GraphicRaycaster>()};
+                var point=Point((RectTransform)source.transform);
+                var pointer=new UnityEngine.EventSystems.PointerEventData(null){position=point,pressPosition=point,
+                    eligibleForClick=true,pointerPressRaycast=ray,pointerCurrentRaycast=ray};
+                source.OnPointerDown(pointer);
+                source.CheckHold(PuzzleGesture.HoldSeconds);
+                source.OnBeginDrag(pointer);
+                pointer.position=Point(target);
+                source.OnDrag(pointer);
+                source.OnPointerUp(pointer);
+                source.OnEndDrag(pointer);
+                TapSeat("배치 확정");
+                if(a.Work(member)<=0 || member.Room!=sourceRoom || block.owner!=member.id)
+                    throw new InvalidOperationException("Puzzle must equip the selected member before moving");
+                string startLabel=label=="FoundingPuzzle"?"첫 외주 시작":member.name+" 외주 시작";
+                TapSeat(startLabel);
+                if(label=="WorkShortcutBoard")
+                {
+                    if(!review || member.Room!=sourceRoom || !member.joinNextRecording)
+                        throw new InvalidOperationException("Existing recording reservation was not protected");
+                    TapSeat("취소");
+                    if(page!=Page.Puzzle || member.Room!=sourceRoom || !member.joinNextRecording)
+                        throw new InvalidOperationException("Cancelling work setup changed the recording reservation");
+                    TapSeat(startLabel);
+                    TapSeat("확인");
+                    if(member.joinNextRecording)throw new InvalidOperationException("Confirmed transfer retained the old reservation");
+                }
+                if(page!=Page.Home || member.Room!=1 ||
+                   label=="FoundingPuzzle" && (a.founderStep!=6 || a.money<=before))
+                    throw new InvalidOperationException("Work setup did not start work");
+                Debug.Log("WORK SHORTCUT START PASS "+label);
+            }
             if(label=="FoundingName")
             {
                 string submitted=a.title;
@@ -440,6 +498,20 @@ namespace MusicTycoon.ArtistOn
                         foreach(string slot in new[]{"studio-0.json","studio-1.json","studio-0.json.tmp","studio-1.json.tmp"})
                             File.Delete(Path.Combine(directory,slot));
                         if(Directory.Exists(directory) && !Directory.EnumerateFileSystemEntries(directory).Any())Directory.Delete(directory);
+                    }
+                }
+                if(label is "WorkShortcutPrompt" or "WorkShortcutBoard")
+                {
+                    var sage=a.Find(1);
+                    if(a.Work(sage)!=0 || sage.Room!=2)throw new InvalidOperationException("Empty work board fixture");
+                    if(label=="WorkShortcutBoard")sage.joinNextRecording=true;
+                    DropArtist(1,1);
+                    if(!review || sage.Room!=2)throw new InvalidOperationException("Work shortcut prompt missing");
+                    if(label=="WorkShortcutBoard")
+                    {
+                        TapSeat("퍼즐 바로가기");
+                        if(page!=Page.Puzzle || artist!=1 || puzzleOrigin!=Page.Home || sage.Room!=2)
+                            throw new InvalidOperationException("Work shortcut opened the wrong board");
                     }
                 }
                 if(label is "ReleaseBlocked" or "ReleaseReady")

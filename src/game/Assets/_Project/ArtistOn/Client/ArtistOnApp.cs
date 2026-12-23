@@ -272,7 +272,7 @@ namespace MusicTycoon.ArtistOn
                 return;
             }
             if(x.Room==1){Go(puzzleOrigin);return;}
-            WithRecordingWarning(x,1,()=>{
+            void StartWork()=>WithRecordingWarning(x,1,()=>{
                 if (page != Page.Puzzle || a.CurrentEnergy(x) <= 0 || a.Work(x) <= 0) return;
                 double before=a.Income().Net;
                 if(puzzleSeat!=null)
@@ -286,6 +286,19 @@ namespace MusicTycoon.ArtistOn
                 if(saved)TransferNotice(x,before);
                 else Notify("저장에 실패했어요. 기기의 여유 공간을 확인해 주세요.",8);
             },outgoing:puzzleSeat?.previous);
+            if(x.joinNextRecording && x.Room!=3)
+            {
+                int source=x.Room;
+                Confirm(x.name+"의 다음 녹음 예약을 취소하고\n작업실로 이동할까요?",()=>{
+                    if(page!=Page.Puzzle || a.Find(artist)!=x || x.Room!=source || !x.joinNextRecording)
+                    {
+                        Notify("배정 상태가 바뀌었어요. 다시 선택하세요.");
+                        return;
+                    }
+                    StartWork();
+                });
+            }
+            else StartWork();
         }
 
         void Go(Page p)
@@ -312,7 +325,8 @@ namespace MusicTycoon.ArtistOn
             if(p==Page.Auction && page!=Page.Auction)
                 auctionOrigin=page==Page.Scout || page==Page.Alerts ? page : Page.Home;
             if(p==Page.Puzzle && page!=Page.Puzzle)
-                puzzleOrigin=page==Page.Room || page==Page.People ? page : Page.PuzzleRoster;
+                puzzleOrigin=page is Page.Room or Page.People || (page==Page.Home && !openMix && !openStorageExpansion)
+                    ?page:Page.PuzzleRoster;
             if(p!=Page.Puzzle) puzzleSeat=null;
             if(p!=Page.Money)ledgerHistory=false;
             refreshPracticeQuote=null;

@@ -14,6 +14,7 @@ namespace MusicTycoon.ArtistOn
             internal Image stroke,wash;
             internal Text caption;
             internal string blocked;
+            internal bool workSetup;
         }
 
         readonly DropZone[] dropZones=new DropZone[Rooms.Length];
@@ -98,11 +99,15 @@ namespace MusicTycoon.ArtistOn
                 if(!visible)continue;
                 Ui.Place(zone.area,r.xMin*w+2,(1-r.yMax)*h+2,r.width*w-4,r.height*h-4);
                 if(!changed)continue;
-                if(recheck)zone.blocked=DropBlock(dragged,i);
+                if(recheck)
+                {
+                    zone.blocked=DropBlock(dragged,i);
+                    zone.workSetup=CanOpenWorkPuzzle(dragged,i);
+                }
                 bool origin=dragSource==i,chosen=room==i;
-                Color c=origin?Theme.AmberTop:zone.blocked==null?Mint:chosen?Theme.Coral:Theme.Muted;
+                Color c=origin||zone.workSetup?Theme.AmberTop:zone.blocked==null?Mint:chosen?Theme.Coral:Theme.Muted;
                 zone.stroke.color=Theme.Alpha(c,chosen?1:.64f);
-                zone.wash.color=chosen?Theme.Alpha(c,.16f):Theme.Hex(0x081127,zone.blocked==null?.04f:.27f);
+                zone.wash.color=chosen?Theme.Alpha(c,.16f):Theme.Hex(0x081127,(zone.blocked==null || zone.workSetup) ? .04f : .27f);
                 zone.caption.color=c;
             }
 
@@ -111,10 +116,11 @@ namespace MusicTycoon.ArtistOn
             {
                 bool cancel=room<0 || room==dragSource;
                 string blocked=cancel?null:dropZones[room].blocked;
+                bool workSetup=!cancel && dropZones[room].workSetup;
                 bool warning=!cancel && (a.Find(dragged).joinNextRecording ||
                     room==3 || dragSource==3);
-                Color color=cancel?Theme.AmberTop:blocked!=null?Theme.Coral:warning?Theme.AmberTop:Mint;
-                dragHint.text=waitForAim?"옮길 방으로 끌기":cancel?"놓으면 취소":blocked??(Rooms[room]+(warning?" · 변경 확인":"에 놓기"));
+                Color color=cancel||workSetup?Theme.AmberTop:blocked!=null?Theme.Coral:warning?Theme.AmberTop:Mint;
+                dragHint.text=waitForAim?"옮길 방으로 끌기":cancel?"놓으면 취소":workSetup?"놓아서 외주 퍼즐 설정":blocked??(Rooms[room]+(warning?" · 변경 확인":"에 놓기"));
                 dragHint.color=dragRim.color=dragPin.color=color;
                 float width=Mathf.Clamp(dragHint.preferredWidth+110,228,408);
                 dragHint.rectTransform.sizeDelta=new Vector2(width-104,34);

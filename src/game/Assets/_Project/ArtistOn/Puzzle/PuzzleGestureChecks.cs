@@ -235,10 +235,27 @@ namespace MusicTycoon.ArtistOn
                 Click("회전");
                 Check(Readout()==baseline && !root.GetComponentsInChildren<RectTransform>().Any(t=>t.name=="Confirmed changes"),"no early stat changes");
                 string quote=root.GetComponentsInChildren<Text>().First(t=>t.text.StartsWith("배치 후 분당 보수")).text;
+                long previousPay=a.Work(x);
+                float started=Time.unscaledTime;
                 Click("배치 확정");
                 Check(quote.Contains("→ "+a.Work(x).ToString("N0")+"원"),"quoted and confirmed rates match");
                 Check(block.owner==x.id && block.turn==1 && block.anchor==Origin && saves==1,"confirmed rotation");
-                Check(Find<RectTransform>("Confirmed changes")!=null,"confirmation feedback");
+                var feedback=Find<RectTransform>("Confirmed changes");
+                var payTotal=Find<Text>("Confirmed total 0");
+                Check(feedback!=null && payTotal.text==a.Work(x).ToString("N0")+"원" &&
+                    feedback.GetComponentsInChildren<Text>().Any(t=>t.text.StartsWith("▲")),
+                    "confirmed total and positive delta");
+                var panel=(Panel)Find<PuzzlePanel>("Outsourcing puzzle").refresh.Target;
+                panel.AnimateStats(started);
+                Check(payTotal.text==previousPay.ToString("N0")+"원","counter starts at previous confirmed pay");
+                panel.AnimateStats(started+.14f);
+                Check(payTotal.text!=previousPay.ToString("N0")+"원" && payTotal.text!=a.Work(x).ToString("N0")+"원",
+                    "counter interpolates");
+                panel.AnimateStats(started+.5f);
+                Check(payTotal.text==a.Work(x).ToString("N0")+"원","counter settles at confirmed pay");
+                panel.AnimateStats(started+4);
+                Check(!feedback.gameObject.activeSelf && Find<RectTransform>("Board tools").gameObject.activeSelf,
+                    "confirmation feedback expires and restores board tools");
                 TapBlock(OriginCell);
                 Click("회전");
                 Drag("Ghost","Cell "+occupied,quick:true);
@@ -273,7 +290,8 @@ namespace MusicTycoon.ArtistOn
                 TapBlock("Cell "+block.anchor);
                 Drag("Cell "+block.anchor,"Inventory",quick:true);
                 Check(block.owner<0 && saves==3 && Progress(a,x)==(2,25),"drop recalls immediately and saves once");
-                Check(Readout()==baseline && Find<RectTransform>("Confirmed changes").GetComponentsInChildren<Text>().Any(t=>t.text.StartsWith("▼")),"negative feedback after recall");
+                Check(Readout()==baseline && Find<RectTransform>("Confirmed changes").GetComponentsInChildren<Text>().Any(t=>t.text.StartsWith("▼")) &&
+                    Find<Text>("Confirmed total 0").text==a.Work(x).ToString("N0")+"원","negative feedback after recall");
                 Click("보관함 · 조합");
                 Check(TryBack(frame) && !TryBack(frame),"modal back");
 

@@ -12,6 +12,8 @@ namespace MusicTycoon.ArtistOn
             RectTransform changes;
             float changesUntil;
             const float ChangeDuration=3.4f;
+            readonly Text[] totals=new Text[7];
+            bool settled;
             readonly System.Collections.Generic.List<(string label,double first,double last,string suffix,string delta)> diff=new();
 
             double Union(Grid g,int i) => 100*(g.bonus[i]-(i==Reward?g.completion:0));
@@ -53,35 +55,49 @@ namespace MusicTycoon.ArtistOn
                 Add("운",100*before.bonus[4],100*after.bonus[4],"","");
                 Add("완성 보너스",100*before.completion,100*after.completion,"%p","%p");
                 changesUntil=Time.unscaledTime+ChangeDuration;
+                settled=false;
             }
 
             void DrawChanges(RectTransform board,float w,float h)
             {
                 if(diff.Count==0 || Time.unscaledTime>=changesUntil)return;
-                // Stats have already been updated in the side panel. Keep
-                // only the changes in the footer so the board remains visible.
-                float width=w-16;
-                const float height=66;
-                changes=Box(board,"Confirmed changes",8,h-111,width,height,Card,12);
+                float width=Mathf.Min(500,w-24);
+                const float step=41;
+                float height=step*diff.Count+12;
+                changes=Box(board,"Confirmed changes",(w-width)/2,h-height-47,width,height,Theme.Hex(0x081929,.96f),16);
+                Edge(changes,Line,16);
                 if(boardIdleControls!=null)boardIdleControls.gameObject.SetActive(false);
-                int columns=Mathf.Max(1,Mathf.CeilToInt(diff.Count/2f));
-                float cellWidth=width/columns;
-                float rowHeight=diff.Count==1?height:height/2;
                 for(int i=0;i<diff.Count;i++)
                 {
                     var row=diff[i];
-                    float x=(i%columns)*cellWidth,y=(i/columns)*rowHeight;
+                    float y=6+i*step;
                     bool positive=row.last>row.first;
-                    var c=positive?Mint:Theme.Coral;
-                    Label(changes,row.label,x+5,y,cellWidth*.45f-5,rowHeight,15,Theme.Ink,true);
-                    Label(changes,(positive?"▲ +":"▼ −")+row.delta,x+cellWidth*.45f,y,cellWidth*.55f-5,rowHeight,15,c,true,TextAnchor.MiddleRight);
+                    var color=positive?Mint:Theme.Coral;
+                    Label(changes,row.label,14,y,width*.31f,step,19,Theme.Ink,true);
+                    totals[i]=Label(changes,row.last.ToString("#,0.##")+row.suffix,
+                        width*.32f,y,width*.32f,step,19,Theme.Ink,true,TextAnchor.MiddleRight);
+                    totals[i].name="Confirmed total "+i;
+                    Label(changes,(positive?"▲  +":"▼  −")+row.delta,width*.65f,y,width*.35f-15,step,19,color,true,TextAnchor.MiddleRight);
                 }
+                if(Application.isPlaying)AnimateStats();
             }
-            void AnimateStats()
+
+            void AnimateStats()=>AnimateStats(Time.unscaledTime);
+
+            internal void AnimateStats(float now)
             {
                 if(!changes || !changes.gameObject.activeSelf)return;
-                float remaining=changesUntil-Time.unscaledTime;
+                float remaining=changesUntil-now;
                 if(remaining<=0){ClearChanges();return;}
+                if(settled)return;
+                float t=Mathf.Clamp01((ChangeDuration-remaining)/.28f);
+                for(int i=0;i<diff.Count;i++)
+                {
+                    var row=diff[i];
+                    double value=row.last+(row.first-row.last)*(1-t)*(1-t);
+                    totals[i].text=value.ToString(row.suffix=="원"?"#,0":"#,0.##")+row.suffix;
+                }
+                settled=t>=1;
             }
 
             void Readout(RectTransform rail,float w,float h)

@@ -4,6 +4,40 @@ using static UnityEngine.Mathf;
 
 namespace MusicTycoon.ArtistOn
 {
+    // 셰이더와 UI가 동일한 원화 좌표 및 크롭 영역을 사용한다.
+    internal readonly struct PaintedRoomFrame
+    {
+        static readonly Vector2 Paper=new(1672,941);
+        static readonly int FrameId=Shader.PropertyToID("_PaperFrame");
+        readonly Vector2 centre,size;
+
+        internal PaintedRoomFrame(RenderTexture target,float minimumHeight,bool rehearsal=false)
+        {
+            float aspect=(float)target.width/target.height;
+            float height=Max(minimumHeight,Paper.x/aspect);
+            size=new Vector2(height*aspect,height);
+            centre=Paper*.5f;
+            if(rehearsal)centre.y+=24*Clamp01((804-height)/108);
+        }
+
+        internal void Apply(Material material) =>
+            material.SetVector(FrameId,new Vector4(centre.x,centre.y,size.x,size.y));
+
+        internal Vector2 Project(Vector2 paper,Rect area) =>
+            Vector2.Scale(area.size,new Vector2((paper.x-centre.x)/size.x+.5f,(paper.y-centre.y)/size.y+.5f));
+
+        internal Rect Bounds
+        {
+            get
+            {
+                var unit=new Rect(0,0,1,1);
+                var min=Project(Vector2.zero,unit);
+                var max=Project(Paper,unit);
+                return Rect.MinMaxRect(Clamp01(min.x),Clamp01(1-max.y),Clamp01(max.x),Clamp01(1-min.y));
+            }
+        }
+    }
+
     // 캐릭터와 원화는 일대일로 대응한다. 화면 전환 시 현재 멤버를 바로 복원하며 업무 배정이 바뀔 때만 입퇴장 애니메이션을 재생한다.
     internal sealed partial class RainFacility : IDisposable
     {
@@ -44,6 +78,7 @@ namespace MusicTycoon.ArtistOn
         float last;
         Vector4 cast,staff;
         internal bool Walking { get; private set; }
+        internal PaintedRoomFrame Frame { get; private set; }
 
         bool Open(int id)
         {
@@ -177,6 +212,8 @@ namespace MusicTycoon.ArtistOn
             staff=new Vector4(manager?1:0,agency.staff[1]>=0?1:0,agency.staff[3]>=0?1:0,0);
             material.SetVector(Staff,staff);
             material.SetVector(View,new Vector4((float)target.width/target.height,now,agency.rooms[id],id));
+            Frame=new PaintedRoomFrame(target,847);
+            Frame.Apply(material);
             material.SetVector(Clock,new Vector4(beat,strength,playing?1:0,0));
             material.SetVector(Cast,cast);
             material.SetVector(Blink,eyes);

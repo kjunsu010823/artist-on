@@ -99,7 +99,13 @@ namespace MusicTycoon.ArtistOn
                     foreach(int target in new[]{0,1,4,2,3,0})
                     {
                         Release(Grab(0,target));
+                        if(recordingWarning)
+                        {
+                            TapSeat(target==3?"녹음 시작":"초기화하고 변경");
+                            Frame();
+                        }
                         Require(a.Find(0).Room==target && page==Page.Home,$"route {target}, {dragHint.text}");
+                        VerifyHomeIncome();
                         Require(world.DraggableAt(world.ReviewGrabPoint(0))==0,"lost target "+target);
                     }
                     return;
@@ -113,8 +119,34 @@ namespace MusicTycoon.ArtistOn
                     return;
                 }
                 case "HQDragWarning":
+                case "HQDragWarningFresh":
                     Release(Grab(2,3));
-                    Require(recordingWarning && a.Find(2).Room==2 && a.studioTicks==6 && !CanExplore,"recording protection");
+                    Require(recordingWarning && a.Find(2).Room==2 &&
+                        a.studioTicks==(label=="HQDragWarningFresh"?0:6) && !CanExplore &&
+                        recordingWarning.GetComponentsInChildren<Button>().Any(b=>b.name=="다음 녹음에 합류 예약" && b.interactable),
+                        "recording protection");
+                    return;
+                case "HQDragFirst":
+                    Release(Grab(2,3));
+                    Require(recordingWarning && a.Find(2).Room==2 && !CanExplore &&
+                        recordingWarning.GetComponentsInChildren<Button>().Any(b=>b.name=="녹음 시작" && b.interactable),
+                        "first recording confirmation");
+                    return;
+                case "HQDragBooked":
+                    Release(Grab(2,3));
+                    Require(recordingWarning &&
+                        recordingWarning.GetComponentsInChildren<Button>().Any(b=>b.name=="예약 유지" && b.interactable),
+                        "reserved member drag did not offer the current reservation");
+                    TapSeat("예약 유지");
+                    Frame();
+                    Require(a.Find(2).Room==2 && a.Find(2).joinNextRecording && a.studioTicks==6,
+                        "keeping a reservation changed the current recording");
+                    Release(Grab(2,3));
+                    TapSeat("초기화하고 변경");
+                    Frame();
+                    Require(a.Find(2).Room==3 && !a.Find(2).joinNextRecording && a.studioTicks==0,
+                        "reserved member could not join immediately");
+                    VerifyHomeIncome();
                     return;
                 case "HQDragHover":
                 case "HQDragHigh":
@@ -146,8 +178,11 @@ namespace MusicTycoon.ArtistOn
                 default:
                     int member=label[label.Length-1]-'0';
                     Release(Grab(member,3));
+                    TapSeat("녹음 시작");
+                    Frame();
                     Require(a.Find(member).Room==3 && a.artists.Count(x=>x.Room==2)==3 &&
                         world.DraggableAt(world.ReviewGrabPoint(member))==member,"wrong member moved");
+                    VerifyHomeIncome();
                     return;
             }
         }

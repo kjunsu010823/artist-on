@@ -44,18 +44,38 @@ namespace MusicTycoon.ArtistOn
             delta.name="Rate change";
             delta.alignment=TextAnchor.MiddleRight;
             var detail=Txt(panel,"",18,Theme.Muted,16,39,width-32,32);
+            if(regularRecording)
+            {
+                flow.name="Expected net after placement";
+                detail.name="Recording return preview";
+                Ui.Place(detail.rectTransform,16,39,width*.5f-22,32);
+                var studio=Txt(panel,"",18,Theme.Muted,width*.5f,39,width*.5f-16,32);
+                studio.name="Recording rate preview";
+                studio.alignment=TextAnchor.MiddleRight;
+                return ()=>{
+                    var before=a.Income();
+                    var after=cancelQueue?before:a.Income(member,next,outgoing);
+                    flow.text="배치 후 예상 순수익  "+SignedRate(after.Net)+"/분";
+                    flow.color=RateColor(after.Net);
+                    delta.text=RateChange(before.Net,after.Net);
+                    delta.color=RateColor(after.Net-before.Net);
+                    detail.text=cancelQueue?"예약 취소 · 현재 팀 유지":
+                        "녹음/회  "+SignedRate(before.recording)+" → "+SignedRate(after.recording);
+                    studio.text="녹음/분  "+SignedRate(before.Studio)+" → "+SignedRate(after.Studio);
+                    Ui.FitAmount(flow,21);
+                    Ui.FitAmount(delta,20);
+                    Ui.FitAmount(detail,18);
+                    Ui.FitAmount(studio,18);
+                };
+            }
             return ()=>{
                 var before=a.Income();
                 var after=cancelQueue?before:a.Income(member,next,outgoing);
                 string rates=SignedRate(before.Net)+" → "+SignedRate(after.Net);
-                flow.text=regularRecording?"녹음/분  "+SignedRate(before.Studio)+" → "+SignedRate(after.Studio):
-                    compact?"분당 순수익":"분당 순수익   "+rates;
-                delta.text=(regularRecording?"전체 ":"")+RateChange(before.Net,after.Net);
+                flow.text=compact?"분당 순수익":"분당 순수익   "+rates;
+                delta.text=RateChange(before.Net,after.Net);
                 delta.color=RateColor(after.Net-before.Net);
-                detail.text=regularRecording?
-                    cancelQueue?"예약 취소 · 현재 팀 유지":"회당 순수익  "+SignedRate(before.recording)+" → "+SignedRate(after.recording)+"  ·  전체/분 "+rates:
-                    compact?rates:cancelQueue?"예약을 취소해도 지금 하는 일은 유지돼요.":Difference(before,after);
-                if(regularRecording)detail.name="Recording return preview";
+                detail.text=compact?rates:cancelQueue?"예약을 취소해도 지금 하는 일은 유지돼요.":Difference(before,after);
             };
         }
 
@@ -92,6 +112,13 @@ namespace MusicTycoon.ArtistOn
             float width=inRoom?seatPanel.host.rect.width:Mathf.Min(w-44,544);
             float left=inRoom?w-width-22:(w-width)/2;
             float y=inRoom?seatPanel.noticeY:Theme.Hud+12;
+            if(inRoom && seatPanel.noticeOutside)
+            {
+                DetailLayout(out _,out _,out var area);
+                width=Mathf.Min(area.x-24,544);
+                left=(area.x-width)*.5f;
+                y=Mathf.Max(4,area.y-70);
+            }
             toast=Plate(safe,"Transfer notice",left,y,width,60,Theme.Hex(0x233044),14);
             float half=width*.5f;
             Txt(toast,member.name+"  ·  "+message,20,Theme.Ink,14,0,half-18,60,true);

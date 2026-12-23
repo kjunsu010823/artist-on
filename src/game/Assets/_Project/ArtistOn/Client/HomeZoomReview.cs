@@ -89,7 +89,12 @@ namespace MusicTycoon.ArtistOn
                 a.studioTicks=0;
                 if(label=="HQDragHigh")a.rank=3;
                 if(label=="HQDragBlocked")a.Find(2).energy=120;
-                if(label=="HQDragWarning"){a.Find(1).job=3;a.studioTicks=6;}
+                if(label is "HQDragWarning" or "HQDragWarningFresh" or "HQDragBooked")
+                {
+                    a.Find(1).job=3;
+                    a.studioTicks=label=="HQDragWarningFresh"?0:6;
+                    if(label=="HQDragBooked")a.Find(2).joinNextRecording=true;
+                }
             }
         }
 
@@ -132,6 +137,7 @@ namespace MusicTycoon.ArtistOn
                 TapSeat("발매 진행");
                 TapSeat("제작 및 발매");
                 Require(a.Producing && a.artists.All(a.Held),"production");
+                VerifyVisibleAmount(view.GetComponentsInChildren<Text>().Single(t=>t.name=="Release expected net"),"예상 순수익");
                 if(label=="HQRecordRoom" || label=="HQRecordReassign")
                 {
                     Go(Page.Home);
@@ -206,6 +212,7 @@ namespace MusicTycoon.ArtistOn
             }
             if(label is "HQHome" or "HQHigh" or "HQFirst" or "HQLevel1")
             {
+                world.VerifyFixedLayout();
                 for(int i=0;i<4;i++)
                 {
                     var mark=scene.Find("Agency view/Staff markers/Staff tag "+i);
@@ -384,6 +391,25 @@ namespace MusicTycoon.ArtistOn
                     CloseStaffInfo();
                 }
                 world.CheckPicks();
+                if(label=="HQHome")
+                {
+                    int rank=a.rank;
+                    try
+                    {
+                        for(int grade=0;grade<Agency.Grades.Length;grade++)
+                        {
+                            a.rank=grade;
+                            world.Refresh();
+                            world.RenderFrame(20+grade*2);
+                            world.VerifyFixedLayout();
+                        }
+                    }
+                    finally
+                    {
+                        a.rank=rank;
+                        world.Refresh();
+                    }
+                }
                 return;
             }
             if(label.StartsWith("HQRoom",StringComparison.Ordinal))

@@ -166,7 +166,7 @@ namespace MusicTycoon.ArtistOn
                 y+=244+space;
                 Btn(view,ready?"기획사 승급   ·   "+Cash(a.Permit)+"원":"승급 조건 미달",left,y,width,72,ready?()=>{
                     string reason=a.Promote();if(reason!=""){Notify(reason);return;}
-                    Done("기획사 "+Grades[a.rank]+" 달성   ·   빈방 2개 증축",Page.Home);
+                    Done("기획사 "+Grades[a.rank]+" 달성",Page.Home);
                 }:null,1);
                 y+=86;
             }

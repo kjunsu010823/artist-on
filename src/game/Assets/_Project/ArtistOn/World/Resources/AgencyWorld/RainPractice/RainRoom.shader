@@ -44,7 +44,7 @@ Shader "ARTIST ON/Rain rehearsal"
             sampler2D _MainTex, _Band, _Steps, _Settle;
             sampler2D _Lift, _Strike, _Finish, _Microphones, _VocalDecor;
             float4 _Hands, _Eyes, _Groove;
-            float4 _View, _Seats, _Ready;
+            float4 _View, _Seats, _Ready, _PaperFrame;
             float4 _Vocal, _Keys, _Drums, _Strings;
             #include "RainCommon.cginc"
             #include "Haram.cginc"
@@ -232,12 +232,7 @@ Shader "ARTIST ON/Rain rehearsal"
 
             half4 frag(RoomVertex i) : SV_Target
             {
-                float aspect = _View.x;
-                // 16:9 합주 화면에서는 전체 원화를 표시한다. 초광폭 화면에서는 프레임을 약간 아래로 내려 머리카락과 악기 다리를 보존한다.
-                float height = max(_View.w==0. ? 696. : 804.,canvas.x/aspect);
-                float2 size = float2(height*aspect,height);
-                float2 p = (float2(i.uv.x,1.-i.uv.y)-.5)*size + canvas*.5;
-                if (_View.w==0.) p.y+=24.*saturate((804.-height)/108.);
+                float2 p=(float2(i.uv.x,1.-i.uv.y)-.5)*_PaperFrame.zw+_PaperFrame.xy;
                 float2 uv = paperUV(p);
                 float outside = max(abs(p.x-836.)-836.,abs(p.y-470.5)-470.5);
                 if (outside>0.)

@@ -212,9 +212,11 @@ namespace MusicTycoon.ArtistOn
             if(!Spend(Permit))return "승급 비용이 부족해요.";
             rank++; return "";
         }
+        internal bool RegularRecordingActive=>!Producing && artists.Exists(member=>member.Room==3);
+
         public bool BookRecording(Artist member)
         {
-            if(Producing || studioTicks<=0 || member.job==3 || member.rest>0 || member.energy<=0 ||
+            if(!RegularRecordingActive || member.job==3 || member.rest>0 || member.energy<=0 ||
                member.joinNextRecording || !artists.Contains(member))return false;
             member.joinNextRecording=true;
             return true;
@@ -229,7 +231,13 @@ namespace MusicTycoon.ArtistOn
             if(Held(a) || (Producing && job==3) || job<0||job>4||(job>0 && rooms[job]==0))return false;
             if(job==3 && a.Room==3)return true;
             if(a.rest>0 && job>0 && job<4 && a.energy<=0)return false;
-            if(job==4){if(a.energy>=120||a.rest>0)return false; Rest(a);return true;}
+            if(job==4)
+            {
+                if(a.energy>=120||a.rest>0)return false;
+                if(a.Room==3)ResetRecording();
+                Rest(a);
+                return true;
+            }
             if(job==2 && a.xp[a.session]>=a.Cap(a.session) && !a.SelectNext()) return false;
             if(a.Room==3 || job==3)ResetRecording();
             a.rest=0; // Keep any half point already earned before a manual move.

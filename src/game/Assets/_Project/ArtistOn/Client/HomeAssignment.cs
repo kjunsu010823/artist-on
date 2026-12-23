@@ -13,7 +13,6 @@ namespace MusicTycoon.ArtistOn
             if(member==null)return "멤버를 찾을 수 없어요.";
             if(member.Room==destination)return "이미 이 방에 있어요.";
             if(a.Held(member) || (a.Producing && destination==3))return null;
-            if(destination==3 && member.joinNextRecording)return "다음 녹음에 합류할 예정이에요.";
             int energy=a.CurrentEnergy(member);
             if(destination==4 && energy>=120)return "이미 체력이 가득 찼어요.";
             if(destination>0 && destination<4 && energy<1)return "체력이 1 이상이어야 해요.";
@@ -55,7 +54,7 @@ namespace MusicTycoon.ArtistOn
                 if(saved)TransferNotice(member,before);
             }
 
-            if(booked)
+            if(booked && destination!=3)
                 Confirm(member.name+"의 다음 녹음 예약을 취소하고\n"+Rooms[destination]+"로 이동할까요?",Apply);
             else
                 WithRecordingWarning(member,destination,Apply);

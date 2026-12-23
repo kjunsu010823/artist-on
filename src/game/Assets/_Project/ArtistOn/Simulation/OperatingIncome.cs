@@ -79,7 +79,7 @@ namespace MusicTycoon.ArtistOn
         {
             var future=UnityEngine.JsonUtility.FromJson<Agency>(UnityEngine.JsonUtility.ToJson(this));
             var join=future.Find(candidate.id);
-            if(join==null || !future.BookRecording(join))return null;
+            if(join==null || (!join.joinNextRecording && !future.BookRecording(join)))return null;
             future.Advance(future.clock+(future.Cycle-future.studioTicks)*30L);
             return join.Room==3?future.Income():(Rate?)null;
         }

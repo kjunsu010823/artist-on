@@ -340,6 +340,7 @@ namespace MusicTycoon.ArtistOn
             bool needsPuzzle=job==1 && a.rooms[1]>0 && a.Work(x)<=0;
             d.tip.text=currentJob?"현재 배치 중  ·  순수익 "+SignedRate(current.Net)+"/분":
                 blocked??"선택 후 예상 순수익 "+SignedRate(a.Income(x,job).Net)+"/분";
+            Ui.FitAmount(d.tip,18);
             d.assign.interactable=!currentJob && (blocked==null || construction || needsPuzzle);
             d.assign.GetComponentInChildren<Text>().text=currentJob?"현재 배치 중":construction?"시설 건설":needsPuzzle?"외주 퍼즐 설정":"배치하기";
             d.assign.image.color=d.assign.interactable?Theme.Amber:Theme.Track;

@@ -37,6 +37,18 @@ namespace MusicTycoon.Core.UI.Kit
             return text;
         }
 
+        // Financial figures must remain on one line when their value changes.
+        public static void FitAmount(Text text,int size)
+        {
+            text.resizeTextForBestFit=false;
+            text.horizontalOverflow=HorizontalWrapMode.Overflow;
+            text.verticalOverflow=VerticalWrapMode.Overflow;
+            text.fontSize=size;
+            float width=text.rectTransform.rect.width-2;
+            if(width<=0)return;
+            while(text.fontSize>12 && text.preferredWidth>width)text.fontSize--;
+        }
+
         /// <summary>0~100 막대. 보이는 선보다 누르는 자리가 넓다. 끄는 동안 값을 계속 알려 준다.</summary>
         public static Slider Slider(Transform parent, string name, int value, UnityAction<int> changed)
         {

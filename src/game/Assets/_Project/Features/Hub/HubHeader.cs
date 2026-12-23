@@ -20,7 +20,11 @@ namespace MusicTycoon.Features.Hub
         internal void ShowIncome(string label,Color tint)
         {
             if(localRate==null)return;
-            localRate.text=label;
+            if(localRate.text!=label)
+            {
+                localRate.text=label;
+                ArrangeWallet();
+            }
             localRate.color=tint;
         }
 
@@ -215,11 +219,14 @@ namespace MusicTycoon.Features.Hub
             float w = Mathf.Min(Mathf.Max(127, 62 + chars * 14), Mathf.Max(100, right - 204));
             if(localRate!=null)
             {
-                w=Mathf.Clamp(w,238,304);
+                // A recording assignment can change the number of digits independently of wallet balance.
+                localRate.fontSize=19;
+                w=Mathf.Clamp(Mathf.Max(w,localRate.preferredWidth+20),238,304);
                 Ui.Place(money,right-w,5,w,74);
                 Ui.Place(coin,17,11,28,28);
                 Ui.Place(balance,50,4,w-71,39);
-                Ui.Place(localRate,15,39,w-30,30);
+                Ui.Place(localRate,10,39,w-20,30);
+                Ui.FitAmount(localRate,19);
             }
             else
             {

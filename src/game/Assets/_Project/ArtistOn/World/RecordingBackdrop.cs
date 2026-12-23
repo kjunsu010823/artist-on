@@ -83,6 +83,8 @@ namespace MusicTycoon.ArtistOn
             }
             float pitch=Max(1672f/target.width,941f/target.height);
             material.SetVector(View,new Vector4((float)target.width/target.height,now,level,pitch));
+            Frame=new PaintedRoomFrame(target,941);
+            Frame.Apply(material);
             material.SetVector(Engineer,pose);
             material.SetFloat(TakeAmount,takes.Light);
             material.SetVector(Clock,new Vector4(beat,strength,occupied?1:0,artistId));

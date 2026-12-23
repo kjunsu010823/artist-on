@@ -1,6 +1,8 @@
 #if UNITY_EDITOR
 using System;
+using System.IO;
 using System.Linq;
+using MusicTycoon.Core.UI.Kit;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -8,6 +10,111 @@ namespace MusicTycoon.ArtistOn
 {
     public sealed partial class ArtistOnApp
     {
+        public static int CaptureFocusRotation(string path)
+        {
+            if(!Application.isBatchMode || Application.isPlaying)throw new InvalidOperationException("Use a dedicated review editor");
+            Directory.CreateDirectory(path);
+            int count=0;
+            foreach(int room in new[]{1,2,3,-1})
+            {
+                var root=new GameObject("Focus rotation",typeof(RectTransform),typeof(Canvas),typeof(GraphicRaycaster));
+                var camera=new GameObject("Focus review camera").AddComponent<Camera>();
+                var app=root.AddComponent<ArtistOnApp>();
+                app.enabled=false;
+                camera.enabled=false;
+                camera.orthographic=true;
+                camera.clearFlags=CameraClearFlags.SolidColor;
+                camera.backgroundColor=Night;
+                camera.cullingMask=1<<root.layer;
+                app.canvas=root.GetComponent<Canvas>();
+                app.canvas.renderMode=RenderMode.ScreenSpaceCamera;
+                app.canvas.worldCamera=camera;
+                app.canvas.planeDistance=1;
+                app.canvas.scaleFactor=1;
+                app.safe=Ui.Node(root.transform,"Safe area");
+                app.scene=Ui.Node(app.safe,"View");
+                try
+                {
+                    app.SeedReview("FocusRotation");
+                    app.a.studioTicks=7;
+                    app.a.recoveryClock=app.a.clock+15;
+                    foreach(var member in app.a.artists)
+                    {
+                        member.rest=0;member.energy=100;member.job=room<0?member.id+1:room;
+                        member.session=member.Main;
+                        if(room<0 && member.id==3)app.a.Assign(member,4);
+                        if(member.Room==1 && app.a.Work(member)>0)
+                            app.liveGains.work[member.id]=Math.Max(1,app.a.Work(member)/2);
+                        if(member.Room==2)
+                        {
+                            app.liveGains.xp[member.id]=2;
+                            app.liveGains.startScore[member.id]=member.Score;
+                        }
+                    }
+                    app.liveGains.recorded=room==3;
+                    app.world=root.AddComponent<AgencyWorld>();
+                    app.world.Init(app.scene,app.a);
+                    app.player=root.AddComponent<AlbumPlayer>();
+                    app.player.enabled=false;
+                    app.a.music.paused=true;
+                    app.player.Init(app.a,null);
+                    app.world.Playback=app.player;
+                    int frame=0;
+                    foreach(var size in new[]{new Vector2Int(1460,720),new Vector2Int(720,1460),new Vector2Int(1720,720)})
+                    {
+                        app.w=size.x;app.h=size.y;
+                        var target=RenderTexture.GetTemporary(size.x,size.y,24);
+                        var image=new Texture2D(size.x,size.y,TextureFormat.RGB24,false);
+                        var prior=RenderTexture.active;
+                        try
+                        {
+                            camera.targetTexture=target;
+                            camera.orthographicSize=size.y*.5f;
+                            Ui.Place(app.safe,0,0,size.x,size.y);
+                            if(frame==0)
+                            {
+                                app.Go(Page.Home);app.Go(Page.Idle);app.SetFocusRoom(room,true);
+                                app.QuietFocus(room==2);
+                                Canvas.ForceUpdateCanvases();
+                                app.world.RenderFrame(10);
+                                app.world.ShowGains(app.liveGains,10);
+                            }
+                            else app.Go(Page.Idle);
+                            Canvas.ForceUpdateCanvases();
+                            app.world.RenderFrame(10.32f+frame*.01f);
+                            app.world.CheckFocusOverlays(room);
+                            if(room<0)
+                            {
+                                var recovery=app.scene.GetComponentsInChildren<RectTransform>()
+                                    .SingleOrDefault(t=>t.name=="Recovery 3");
+                                if(!recovery)throw new InvalidOperationException("Missing lounge gauge after rotation");
+                                app.world.VerifyRecoveryBar(3,recovery,Path.Combine(path,"focus.png"),"FocusRotation",frame);
+                            }
+                            Canvas.ForceUpdateCanvases();
+                            camera.Render();
+                            RenderTexture.active=target;
+                            image.ReadPixels(new Rect(0,0,size.x,size.y),0,0);
+                            File.WriteAllBytes(Path.Combine(path,$"Focus-{room}-{size.x}x{size.y}.png"),image.EncodeToPNG());
+                            count++;frame++;
+                        }
+                        finally
+                        {
+                            camera.targetTexture=null;
+                            RenderTexture.active=prior;
+                            RenderTexture.ReleaseTemporary(target);
+                            DestroyImmediate(image);
+                        }
+                    }
+                }
+                finally
+                {
+                    DestroyImmediate(root);
+                    DestroyImmediate(camera.gameObject);
+                }
+            }
+            return count;
+        }
+
         void SeedGrowth(string label)
         {
             a.studioTicks=0;

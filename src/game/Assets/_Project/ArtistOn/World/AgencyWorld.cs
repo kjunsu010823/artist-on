@@ -32,10 +32,6 @@ namespace MusicTycoon.ArtistOn
         internal AgencySky? ReviewSky { get; set; }
 #endif
         readonly Transform[] rooms = new Transform[5];
-        readonly Transform[] vacant=new Transform[6];
-        int builtSlots,priorSlots;
-        float raisingAt;
-        bool raising;
         readonly StudioStaff staff=new();
         readonly int[] assigned = new int[5];
         readonly WorldPerformer[] people = new WorldPerformer[4];
@@ -274,7 +270,7 @@ namespace MusicTycoon.ArtistOn
             return Mathf.Max(size.y + 2.65f, (size.x + 2.35f) / aspect);
         }
 
-        void PlaceStructure(int mask,int slots)
+        void PlaceStructure(int mask)
         {
             using var marker = PlaceRooms.Auto();
             placedRooms = mask;
@@ -292,62 +288,26 @@ namespace MusicTycoon.ArtistOn
                 rooms[room].gameObject.SetActive(true);
             }
 
-            if(slots!=builtSlots)
-            {
-                priorSlots=builtSlots;
-                builtSlots=slots;
-                raisingAt=frameTime;
-                raising=priorSlots>0 && builtSlots>priorSlots;
-            }
-            for(int k=0;k<vacant.Length;k++)
-            {
-                int slot=Order.Length+k;
-                if(slot<slots)
-                {
-                    if(!vacant[k])vacant[k]=StudioInterior.Build(stage,0,0);
-                    vacant[k].localPosition=Origin(slot);
-                    vacant[k].localScale=Vector3.one;
-                    vacant[k].gameObject.SetActive(true);
-                }
-                else if(vacant[k])vacant[k].gameObject.SetActive(false);
-            }
-            // 증축할 때마다 방 두 개를 추가하며 최상층 오른쪽에는 항상 테라스를 남긴다.
+            // 기획사 랭크와 관계없이 기본 5실과 3층 오른쪽 테라스를 유지한다.
             if (terrace==null)
             {
                 parapet=WorldTrim.Terrace();
                 terrace=Shape(stage,"Rooftop",parapet,Resources.Load<Material>(Art+"Emblem")).transform;
             }
-            terrace.localPosition=Origin(slots);
-        }
-
-        // The terrace rises while the two new rooms fill the old roof footprint and the floor above.
-        void RaiseRoof(float now)
-        {
-            float t=Mathf.Clamp01((now-raisingAt)/1.15f);
-            float rise=Mathf.SmoothStep(0,1,Mathf.Clamp01(t*1.16f));
-            terrace.localPosition=Vector3.Lerp(Origin(priorSlots),Origin(builtSlots),rise);
-            for(int slot=priorSlots;slot<builtSlots;slot++)
-            {
-                float k=(slot-priorSlots)/(float)(builtSlots-priorSlots);
-                float h=Mathf.SmoothStep(.002f,1,Mathf.InverseLerp(.03f+k*.38f,.78f+k*.27f,t));
-                vacant[slot-Order.Length].localScale=new Vector3(1,h,1);
-            }
-            raising=t<1;
-            if(raising)nextFrame=now;
+            terrace.localPosition=Origin(Order.Length);
         }
 
         void Arrange(float aspect)
         {
             dirty = false;
             lens.aspect = aspect;
-            int slots=Order.Length+2*Mathf.Clamp(agency.rank,0,3);
-            int mask=slots;
+            int mask=0;
             for(int i=0;i<Order.Length;i++)
             {
                 assigned[i]=0;
-                mask|=agency.rooms[i]<<(8+2*i);
+                mask|=agency.rooms[i]<<(2*i);
             }
-            if (placedRooms != mask) PlaceStructure(mask,slots);
+            if (placedRooms != mask) PlaceStructure(mask);
 
             practice.Arrange(stage,rooms[2],agency,show!=null);
             int recordingMask=0;
@@ -407,7 +367,7 @@ namespace MusicTycoon.ArtistOn
                 if(i<3)stations[4,i]?.Offer(i==visitor?stations[4,3]:null);
             }
 
-            fit = Fit(slots, aspect, out buildingCentre, out buildingSize);
+            fit = Fit(Order.Length, aspect, out buildingCentre, out buildingSize);
             sky.SetVector(RoofId, new Vector4(buildingCentre.x, buildingSize.y - .45f, buildingSize.x, 0));
             bool home=HomeCamera;
             if(home)fit=FrameHome(buildingSize+new Vector2(.5f,.65f),16,ref buildingCentre);
@@ -599,7 +559,7 @@ namespace MusicTycoon.ArtistOn
                         ProjectedRoom(seam-Vector2.right*pixel)!=other || ProjectedRoom(seam+Vector2.right*pixel)!=room)
                         throw new System.InvalidOperationException("Room boundary "+slot);
                 }
-                if(ProjectedRoom(lens.WorldToViewportPoint(stage.TransformPoint(Origin(builtSlots)+Vector3.up)))!=-1)
+                if(ProjectedRoom(lens.WorldToViewportPoint(stage.TransformPoint(Origin(Order.Length)+Vector3.up)))!=-1)
                     throw new System.InvalidOperationException("Roof selected as a playable room");
                 foreach (var actor in people)
                 {
@@ -815,7 +775,6 @@ namespace MusicTycoon.ArtistOn
                 (show==null && assigned[2]>0 && (focus==2 || focus<0) ||
                  recording.Active>=0 && (focus==3 || focus<0));
             nextFrame=now+FocusBudget.RenderDelay(idle,StageView && playing,activeInstrument);
-            if(raising)RaiseRoof(now);
             ApplyCamera(aim,extent);
             sky.SetVector(FrameId, new Vector4(aim.x, aim.y, lens.aspect * extent, extent));
             var season = AgencySky.At(System.DateTime.Now);
@@ -906,16 +865,26 @@ namespace MusicTycoon.ArtistOn
 
         internal void VerifyRise(int frame)
         {
-            int rank=frame/15;
-            int count=5+2*rank;
-            bool moving=rank>0 && frame%15==5;
-            if(agency.rooms.Length!=5 || builtSlots!=count || raising!=moving ||
-               !moving && terrace.localPosition!=Origin(count))throw new System.InvalidOperationException("Roof "+frame);
-            for(int i=0;i<vacant.Length;i++)
-                if((vacant[i] && vacant[i].gameObject.activeSelf)!=(i<2*rank) ||
-                   ProjectedRoom(lens.WorldToViewportPoint(stage.TransformPoint(Origin(Order.Length+i)+Vector3.up)))!=-1)
-                    throw new System.InvalidOperationException("Vacant room "+i);
-            Debug.Log($"EXPAND PASS frame={frame} slots={count} moving={moving}");
+            if(agency.rank!=frame/15)throw new System.InvalidOperationException("Rank scenario "+frame);
+            VerifyFixedLayout();
+        }
+
+        internal void VerifyFixedLayout()
+        {
+            if(agency.rooms.Length!=5 || buildingSize.y!=3*FloorHeight ||
+               !terrace || terrace.localPosition!=Origin(5))
+                throw new System.InvalidOperationException("Fixed HQ layout");
+            for(int i=0;i<Order.Length;i++)
+            {
+                var room=rooms[Order[i]];
+                if(!room || !room.gameObject.activeSelf || room.localPosition!=Origin(i))
+                    throw new System.InvalidOperationException("Room position "+i);
+            }
+            int shells=0;
+            foreach(Transform child in stage)
+                if(child.gameObject.activeSelf && child.name.StartsWith("Studio ",System.StringComparison.Ordinal))shells++;
+            if(shells!=5)throw new System.InvalidOperationException("Unexpected room shells "+shells);
+            Debug.Log($"FIXED HQ PASS rank={agency.rank} floors=3 rooms={shells}");
         }
         internal void VerifyFounding(int step)
         {
@@ -1105,7 +1074,6 @@ namespace MusicTycoon.ArtistOn
             rain?.Dispose();
             facility?.Dispose();
             foreach(var room in rooms)StudioInterior.Release(room);
-            foreach(var room in vacant)StudioInterior.Release(room);
             if (atmosphere != null) atmosphere.Dispose();
             foreach (var p in people) p?.Dispose();
             if (parapet) Destroy(parapet);

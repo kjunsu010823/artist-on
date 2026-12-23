@@ -206,6 +206,7 @@ namespace MusicTycoon.ArtistOn
             }
             if(label is "HQHome" or "HQHigh" or "HQFirst" or "HQLevel1")
             {
+                world.VerifyFixedLayout();
                 for(int i=0;i<4;i++)
                 {
                     var mark=scene.Find("Agency view/Staff markers/Staff tag "+i);
@@ -384,6 +385,25 @@ namespace MusicTycoon.ArtistOn
                     CloseStaffInfo();
                 }
                 world.CheckPicks();
+                if(label=="HQHome")
+                {
+                    int rank=a.rank;
+                    try
+                    {
+                        for(int grade=0;grade<Agency.Grades.Length;grade++)
+                        {
+                            a.rank=grade;
+                            world.Refresh();
+                            world.RenderFrame(20+grade*2);
+                            world.VerifyFixedLayout();
+                        }
+                    }
+                    finally
+                    {
+                        a.rank=rank;
+                        world.Refresh();
+                    }
+                }
                 return;
             }
             if(label.StartsWith("HQRoom",StringComparison.Ordinal))

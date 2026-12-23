@@ -67,7 +67,11 @@ namespace MusicTycoon.ArtistOn
             bool scoutUx=Environment.GetCommandLineArgs().Contains("-artistScoutUX");
             if(scoutUx)pages=ScoutShots;
             if(Environment.GetCommandLineArgs().Contains("-artistHomeShortcuts"))pages=new[]{"Home","Manage","Return","HQMenu"};
+            bool foundingUx=Environment.GetCommandLineArgs().Contains("-artistFoundingUX");
+            if(foundingUx)pages=new[]{"FoundingStart","FoundingRoom","FoundingAssign","FoundingPuzzle","FoundingPractice",
+                "FoundingRest","FoundingLineup","FoundingRelease","FoundingComplete","FoundingHome","ReleaseBlocked","ReleaseReady","FoundingAI"};
             var sizes = new[] { new Vector2Int(1460,720), new Vector2Int(720,1490), new Vector2Int(720,900) };
+            if(foundingUx)sizes=new[]{new Vector2Int(1280,720),new Vector2Int(720,1280)};
             if(scoutUx)sizes=sizes.Concat(new[]{new Vector2Int(820,720),new Vector2Int(1280,720),new Vector2Int(720,720)}).ToArray();
             if(readability)sizes=sizes.Concat(new[] {
                 new Vector2Int(1280,720),new Vector2Int(1000,720),new Vector2Int(820,720),new Vector2Int(1412,652),new Vector2Int(652,1412)
@@ -360,6 +364,7 @@ namespace MusicTycoon.ArtistOn
                 bool roomShot=RoomPages.Contains(label)||FacilityShot(label);
                 bool studioShot=StudioPages.Contains(label) || roomShot;
                 SeedReview(label=="FocusDuet" ? "FocusAlt" : variant ? "FocusBand" : label);
+                if(label.StartsWith("Founding",StringComparison.Ordinal))track=a.music.current;
                 if(label.StartsWith("HQ",StringComparison.Ordinal))SeedHomeReview(label);
                 bool recovering=label.StartsWith("Rest",StringComparison.Ordinal);
                 if(recovering)
@@ -401,6 +406,23 @@ namespace MusicTycoon.ArtistOn
                 player.Init(a, null);
                 world.Playback=player;
                 Go(Page.Home);
+                if(label is "ReleaseBlocked" or "ReleaseReady")
+                {
+                    a.artists.ForEach(member=>{member.rest=0;member.energy=120;member.job=0;});
+                    a.music.lineup=Enumerable.Repeat(-1,8).ToArray();
+                    a.music.arrangedFor[0]=-1;
+                    a.music.studioRoster[0]=0;
+                    a.music.genre=0;
+                    if(label=="ReleaseReady")
+                    {
+                        foreach(var member in a.artists){member.xp[member.Main]=120;member.job=3;}
+                        a.staff[3]=0;
+                    }
+                    else {a.Find(0).job=3;a.Find(0).xp[0]=0;}
+                    Go(Page.Studio);
+                }
+                if(label=="FoundingAI")
+                    MusicTycoon.ArtistOn.Ai.ArtistOnAiPanel.Preview(view);
                 switch (roomShot ? "" : variant ? "FocusBand" : label)
                 {
                     case "Piece": Go(Page.Puzzle); break;
@@ -500,6 +522,7 @@ namespace MusicTycoon.ArtistOn
                 if (scene.gameObject.activeSelf) world.RenderFrame(10+moment);
                 if(label.StartsWith("HQ",StringComparison.Ordinal))CheckHomeFrame(label);
                 if(label=="Rotation"){world.PreviewWalk();world.RenderFrame(10+moment);}
+                if(label.StartsWith("Founding",StringComparison.Ordinal) && a.Founding && highlights!=null)PlaceLevels();
                 if(label=="Founders"){if(highlights!=null)PlaceLevels();world.VerifyFounding(0);}
                 Canvas.ForceUpdateCanvases();
                 cam.Render();
@@ -627,6 +650,18 @@ namespace MusicTycoon.ArtistOn
 #endif
         void SeedReview(string label)
         {
+            if(label.StartsWith("Founding",StringComparison.Ordinal))
+            {
+                a=new Agency{clock=Now,title="라이트웨이브 스튜디오"};
+                a.BeginFounding(Now);
+                int step=label switch {"FoundingStart"=>0,"FoundingRoom"=>2,"FoundingAssign"=>2,"FoundingPuzzle"=>5,
+                    "FoundingPractice"=>7,"FoundingRest"=>8,"FoundingLineup"=>12,"FoundingRelease"=>13,
+                    "FoundingComplete"=>14,_=>15};
+                while(a.founderStep<step)a.NextFounding(Now);
+                if(label is "FoundingAssign" or "FoundingPuzzle" or "FoundingRest")a.PrepareFoundingRoom();
+                if(label=="FoundingLineup")a.ChooseFoundingPart(0,0);
+                return;
+            }
             a = new Agency { clock = 1000 };
             Puzzles.Init(a);
             a.StartAgency(0);

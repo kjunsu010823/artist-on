@@ -8,7 +8,8 @@ namespace MusicTycoon.ArtistOn
         // A missing marker means a legacy save, including legacy tours with only one room.
         public bool founderAgency;
         public int founderStep, founderPayTicks;
-        public long founderProfit;
+        public long founderProfit, founderWorkPay;
+        public int founderChoices, tutorialSeen;
         internal const int FounderScenes=15, FounderRelease=13;
         internal const int PayrollDay=24*60*2;
         internal bool Founding => founderAgency && founderStep>=0 && founderStep<FounderScenes;
@@ -28,6 +29,38 @@ namespace MusicTycoon.ArtistOn
             clock=Math.Max(now,clock);
         }
 
+        internal void PrepareFoundingRoom()
+        {
+            int room=founderStep switch {2=>2,5=>1,8=>4,_=>-1};
+            if(!Founding || room<0 || rooms[room]>0)return;
+            RequireGrant(ImproveRoom(room));
+            if(room==1)Puzzles.Starter(this,false);
+            if(room==4)Find(2).energy=24;
+        }
+
+        // Each guided selection is saved independently of the next story scene.
+        internal bool ChooseFoundingPart(int slot,int member)
+        {
+            if(!Founding || (founderStep!=7 && founderStep!=12))return false;
+            int[] expected=founderStep==7?new[]{0,1}:DebutLineup;
+            if(slot<0 || slot>=expected.Length || expected[slot]!=member)return false;
+            var x=Find(member);
+            if(x==null)return false;
+            if(founderStep==7)
+            {
+                x.session=x.Main;
+                if(!Assign(x,2))return false;
+            }
+            else
+            {
+                music.genre=0;
+                music.lineup[slot]=member;
+                if(!Assign(x,3))return false;
+            }
+            founderChoices|=1<<slot;
+            return true;
+        }
+
         // The step identifies the next action. Skipping runs only actions that have not been saved.
         internal void NextFounding(long now,bool skip=false)
         {
@@ -40,14 +73,17 @@ namespace MusicTycoon.ArtistOn
                 {
                     case 1: AddArtist(0,1); break;
                     case 2:
-                        RequireGrant(ImproveRoom(2));
+                        PrepareFoundingRoom();
                         Assign(Find(0),2);
                         break;
                     case 4: Assign(AddArtist(1,1),2); break;
                     case 5:
-                        RequireGrant(ImproveRoom(1));
-                        FirstBlocks();
-                        Assign(Find(0),1);
+                        PrepareFoundingRoom();
+                        Puzzles.EquipFoundingStarter(this);
+                        if(!Assign(Find(0),1) || Work(Find(0))<=0)
+                            throw new InvalidOperationException("첫 외주 블록을 배치해 주세요.");
+                        founderWorkPay=Work(Find(0))/2;
+                        Give(founderWorkPay);
                         break;
                     case 7:
                         Assign(AddArtist(2,1),2);
@@ -59,7 +95,7 @@ namespace MusicTycoon.ArtistOn
                         }
                         break;
                     case 8:
-                        RequireGrant(ImproveRoom(4));
+                        PrepareFoundingRoom();
                         var plum=Find(2);
                         plum.energy=24;
                         Assign(plum,4);
@@ -95,6 +131,7 @@ namespace MusicTycoon.ArtistOn
                         founderPayTicks=PayrollDay;
                         break;
                 }
+                founderChoices=0;
                 founderStep++;
                 clock=Math.Max(now,clock);
             }while(skip && Founding);

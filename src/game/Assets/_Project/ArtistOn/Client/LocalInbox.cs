@@ -115,6 +115,30 @@ namespace MusicTycoon.ArtistOn
             }
         }
 
+        void RenameAgency()
+        {
+            if(review)return;
+            var shade=review=Plate(view,"Agency name editor",0,0,w,h,Theme.Hex(0x020510,.82f),0);
+            shade.GetComponent<UnityEngine.UI.Image>().raycastTarget=true;
+            float width=Math.Min(590,w-44);
+            var box=Plate(shade,"Rename",(w-width)/2,Math.Max(96,h*.18f),width,262,Theme.Surface);
+            Txt(box,"기획사 이름",28,Theme.Ink,22,12,width-44,48,true);
+            var field=Plate(box,"Name",22,64,width-44,64,Theme.Track);
+            var value=Txt(field,a.title,24,Theme.Ink,14,0,width-72,64);
+            var input=field.gameObject.AddComponent<UnityEngine.UI.InputField>();
+            input.targetGraphic=field.GetComponent<UnityEngine.UI.Image>();
+            input.textComponent=value;input.characterLimit=12;input.text=a.title;
+            Txt(box,"2~12글자 · 사옥과 프로필에 표시돼요.",19,Theme.Muted,22,132,width-44,40);
+            Btn(box,"취소",22,184,(width-56)/2,60,()=>{Destroy(shade.gameObject);review=null;});
+            Btn(box,"저장",width/2+6,184,(width-56)/2,60,()=>{
+                string title=input.text.Trim();
+                if(title.Length<2){Notify("기획사 이름을 두 글자 이상 입력해 주세요.");return;}
+                if(!SaveFounding(()=>a.title=title))return;
+                draftName=a.title;
+                Go(Page.Profile);
+                Notify("기획사 이름을 변경했어요.");
+            },1);
+        }
         void Profile()
         {
             Header("기획사 프로필");
@@ -124,7 +148,8 @@ namespace MusicTycoon.ArtistOn
             var tile=Plate(view,"Profile",left,102,width,head,Theme.Surface);
             Portraits.Draw(Ui.Place(Ui.Node(tile,"Founder"),12,8,136,head-16),a.artists[0].name);
             Txt(tile,a.title,30,Theme.Ink,164,head/2-64,width-304,46,true);
-            Btn(tile,"설정",width-122,16,102,60,()=>Go(Page.Options));
+            Btn(tile,"이름 수정",width-122,16,102,54,RenameAgency);
+            Btn(tile,"설정",width-122,78,102,54,()=>Go(Page.Options));
             Txt(tile,$"{Grades[a.rank]} 랭크    ·    Lv.{a.rank+1}    ·    멤버 {a.artists.Count}명",21,Mint,164,head/2-16,width-300,38,true);
             string stats=a.encoreCount>0?$"팬 {a.fans:N0}명   ·   공연 {a.encoreCount:N0}회":"대표 멤버  "+a.artists[0].name;
             Txt(tile,stats+"   ·   앨범 "+a.music.Count+" / 6",20,Theme.Muted,164,head/2+24,width-184,36);

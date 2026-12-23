@@ -203,7 +203,7 @@ namespace MusicTycoon.ArtistOn
             CheckPlays(t);
             TickStudioBudget(t);
             hud?.Tick();
-            world.Interactive=CanExplore;
+            world.Interactive=CanExplore || FoundingWorldActive;
             if (page==Page.Home && CanExplore) WarmArtistDetails();
             if(previous!=Screen.safeArea && Screen.safeArea.width>0)
             {
@@ -227,7 +227,7 @@ namespace MusicTycoon.ArtistOn
                 if((page==Page.Studio||page==Page.Music) && player.CloseStudioDialog())return;
                 if(page==Page.Exchange){ExchangeBack();return;}
                 if(page==Page.Weekly){WeeklyBack();return;}
-                if(Guiding){if(review)Destroy(review.gameObject);else SkipTour();return;}
+                if(Guiding){if(review){Destroy(review.gameObject);review=null;}else if(!Puzzles.TryBack(view))SkipTour();return;}
                 if(page==Page.Puzzle){if(!Puzzles.TryBack(view))Go(puzzleOrigin);return;}
                 if(review)
                 {
@@ -346,7 +346,7 @@ namespace MusicTycoon.ArtistOn
             world.ArtistTapped=p==Page.Home?OnArtistTapped:null;
             world.ArtistDrag=p==Page.Home && !Guiding?ShowDrag:null;
             world.ArtistRelease=p==Page.Home && !Guiding?EndDrag:null;
-            world.Interactive=CanExplore;
+            world.Interactive=CanExplore || FoundingWorldActive;
             world.ReduceStage=false;
             Application.targetFrameRate=p==Page.Idle?12:30;
             Screen.sleepTimeout=p==Page.Idle && a.noSleep ? SleepTimeout.NeverSleep:SleepTimeout.SystemSetting;
@@ -384,6 +384,17 @@ namespace MusicTycoon.ArtistOn
                 case Page.Idle: Idle();break;
             }
             DrawRewards();
+            if(loaded && !Guiding && !RewardsOpen)FirstVisitHint(p);
+        }
+        void FirstVisitHint(Page page)
+        {
+            int flag=page switch {Page.Puzzle=>1,Page.Auction or Page.Exchange=>2,Page.Weekly=>4,_=>0};
+            if(flag==0 || (a.tutorialSeen&flag)!=0)return;
+            a.tutorialSeen|=flag;
+            Save();
+            Notify(flag==1?"블록을 길게 눌러 판에 배치하고, 효과와 예상 수익을 확인하세요.":
+                flag==2?"아티스트의 잠재력과 현재 입찰가를 확인한 뒤 입찰하세요.":
+                "주간 추천곡과 영향력을 확인하고, 앨범에서 음악을 감상해 보세요.",6);
         }
         RectTransform Plate(Transform parent,string title,float x,float y,float width,float height,Color ink,int radius=16)
         {
@@ -448,6 +459,7 @@ namespace MusicTycoon.ArtistOn
             var face=field.GetComponent<Image>();face.raycastTarget=true;
             nameField=field.gameObject.AddComponent<InputField>();nameField.targetGraphic=face;
             nameField.textComponent=text;nameField.characterLimit=12;nameField.text=draftName;
+            nameField.onValueChanged.AddListener(value=>draftName=value);
             Btn(glass,"첫 사옥으로   ›",28,211,width,75,()=>{
                 var title=nameField.text.Trim();
                 if(title.Length<2){Notify("기획사 이름은 두 글자 이상으로 지어 주세요.");return;}

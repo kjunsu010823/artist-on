@@ -22,11 +22,11 @@ namespace MusicTycoon.ArtistOn
         public static bool TryBack(RectTransform parent) =>
             parent && parent.GetComponentInChildren<PuzzlePanel>()?.consumeBack?.Invoke()==true;
 
-        public static void Show(RectTransform parent,Agency a,int artistId,Action save,Action back,bool mix=false,Action work=null,Func<Artist,string> netChange=null,bool rosterMix=false,bool expand=false)
+        public static void Show(RectTransform parent,Agency a,int artistId,Action save,Action back,bool mix=false,Action work=null,Func<Artist,string> netChange=null,bool rosterMix=false,bool expand=false,bool founding=false)
         {
             Init(a);
             var root=Ui.Fill(Ui.Node(parent,"Outsourcing puzzle"));
-            var view=new Panel { root=root,agency=a,artist=Member(a,artistId),save=save,back=back,work=work,netChange=netChange };
+            var view=new Panel { root=root,agency=a,artist=Member(a,artistId),save=save,back=back,work=work,netChange=netChange,founding=founding };
             var panel=root.gameObject.AddComponent<PuzzlePanel>();
             panel.refresh=view.Update;
             panel.cancel=view.CancelDrag;
@@ -42,7 +42,7 @@ namespace MusicTycoon.ArtistOn
             public Agency agency;
             public Artist artist;
             public Action save,back,work;
-            public bool directMix;
+            public bool directMix,founding;
             void CloseInventory()
             {
                 if(directMix){back?.Invoke();return;}
@@ -218,7 +218,7 @@ namespace MusicTycoon.ArtistOn
                 var gradient=page.gameObject.AddComponent<VerticalGradient>();
                 gradient.Top=Theme.Hex(0x14223F); gradient.Bottom=Theme.Hex(0x0D3543);
                 Btn(page,"‹  이전",14,10,99,52,()=>back?.Invoke());
-                Label(page,"외주 퍼즐",129,7,130,58,27,Theme.Ink,true);
+                Label(page,founding?"첫 외주":"외주 퍼즐",129,7,130,58,27,Theme.Ink,true);
                 if (artist==null && agency.artists.Count>0) artist=agency.artists[0];
                 if (artist==null) {
                     Label(page,"아티스트를 영입하면 첫 판이 열려요",24,120,w-48,72,26,Theme.Muted);
@@ -293,7 +293,7 @@ namespace MusicTycoon.ArtistOn
                 else if(selected==null)BoardIdleControls(p,w,h);
                 string status=hint ?? (selected==null && upgrades?"느낌표가 있는 블록을 길게 눌러 교체할 자리를 확인하세요":
                     selected==null && grid.Complete?"강화 선택을 눌러 한 구역의 효과를 높이세요":
-                    selected==null?"블록을 길게 눌러 끌어 놓으면 겹친 블록은 회수할 수 있어요":
+                    selected==null?(founding?"보관함의 블록을 길게 눌러 판에 놓아 주세요":"블록을 길게 눌러 끌어 놓으면 겹친 블록은 회수할 수 있어요"):
                     selected.locked?"잠금을 해제하면 옮길 수 있어요":
                     !Editable?Restriction(selected)+"  ·  다른 블록이나 판을 선택하세요":
                     Modified?"놓을 수 없어요. 빨간 블록을 옮기거나 회전하세요.":

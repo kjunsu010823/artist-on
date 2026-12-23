@@ -15,15 +15,17 @@ namespace MusicTycoon.ArtistOn.Ai
         const int MaxChars = 200;
         ArtistOnApp app;
         readonly ArtistOnAiClient client = new ArtistOnAiClient();
-        RectTransform root, panel;
+        RectTransform root, panel, bubble, actionStrip;
         Rect lastSafe;
         float lastScale;
-        int lastWidth;
+        int lastWidth, lastHeight;
+        float lastKeyboard=-1;
+        bool lastPanelOpen;
         bool lastManualZoom;
         InputField input;
         Text answer, remaining, question, status;
         ScrollRect dialogue;
-        Button open, send, go, up, down;
+        Button open, send, go, up, down, dismiss;
         Text goLabel, thanks;
         string target, trace;
         bool busy;
@@ -68,23 +70,76 @@ namespace MusicTycoon.ArtistOn.Ai
             bool allowed = app && app.AiButtonVisible;
             if (!allowed && panel.gameObject.activeSelf) panel.gameObject.SetActive(false);
             // 같은 버튼으로 패널을 닫는다.
-            if (open.gameObject.activeSelf != allowed) open.gameObject.SetActive(allowed);
+            bool floating=allowed && !app.AiAlbumHeader;
+            if(open.gameObject.activeSelf!=floating)open.gameObject.SetActive(floating);
             if (!allowed) return;
-            // 가로 사옥에서는 오른쪽 바로가기 아래의 안전 영역에 맞춘다.
             var safe = Screen.safeArea;
             float scale = Mathf.Max(.01f, root.lossyScale.x);
             bool manualZoom=app.AiManualZoom;
-            if (lastSafe == safe && lastWidth == Screen.width && Mathf.Approximately(lastScale, scale) && lastManualZoom==manualZoom) return;
+            bool opened=panel.gameObject.activeSelf;
+            float keyboard=opened?KeyboardInset():0;
+            if(lastSafe==safe && lastWidth==Screen.width && lastHeight==Screen.height &&
+                Mathf.Approximately(lastScale,scale) && lastManualZoom==manualZoom &&
+                Mathf.Abs(lastKeyboard-keyboard)<1 && lastPanelOpen==opened)return;
             lastManualZoom=manualZoom;
-            lastSafe = safe;
-            lastScale = scale;
-            lastWidth = Screen.width;
-            float right = (Screen.width - safe.xMax) / scale + 32;
-            float bottom = safe.yMin / scale + (manualZoom || Screen.width > Screen.height ? 24 : 220);
-            ((RectTransform)open.transform).anchoredPosition = new Vector2(-right, bottom);
-            float panelBottom = bottom + 140;
-            panel.offsetMin = new Vector2(Mathf.Max(safe.xMin / scale + 24,Screen.width/scale+8-right-1000), panelBottom);
-            panel.offsetMax = new Vector2(8 - right, Mathf.Min(panelBottom + 900, safe.yMax / scale - 20));
+            lastSafe=safe;
+            lastScale=scale;
+            lastWidth=Screen.width;
+            lastHeight=Screen.height;
+            lastKeyboard=keyboard;
+            lastPanelOpen=opened;
+            float right=(Screen.width-safe.xMax)/scale+24;
+            float bottom=safe.yMin/scale+(manualZoom || Screen.width>Screen.height?24:220);
+            ((RectTransform)open.transform).anchoredPosition=new Vector2(-right,bottom);
+            bool typing=keyboard>safe.yMin+12;
+            float top=safe.yMax/scale-16;
+            float panelBottom=typing?Mathf.Max(safe.yMin,keyboard)/scale+10:
+                Mathf.Min(bottom+140,Mathf.Max(safe.yMin/scale+12,top-650));
+            float left=Mathf.Max(safe.xMin/scale+16,Screen.width/scale+8-right-1000);
+            panel.offsetMin=new Vector2(left,panelBottom);
+            panel.offsetMax=new Vector2(8-right,Mathf.Min(panelBottom+900,top));
+            float height=Mathf.Max(0,panel.rect.height);
+            float composer=typing?76:100, edge=typing?12:30;
+            Bottom(input.GetComponent<RectTransform>(),24,edge,-216,composer);
+            Right((RectTransform)send.transform,24,edge,172,composer);
+            actionStrip.gameObject.SetActive(!typing);
+            float replyBottom=typing?composer+edge+12:252;
+            float replyTop=typing?120:137;
+            bubble.gameObject.SetActive(height>replyTop+replyBottom+44);
+            Ui.Fill(bubble,24,replyTop,24,replyBottom);
+            // Keep the close control and the composition row even when the keyboard leaves little space.
+            if(height<210)
+                Right((RectTransform)dismiss.transform,23,edge+composer+6,64,64);
+            else
+            {
+                var closeRect=(RectTransform)dismiss.transform;
+                closeRect.anchorMin=closeRect.anchorMax=closeRect.pivot=new Vector2(1,1);
+                closeRect.anchoredPosition=new Vector2(-22,-18);
+                closeRect.sizeDelta=new Vector2(64,64);
+            }
+        }
+
+        float KeyboardInset()
+        {
+            if(!input || (!input.isFocused && !TouchScreenKeyboard.visible))return 0;
+            float inset=TouchScreenKeyboard.area.height;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using var unity=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                using var activity=unity.GetStatic<AndroidJavaObject>("currentActivity");
+                using var window=activity.Call<AndroidJavaObject>("getWindow");
+                using var decor=window.Call<AndroidJavaObject>("getDecorView");
+                using var frame=new AndroidJavaObject("android.graphics.Rect");
+                decor.Call("getWindowVisibleDisplayFrame",frame);
+                int visibleBottom=frame.Get<int>("bottom");
+                // When Android resizes the surface itself, the visible frame already covers Screen.height.
+                int physicalInset=Mathf.Max(0,Screen.height-visibleBottom);
+                if(physicalInset>Screen.height*.10f)inset=Mathf.Max(inset,physicalInset);
+            }
+            catch(AndroidJavaException) { }
+#endif
+            return Mathf.Clamp(inset,0,Screen.height);
         }
 
         static void Avatar(Transform owner,float left,float top,float size)
@@ -127,9 +182,9 @@ namespace MusicTycoon.ArtistOn.Ai
             remaining = Ui.Label(panel, "", Theme.Caption, Theme.Muted, align: TextAnchor.MiddleRight);
             var rr = remaining.rectTransform;
             rr.anchorMin = rr.anchorMax = rr.pivot = new Vector2(1, 1);
-            rr.anchoredPosition = new Vector2(-32, -24);
+            rr.anchoredPosition = new Vector2(-100, -24);
             rr.sizeDelta = new Vector2(420, 56);
-            var bubble=Ui.Fill(Ui.Shape(panel,"Manager reply",Shapes.Fill(22),Theme.Card).rectTransform,28,137,28,260);
+            bubble=Ui.Fill(Ui.Shape(panel,"Manager reply",Shapes.Fill(22),Theme.Card).rectTransform,28,137,28,260);
             var viewport=Ui.Fill(Ui.Shape(bubble,"Dialogue",null,Color.clear,Image.Type.Simple).rectTransform,26,22,26,22);
             viewport.GetComponent<Image>().raycastTarget=true;
             viewport.gameObject.AddComponent<RectMask2D>();
@@ -146,16 +201,22 @@ namespace MusicTycoon.ArtistOn.Ai
             ar.gameObject.AddComponent<ContentSizeFitter>().verticalFit=ContentSizeFitter.FitMode.PreferredSize;
             dialogue.content=ar;
             Reply("대표님, 어떤 일이 궁금하세요?\n\n다음 곡을 내려면 어떤 파트를 연습해야 할지, 지금 사옥에서 수익을 더 올릴 방법이 있을지 물어보세요.","업무 상담");
-            go = Ui.Button(panel, "Go", ButtonKind.Secondary, "바로 가기", click: () => { if (target != null) { app?.AiOpen(target); Toggle(); } },
+            dismiss=Ui.Button(panel,"Close AI",ButtonKind.Secondary,null,"close",click:Toggle,width:64,height:64);
+            var closeRect=(RectTransform)dismiss.transform;
+            closeRect.anchorMin=closeRect.anchorMax=closeRect.pivot=new Vector2(1,1);
+            closeRect.anchoredPosition=new Vector2(-22,-18);
+            closeRect.sizeDelta=new Vector2(64,64);
+            actionStrip=Ui.Fill(Ui.Node(panel,"Answer actions"));
+            go = Ui.Button(actionStrip, "Go", ButtonKind.Secondary, "바로 가기", click: () => { if (target != null) { app?.AiOpen(target); Toggle(); } },
                 height: 72);
             goLabel = go.GetComponentInChildren<Text>();
             Bottom((RectTransform)go.transform, 32, 170, 248, 72);
             go.gameObject.SetActive(false);
-            up = Ui.Button(panel, "Good", ButtonKind.Secondary, "좋아요", click: () => Rate(1), height: 72);
-            down = Ui.Button(panel, "Bad", ButtonKind.Secondary, "아쉬워요", click: () => Rate(-1), height: 72);
+            up = Ui.Button(actionStrip, "Good", ButtonKind.Secondary, "좋아요", click: () => Rate(1), height: 72);
+            down = Ui.Button(actionStrip, "Bad", ButtonKind.Secondary, "아쉬워요", click: () => Rate(-1), height: 72);
             Right((RectTransform)up.transform, 32 + 150 + 12, 170, 150, 72);
             Right((RectTransform)down.transform, 32, 170, 150, 72);
-            thanks = Ui.Label(panel, "의견 고마워요", Theme.Caption, Theme.Muted, align: TextAnchor.MiddleRight);
+            thanks = Ui.Label(actionStrip, "의견 고마워요", Theme.Caption, Theme.Muted, align: TextAnchor.MiddleRight);
             Right(thanks.rectTransform, 32, 170, 270, 72);
             ShowRating(false);
             var field = Ui.Shape(panel, "Input", null, Theme.Raised, Image.Type.Simple);
@@ -164,6 +225,7 @@ namespace MusicTycoon.ArtistOn.Ai
             input = field.gameObject.AddComponent<InputField>();
             input.characterLimit = MaxChars;
             input.lineType = InputField.LineType.SingleLine;
+            input.shouldHideMobileInput=true;
             var text = Ui.Label(field.transform, "", Theme.Body, Theme.Ink);
             Ui.Fill(text.rectTransform, 20, 8, 20, 8);
             var hint = Ui.Label(field.transform, "질문을 입력하세요", Theme.Body, Theme.Muted);
@@ -224,10 +286,19 @@ namespace MusicTycoon.ArtistOn.Ai
             sample.ShowRating(true);
         }
 #endif
+        internal static void ToggleFromAlbum()
+        {
+            var manager=FindFirstObjectByType<ArtistOnAiPanel>();
+            if(manager && manager.panel)manager.Toggle();
+        }
+
         void Toggle()
         {
-            panel.gameObject.SetActive(!panel.gameObject.activeSelf);
-            if (panel.gameObject.activeSelf) ShowRemaining();
+            bool opening=!panel.gameObject.activeSelf;
+            if(!opening)input.DeactivateInputField();
+            panel.gameObject.SetActive(opening);
+            if(opening)ShowRemaining();
+            lastKeyboard=-1;
         }
 
         void ShowRemaining() =>
@@ -237,6 +308,7 @@ namespace MusicTycoon.ArtistOn.Ai
         {
             string message = (input.text ?? "").Trim();
             if (busy || message.Length == 0) return;
+            input.DeactivateInputField();
             app ??= FindFirstObjectByType<ArtistOnApp>();
             var agency = app?.AiAgency;
             string snapshot = null;

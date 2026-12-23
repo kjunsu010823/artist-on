@@ -33,8 +33,8 @@ namespace MusicTycoon.ArtistOn
                 Check(game.published==1 && game.music.releases==1 && game.music.Count==1 &&
                     game.music.Available(1) && game.music.current==1 &&
                     game.music.lineup.Take(4).SequenceEqual(new[]{0,1,3,2}),"album "+from);
-                Check(game.money==192500 && game.founderProfit==42500 &&
-                    game.earned==game.founderProfit && game.spent==0,"single net payout "+from);
+                Check(game.money==192500+game.founderWorkPay && game.founderProfit==42500 &&
+                    game.earned==game.founderProfit+game.founderWorkPay && game.spent==0,"single net payout "+from);
                 Check(game.artists.All(x=>x.energy==100 && x.rest==0 && x.job!=3) &&
                     game.studioTicks==0 && game.Find(0).job==1 && game.puzzle.blocks.Count==4,
                     "no automatic recording "+from);
@@ -53,7 +53,7 @@ namespace MusicTycoon.ArtistOn
                 Check(a.staff.SequenceEqual(staffAt.Select(step=>i>=step?0:-1)),"staff "+i);
                 Check(a.artists.Select(x=>x.id).SequenceEqual(Enumerable.Range(0,memberAt.Count(step=>i>=step))),"artists "+i);
                 Check(a.rooms.SequenceEqual(roomAt.Select(step=>i>=step?1:0)),"rooms "+i);
-                Check(a.money==(i<14?150000:192500) && a.published==(i<14?0:1) &&
+                Check(a.money==(i<14?150000:192500)+a.founderWorkPay && a.published==(i<14?0:1) &&
                     a.music.Count==a.published && a.music.releases==a.published,"pre/post release "+i);
                 long now=a.clock+3600;
                 Check(a.Accrue(now,true,out bool settled)==0 && !settled && !a.rewards.pending &&
@@ -73,7 +73,7 @@ namespace MusicTycoon.ArtistOn
                     try{blocked.NextFounding(now);}
                     catch(InvalidOperationException){rejected=true;}
                     Check(rejected && blocked.published==0 && blocked.founderStep==13 &&
-                        blocked.music.releases==0 && blocked.money==150000,"blocked release");
+                        blocked.music.releases==0 && blocked.money==150000+blocked.founderWorkPay,"blocked release");
                 }
                 var skip=Restore(a);
                 skip.NextFounding(now,true);
@@ -84,9 +84,44 @@ namespace MusicTycoon.ArtistOn
                 Completed(skip,i);
                 a.NextFounding(now);
             }
+            // Exercise each additional saved interaction and skip from its intermediate state.
+            var guided=new Agency();
+            guided.title="우리 기획사";
+            guided.BeginFounding(Epoch);
+            for(int step=0;step<15;step++)
+            {
+                if(step==2 || step==5 || step==8)
+                {
+                    guided.PrepareFoundingRoom();
+                    guided=Restore(guided);
+                    int room=step==2?2:step==5?1:4;
+                    Check(guided.rooms[room]==1 && guided.founderStep==step,"prepared room "+step);
+                    if(step==5)
+                    {
+                        Check(guided.puzzle.starter && guided.puzzle.blocks.All(b=>b.owner<0),"unplaced starter");
+                        Puzzles.EquipFoundingStarter(guided);
+                    }
+                }
+                if(step==7 || step==12)
+                {
+                    int[] ids=step==7?new[]{0,1}:new[]{0,1,3,2};
+                    for(int slot=0;slot<ids.Length;slot++)
+                    {
+                        Check(!guided.ChooseFoundingPart(slot,-1) && guided.ChooseFoundingPart(slot,ids[slot]),"selected part "+step+"/"+slot);
+                        guided=Restore(guided);
+                        Check((guided.founderChoices&(1<<slot))!=0,"saved part "+slot);
+                    }
+                }
+                var skipped=Restore(guided);
+                skipped.NextFounding(Epoch,true);
+                Check(skipped.published==1 && skipped.founderWorkPay>0 && skipped.title=="우리 기획사","skip prepared "+step);
+                guided.NextFounding(Epoch);
+            }
+            Check(guided.founderWorkPay>0 && guided.title=="우리 기획사","first payout and persisted name");
+            Completed(guided,15);
             a=Restore(a);
             Completed(a,15);
-            Check(a.Promote()!="" && a.Hire(1)!="" && a.money==192500,"ordinary progression gates");
+            Check(a.Promote()!="" && a.Hire(1)!="" && a.money==192500+a.founderWorkPay,"ordinary progression gates");
             foreach(var member in a.artists)a.Assign(member,0);
             a.money=500000;
             long begin=a.clock;

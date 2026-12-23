@@ -88,7 +88,7 @@ namespace MusicTycoon.ArtistOn
             {
                 // 왼쪽 영역에는 확정된 현재 퍼즐만 집계한다. 총 보수는 별도로 계산하며 배치 전 미리보기를 유지한다.
                 int statCount=rank==3?6:5;
-                float line=Mathf.Clamp((h-388)/statCount,36,51);
+                float line=Mathf.Clamp((h-388)/statCount,work!=null?28:36,51);
                 float buttons=134+statCount*line;
                 var p=Ui.Place(Ui.Node(rail,"Stats"),0,0,w,buttons);
                 var color=BoardColor(rank);
@@ -122,7 +122,7 @@ namespace MusicTycoon.ArtistOn
                 Label(bar,active?"외주 중":"예상 보수",9,3,74,35,18,Theme.Ink,true);
                 Label(bar,rate.ToString("N0")+"원/분",84,3,w-113,35,19,Mint,true,TextAnchor.MiddleRight);
                 Label(bar,ready && netChange!=null?netChange(artist):"전체 퍼즐 합산",8,35,w-36,35,18,Theme.Muted,false,TextAnchor.MiddleCenter);
-                string verb=active?"돌아가기":rate<=0?"먼저 블록 배치":!lastAvailable?"체력 1 필요":artist.name+" 외주 시작";
+                string verb=active?"돌아가기":rate<=0?"먼저 블록 배치":!lastAvailable?"체력 1 필요":founding?"첫 외주 시작":artist.name+" 외주 시작";
                 Btn(bar,verb,7,73,w-34,54,active?back:work,false,active||ready,ready);
             }
 

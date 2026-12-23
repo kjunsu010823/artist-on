@@ -62,13 +62,14 @@ namespace MusicTycoon.ArtistOn
                     float action=full?186:154;
                     float available=w-action-44;
                     timer=Label(p,Timer(),16,8,available,62,18,full?Gold:Theme.Muted);
-                    if(full)Btn(p,"가득 참 · 조합하기",w-action-12,12,action,54,OpenMix,false,true,true);
+                    if(founding)Label(p,"블록을 판으로 끌기",w-action-12,12,action,54,18,Mint,true);
+                    else if(full)Btn(p,"가득 참 · 조합하기",w-action-12,12,action,54,OpenMix,false,true,true);
                     else Btn(p,"보관함 · 조합",w-action-12,12,action,54,()=>OpenBag(null));
                     return;
                 }
                 var b=selected;
                 bool onBoard=b.owner>=0;
-                Btn(p,b.locked?"잠금 해제":"잠금",w-128,10,116,56,()=>{
+                if(!founding)Btn(p,b.locked?"잠금 해제":"잠금",w-128,10,116,56,()=>{
                     b.locked=!b.locked;State.revision++;
                     Pick(b.locked && !onBoard?null:b);
                     Message(null,true);
@@ -76,7 +77,7 @@ namespace MusicTycoon.ArtistOn
                 Btn(p,onBoard?"회수":"조합",w-128,74,116,56,()=>{
                     if (!onBoard) {OpenBag(b);return;}
                     removing=true;target=NoSlot;Message();
-                },removing,!b.locked);
+                },removing,!b.locked && (!founding || onBoard));
 
                 var panel=Box(p,"Block attributes",10,10,w-148,120,Theme.Hex(0x112F40),12);
                 Edge(panel,Line,12);

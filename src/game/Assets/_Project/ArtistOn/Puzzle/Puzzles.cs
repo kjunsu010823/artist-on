@@ -155,7 +155,7 @@ namespace MusicTycoon.ArtistOn
         public static bool IsFull(Agency a) =>
             a?.puzzle?.blocks!=null && Stock(a.puzzle)>=Capacity(a);
 
-        public static void Starter(Agency a)
+        public static void Starter(Agency a,bool equip=true)
         {
             Init(a);
             if (a.puzzle.starter || a.artists == null || a.artists.Count == 0) return;
@@ -166,11 +166,21 @@ namespace MusicTycoon.ArtistOn
             var first = Issue(s,0,job,0,0);
             // Starter contracts ship equipped in a fixed slot. Later offers never alter a board.
             var (col,row,turn) = x.id switch { 0=>(3,1,0), 3=>(6,2,1), _=>(5,1,1) };
-            Manual(s,x,0,first,turn,Origin+row*Step+col);
+            if(equip)Manual(s,x,0,first,turn,Origin+row*Step+col);
             Issue(s,0,job,1,1);
             Issue(s,0,(job+1)%6,0,2);
             Issue(s,0,job,2,3);
             s.starter = true;
+        }
+
+        internal static void EquipFoundingStarter(Agency a)
+        {
+            Starter(a,false);
+            var lead=a.Find(0);
+            if(lead==null || a.Work(lead)>0)return;
+            var first=a.puzzle.blocks.Find(p=>p.owner<0 && !p.locked && p.shape==0 && p.session==lead.Main);
+            if(first==null || !Manual(a.puzzle,lead,0,first,0,Origin+Step+3))
+                throw new InvalidOperationException("첫 외주 조각을 배치할 수 없어요.");
         }
 
         // Capacity limits all new supply, including offline progression.

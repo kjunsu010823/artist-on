@@ -235,6 +235,18 @@ namespace MusicTycoon.ArtistOn
             Draw();
         }
 
+        bool AlbumAiHeader
+        {
+            get
+            {
+#if ARTIST_ON_AI
+                return GetComponent<ArtistOnApp>()!=null;
+#else
+                return false;
+#endif
+            }
+        }
+
         void Draw()
         {
             if (panel==null) return;
@@ -251,7 +263,18 @@ namespace MusicTycoon.ArtistOn
             var arrow=Ui.Place(Ui.Node(body,"돌아가기"),10,9,68,64);
             Hit(arrow,Exit);
             Ui.Icon(arrow,"back",28,Theme.Ink,20,18);
-            Word(body,recording?"앨범 제작":"음악 보관함",31,Theme.Ink,82,8,recording?150:w-548,64,true);
+            bool ai=AlbumAiHeader;
+            bool compactHeader=w<995;
+            float titleWidth=ai?(compactHeader?120:recording?150:180):(recording?150:w-548);
+            Word(body,recording?"앨범 제작":"음악 보관함",ai && compactHeader?25:31,Theme.Ink,82,8,titleWidth,64,true);
+#if ARTIST_ON_AI
+            if(ai)
+            {
+                float x=compactHeader?204:recording?240:270;
+                KeyButton(body,"AI 상담","AI",x,12,compactHeader?48:60,56,
+                    Ai.ArtistOnAiPanel.ToggleFromAlbum);
+            }
+#endif
             if(!recording && OpenTrend!=null)
                 KeyButton(body,"주간 트렌드","주간 트렌드",w-464,12,154,56,OpenTrend);
             KeyButton(body,"앨범 목록","보관함  "+m.Count+"/6",w-297,12,136,56,()=>Mode(false),!recording);

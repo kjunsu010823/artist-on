@@ -171,7 +171,7 @@ namespace MusicTycoon.Features.Hub
             SetBalance(state?.Balance);
             if (state is { HasAgency: true } data)
             {
-                level.text = "Lv." + data.AgencyLevel;
+                level.text = local ? new[] {"C 랭크","B 랭크","A 랭크","S 랭크"}[Mathf.Clamp(data.AgencyLevel-1,0,3)] : "Lv." + data.AgencyLevel;
                 earned.anchorMax = new Vector2(data.LevelProgress, 1);
                 earned.gameObject.SetActive(data.LevelProgress > 0);
             }
@@ -239,20 +239,40 @@ namespace MusicTycoon.Features.Hub
             if (!string.IsNullOrEmpty(currentTitle)) Fit(title, currentTitle);
             float cardWidth = Mathf.Min(local ? (wide ? 312 : 259) : (wide ? 244 : 206), left - Inset);
             Ui.Place(agency, Inset, 8, cardWidth, 68);
-            bool showIcon = cardWidth >= 186;
+            bool showIcon = cardWidth >= (local?250:186);
             emblem.gameObject.SetActive(showIcon);
-            Ui.Place(emblem, 8, 8, 52, 52);
-            float x = showIcon ? 70 : 12;
-            Ui.Place(agencyName, x, 8, cardWidth - x - 60, 36);
-            Ui.Place(level, cardWidth - 59, 8, 49, 36);
-            Ui.Place(progress, x, 49, cardWidth - x - 12, 8);
+            Ui.Place(emblem,8,local?12:8,local?44:52,local?44:52);
+            float x = showIcon ? (local?60:70) : 12;
+            if(local)
+            {
+                Ui.Place(agencyName,x,3,cardWidth-x-10,34);
+                Ui.Place(level,x,36,72,27);
+                level.alignment=TextAnchor.MiddleLeft;
+                Ui.Place(progress,x+78,46,Mathf.Max(8,cardWidth-x-88),8);
+            }
+            else
+            {
+                Ui.Place(agencyName,x,8,cardWidth-x-60,36);
+                Ui.Place(level,cardWidth-59,8,49,36);
+                Ui.Place(progress,x,49,cardWidth-x-12,8);
+            }
         }
 
         private void UpdateAgency(HubHudSnapshot? state)
         {
             bool show = atHome && state is { HasAgency: true };
             agency.gameObject.SetActive(show);
-            if (show) Fit(agencyName, state.Value.AgencyName);
+            if (show)
+            {
+                agencyName.fontSize=Theme.Caption;
+                if(local)
+                {
+                    agencyName.text=state.Value.AgencyName;
+                    while(agencyName.fontSize>15 && agencyName.preferredWidth>agencyName.rectTransform.rect.width-2)
+                        agencyName.fontSize--;
+                }
+                Fit(agencyName,state.Value.AgencyName);
+            }
         }
 
         // User-chosen names can be twelve Hangul characters. Keep the level and wallet legible.

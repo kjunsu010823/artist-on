@@ -32,7 +32,7 @@ namespace MusicTycoon.ArtistOn
                 ()=>Go(Page.Mail),()=>Go(Page.Alerts),()=>Go(Page.Options));
             hud.Arrange(w,Wide);
             hud.Navigate(null);
-            hud.BindLocal(Portraits.Find(a.artists[0].name),()=>Go(Page.Money),Guiding,page==Page.Home && !Guiding);
+            hud.BindLocal(null,()=>Go(Page.Money),Guiding,page==Page.Home && !Guiding);
             RefreshHud();
         }
 

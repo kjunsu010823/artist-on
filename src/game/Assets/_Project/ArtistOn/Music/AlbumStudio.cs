@@ -10,7 +10,7 @@ namespace MusicTycoon.ArtistOn
     {
         int pickSlot=-1;
         static readonly string[] PartIcons={"mic","piano","strings","drum","synth","bass"};
-        Text goalText, indexText, ruleText, statusText, releaseText, previewText, balanceText, energyText,
+        Text goalText, indexText, scoreRequirementText, ruleText, statusText, releaseText, previewText, balanceText, energyText,
             estimateTime, estimateGate;
         readonly Text[] slotStatus = new Text[4];
         Button release, preview;
@@ -83,7 +83,13 @@ namespace MusicTycoon.ArtistOn
             else if (r.parts==0 && Array.TrueForAll(ids,id=>id<0)) r.block="녹음할 멤버를 한 명 이상 선택하세요.";
             else if (r.cost==0) r.block="한 멤버는 한 파트만 맡을 수 있어요.";
             else if(m.Available(Target))r.block="이 장르의 음원을 모두 모았어요.";
-            else if(!r.pass)r.block="네 파트와 평점 · 발매 지수를 확인하세요.";
+            else if(!r.pass)
+            {
+                int tier=(Target-1)%3;
+                r.block=r.parts<4?$"파트 {4-r.parts}개 부족":r.score<MusicState.RequiredScore[tier]?
+                    $"평점 {MusicState.RequiredScore[tier]-r.score}점 부족":
+                    $"발매 지수 {MusicState.RequiredIndex[tier]-r.index} 부족";
+            }
             else if (!available && (!agency.Automated || agency.rooms[4]<1)) r.block="휴식 중이거나 체력이 20 미만인 멤버가 있어요.";
             else if (agency.money<r.cost) r.block="제작비가 "+Cash(r.cost-agency.money)+" 부족해요.";
             return r;
@@ -190,10 +196,19 @@ namespace MusicTycoon.ArtistOn
             Word(info,Titles[Target],wide?30:26,color,tx,ty,available,compact?32:38,true);
             ratingGauge=new StarRating(info,tx,ty+(compact?32:42),available,compact?30:40,"예상 평점");
             ruleText=compact?null:Word(info,"",18,Theme.Muted,tx,ty+84,available,30);
-            var goal=Block(info,"해금 조건",tx,ty+(compact?64:116),available,compact?32:64,Theme.Raised);
-            goalText=Word(goal,"",18,Theme.Ink,12,0,available-124,compact?32:32,true);
-            indexText=compact?null:Word(goal,"",18,Theme.Muted,12,32,available-124,28);
-            Word(goal,"조건 보기 ›",18,Mint,available-110,0,100,goal.rect.height,true,TextAnchor.MiddleRight);
+            if(!compact)Hit(Ui.Place(Ui.Node(info,"조건 상세"),tx,ty+84,available,30),()=>{showRequirements=true;Draw();});
+            float conditionHeight=compact?40:64;
+            var goal=Block(info,"해금 조건",tx,ty+(compact?64:116),available,conditionHeight,Theme.Raised);
+            float col=(available-12)/3;
+            Text Metric(string name,int slot)
+            {
+                float x=6+slot*col;
+                Word(goal,name,compact?14:17,Theme.Muted,x,2,col,conditionHeight*.40f,true,TextAnchor.MiddleCenter);
+                return Word(goal,"",compact?16:20,Theme.Ink,x,conditionHeight*.40f,col,conditionHeight*.55f,true,TextAnchor.MiddleCenter);
+            }
+            goalText=Metric("파트",0);
+            scoreRequirementText=Metric("평점",1);
+            indexText=Metric("발매 지수",2);
             Hit(goal,()=>{showRequirements=true;Draw();});
 
             float sx=wide?tw+40:20,sy=wide?86:overview+96,rw=w-sx-20;
@@ -237,7 +252,8 @@ namespace MusicTycoon.ArtistOn
                 Word(row,"›",28,Theme.Muted,rw-42,0,38,eh,true,TextAnchor.MiddleCenter);
                 Hit(row,()=>{if(agency.Producing){AskCancel();return;}pickSlot=slot;Draw();});
             }
-            balanceText=Word(body,"",19,Theme.Muted,238,12,w-552,56,true,TextAnchor.MiddleRight);
+            float balanceLeft=AlbumAiHeader?(w<995?260:306):238;
+            balanceText=Word(body,"",19,Theme.Muted,balanceLeft,12,w-314-balanceLeft,56,true,TextAnchor.MiddleRight);
             float split=rw*.54f;
             statusText=Word(body,"",23,Mint,sx+4,bottom-78,split-8,38,true);
             statusText.name="Release expected net";
@@ -280,19 +296,18 @@ namespace MusicTycoon.ArtistOn
             bool collected=m.Available(Target);
             int required=(Target-1)%3;
             SetExpectedRating(r.score);
-            string parts=r.parts+"/4파트 · 평점 기준 "+MusicState.RequiredScore[required];
-            string index="발매 지수 "+r.index+"/"+MusicState.RequiredIndex[required];
-            goalText.text=collected?"장르 수집 완료":indexText==null?r.parts+"/4파트 · 지수 "+r.index+"/"+MusicState.RequiredIndex[required]:parts;
-            goalText.color=collected||r.pass?Mint:Theme.Ink;
-            if(indexText!=null)
+            void Condition(Text text,int actual,int target)
             {
-                indexText.text=index;
-                indexText.color=r.index>=MusicState.RequiredIndex[required]?Mint:Theme.Muted;
+                text.text=(actual>=target?"✓ ":"")+actual+"/"+target;
+                text.color=actual>=target?Mint:Theme.Coral;
             }
+            Condition(goalText,r.parts,4);
+            Condition(scoreRequirementText,r.score,MusicState.RequiredScore[required]);
+            Condition(indexText,r.index,MusicState.RequiredIndex[required]);
             if(ruleText!=null)
                 ruleText.text=collected?"이미 보관함에 있는 곡이에요.":
-                    $"신곡마다 외주 수익 영구 +{Agency.SongPercent}%   ·   현재 +{agency.CatalogPercent}%";
-            balanceText.text="잔액  "+agency.money.ToString("N0")+"원";
+                    $"해금 보상 외주 수익 +{Agency.SongPercent}%  ·  조건 보기 ›";
+            balanceText.text="잔액  "+(AlbumAiHeader && panelSize.x<995?Cash(agency.money):agency.money.ToString("N0"))+"원";
             for (int i=0;i<4;i++)
             {
                 var a=Assigned(i);
@@ -306,11 +321,14 @@ namespace MusicTycoon.ArtistOn
             energyText.text="예상 제작비 "+r.cost.ToString("N0")+"원";
             energyText.color=Theme.Muted;
             estimateTime.text=$"제작 {agency.Cycle*30/60f:0.#}분  ·  1인당 체력 −20";
-            estimateGate.text=r.block??"편성·해금 보너스 +"+(Agency.BandPercent+r.teamPercent+(r.firstBonus>0?Agency.NewSongPercent:0))+"%";
+            estimateGate.text=r.block!=null?"발매 불가 · "+r.block:"편성·해금 보너스 +"+(Agency.BandPercent+r.teamPercent+(r.firstBonus>0?Agency.NewSongPercent:0))+"%";
             estimateGate.color=r.block!=null?Theme.Coral:Theme.Amber;
             releaseText.text="제작 및 발매   ·   "+Cash(r.cost)+"원";
-            release.interactable=r.block==null || agency.Producing;
-            if(!release.interactable)releaseText.text=collected?"장르 수집 완료":!r.pass?"해금 조건 미충족":"제작 대기";
+            bool blocked=r.block!=null && !agency.Producing && agency.receiptTrack<=0;
+            release.interactable=!blocked || agency.Producing || agency.receiptTrack>0;
+            release.image.color=blocked?Theme.Hex(0x49323B):Theme.Amber;
+            releaseText.color=blocked?Theme.Coral:Theme.AmberInk;
+            if(blocked)releaseText.text=collected?"장르 수집 완료":"발매 불가  ·  "+r.block;
             if(agency.Producing)
             {
                 releaseText.text="제작 취소";
@@ -347,13 +365,13 @@ namespace MusicTycoon.ArtistOn
             void Close(){showRequirements=false;Draw();}
             var box=Overlay(w,h,ww,hh,Close);
             Word(box,Titles[Target]+"  ·  음원 해금 조건",27,Tint(Target),24,14,ww-48,54,true);
-            Word(box,m.Available(Target)?"이미 보관함에 있는 곡이에요.":"한 번의 발매에서 아래 세 조건을 함께 달성하세요.",20,Theme.Ink,24,70,ww-48,40,true);
+            Word(box,m.Available(Target)?"장르 수집 완료":r.block!=null?"발매 불가  ·  "+r.block:"발매 가능  ·  모든 조건 충족",20,r.block!=null?Theme.Coral:Mint,24,70,ww-48,40,true);
             void Requirement(int i,string title,int actual,int target)
             {
                 bool pass=actual>=target;
                 var row=Block(box,title,22,124+i*64,ww-44,56,Theme.Raised,12);
                 Word(row,title,20,Theme.Ink,16,0,174,56,true);
-                Word(row,(pass?"달성   ":"")+actual+" / "+target,21,pass?Mint:Theme.Muted,192,0,ww-254,56,true,TextAnchor.MiddleRight);
+                Word(row,(pass?"달성  ":"부족  ")+actual+" / "+target,21,pass?Mint:Theme.Coral,192,0,ww-254,56,true,TextAnchor.MiddleRight);
             }
             Requirement(0,"서로 다른 멤버",r.parts,4);
             Requirement(1,"평점",r.score,MusicState.RequiredScore[n]);

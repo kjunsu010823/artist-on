@@ -240,6 +240,7 @@ namespace MusicTycoon.ArtistOn
             balanceText=Word(body,"",19,Theme.Muted,238,12,w-552,56,true,TextAnchor.MiddleRight);
             float split=rw*.54f;
             statusText=Word(body,"",23,Mint,sx+4,bottom-78,split-8,38,true);
+            statusText.name="Release expected net";
             energyText=Word(body,"",19,Theme.Muted,sx+split,bottom-78,rw-split-4,38,true,TextAnchor.MiddleRight);
             estimateTime=Word(body,"",18,Theme.Muted,sx+4,bottom-40,split-8,34);
             estimateGate=Word(body,"",18,Theme.Muted,sx+split,bottom-40,rw-split-4,34,true,TextAnchor.MiddleRight);
@@ -313,11 +314,14 @@ namespace MusicTycoon.ArtistOn
             if(agency.Producing)
             {
                 releaseText.text="제작 취소";
-                statusText.text=agency.WaitingForRest?"회복 후 자동 재개":agency.money<r.cost?"제작비 충전 대기":"제작 중   "+100*agency.studioTicks/agency.Cycle+"%";
-                energyText.text="남은 제작 "+Timecode(Math.Max(0,agency.Cycle-agency.studioTicks)*30);
-                estimateGate.text="4인 편성 고정";
+                energyText.text=agency.WaitingForRest?"회복 후 자동 재개":agency.money<r.cost?"제작비 충전 대기":"제작 중   "+100*agency.studioTicks/agency.Cycle+"%";
+                energyText.color=Mint;
+                estimateTime.text="예상 제작비 "+Cash(r.cost)+"원";
+                estimateGate.text="남은 제작 "+Timecode(Math.Max(0,agency.Cycle-agency.studioTicks)*30);
                 estimateGate.color=Mint;
             }
+            Ui.FitAmount(statusText,23);
+            Ui.FitAmount(energyText,19);
             if(agency.receiptTrack>0)
             {
                 statusText.text="신곡 발매 완료";

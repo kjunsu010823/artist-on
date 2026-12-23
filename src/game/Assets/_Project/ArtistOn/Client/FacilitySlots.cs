@@ -266,6 +266,7 @@ namespace MusicTycoon.ArtistOn
                     var quote=a.Income();
                     rating.Set(quote.recordingQuality,quote.members==0?"—":quote.recordingQuality.ToString("0.#")+" / 100");
                     revenue.text="녹음 순수익  회당 "+SignedRate(quote.recording)+"  ·  분당 "+SignedRate(quote.Studio);
+                    Ui.FitAmount(revenue,19);
                 };
                 if(height-82-(top+70)>=60)
                     seatPanel.noticeY=h-height+top+70+(height-82-top-70-60)*.5f;

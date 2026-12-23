@@ -89,10 +89,11 @@ namespace MusicTycoon.ArtistOn
                 a.studioTicks=0;
                 if(label=="HQDragHigh")a.rank=3;
                 if(label=="HQDragBlocked")a.Find(2).energy=120;
-                if(label is "HQDragWarning" or "HQDragWarningFresh")
+                if(label is "HQDragWarning" or "HQDragWarningFresh" or "HQDragBooked")
                 {
                     a.Find(1).job=3;
                     a.studioTicks=label=="HQDragWarningFresh"?0:6;
+                    if(label=="HQDragBooked")a.Find(2).joinNextRecording=true;
                 }
             }
         }
@@ -136,6 +137,7 @@ namespace MusicTycoon.ArtistOn
                 TapSeat("발매 진행");
                 TapSeat("제작 및 발매");
                 Require(a.Producing && a.artists.All(a.Held),"production");
+                VerifyVisibleAmount(view.GetComponentsInChildren<Text>().Single(t=>t.name=="Release expected net"),"예상 순수익");
                 if(label=="HQRecordRoom" || label=="HQRecordReassign")
                 {
                     Go(Page.Home);

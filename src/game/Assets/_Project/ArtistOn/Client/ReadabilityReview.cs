@@ -140,7 +140,7 @@ namespace MusicTycoon.ArtistOn
                 Expect(seatPanel.selected==singer,"recommendation after swap");
                 TapSeat("Apply seat");TapSeat("초기화하고 변경");
                 Expect(SeatOf(singer)==3 && SeatOf(navy)==0,"non-contiguous additions");
-                TapSeat("Room slot 0");TapSeat("Apply seat");
+                TapSeat("Room slot 0");TapSeat("Apply seat");TapSeat("초기화하고 변경");
                 Expect(SeatOf(singer)==3 && navy.Room==0,"preserve remaining seat");
             }
             else if(label=="Lounge")

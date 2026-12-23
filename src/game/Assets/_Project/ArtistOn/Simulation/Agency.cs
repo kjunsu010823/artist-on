@@ -231,7 +231,13 @@ namespace MusicTycoon.ArtistOn
             if(Held(a) || (Producing && job==3) || job<0||job>4||(job>0 && rooms[job]==0))return false;
             if(job==3 && a.Room==3)return true;
             if(a.rest>0 && job>0 && job<4 && a.energy<=0)return false;
-            if(job==4){if(a.energy>=120||a.rest>0)return false; Rest(a);return true;}
+            if(job==4)
+            {
+                if(a.energy>=120||a.rest>0)return false;
+                if(a.Room==3)ResetRecording();
+                Rest(a);
+                return true;
+            }
             if(job==2 && a.xp[a.session]>=a.Cap(a.session) && !a.SelectNext()) return false;
             if(a.Room==3 || job==3)ResetRecording();
             a.rest=0; // Keep any half point already earned before a manual move.

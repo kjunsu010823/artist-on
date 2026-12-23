@@ -220,11 +220,13 @@ namespace MusicTycoon.Features.Hub
             if(localRate!=null)
             {
                 // A recording assignment can change the number of digits independently of wallet balance.
+                localRate.fontSize=19;
                 w=Mathf.Clamp(Mathf.Max(w,localRate.preferredWidth+20),238,304);
                 Ui.Place(money,right-w,5,w,74);
                 Ui.Place(coin,17,11,28,28);
                 Ui.Place(balance,50,4,w-71,39);
                 Ui.Place(localRate,10,39,w-20,30);
+                Ui.FitAmount(localRate,19);
             }
             else
             {
